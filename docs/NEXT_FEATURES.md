@@ -1,15 +1,32 @@
 # Next features (proposed before the 1-week wear test)
 
-Status: **#3 and #2 built 2026-09-11; #1 proposed, not started.** Captured 2026-09-11, after the
-capture path was verified on the Vivoactive 5 (see CLAUDE.md → "On-watch testing"). Features 1
-and 2 add UI, which goes slightly past the brief's "UI-light" Milestone 1. The user has accepted
-them in principle; confirm before building #1.
+Status: **#3, #2 and #1 built 2026-09-11; #1 verified on the watch.** Captured 2026-09-11, after the capture path was
+verified on the Vivoactive 5 (see CLAUDE.md → "On-watch testing"). Features 1 and 2 add UI,
+which goes slightly past the brief's "UI-light" Milestone 1. The user accepted both.
 
 **Recommended order: 3 → 2 → 1.** #3 needs no watch changes and protects the wear test itself.
 
 ---
 
 ## 1. Settings on the watch itself
+
+**Status: built 2026-09-11.** `PointTallyApp.getSettingsView()` returns a menu
+(`source/SettingsMenu.mc`), opened from **Connect IQ Settings** in the activity's settings menu:
+Weekly goal (0–2100 in steps of 50; 300 a day for 7 days), Birth year (Garmin profile, or 1920 to this year), Birth
+month, Birth day (Not set, or 1–12 / 1–31) and Max HR override (Off, or 100–240). Each item
+shows its current value; the max HR item shows the value in use (`Off (190 from age)`). Birth
+year opens at the Garmin profile's year when unset. Confirming a value saves the property and
+calls `PointTallyApp.onSettingsChanged()`, the same path as a phone change. The picker list
+maths is in the pure `NumberRange` (`test/SettingsTest.mc`). Values set elsewhere that aren't on
+a step (a goal of 625) open at the nearest one. `currentMaxHr` moved to `MaxHr.current` so the
+menu and the field share it. `minApiLevel` is now 3.2.0, which on-device data-field settings
+need. `resources/settings/*.xml` are unchanged.
+
+**Verified 2026-09-11** in the simulator (Simulation → Trigger App Settings) and on the
+Vivoactive 5, sideloaded: the goal is changed on the watch and the field shows the new
+`x/goal`. The settings belong to the app, not the activity profile, so a change made from one
+activity (Run) also shows in the others (Walk). The sideload `.SET` workaround is no longer
+needed.
 
 **Why.** The app is sideloaded, so its settings never appear in the Garmin Connect phone app.
 Today they're set by editing in the simulator and copying `PointTally.SET` onto the watch over

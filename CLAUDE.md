@@ -9,9 +9,9 @@ tracks weekly wellness-programme points on the watch. `PROJECT_BRIEF.md` is the 
 for requirements, edge cases, roadmap and rejected approaches. Read it before non-trivial work.
 
 Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
-FIT files. Next: a 1-week wear test compared against the official tally. The live points
-preview (feature 2) and the missed-workout check (feature 3) are built. The rest of the
-backlog, including on-watch settings (not started), is in `docs/NEXT_FEATURES.md`.
+FIT files. Next: a 1-week wear test compared against the official tally. On-watch settings
+(feature 1), the live points preview (feature 2) and the missed-workout check (feature 3) are
+built. The backlog is in `docs/NEXT_FEATURES.md`.
 
 ### Hard rules
 
@@ -60,7 +60,8 @@ profile silently score zero.
   (default 600), not a rule in `PointsConfig`.
 - `source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
   unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
-  birth year (year-only, so age can be a year out).
+  birth year (year-only, so age can be a year out). `MaxHr.current` reads Properties and
+  UserProfile; the field caches it once per activity, and the settings menu shows it.
 - `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
   `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
   decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`).
@@ -83,6 +84,10 @@ profile silently score zero.
 - `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
+- `source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
+  the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
+  whose values come from the pure `NumberRange`. Accepting a value saves it and calls
+  `PointTallyApp.onSettingsChanged()`. Keep its ranges in step with `settings.xml`.
 
 **The log is the product in M1.** Every commit `System.println`s the CSV header plus a
 `SESSION,…` line holding start, timer and elapsed seconds, avg HR, HR%×10, max HR, points, a
@@ -154,9 +159,12 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   `GARMIN\Apps\DATA\PointTally.DAT` is encrypted on the device, so the log file is the only
   readable output. `CIQ_LOG.BAK`/`.YML` in `LOGS` is where on-device crashes go.
 - **Sideloaded apps don't appear in the Garmin Connect phone app, so there are no phone
-  settings.** To set them, edit them in the simulator, then copy its
+  settings.** Set them on the watch instead, from an activity's settings (Connect IQ Settings →
+  PointTally, `SettingsMenu.mc`); verified on the VA5. The settings belong to the app, so a
+  change made from one activity profile applies to all of them. In the simulator:
+  Simulation → Trigger App Settings. Fallback: edit them in the simulator, then copy its
   `%TEMP%\com.garmin.connectiq\GARMIN\APPS\SETTINGS\POINTTALLY.SET` to the watch as
-  `PointTally.SET`. Proper fixes: on-device settings, or a private store beta.
+  `PointTally.SET`.
 - **Timer callbacks aren't in step with `compute()`.** `EVENT,start` is logged with the timer
   already at ~600 ms, so `compute()` saw a running timer before `onTimerStart`. Assume the
   same can happen around save/reset. Never trust `compute()` values once the timer isn't ON.

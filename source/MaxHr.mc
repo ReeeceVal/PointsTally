@@ -1,6 +1,31 @@
+import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+import Toybox.UserProfile;
 
 module MaxHr {
+
+    //! Today's max HR from the settings and the Garmin profile. Reads Properties and
+    //! UserProfile, so callers that need it every second should cache it.
+    function current(schema as Schema) as Number {
+        var overrideBpm = Properties.getValue("maxHrOverride") as Number;
+        var birthYear = Properties.getValue("birthYear") as Number;
+        var birthMonth = Properties.getValue("birthMonth") as Number;
+        var birthDay = Properties.getValue("birthDay") as Number;
+        if (birthYear <= 0) {
+            // The Garmin profile only has a birth year, so age may be a year out.
+            birthMonth = 0;
+            birthDay = 0;
+            var profileYear = UserProfile.getProfile().birthYear;
+            if (profileYear != null) {
+                birthYear = profileYear;
+            }
+        }
+        var today = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        var age = ageOn(birthYear, birthMonth, birthDay, today.year as Number, today.month as Number, today.day);
+        return resolve(overrideBpm, age, schema.maxHrFormula);
+    }
 
     //! Returns 0 when there isn't enough information to calculate a max HR.
     function resolve(overrideBpm as Number, age as Number?, formula as Number) as Number {

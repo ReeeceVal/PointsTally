@@ -1,6 +1,7 @@
 <settings>
     <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
-        <settingConfig type="numeric" min="0" max="5000" />
+        <!-- 300 a day (the top tier) for 7 days. -->
+        <settingConfig type="numeric" min="0" max="2100" />
     </setting>
 
     <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
