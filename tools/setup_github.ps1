@@ -7,9 +7,8 @@
     Run it once, and again after editing .github/rulesets/main.json. Needs gh logged in as a
     repo admin. Safe to re-run: the ruleset is updated in place.
 
-    GitHub only enforces rulesets on public repos, or private ones on a paid plan. On a free
-    private repo that step fails with a warning, and the pre-push hook is the only guard on main
-    until the repo goes public. Run this again straight after making it public.
+    If GitHub refuses the ruleset (some plans don't enforce rulesets on private repos), that
+    step warns, and the pre-push hook is the only guard on main until it succeeds.
 #>
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -59,7 +58,7 @@ if ($existing) {
     Invoke-Gh "Ruleset '$name' (created)" @('-X', 'POST', "repos/$repo/rulesets", '--input', $rulesetFile) -Optional | Out-Null
 }
 if ($LASTEXITCODE -ne 0) {
-    Write-Host '     Rulesets need a public repo or a paid plan. Until then the pre-push hook guards main.' -ForegroundColor Yellow
+    Write-Host '     GitHub refused the ruleset (some plans need a public repo). Until then the pre-push hook guards main.' -ForegroundColor Yellow
 }
 
 if ($failed) {

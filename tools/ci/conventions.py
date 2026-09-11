@@ -18,6 +18,8 @@ import re
 import subprocess
 import sys
 
+from repo_checks import BRAND_RE
+
 TYPES = {
     "feat": "a user-visible feature on the watch",
     "fix": "a bug fix",
@@ -49,6 +51,7 @@ SCOPES = {
     "release": "version bumps and store releases",
 }
 
+BRAND_PROBLEM = 'uses a brand name; say "the wellness rewards programme" (CLAUDE.md)'
 BRANCH_SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 MAX_HEADER = 72
 MAX_BODY_LINE = 100
@@ -98,6 +101,8 @@ def check_header(header, allow_pr_number=True):
         problems.append("drop the full stop at the end of the subject")
     if len(header) > MAX_HEADER:
         problems.append(f"the header is {len(header)} characters; keep it to {MAX_HEADER}")
+    if BRAND_RE.search(header):
+        problems.append(BRAND_PROBLEM)
     return problems
 
 
@@ -116,6 +121,8 @@ def check_message(message):
     for n, line in enumerate(lines[2:], start=3):
         if len(line) > MAX_BODY_LINE and "://" not in line:
             problems.append(f"body line {n} is {len(line)} characters; wrap at {MAX_BODY_LINE}")
+        if BRAND_RE.search(line):
+            problems.append(f"body line {n}: {BRAND_PROBLEM}")
     return problems
 
 

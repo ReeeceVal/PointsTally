@@ -39,6 +39,10 @@ class HeaderTest(unittest.TestCase):
         self.bad("fix: commit on reset.", "full stop")
         self.bad("docs: " + "x" * 80, "characters")
 
+    def test_brand_names(self):
+        self.bad(f"docs: explain {r.BRAND_WORDS[1].lower()} points", "brand")
+        self.assertIn("brand", c.check_message(f"fix: a\n\nMatches the {r.BRAND_WORDS[0]} app.")[0])
+
     def test_pr_number_doesnt_count_towards_length(self):
         self.ok("docs: " + "x" * 66 + " (#123)")
 
@@ -85,12 +89,11 @@ class RepoChecksTest(unittest.TestCase):
         text = "new Tier(60, 30, 100),\n new Tier(70,15,100)"
         self.assertEqual(r.config_tiers(text), {(60, 30, 100), (70, 15, 100)})
 
-    def test_brand_words_outside_the_allowed_files(self):
+    def test_brand_words_anywhere(self):
         word = r.BRAND_WORDS[0]
         texts = {"CLAUDE.md": word, "source/A.mc": f"// {word.lower()} points", "README.md": "discoverable"}
         problems = r.check_brand(list(texts), texts)
-        self.assertEqual(len(problems), 1)
-        self.assertTrue(problems[0].startswith("source/A.mc:1"))
+        self.assertEqual([p.split(":")[0] for p in problems], ["CLAUDE.md", "source/A.mc"])
 
     def test_private_files(self):
         files = ["bin/PointTally.prg", "watch_data/x.txt", "GARMIN/A.FIT", "keys/dev.der", "POINTTALLY.TXT",

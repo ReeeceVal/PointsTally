@@ -155,6 +155,6 @@ In a real emergency a person can bypass them: `git push --no-verify`, or
 - the `main` ruleset: PRs only, no approving review needed (it's a solo project), the
   **Conventions** and **CI passed** checks must pass, linear history, no force pushes or deletion
 
-GitHub only enforces rulesets on public repos, or private ones on a paid plan. Until the repo is
-public, the pre-push hook is what keeps `main` PR-only. Re-run the script straight after making
-the repo public.
+The ruleset is active, so GitHub itself refuses direct pushes to `main`, and the pre-push hook
+catches them earlier. If GitHub ever refuses the ruleset (some plans don't enforce rulesets on
+private repos), the script warns, and the hook is the only guard until the script succeeds.

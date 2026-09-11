@@ -15,9 +15,10 @@ backlog, including on-watch settings (not started), is in `docs/NEXT_FEATURES.md
 
 ### Hard rules
 
-- **Never use "Discovery" or "Vitality"** in the app name, icon, strings, colours, store metadata,
-  code identifiers or comments that ship. Say "the wellness rewards programme". The parent
-  folder name is legacy and doesn't count.
+- **Never use the programme's brand names** (listed in `BRAND_WORDS` in `tools/ci/repo_checks.py`)
+  anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
+  messages or PR titles. Say "the wellness rewards programme". The repo checks and the
+  commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
 - **Milestone 1 only.** Build the data field and nothing else: no glance, no device app, no
   complications, no step points, no notifications. The point of M1 is to check whether our
   reading of the rules matches the official tally.

@@ -1,6 +1,6 @@
 """Repo hygiene and rule checks over the tracked files:  py tools/ci/repo_checks.py
 
-- brand: the programme's brand names appear nowhere except the files that state the rule
+- brand: the programme's brand names appear nowhere
 - private files: signing keys, builds, watch data, logs and settings copied off the watch
 - secrets: private key blocks and API tokens in any tracked file
 - size: nothing over 512 KB
@@ -22,10 +22,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# The words are split so that this file doesn't trip naive searches for them.
+# The programme's brand names, which must appear in no tracked file, commit message or PR title.
+# They're split so that this file doesn't contain them either.
 BRAND_WORDS = ["Disc" + "overy", "Vita" + "lity"]
-# Files that state the naming rule itself. Everything else, shipped or not, stays clean.
-BRAND_ALLOWED = {"CLAUDE.md", "PROJECT_BRIEF.md"}
+BRAND_RE = re.compile(r"\b(?:" + "|".join(BRAND_WORDS) + r")\b", re.IGNORECASE)
 
 PRIVATE_PATTERNS = [
     "*.der", "*.pem", "*.p12", "*.pfx", "*.key",   # signing keys
@@ -68,15 +68,12 @@ def read_text(path):
 
 
 def check_brand(files, texts):
-    words = re.compile(r"\b(?:" + "|".join(BRAND_WORDS) + r")\b", re.IGNORECASE)
     problems = []
     for path in files:
-        if path in BRAND_ALLOWED:
-            continue
-        if words.search(path):
+        if BRAND_RE.search(path):
             problems.append(f"{path}: the file name uses a brand name")
         for n, line in enumerate((texts[path] or "").splitlines(), start=1):
-            if words.search(line):
+            if BRAND_RE.search(line):
                 problems.append(f"{path}:{n}: uses a brand name; say \"the wellness rewards programme\"")
     return problems
 
