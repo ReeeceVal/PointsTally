@@ -1,0 +1,15 @@
+# PointTally
+
+A Garmin Connect IQ **data field** for the **Vivoactive 5** that tallies weekly wellness rewards
+programme points on the watch.
+
+Add the field to an activity profile. Each session is scored from its elapsed time and average
+heart rate (as a % of max HR) against the programme's points table, and the field shows
+`this week's total / weekly goal`. Only the best session per day counts, and the week starts on
+Saturday.
+
+Status: Milestone 1, verified on the watch. Next up is a 1-week wear test against the official tally.
+
+- `source/`: Monkey C source. All rule values are in `PointsConfig.mc`.
+- `test/`: unit tests. `reference/`: official points tables (CSV). `tools/`: FIT file helpers.
+- `PROJECT_BRIEF.md`: requirements and roadmap. `CLAUDE.md`: build, test and sideload commands.
