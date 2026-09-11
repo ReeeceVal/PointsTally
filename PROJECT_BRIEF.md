@@ -1,6 +1,7 @@
 # PointTally — Garmin Connect IQ wellness points tracker
 
-Working name. **Do not use the words "Discovery" or "Vitality" anywhere** in the app name,
+Working name. **Do not use the programme's brand names anywhere** (they're listed in
+`BRAND_WORDS` in `tools/ci/repo_checks.py`): not in the app name,
 icon, description, colour scheme, or store metadata. Those are third-party trademarks and
 using them would block store review and invite a legal complaint. Refer to the scheme
 generically ("the wellness rewards programme") in all user-facing text.

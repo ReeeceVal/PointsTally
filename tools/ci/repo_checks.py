@@ -1,0 +1,192 @@
+"""Repo hygiene and rule checks over the tracked files:  py tools/ci/repo_checks.py
+
+- brand: the programme's brand names appear nowhere
+- private files: signing keys, builds, watch data, logs and settings copied off the watch
+- secrets: private key blocks and API tokens in any tracked file
+- size: nothing over 512 KB
+- line endings: no CRLF in the index; .cmd/.bat are checked out as CRLF, shell scripts and hooks as LF
+- xml: manifest and resources parse, and the manifest targets the Vivoactive 5
+- rules: the tiers in PointsConfig.mc match the reference CSV
+- demo: the simulator's fake-session patch never lands in source/
+
+Stdlib only. Exit code 0 means clean, 1 lists every problem.
+"""
+
+import csv
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# The programme's brand names, which must appear in no tracked file, commit message or PR title.
+# They're split so that this file doesn't contain them either.
+BRAND_WORDS = ["Disc" + "overy", "Vita" + "lity"]
+BRAND_RE = re.compile(r"\b(?:" + "|".join(BRAND_WORDS) + r")\b", re.IGNORECASE)
+
+PRIVATE_PATTERNS = [
+    "*.der", "*.pem", "*.p12", "*.pfx", "*.key",   # signing keys
+    "*.prg", "*.iq", "*.prg.debug.xml",            # build output
+    "*.fit", "*.set", "*.dat",                     # copied off the watch (matched case-insensitively)
+    "pointtally*.txt", "ciq_log.*",                # on-watch logs
+    "bin/*", "gen/*", "watch_data/*", ".claude/worktrees/*",
+]
+SECRET_PATTERNS = [
+    ("private key", re.compile("-----BEGIN [A-Z ]*" + "PRIVATE KEY-----")),
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})\b")),
+    ("Anthropic API key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
+    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+]
+MAX_BYTES = 512 * 1024
+CRLF_FILES = ("*.cmd", "*.bat")
+LF_FILES = ("*.sh", ".githooks/*")
+DEVICE = "vivoactive5"
+DEMO_MARKER = "DEMO: fake live session"  # written by tools/sim.ps1 -Demo into a %TEMP% copy only
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True,
+                          encoding="utf-8").stdout
+
+
+def tracked_files():
+    """Tracked files plus new ones that aren't gitignored, so a local run covers uncommitted work."""
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
+    return sorted({p for p in listed if p and os.path.isfile(os.path.join(ROOT, p))})
+
+
+def read_text(path):
+    """The file's text, or None for binaries."""
+    with open(os.path.join(ROOT, path), "rb") as f:
+        data = f.read()
+    if b"\0" in data:
+        return None
+    return data.decode("utf-8", errors="replace")
+
+
+def check_brand(files, texts):
+    problems = []
+    for path in files:
+        if BRAND_RE.search(path):
+            problems.append(f"{path}: the file name uses a brand name")
+        for n, line in enumerate((texts[path] or "").splitlines(), start=1):
+            if BRAND_RE.search(line):
+                problems.append(f"{path}:{n}: uses a brand name; say \"the wellness rewards programme\"")
+    return problems
+
+
+def check_private(files):
+    return [f"{p}: private or generated file is tracked; git rm --cached it and gitignore it"
+            for p in files if any(fnmatch.fnmatch(p.lower(), pat) for pat in PRIVATE_PATTERNS)]
+
+
+def check_secrets(files, texts):
+    problems = []
+    for path in files:
+        for n, line in enumerate((texts[path] or "").splitlines(), start=1):
+            for name, pattern in SECRET_PATTERNS:
+                if pattern.search(line):
+                    problems.append(f"{path}:{n}: looks like a {name}")
+    return problems
+
+
+def check_size(files):
+    return [f"{p}: {os.path.getsize(os.path.join(ROOT, p)) // 1024} KB; keep files under {MAX_BYTES // 1024} KB"
+            for p in files if os.path.getsize(os.path.join(ROOT, p)) > MAX_BYTES]
+
+
+def check_line_endings():
+    problems = []
+    # Each line: "i/<index eol> w/<worktree eol> attr/<attributes>\t<path>"
+    for line in git("ls-files", "--eol").splitlines():
+        info, path = line.split("\t", 1)
+        index_eol, _, *attrs = info.split()
+        attrs = " ".join(attrs)
+        if index_eol in ("i/crlf", "i/mixed"):
+            problems.append(f"{path}: committed with CRLF line endings; run git add --renormalize {path}")
+        if any(fnmatch.fnmatch(path, pat) for pat in CRLF_FILES) and "eol=crlf" not in attrs:
+            problems.append(f"{path}: batch files need CRLF; add it to .gitattributes (text eol=crlf)")
+        if any(fnmatch.fnmatch(path, pat) for pat in LF_FILES) and "eol=lf" not in attrs:
+            problems.append(f"{path}: shell scripts break with CRLF; add it to .gitattributes (text eol=lf)")
+    return problems
+
+
+def check_xml(files):
+    problems = []
+    for path in files:
+        if not path.endswith(".xml"):
+            continue
+        try:
+            tree = ET.parse(os.path.join(ROOT, path))
+        except ET.ParseError as e:
+            problems.append(f"{path}: invalid XML ({e})")
+            continue
+        if path == "manifest.xml":
+            products = [el.get("id") for el in tree.iter() if el.tag.endswith("product")]
+            if DEVICE not in products:
+                problems.append(f"manifest.xml: {DEVICE} is missing from the products")
+    return problems
+
+
+def csv_tiers(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return {(int(r["min_hr_pct"]), int(r["min_minutes"]), int(r["points"]))
+                for r in csv.DictReader(f) if r["category"] == "heart_rate"}
+
+
+def config_tiers(text):
+    return {tuple(int(x) for x in m) for m in re.findall(r"new Tier\((\d+),\s*(\d+),\s*(\d+)\)", text)}
+
+
+def check_rules():
+    config_path = os.path.join(ROOT, "source", "PointsConfig.mc")
+    with open(config_path, encoding="utf-8") as f:
+        config = f.read()
+    m = re.search(r'DEFAULT_SCHEMA_ID\s*=\s*"(\d{4})-(\d+-\d+)"', config)
+    if not m:
+        return ["source/PointsConfig.mc: DEFAULT_SCHEMA_ID isn't \"<year>-<ages>\""]
+    csv_rel = f"reference/fitness_points_{m[1]}_{m[2]}.csv"
+    if not os.path.isfile(os.path.join(ROOT, csv_rel)):
+        return [f"{csv_rel}: missing; every schema needs its reference table"]
+    if config.count("function ") > 2:  # getSchema + one schema; see the message below
+        return ["source/PointsConfig.mc: more than one schema; teach tools/ci/repo_checks.py "
+                "check_rules() which tiers belong to which CSV"]
+    expected, actual = csv_tiers(os.path.join(ROOT, csv_rel)), config_tiers(config)
+    problems = [f"PointsConfig.mc is missing Tier{t} from {csv_rel}" for t in sorted(expected - actual)]
+    problems += [f"PointsConfig.mc has Tier{t}, which isn't in {csv_rel}" for t in sorted(actual - expected)]
+    return problems
+
+
+def check_demo(files, texts):
+    return [f"{p}: contains the simulator demo patch; build the demo with Sim.cmd open -Demo, don't commit it"
+            for p in files if p.startswith("source/") and DEMO_MARKER in (texts[p] or "")]
+
+
+def main():
+    files = tracked_files()
+    texts = {p: read_text(p) for p in files}
+    checks = {
+        "brand": check_brand(files, texts),
+        "private files": check_private(files),
+        "secrets": check_secrets(files, texts),
+        "size": check_size(files),
+        "line endings": check_line_endings(),
+        "xml": check_xml(files),
+        "rules": check_rules(),
+        "demo": check_demo(files, texts),
+    }
+    failed = 0
+    for name, problems in checks.items():
+        print(f"{'FAIL' if problems else 'ok  '} {name}")
+        for p in problems:
+            print(f"     {p}")
+        failed += bool(problems)
+    print(f"{len(files)} tracked files, {failed} check(s) failed.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,3 +1,7 @@
 # Batch files misparse with LF-only line endings.
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# Shell scripts and Git hooks break with CRLF ("\r: command not found"), whatever core.autocrlf says.
+*.sh text eol=lf
+.githooks/* text eol=lf

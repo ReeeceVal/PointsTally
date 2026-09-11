@@ -1,0 +1,103 @@
+# Checks every PR and every push to main. The ruleset on main requires "CI passed" and
+# "Conventions" (conventions.yml). Locally, Check-Repo.cmd runs the same checks.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  # Connect IQ SDK 9.2.0 (the version in CLAUDE.md), device files from 2026-08-31, the simulator
+  # and Xvfb. Pinned by digest: update the tag and the digest together.
+  TESTER_IMAGE: ghcr.io/matco/connectiq-tester:v2.10.0@sha256:64958e8fd2925d0c4986d72a9aa9d8e2101297a881354aab0118be2f1dc22105
+  RUFF_VERSION: "0.16.7"
+
+jobs:
+  repo:
+    name: Repo checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+
+      - name: Hygiene, brand names, rules table
+        run: python tools/ci/repo_checks.py
+
+      - name: Python tests
+        run: |
+          python tools/test_check_sessions.py
+          python tools/ci/test_ci.py
+
+      - name: Python lint
+        run: |
+          python -m pip install --quiet "ruff==$RUFF_VERSION"
+          ruff check tools
+
+      - name: Commit messages pushed to main
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: python tools/ci/conventions.py commits "$BEFORE..$AFTER"
+
+  powershell:
+    name: PowerShell lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse and analyse tools/*.ps1
+        shell: pwsh
+        run: ./tools/ci/lint_powershell.ps1 -InstallAnalyzer
+
+  monkeyc:
+    name: Build and unit tests (vivoactive5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make a throwaway signing key
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+
+      - name: Build, then run the unit tests in the simulator
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [repo, powershell, monkeyc]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

@@ -63,14 +63,14 @@ function Quote([string]$Arg) {
 }
 
 #! Pushes a .prg to the running simulator. Without -Wait it runs detached, since it
-#! stays attached until the simulator closes.
+#! stays attached until the simulator closes. With -Wait it returns the output lines.
 function Invoke-MonkeyDo([string]$Prg, [string[]]$Extra = @(), [switch]$Wait) {
     $javaArgs = @('-Xms32m', '-Xmx160m', '-classpath', "$SdkBin\monkeybrains.jar",
         'com.garmin.monkeybrains.monkeydodeux.MonkeyDoDeux',
         '-f', $Prg, '-d', $Device, '-s', "$SdkBin\shell.exe") + $Extra
     if ($Wait) {
-        & java @javaArgs | Out-Host
-        return
+        & java @javaArgs | Tee-Object -Variable output | Out-Host
+        return $output
     }
     Start-Process java -ArgumentList (($javaArgs | ForEach-Object { Quote $_ }) -join ' ') -WindowStyle Hidden
 }
@@ -103,7 +103,7 @@ function Open-Simulator {
 #! is untouched. It shares the real app's ID, so the simulator's stored sessions are
 #! shared too: resetting an activity in demo mode logs a fake session there (only in
 #! the simulator, never on the watch).
-function Build-Demo {
+function Invoke-DemoBuild {
     $dir = Join-Path $env:TEMP 'PointTally-demo'
     if (Test-Path $dir) {
         Remove-Item $dir -Recurse -Force
@@ -139,13 +139,19 @@ try {
                 Invoke-Compiler 'monkey.jungle' 'bin\test\PointTally.prg' @('--unit-test')
             }
             Open-Simulator
-            Invoke-MonkeyDo 'bin\test\PointTally.prg' @('-t') -Wait
+            $output = Invoke-MonkeyDo 'bin\test\PointTally.prg' @('-t') -Wait
             Close-Simulator
+            # monkeydo's exit code is non-zero even when every test passes, so read the last
+            # line instead: PASSED or FAILED, with the counts. Check-Repo.cmd relies on this.
+            $last = @($output | Where-Object { "$_".Trim() }) | Select-Object -Last 1
+            if ("$last" -notlike 'PASSED*') {
+                throw "Unit tests failed: $last"
+            }
         }
         'open' {
             Close-Simulator
             if ($Demo) {
-                $prg = Build-Demo
+                $prg = Invoke-DemoBuild
             } else {
                 if (-not $NoBuild) {
                     Invoke-Compiler 'monkey.jungle' 'bin\PointTally.prg'
@@ -170,3 +176,5 @@ try {
     Write-Host "ERROR: $_" -ForegroundColor Red
     exit 1
 }
+# Explicit, so monkeydo's non-zero exit code doesn't leak out as a failure.
+exit 0
