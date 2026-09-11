@@ -11,7 +11,17 @@ gen/
 
 # Copied off the watch by tools/pull_watch.ps1 (personal activity data)
 watch_data/
+*.fit
+*.FIT
+POINTTALLY*.TXT
+
+# Python
 __pycache__/
+.ruff_cache/
+
+# Claude Code: worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
 
 # Editor / OS
 .vscode/*

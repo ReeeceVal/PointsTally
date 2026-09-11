@@ -1,0 +1,111 @@
+"""Tests for conventions.py and repo_checks.py:  py tools/ci/test_ci.py"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import conventions as c  # noqa: E402
+import repo_checks as r  # noqa: E402
+
+
+class HeaderTest(unittest.TestCase):
+    def ok(self, header):
+        self.assertEqual(c.check_header(header), [], header)
+
+    def bad(self, header, fragment):
+        problems = c.check_header(header)
+        self.assertTrue(any(fragment in p for p in problems), f"{header}: {problems}")
+
+    def test_valid_headers(self):
+        self.ok("feat(display): show the time to the next tier")
+        self.ok("fix: drop sessions shorter than a minute")
+        self.ok("refactor(classifier)!: rename Schema.tiers to bands")
+        self.ok("docs(watch-check): explain the ORPHAN status")
+        self.ok("feat(log): add FIT start time to SESSION lines")  # acronym first is fine
+        self.ok("chore: tidy tools (#12)")  # squash merge suffix
+
+    def test_shape(self):
+        self.bad("Add README", "isn't")
+        self.bad("feat:no space", "isn't")
+        self.bad("feat(): empty scope", "isn't")
+
+    def test_type_and_scope(self):
+        self.bad("feature: add x", 'unknown type "feature"')
+        self.bad("fix(ui): add x", 'unknown scope "ui"')
+
+    def test_subject(self):
+        self.bad("fix: Commit on reset", "lower case")
+        self.bad("fix: added fallback commit", "imperative")
+        self.bad("fix: commit on reset.", "full stop")
+        self.bad("docs: " + "x" * 80, "characters")
+
+    def test_pr_number_doesnt_count_towards_length(self):
+        self.ok("docs: " + "x" * 66 + " (#123)")
+
+
+class MessageTest(unittest.TestCase):
+    def test_body_and_comments(self):
+        msg = "fix(field): commit on reset\n\nBody line.\n# a comment Git strips\n"
+        self.assertEqual(c.check_message(msg), [])
+
+    def test_needs_blank_line(self):
+        self.assertIn("blank line", c.check_message("fix: a\nbody")[0])
+
+    def test_long_body_line_but_urls_are_fine(self):
+        self.assertTrue(c.check_message("fix: a\n\n" + "y" * 101))
+        self.assertEqual(c.check_message("fix: a\n\nhttps://example.com/" + "y" * 100), [])
+
+    def test_git_generated_messages_pass(self):
+        for msg in ["Merge branch 'main' into feat/x", 'Revert "fix: a"', "fixup! fix: a"]:
+            self.assertEqual(c.check_message(msg), [], msg)
+
+    def test_empty(self):
+        self.assertEqual(c.check_message("# only comments\n"), ["the commit message is empty"])
+
+
+class BranchTest(unittest.TestCase):
+    def test_valid(self):
+        for name in ["main", "feat/on-watch-settings", "fix/reset-race", "refs/heads/ci/pr-checks",
+                     "dependabot/github_actions/actions/checkout-7.1.0", "release/v1.0.0"]:
+            self.assertEqual(c.check_branch(name), [], name)
+
+    def test_invalid(self):
+        for name in ["feature/x", "feat/Upper", "feat/under_score", "feat/", "patch-1", "feat/a--b"]:
+            self.assertTrue(c.check_branch(name), name)
+
+    def test_worktree_branches_suggest_the_remote_name(self):
+        self.assertEqual(c.remote_branch_for("worktree-ci+pr-checks"), "ci/pr-checks")
+        self.assertEqual(c.remote_branch_for("worktree-feat-on-watch-settings"), "feat/on-watch-settings")
+        self.assertEqual(c.remote_branch_for("worktree-readme"), "worktree-readme")
+        self.assertIn('"ci/pr-checks"', c.check_branch("worktree-ci+pr-checks")[0])
+
+
+class RepoChecksTest(unittest.TestCase):
+    def test_config_tiers(self):
+        text = "new Tier(60, 30, 100),\n new Tier(70,15,100)"
+        self.assertEqual(r.config_tiers(text), {(60, 30, 100), (70, 15, 100)})
+
+    def test_brand_words_outside_the_allowed_files(self):
+        word = r.BRAND_WORDS[0]
+        texts = {"CLAUDE.md": word, "source/A.mc": f"// {word.lower()} points", "README.md": "discoverable"}
+        problems = r.check_brand(list(texts), texts)
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("source/A.mc:1"))
+
+    def test_private_files(self):
+        files = ["bin/PointTally.prg", "watch_data/x.txt", "GARMIN/A.FIT", "keys/dev.der", "POINTTALLY.TXT",
+                 "source/A.mc", "tools/fit_session.py"]
+        flagged = {p.split(":")[0] for p in r.check_private(files)}
+        self.assertEqual(flagged, set(files[:5]))
+
+    def test_secrets(self):
+        texts = {"a.txt": "token = ghp_" + "a" * 36, "b.txt": "-----BEGIN RSA " + "PRIVATE KEY-----", "c.txt": "ok"}
+        self.assertEqual(len(r.check_secrets(list(texts), texts)), 2)
+
+    def test_demo_patch(self):
+        texts = {"source/F.mc": f"x; // {r.DEMO_MARKER}", "tools/sim.ps1": r.DEMO_MARKER}
+        self.assertEqual(len(r.check_demo(list(texts), texts)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

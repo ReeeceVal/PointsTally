@@ -1,0 +1,43 @@
+#!/bin/sh
+# Runs before every push:
+#   - main only changes through a PR (emergency override: ALLOW_MAIN_PUSH=1 git push ...)
+#   - the remote branch is named <type>/<slug>
+#   - every new commit follows the message convention
+#   - the fast repo checks and Python tests pass (the Monkey C tests run in CI)
+# See CONTRIBUTING.md.
+. "$(dirname "$0")/_python.sh"
+ROOT=$(git rev-parse --show-toplevel)
+CONVENTIONS="$ROOT/tools/ci/conventions.py"
+ZERO=0000000000000000000000000000000000000000
+remote=$1
+status=0
+pushed_branch=
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/*) branch=${remote_ref#refs/heads/} ;;
+        *) continue ;;  # tags
+    esac
+    [ "$local_sha" = "$ZERO" ] && continue  # deleting a remote branch
+
+    if [ "$branch" = main ] && [ "${ALLOW_MAIN_PUSH:-}" != 1 ]; then
+        echo "pre-push: main only changes through a pull request (CONTRIBUTING.md)." >&2
+        echo "          Push a branch instead: git push -u $remote HEAD:<type>/<slug>" >&2
+        status=1
+        continue
+    fi
+    $PYTHON "$CONVENTIONS" branch "$branch" || status=1
+    # Commits that no branch on the remote has yet.
+    $PYTHON "$CONVENTIONS" commits "$local_sha" --not "--remotes=$remote" || status=1
+    pushed_branch=1
+done
+
+if [ -n "$pushed_branch" ] && [ $status -eq 0 ]; then
+    $PYTHON "$ROOT/tools/ci/repo_checks.py" >/dev/null || { $PYTHON "$ROOT/tools/ci/repo_checks.py"; status=1; }
+    for tests in "$ROOT/tools/test_check_sessions.py" "$ROOT/tools/ci/test_ci.py"; do
+        $PYTHON "$tests" >/dev/null 2>&1 || { $PYTHON "$tests"; status=1; }
+    done
+fi
+
+[ $status -eq 0 ] || echo "pre-push: push blocked. Fix the above, or see CONTRIBUTING.md." >&2
+exit $status

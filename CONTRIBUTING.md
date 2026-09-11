@@ -1,0 +1,160 @@
+# Contributing
+
+`main` only changes through pull requests that pass CI, and every PR is **squash merged**, so
+each change is a single commit on `main` whose message is the PR title. The same flow works from
+the GitHub website, from PowerShell and from Claude Code agents.
+
+## The flow
+
+1. **Branch** from the latest `origin/main`:
+
+   ```powershell
+   ./New-Branch.cmd feat on-watch-settings            # this checkout switches to feat/on-watch-settings
+   ./New-Branch.cmd fix reset-race -Worktree          # or a separate worktree: .claude/worktrees/fix-reset-race
+   ```
+
+2. **Commit** using the [message convention](#commit-messages). The `commit-msg` hook checks it.
+3. **Check** locally: `./Check-Repo.cmd`. Add `-MonkeyC` when `source/`, `test/` or `resources/`
+   changed (it runs the unit tests in the simulator).
+4. **Push and open a PR:**
+
+   ```powershell
+   git push -u origin HEAD
+   gh pr create --fill          # title and body from the commits; edit the title if there are several
+   ```
+
+   On the website: push, then **Compare & pull request**.
+5. **Merge** once the checks are green: **Squash and merge** on the website, or
+
+   ```powershell
+   gh pr checks --watch
+   gh pr merge --squash --delete-branch
+   ```
+
+6. **Tidy up:** `git switch main; git pull --ff-only`, then delete the local branch
+   (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
+   (`git worktree remove .claude/worktrees/<dir>`).
+
+## Commit messages
+
+[Conventional Commits](https://www.conventionalcommits.org/):
+
+```text
+<type>(<scope>): <subject>
+
+<body: what changed and why, wrapped at 72>
+
+<trailers, e.g. Co-Authored-By:>
+```
+
+- **Subject:** imperative ("add", not "added" or "adds"), lower case (acronyms such as FIT are
+  fine), no full stop, and the whole header fits in 72 characters.
+- **Scope:** optional, but when present it must come from the table below.
+- **Breaking change** (for example a Storage format the old build can't read): add `!`, as in
+  `refactor(log)!: store sessions as one array`, and explain the migration in the body.
+- **Body:** optional. Leave a blank line after the header. Say *why*; the diff shows *what*.
+
+| Type | Use for |
+|---|---|
+| `feat` | a user-visible feature on the watch |
+| `fix` | a bug fix |
+| `perf` | faster, or less memory, with no behaviour change |
+| `refactor` | a code change that neither fixes nor adds anything |
+| `test` | tests only |
+| `docs` | documentation only |
+| `build` | manifest, jungle, SDK or build scripts |
+| `ci` | GitHub Actions, Git hooks, repo checks |
+| `chore` | anything else that doesn't touch what ships |
+| `revert` | reverts an earlier commit |
+
+| Scope | Covers |
+|---|---|
+| `rules` | `PointsConfig.mc` and `reference/` (the annual rule change) |
+| `classifier` | `Classifier.mc`: tiers, best session per day, preview |
+| `field` | `PointTallyField.mc`: timer callbacks, `compute()`, the session commit |
+| `display` | `FieldDisplay.mc`: layout, fonts, colours |
+| `log` | `SessionLog.mc`, Storage and the `SESSION`/`EVENT` log lines |
+| `maxhr` | `MaxHr.mc`: age, birth date, override |
+| `settings` | `resources/settings` and on-watch settings |
+| `manifest` | `manifest.xml`: permissions, products |
+| `sim` | `Sim.cmd`, `tools/sim.ps1` |
+| `deploy` | `Deploy-Watch.cmd`, `tools/deploy_watch.ps1` |
+| `watch-check` | `Check-Watch.cmd`, `pull_watch`, `check_sessions`, `fit_session` |
+| `hooks` | `.githooks/`, `tools/ci/` |
+| `deps` | dependency bumps (Dependabot) |
+| `release` | version bumps and store releases |
+
+Good:
+
+```text
+fix(field): commit the session on timer reset, not stop
+feat(display): show the time to the next tier
+rules: add the 2027 heart-rate table
+ci: run the unit tests in the simulator on every PR
+docs(watch-check): explain the ORPHAN status
+```
+
+Rejected: `Add README` (no type), `fix: Fixed the reset race.` (capital, past tense, full stop),
+`feat(ui): ...` (unknown scope).
+
+The lists live in `tools/ci/conventions.py`. Add a scope there, and to the table above, when a
+new area appears.
+
+## Branches and worktrees
+
+| What | Name | Example |
+|---|---|---|
+| Branch (on GitHub) | `<type>/<slug>` | `feat/on-watch-settings` |
+| Worktree folder | `.claude/worktrees/<type>-<slug>` | `.claude/worktrees/feat-on-watch-settings` |
+| Claude Code worktree branch (local only) | `worktree-<type>-<slug>` | `worktree-feat-on-watch-settings` |
+
+- `<type>` is one of the commit types. `<slug>` is 2–5 lowercase words joined by hyphens, and
+  the whole name is at most 60 characters.
+- One branch per PR. Branches are deleted when the PR merges.
+- Dependabot's `dependabot/...` branches and `release/vX.Y.Z` are exempt.
+- **Claude Code agents:** call `EnterWorktree` with the name `<type>-<slug>`. Claude Code names
+  the local branch `worktree-<type>-<slug>`, so push it under its real name:
+  `git push -u origin HEAD:<type>/<slug>` (`py tools/ci/conventions.py remote-branch <local>`
+  prints it). The pre-push hook blocks the `worktree-...` name and suggests the right one.
+- Worktrees live under `.claude/worktrees/` (gitignored), so humans and agents can share them.
+
+## Checks
+
+| Check | Where | What it checks |
+|---|---|---|
+| **Conventions** | PRs (`conventions.yml`) | PR title (required: it becomes the commit on `main`), branch name, commit messages (warnings only) |
+| **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/` |
+| **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/ci/test_ci.py`, `ruff` |
+| **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
+| **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator |
+| **CI passed** | CI | all of the above; this is the check the ruleset requires |
+
+CI builds with a throwaway signing key in a pinned container
+(`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.
+
+## Git hooks
+
+Turn them on once per clone (every worktree shares them): `./Check-Repo.cmd -InstallHooks`,
+which runs `git config core.hooksPath .githooks`.
+
+- `commit-msg` rejects messages that break the convention.
+- `pre-push` blocks pushes to `main`, checks the branch name and the new commits, and runs the
+  repo checks and Python tests.
+
+In a real emergency a person can bypass them: `git push --no-verify`, or
+`ALLOW_MAIN_PUSH=1 git push` for `main`. Agents never do.
+
+## GitHub settings
+
+`tools/setup_github.ps1` applies them with `gh`. Run it once, and again after editing
+`.github/rulesets/main.json`:
+
+- squash merge only, with the PR title as the commit title and the branch's commit messages as
+  its body. Merged branches are deleted automatically.
+- a read-only `GITHUB_TOKEN` for Actions
+- the `main` ruleset: PRs only, no approving review needed (it's a solo project), the
+  **Conventions** and **CI passed** checks must pass, linear history, no force pushes or deletion
+
+GitHub only enforces rulesets on public repos, or private ones on a paid plan. Until the repo is
+public, the pre-push hook is what keeps `main` PR-only. Re-run the script straight after making
+the repo public.

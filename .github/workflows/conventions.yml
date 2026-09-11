@@ -1,0 +1,43 @@
+# PR title, branch name and commit messages (CONTRIBUTING.md). Separate from ci.yml so that
+# editing a PR's title re-runs only this, not the simulator.
+name: Conventions
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventions:
+    name: Conventions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: PR title (it becomes the squash commit on main)
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 tools/ci/conventions.py pr-title "$TITLE"
+
+      - name: Branch name
+        # Contributors' forks can name their branches however they like.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: python3 tools/ci/conventions.py branch "$BRANCH"
+
+      - name: Commit messages (warnings only; squash merging keeps just the title)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/ci/conventions.py commits "$BASE..$HEAD" --warn-only

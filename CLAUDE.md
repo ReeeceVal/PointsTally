@@ -25,6 +25,24 @@ backlog, including on-watch settings (not started), is in `docs/NEXT_FEATURES.md
   internet, intensity-minutes proxy) without a new reason. `PROJECT_BRIEF.md` §2 and §4 explain why.
 - The developer key lives **outside the repo** at `~/.garmin/developer_key.der`. `*.der` and
   `*.pem` are gitignored.
+- **Never commit or push to `main`.** Every change goes through a squash-merged PR. See
+  [Git workflow](#git-workflow) and `CONTRIBUTING.md`. The repo will become public, so nothing
+  personal (watch data, logs, settings, keys) gets committed. `tools/ci/repo_checks.py` enforces this.
+
+## Git workflow
+
+`CONTRIBUTING.md` has the full convention. For agents:
+
+1. Work in a worktree: `EnterWorktree` with the name `<type>-<slug>` (for example
+   `feat-on-watch-settings`), which branches from `origin/main`.
+2. Commit as `<type>(<scope>): <imperative subject>`, with types and scopes from
+   `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
+   bypass the hooks (`--no-verify`).
+3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
+4. Push under the real branch name, not the `worktree-...` one:
+   `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
+   `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).
+5. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
 
 ## Why it's a data field
 
@@ -109,6 +127,11 @@ builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` cop
 live session (`-DemoHr`, `-DemoMinutes`) so the in-activity preview shows without a FIT
 playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. It calls the SDK's Java
 classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.
+
+`Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test`, which fails unless
+the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
+`tools/ci/monkeyc.sh` in the pinned `ghcr.io/matco/connectiq-tester` image. When the SDK
+version changes, bump that image's tag and digest to match.
 
 CLI (from the repo root):
 

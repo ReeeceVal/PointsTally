@@ -14,3 +14,11 @@ files also work by double-click.
 | `./Check-Watch.cmd` | Copy logs and FIT files off the watch, report missed sessions and weekly totals |
 | `py tools/fit_session.py <file.fit>` | Show a FIT file's session: start, elapsed, avg HR |
 | `py tools/test_check_sessions.py` | Tests for the missed-workout check |
+| `./Check-Repo.cmd` | Run the CI checks locally (`-MonkeyC` adds the simulator unit tests) |
+| `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
+| `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
+| `gh pr create --fill` | Open a PR for the pushed branch |
+| `gh pr merge --squash --delete-branch` | Merge it once CI is green |
+| `./tools/setup_github.ps1` | Apply the GitHub merge settings and the `main` ruleset |
+
+`CONTRIBUTING.md` explains the branch, commit and PR conventions.

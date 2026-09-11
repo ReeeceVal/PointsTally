@@ -11,5 +11,7 @@ Saturday.
 Status: Milestone 1, verified on the watch. Next up is a 1-week wear test against the official tally.
 
 - `source/`: Monkey C source. All rule values are in `PointsConfig.mc`.
-- `test/`: unit tests. `reference/`: official points tables (CSV). `tools/`: FIT file helpers.
+- `test/`: unit tests. `reference/`: official points tables (CSV). `tools/`: simulator, deploy
+  and FIT file helpers. `tools/ci/`: the checks CI runs.
 - `PROJECT_BRIEF.md`: requirements and roadmap. `CLAUDE.md`: build, test and sideload commands.
+- `CONTRIBUTING.md`: branches, commit messages, pull requests and CI.

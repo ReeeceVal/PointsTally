@@ -1,0 +1,15 @@
+# Keeps the SHA-pinned actions in .github/workflows up to date. The tester image in ci.yml is
+# pinned by hand (Dependabot doesn't read images named in run steps).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    # PR titles like "ci(deps): bump the actions group with 2 updates"
+    commit-message:
+      prefix: ci
+      include: scope
