@@ -8,6 +8,7 @@
            in-activity preview shows without starting an activity or a FIT playback.
     close  Closes the simulator.
     test   Builds the unit tests, runs them in the simulator, then closes it.
+    build  Only builds bin\PointTally.prg (used by deploy_watch.ps1). The simulator is left alone.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
@@ -21,7 +22,7 @@
     ./Sim.cmd test
 #>
 param(
-    [ValidateSet('open', 'close', 'test')]
+    [ValidateSet('open', 'close', 'test', 'build')]
     [string]$Action = 'open',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
@@ -128,6 +129,9 @@ try {
     switch ($Action) {
         'close' {
             Close-Simulator
+        }
+        'build' {
+            Invoke-Compiler 'monkey.jungle' 'bin\PointTally.prg'
         }
         'test' {
             Close-Simulator
