@@ -144,7 +144,10 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   from release builds automatically.
 - To validate against past workouts, replay FIT files in the simulator (Simulation → FIT Data →
   Playback File). It's the fastest end-to-end check of classification.
-- To sideload, copy `bin\PointTally.prg` to `/GARMIN/APPS` on the watch over USB.
+- To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`). It builds, copies
+  `bin\PointTally.prg` to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
+  there but not installed yet is moved into `watch_data\replaced\` first. Unplug the watch to
+  install. `COMMANDS.md` lists all the shortcuts.
 - Font style names are literal (for example Inter `"Semi Bold"`, not `"SemiBold"`).
 
 ## On-watch testing (Vivoactive 5, findings from real devices)
