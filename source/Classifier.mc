@@ -83,15 +83,32 @@ class ClassifyResult {
     }
 }
 
+//! What a session in progress is worth right now, and what would earn it more.
+class LivePreview {
+    //! The session's own tier, scored exactly as the committed session will be.
+    public var result as ClassifyResult;
+    //! What the session adds to the week (see Classifier.weeklyGain).
+    public var gain as Number;
+    //! The next tier reached by keeping the current average up; null when none pays more.
+    public var nextTier as Tier? = null;
+    public var secToNextTier as Number = 0;
+
+    public function initialize(result as ClassifyResult, gain as Number) {
+        self.result = result;
+        self.gain = gain;
+    }
+}
+
 //! Pure scoring logic. No device, UI or Storage access here, so that (:test)
 //! functions can cover it completely. All numbers come from the Schema.
 module Classifier {
 
+    function durationSec(session as SessionSummary, schema as Schema) as Number {
+        return schema.durationSource == PointsConfig.DURATION_ELAPSED ? session.elapsedSec : session.timerSec;
+    }
+
     function classify(session as SessionSummary, maxHr as Number, schema as Schema) as ClassifyResult {
-        var durationSec = session.timerSec;
-        if (schema.durationSource == PointsConfig.DURATION_ELAPSED) {
-            durationSec = session.elapsedSec;
-        }
+        var durationSec = durationSec(session, schema);
 
         if (maxHr <= 0) {
             return new ClassifyResult(0, 0.0, "no_max_hr");
@@ -125,6 +142,77 @@ module Classifier {
             }
         }
         return new ClassifyResult(best, hrPct, best > 0 ? "ok" : "below_tiers");
+    }
+
+    //! Scores a session still in progress. todayBest is the most points already logged
+    //! for the day the session counts towards.
+    function preview(session as SessionSummary, maxHr as Number, todayBest as Number, schema as Schema) as LivePreview {
+        var result = classify(session, maxHr, schema);
+        var preview = new LivePreview(result, weeklyGain(result.points, todayBest, schema.bestSessionPerDay));
+        var avgHr = session.avgHr;
+        if (maxHr <= 0 || avgHr == null || avgHr <= 0) {
+            return preview;
+        }
+
+        // A session failing the speed checks won't score by carrying on.
+        if (result.reason.equals("ok") || result.reason.equals("below_tiers")) {
+            var durationSec = durationSec(session, schema);
+            var tier = nextTimeTier(result.hrPct, durationSec, result.points, schema);
+            if (tier != null) {
+                preview.nextTier = tier;
+                preview.secToNextTier = tier.minMinutes * 60 - durationSec;
+            }
+        }
+        return preview;
+    }
+
+    //! What a session adds to the week. With best-session-per-day only the part above
+    //! the day's best logged session counts.
+    function weeklyGain(sessionPoints as Number, todayBest as Number, bestSessionPerDay as Boolean) as Number {
+        if (!bestSessionPerDay) {
+            return sessionPoints;
+        }
+        return sessionPoints > todayBest ? sessionPoints - todayBest : 0;
+    }
+
+    //! Every distinct tier heart-rate threshold, lowest first (60, 70, 80 in 2026).
+    function hrThresholds(schema as Schema) as Array<Number> {
+        var thresholds = [] as Array<Number>;
+        var pct = nextHrPct(0.0, schema);
+        while (pct > 0) {
+            thresholds.add(pct);
+            pct = nextHrPct(pct.toFloat(), schema);
+        }
+        return thresholds;
+    }
+
+    //! The lowest tier heart-rate threshold above hrPct, or 0 if there isn't one.
+    function nextHrPct(hrPct as Float, schema as Schema) as Number {
+        var next = 0;
+        for (var i = 0; i < schema.tiers.size(); i++) {
+            var pct = schema.tiers[i].minHrPct;
+            if (pct > hrPct && (next == 0 || pct < next)) {
+                next = pct;
+            }
+        }
+        return next;
+    }
+
+    //! The soonest tier worth more than currentPoints that the session reaches at its
+    //! current heart rate, or null. Ties go to the higher-scoring tier.
+    function nextTimeTier(hrPct as Float, durationSec as Number, currentPoints as Number, schema as Schema) as Tier? {
+        var next = null as Tier?;
+        for (var i = 0; i < schema.tiers.size(); i++) {
+            var tier = schema.tiers[i];
+            if (hrPct < tier.minHrPct || tier.minMinutes * 60 <= durationSec || tier.points <= currentPoints) {
+                continue;
+            }
+            if (next == null || tier.minMinutes < next.minMinutes
+                    || (tier.minMinutes == next.minMinutes && tier.points > next.points)) {
+                next = tier;
+            }
+        }
+        return next;
     }
 
     //! Weekly total. Deliberately uncapped: the programme's caps only limit how far

@@ -87,6 +87,22 @@ module SessionLog {
         return Classifier.sumSessions(dayKeys, points, schema.bestSessionPerDay);
     }
 
+    //! The most points logged for the local day containing epoch (0 if none).
+    function bestOnDay(schema as Schema, epoch as Number) as Number {
+        var dayKey = localDayKey(epoch);
+        var entries = load();
+        var best = 0;
+        for (var i = 0; i < entries.size(); i++) {
+            var entry = entries[i];
+            var points = entry[F_POINTS] as Number;
+            var dayEpoch = sessionDayEpoch(entry[F_START] as Number, entry[F_ELAPSED_SEC] as Number, schema.sessionDayByEnd);
+            if (points > best && localDayKey(dayEpoch) == dayKey) {
+                best = points;
+            }
+        }
+        return best;
+    }
+
     //! The moment that decides which day and week a session counts towards.
     function sessionDayEpoch(startEpoch as Number, elapsedSec as Number, byEnd as Boolean) as Number {
         return byEnd ? startEpoch + elapsedSec : startEpoch;

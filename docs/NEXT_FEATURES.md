@@ -1,9 +1,9 @@
 # Next features (proposed before the 1-week wear test)
 
-Status: **proposed, not started**. Captured 2026-09-11, after the capture path was verified on
-the Vivoactive 5 (see CLAUDE.md → "On-watch testing"). Features 1 and 2 add UI, which goes
-slightly past the brief's "UI-light" Milestone 1. The user has accepted them in principle; confirm
-before building.
+Status: **#3 and #2 built 2026-09-11; #1 proposed, not started.** Captured 2026-09-11, after the
+capture path was verified on the Vivoactive 5 (see CLAUDE.md → "On-watch testing"). Features 1
+and 2 add UI, which goes slightly past the brief's "UI-light" Milestone 1. The user has accepted
+them in principle; confirm before building #1.
 
 **Recommended order: 3 → 2 → 1.** #3 needs no watch changes and protects the wear test itself.
 
@@ -39,6 +39,25 @@ longer needed.
 ---
 
 ## 2. Live "+points" preview during a workout
+
+**Status: built 2026-09-11.** The field is now a custom `WatchUi.DataField`, drawn by
+`source/FieldDisplay.mc`. During an activity it shows:
+- the week total **including** the live session's gain (`450/700`), then `+100 this session`
+  (or `+0 (today: 200)` when today's best already beats it);
+- average HR and its % of max;
+- a 40–100% HR scale with ticks at the tier thresholds (60 / 70 / 80) and a marker at the
+  current average;
+- the time to the next tier at the current HR (`200 pts in 24:42`).
+
+The full-screen layout adds a week-progress ring. Smaller layouts stack rows, shrink fonts and
+drop the least important rows. Scoring stays in `Classifier.preview`: the gain comes from
+`weeklyGain` (`max(0, live − today's best)`), the ticks from `hrThresholds`, and the next tier
+from `nextTimeTier`. Tests are in `test/PreviewTest.mc`. `Sim.cmd open -Demo` shows it with a fake
+session. A "+x bpm to x%" hint was tried first and replaced by the scale.
+
+**Still to check:** the "Done when" below (a FIT replay through the tier boundaries, and the
+saved `SESSION` equal to the last preview), and the 2/3/4-field layouts, which have only been
+seen in code.
 
 **Why.** The field only shows the weekly total, which changes only after the activity is saved.
 A live preview shows the moment a session crosses a tier (for example 30 min at 60–69% → 100).

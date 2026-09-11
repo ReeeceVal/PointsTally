@@ -9,8 +9,9 @@ tracks weekly wellness-programme points on the watch. `PROJECT_BRIEF.md` is the 
 for requirements, edge cases, roadmap and rejected approaches. Read it before non-trivial work.
 
 Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
-FIT files. Next: a 1-week wear test compared against the official tally. Proposed features,
-not yet started, are in `docs/NEXT_FEATURES.md`.
+FIT files. Next: a 1-week wear test compared against the official tally. The live points
+preview (feature 2) and the missed-workout check (feature 3) are built. The rest of the
+backlog, including on-watch settings (not started), is in `docs/NEXT_FEATURES.md`.
 
 ### Hard rules
 
@@ -50,7 +51,9 @@ profile silently score zero.
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
   so new tiers are just config entries. HR % is a float comparison, with no rounding.
   **Only the best session per local calendar day counts** (confirmed programme rule,
-  `Schema.bestSessionPerDay`), applied in `sumSessions`.
+  `Schema.bestSessionPerDay`), applied in `sumSessions`. `Classifier.preview` scores a session
+  in progress for the live display (`weeklyGain`, `nextTimeTier`, `hrThresholds`). It goes
+  through the same `classify`, so the saved points equal the last preview.
 - **Weekly goal vs. caps, don't mix them up.** The programme's weekly goal is dynamic. The
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
   total is **never capped**. The field shows `total/goal`, where the goal is a user setting
@@ -61,8 +64,9 @@ profile silently score zero.
 - `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
   `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
   decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`).
-- `source/PointTallyField.mc`: a `SimpleDataField`. `compute()` caches `Activity.Info` values
-  (see below) and returns `"total/goal"`. The session is committed in
+- `source/PointTallyField.mc`: a custom `WatchUi.DataField`. `compute()` caches `Activity.Info`
+  values (see below) and builds a `LivePreview`, with the max HR read once per activity.
+  `onUpdate` hands a `DisplayData` to `FieldDisplay`. The session is committed in
   **`onTimerReset`**, not `onTimerStop`, because stop also fires on resumable pauses. Reset fires
   on save *and* discard, and discards can't be told apart. Multisport is scored as one session
   for now. **Values are cached only while the timer is running**, plus an exact snapshot in
@@ -70,6 +74,12 @@ profile silently score zero.
   - `elapsedTime` keeps counting on the save screen, which logged +10 s versus the FIT file.
   - Saving zeroes the timer, apparently sometimes before `onTimerReset` runs. That silently
     dropped a whole session. Suspected, not proven.
+- `source/FieldDisplay.mc`: all the drawing. It shows `total/goal` (the total includes the live
+  session's gain), the gain, avg HR, a 40–100% HR scale with ticks at the tier thresholds, and
+  the time to the next tier. Full screen gets a week-progress ring. Other sizes stack rows,
+  shrink fonts, then drop the least important rows. On a round screen each row is kept inside
+  the circle, using the field's position guessed from the obscurity flags. Colours follow the
+  background: black on the watch, white in the simulator.
 - `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
@@ -93,6 +103,12 @@ current in `current-sdk.cfg`, `bin\` on the user PATH), and VS Code with `garmin
 `~/Downloads/connectiq-sdk-manager-windows/sdkmanager.exe` → Devices → **Vivoactive 5**.
 
 VS Code palette: `Monkey C: Build for Device`, `Monkey C: Run App` (simulator), `Monkey C: Run Tests`.
+
+Simulator shortcut (also from Claude Code's shell mode, `! ./Sim.cmd open -Demo`): `Sim.cmd open`
+builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` copy that fakes a
+live session (`-DemoHr`, `-DemoMinutes`) so the in-activity preview shows without a FIT
+playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. It calls the SDK's Java
+classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.
 
 CLI (from the repo root):
 

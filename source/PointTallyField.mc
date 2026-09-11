@@ -1,5 +1,6 @@
 import Toybox.Activity;
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
@@ -8,14 +9,15 @@ import Toybox.UserProfile;
 import Toybox.WatchUi;
 
 //! Caches the live activity stats every second and commits a session when the
-//! activity ends. The only UI is the running weekly total against the goal.
+//! activity ends. Shows the weekly total against the goal and, during an activity,
+//! a live preview of what the session is worth (FieldDisplay draws it).
 //!
 //! onTimerStop also fires on pauses the user may resume, so the commit happens on
 //! onTimerReset, which fires once when the activity is saved *or discarded*.
 //! Discarded activities can't be told apart and are logged too.
 //! TODO: confirm this in the simulator with FIT playback.
 //! TODO: multisport legs (onNextMultisportLeg) are currently scored as one session.
-class PointTallyField extends WatchUi.SimpleDataField {
+class PointTallyField extends WatchUi.DataField {
 
     private var _timerMs as Number = 0;
     private var _elapsedMs as Number = 0;
@@ -23,16 +25,27 @@ class PointTallyField extends WatchUi.SimpleDataField {
     private var _distanceM as Float? = null;
     private var _startEpoch as Number? = null;
 
+    private var _schema as Schema;
+    private var _hrThresholds as Array<Number>;
+    //! Read once per activity: it comes from Properties and UserProfile.
+    private var _maxHr as Number? = null;
+
     private var _weekTotal as Number = 0;
     private var _weeklyGoal as Number = 0;
+    //! The most points already logged today; the live session only adds what beats it.
+    private var _todayBest as Number = 0;
+    //! Local midnight ending the day _weekTotal and _todayBest were read for.
+    private var _dayEndEpoch as Number = 0;
+    private var _preview as LivePreview? = null;
 
     public function initialize() {
-        SimpleDataField.initialize();
-        label = WatchUi.loadResource(Rez.Strings.FieldLabel) as String;
+        DataField.initialize();
+        _schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        _hrThresholds = Classifier.hrThresholds(_schema);
         refreshTotal();
     }
 
-    public function compute(info as Activity.Info) as Numeric or Duration or String or Null {
+    public function compute(info as Activity.Info) as Void {
         // Only cache while the timer runs. After the final stop, elapsed time keeps
         // counting on the save screen (the FIT duration doesn't), and saving zeroes
         // the timer, possibly before onTimerReset is called. The stop/pause snapshots
@@ -42,10 +55,28 @@ class PointTallyField extends WatchUi.SimpleDataField {
             cacheInfo(info);
         }
 
-        if (_weeklyGoal <= 0) {
-            return _weekTotal.format("%d");
+        if (Time.now().value() >= _dayEndEpoch) {
+            refreshTotal();
         }
-        return _weekTotal.format("%d") + "/" + _weeklyGoal.format("%d");
+
+        // Scored exactly as commitSession will score it. The session's day is taken
+        // to be today, which holds while Schema.sessionDayByEnd is set.
+        _preview = _timerMs > 0 ? Classifier.preview(currentSession(), maxHr(), _todayBest, _schema) : null;
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        var data = new DisplayData();
+        var preview = _preview;
+        var gain = preview != null ? preview.gain : 0;
+        data.weekTotal = _weekTotal + gain;
+        data.gain = gain;
+        data.goal = _weeklyGoal;
+        data.preview = preview;
+        data.avgHr = _avgHr;
+        data.maxHr = preview != null ? maxHr() : 0;
+        data.todayBest = _todayBest;
+        data.hrThresholds = _hrThresholds;
+        FieldDisplay.draw(dc, data, getObscurityFlags(), getBackgroundColor());
     }
 
     //! Never lets a zero or null reading overwrite a good value.
@@ -113,27 +144,44 @@ class PointTallyField extends WatchUi.SimpleDataField {
         _avgHr = null;
         _distanceM = null;
         _startEpoch = null;
+        _maxHr = null;
+        _preview = null;
     }
 
+    //! Also runs when settings change, so the max HR is read again too.
     public function refreshTotal() as Void {
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         _weeklyGoal = Properties.getValue("weeklyGoal") as Number;
-        _weekTotal = SessionLog.weekTotal(schema);
+        _weekTotal = SessionLog.weekTotal(_schema);
+        var now = Time.now().value();
+        _todayBest = SessionLog.bestOnDay(_schema, now);
+        _dayEndEpoch = Time.today().value() + Gregorian.SECONDS_PER_DAY;
+        _maxHr = null;
     }
 
-    private function commitSession() as Void {
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var maxHr = currentMaxHr(schema);
-
+    private function currentSession() as SessionSummary {
         var startEpoch = _startEpoch;
         if (startEpoch == null) {
             startEpoch = Time.now().value() - _elapsedMs / 1000;
         }
-        var session = new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM);
-        var result = Classifier.classify(session, maxHr, schema);
+        return new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM);
+    }
 
-        SessionLog.append(session, maxHr, result, schema.id);
+    private function commitSession() as Void {
+        var maxHr = maxHr();
+        var session = currentSession();
+        var result = Classifier.classify(session, maxHr, _schema);
+
+        SessionLog.append(session, maxHr, result, _schema.id);
         refreshTotal();
+    }
+
+    private function maxHr() as Number {
+        var maxHr = _maxHr;
+        if (maxHr == null) {
+            maxHr = currentMaxHr(_schema);
+            _maxHr = maxHr;
+        }
+        return maxHr;
     }
 
     private function currentMaxHr(schema as Schema) as Number {
