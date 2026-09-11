@@ -123,3 +123,29 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   Playback File). It's the fastest end-to-end check of classification.
 - To sideload, copy `bin\PointTally.prg` to `/GARMIN/APPS` on the watch over USB.
 - Font style names are literal (for example Inter `"Semi Bold"`, not `"SemiBold"`).
+
+## On-watch testing (Vivoactive 5, findings from real devices)
+
+- The watch mounts over **MTP** (`This PC\vívoactive 5\Internal Storage`), not as a drive
+  letter. From PowerShell, use `Shell.Application` (`NameSpace(17)` → device → folders) with
+  `CopyHere`. MTP reports no sizes or dates, and **won't overwrite an existing file**:
+  `MoveHere` the old one off first, then copy, then read it back and compare hashes.
+- Paths: app `GARMIN\Apps\PointTally.prg` (it disappears from there once installed on
+  unplug), log `GARMIN\Apps\LOGS\POINTTALLY.TXT` (confirmed; it must exist before logging
+  works), settings `GARMIN\Apps\SETTINGS\PointTally.SET`, activities `GARMIN\Activity\*.fit`.
+  `GARMIN\Apps\DATA\PointTally.DAT` is encrypted on the device, so the log file is the only
+  readable output. `CIQ_LOG.BAK`/`.YML` in `LOGS` is where on-device crashes go.
+- **Sideloaded apps don't appear in the Garmin Connect phone app, so there are no phone
+  settings.** To set them, edit them in the simulator, then copy its
+  `%TEMP%\com.garmin.connectiq\GARMIN\APPS\SETTINGS\POINTTALLY.SET` to the watch as
+  `PointTally.SET`. Proper fixes: on-device settings, or a private store beta.
+- **Timer callbacks aren't in step with `compute()`.** `EVENT,start` is logged with the timer
+  already at ~600 ms, so `compute()` saw a running timer before `onTimerStart`. Assume the
+  same can happen around save/reset. Never trust `compute()` values once the timer isn't ON.
+- One Walk session (2026-09-11 19:35, from the build before the event logging) was dropped
+  with no crash. The suspected cause is the reset race above, and it's fixed. If a `SESSION`
+  ever goes missing again, check the `EVENT` lines: `stop` with no `reset` means the reset
+  callback never fired, so add a fallback commit at stop.
+- To verify a session, compare its `SESSION` line with the FIT file's session message (start,
+  `total_elapsed_time`, `avg_heart_rate`): `py tools\fit_session.py <activity.fit> [...]`.
+  It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 11 = walk.
