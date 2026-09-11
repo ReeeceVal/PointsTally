@@ -63,14 +63,20 @@ profile silently score zero.
   `Activity.Info` values and returns `"total/goal"`. The session is committed in
   **`onTimerReset`**, not `onTimerStop`, because stop also fires on resumable pauses. Reset fires
   on save *and* discard, and discards can't be told apart. Multisport is scored as one session
-  for now.
+  for now. **Values are cached only while the timer is running**, plus an exact snapshot in
+  `onTimerStop`/`onTimerPause`, and zero/null never overwrites a good value. Found on the watch:
+  - `elapsedTime` keeps counting on the save screen, which logged +10 s versus the FIT file.
+  - Saving zeroes the timer, apparently sometimes before `onTimerReset` runs. That silently
+    dropped a whole session. Suspected, not proven.
 - `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
 
 **The log is the product in M1.** Every commit `System.println`s the CSV header plus a
 `SESSION,…` line holding start, timer and elapsed seconds, avg HR, HR%×10, max HR, points, a
-reason code and the schema id. On the watch, println output goes to
+reason code and the schema id. Each timer event also logs
+`EVENT,<start|stop|pause|resume|reset>,<epoch>,<timer_ms>,<elapsed_ms>`, so a missing
+`SESSION` can be traced. On the watch, println output goes to
 `/GARMIN/APPS/LOGS/<PRGNAME>.TXT` only if that file already exists (create it empty to turn
 logging on). Diff it against the official tally, which lags 24–48 h.
 
@@ -94,15 +100,22 @@ $KEY = "$HOME\.garmin\developer_key.der"
 # Build for the watch (type checker strict)
 monkeyc -f monkey.jungle -d vivoactive5 -y $KEY -l 3 -o bin\PointTally.prg
 
-# Start the simulator (must be running before monkeydo), then run
+# Start the simulator (must be running before monkeydo), then run. The /a part sends the
+# settings file; without it the simulator's Edit Application.Properties reports "no settings file".
 connectiq
-monkeydo bin\PointTally.prg vivoactive5
+monkeydo bin\PointTally.prg vivoactive5 /a "bin\PointTally-settings.json;GARMIN\Settings\POINTTALLY-settings.json"
 
 # Unit tests: build with --unit-test, then run all tests or one by function name
-monkeyc -f monkey.jungle -d vivoactive5 -y $KEY -l 3 --unit-test -o bin\PointTallyTest.prg
-monkeydo bin\PointTallyTest.prg vivoactive5 /t
-monkeydo bin\PointTallyTest.prg vivoactive5 /t classifier_2026TableBoundaries
+monkeyc -f monkey.jungle -d vivoactive5 -y $KEY -l 3 --unit-test -o bin\test\PointTally.prg
+monkeydo bin\test\PointTally.prg vivoactive5 /t
+monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
 ```
+
+- **Keep the test build's filename `PointTally.prg`** (in `bin\test\`). The simulator stores an
+  app under the first filename it saw for that app ID. A differently named test build makes it
+  load the real app under the test name, and then **Edit Application.Properties** reports "no
+  settings file". If that happens, close the simulator and delete
+  `%TEMP%\com.garmin.connectiq\GARMIN\APPS\**\POINTTALLY*`.
 
 - Tests are global `(:test)` functions in `test/`, named `<area>_<behaviour>`. They're stripped
   from release builds automatically.

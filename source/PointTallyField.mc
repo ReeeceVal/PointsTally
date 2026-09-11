@@ -1,6 +1,7 @@
 import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
@@ -32,26 +33,13 @@ class PointTallyField extends WatchUi.SimpleDataField {
     }
 
     public function compute(info as Activity.Info) as Numeric or Duration or String or Null {
-        // Keep the last non-null value so a late null reading can't erase a good one.
-        var timerMs = info.timerTime;
-        if (timerMs != null) {
-            _timerMs = timerMs;
-        }
-        var elapsedMs = info.elapsedTime;
-        if (elapsedMs != null) {
-            _elapsedMs = elapsedMs;
-        }
-        var avgHr = info.averageHeartRate;
-        if (avgHr != null) {
-            _avgHr = avgHr;
-        }
-        var distanceM = info.elapsedDistance;
-        if (distanceM != null) {
-            _distanceM = distanceM;
-        }
-        var startTime = info.startTime;
-        if (startTime != null) {
-            _startEpoch = startTime.value();
+        // Only cache while the timer runs. After the final stop, elapsed time keeps
+        // counting on the save screen (the FIT duration doesn't), and saving zeroes
+        // the timer, possibly before onTimerReset is called. The stop/pause snapshots
+        // below capture the exact values; a resume picks paused time back up.
+        var timerState = info.timerState;
+        if (timerState == null || timerState == Activity.TIMER_STATE_ON) {
+            cacheInfo(info);
         }
 
         if (_weeklyGoal <= 0) {
@@ -60,7 +48,63 @@ class PointTallyField extends WatchUi.SimpleDataField {
         return _weekTotal.format("%d") + "/" + _weeklyGoal.format("%d");
     }
 
+    //! Never lets a zero or null reading overwrite a good value.
+    private function cacheInfo(info as Activity.Info) as Void {
+        var timerMs = info.timerTime;
+        if (timerMs != null && timerMs > 0) {
+            _timerMs = timerMs;
+        }
+        var elapsedMs = info.elapsedTime;
+        if (elapsedMs != null && elapsedMs > 0) {
+            _elapsedMs = elapsedMs;
+        }
+        var avgHr = info.averageHeartRate;
+        if (avgHr != null && avgHr > 0) {
+            _avgHr = avgHr;
+        }
+        var distanceM = info.elapsedDistance;
+        if (distanceM != null && distanceM > 0) {
+            _distanceM = distanceM;
+        }
+        var startTime = info.startTime;
+        if (startTime != null) {
+            _startEpoch = startTime.value();
+        }
+    }
+
+    //! Exact values at the stop, rather than up to 1 s stale from compute().
+    private function snapshot() as Void {
+        var info = Activity.getActivityInfo();
+        if (info != null) {
+            cacheInfo(info);
+        }
+    }
+
+    public function onTimerStart() as Void {
+        logEvent("start");
+    }
+
+    public function onTimerResume() as Void {
+        logEvent("resume");
+    }
+
+    public function onTimerStop() as Void {
+        snapshot();
+        logEvent("stop");
+    }
+
+    public function onTimerPause() as Void {
+        snapshot();
+        logEvent("pause");
+    }
+
+    //! Timer events go to the same log as sessions, so a missing session can be traced.
+    private function logEvent(name as String) as Void {
+        System.println("EVENT," + name + "," + Time.now().value() + "," + _timerMs + "," + _elapsedMs);
+    }
+
     public function onTimerReset() as Void {
+        logEvent("reset");
         if (_timerMs > 0) {
             commitSession();
         }
