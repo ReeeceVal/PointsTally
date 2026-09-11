@@ -8,7 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tracks weekly wellness-programme points on the watch. `PROJECT_BRIEF.md` is the source of truth
 for requirements, edge cases, roadmap and rejected approaches. Read it before non-trivial work.
 
-Status: Milestone 1 skeleton written, not yet validated against real activities.
+Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
+FIT files. Next: a 1-week wear test compared against the official tally. Proposed features,
+not yet started, are in `docs/NEXT_FEATURES.md`.
 
 ### Hard rules
 
@@ -33,9 +35,9 @@ profile silently score zero.
 
 ## Architecture
 
-- `source/PointsConfig.mc`: **every** rule value (tiers, weekly caps per member category, max HR
-  formula, timer vs elapsed duration, speed sanity limits, week start day), grouped as named
-  `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
+- `source/PointsConfig.mc`: **every** rule value (tiers, max HR formula, timer vs elapsed
+  duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
+  grouped as named `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
   official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
   rules: max HR is exactly 220 − age, duration is **elapsed** time (pauses count), there are no
   speed limits, every activity type is scored the same way, and the week starts **Saturday
@@ -59,8 +61,8 @@ profile silently score zero.
 - `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
   `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
   decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`).
-- `source/PointTallyField.mc`: a `SimpleDataField`. `compute()` caches the last non-null
-  `Activity.Info` values and returns `"total/goal"`. The session is committed in
+- `source/PointTallyField.mc`: a `SimpleDataField`. `compute()` caches `Activity.Info` values
+  (see below) and returns `"total/goal"`. The session is committed in
   **`onTimerReset`**, not `onTimerStop`, because stop also fires on resumable pauses. Reset fires
   on save *and* discard, and discards can't be told apart. Multisport is scored as one session
   for now. **Values are cached only while the timer is running**, plus an exact snapshot in
