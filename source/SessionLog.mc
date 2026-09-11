@@ -1,0 +1,110 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+
+//! Persists one entry per captured session. Storage can't hold class instances,
+//! so entries are flat arrays indexed by the F_* constants below.
+module SessionLog {
+
+    const STORAGE_KEY = "sessions";
+    //! Keeps the stored array under Storage's per-value size limit.
+    const MAX_ENTRIES = 60;
+
+    enum {
+        F_START,
+        F_TIMER_SEC,
+        F_ELAPSED_SEC,
+        F_AVG_HR,
+        F_HR_PCT_X10,
+        F_MAX_HR,
+        F_POINTS,
+        F_REASON,
+        F_SCHEMA
+    }
+
+    const CSV_HEADER = "SESSION,start_epoch,timer_sec,elapsed_sec,avg_hr,hr_pct_x10,max_hr,points,reason,schema";
+
+    typedef Entry as Array<Number or String>;
+
+    function append(session as SessionSummary, maxHr as Number, result as ClassifyResult, schemaId as String) as Void {
+        var avgHr = session.avgHr;
+        var entry = [
+            session.startEpoch,
+            session.timerSec,
+            session.elapsedSec,
+            avgHr != null ? avgHr : -1,
+            (result.hrPct * 10).toNumber(),
+            maxHr,
+            result.points,
+            result.reason,
+            schemaId
+        ] as Entry;
+
+        var entries = load();
+        entries.add(entry);
+        if (entries.size() > MAX_ENTRIES) {
+            entries = entries.slice(entries.size() - MAX_ENTRIES, null);
+        }
+        Storage.setValue(STORAGE_KEY, entries as Array<Storage.ValueType>);
+
+        // On device this goes to /GARMIN/APPS/LOGS/<PRGNAME>.TXT if that file exists.
+        System.println(CSV_HEADER);
+        System.println(toCsv(entry));
+    }
+
+    function toCsv(entry as Entry) as String {
+        var line = "SESSION";
+        for (var i = 0; i < entry.size(); i++) {
+            line += "," + entry[i].toString();
+        }
+        return line;
+    }
+
+    function load() as Array<Entry> {
+        var value = Storage.getValue(STORAGE_KEY);
+        if (value == null) {
+            return [] as Array<Entry>;
+        }
+        return value as Array<Entry>;
+    }
+
+    //! Uncapped points for the current week (see Classifier.sumSessions).
+    function weekTotal(schema as Schema) as Number {
+        var weekStart = currentWeekStartEpoch(schema.weekStartDay);
+        var entries = load();
+        var dayKeys = [] as Array<Number>;
+        var points = [] as Array<Number>;
+        for (var i = 0; i < entries.size(); i++) {
+            var entry = entries[i];
+            var dayEpoch = sessionDayEpoch(entry[F_START] as Number, entry[F_ELAPSED_SEC] as Number, schema.sessionDayByEnd);
+            if (dayEpoch >= weekStart) {
+                dayKeys.add(localDayKey(dayEpoch));
+                points.add(entry[F_POINTS] as Number);
+            }
+        }
+        return Classifier.sumSessions(dayKeys, points, schema.bestSessionPerDay);
+    }
+
+    //! The moment that decides which day and week a session counts towards.
+    function sessionDayEpoch(startEpoch as Number, elapsedSec as Number, byEnd as Boolean) as Number {
+        return byEnd ? startEpoch + elapsedSec : startEpoch;
+    }
+
+    //! yyyymmdd of the local calendar day containing epoch.
+    function localDayKey(epoch as Number) as Number {
+        var info = Gregorian.info(new Time.Moment(epoch), Time.FORMAT_SHORT);
+        return (info.year as Number) * 10000 + (info.month as Number) * 100 + info.day;
+    }
+
+    function currentWeekStartEpoch(weekStartDay as Number) as Number {
+        var dayOfWeek = Gregorian.info(Time.now(), Time.FORMAT_SHORT).day_of_week as Number;
+        return Time.today().value() - daysSinceWeekStart(dayOfWeek, weekStartDay) * Gregorian.SECONDS_PER_DAY;
+    }
+
+    //! Both arguments are Gregorian.DAY_* values (Sunday = 1 … Saturday = 7).
+    function daysSinceWeekStart(dayOfWeek as Number, weekStartDay as Number) as Number {
+        return (dayOfWeek - weekStartDay + 7) % 7;
+    }
+}

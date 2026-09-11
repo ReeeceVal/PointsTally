@@ -1,0 +1,9 @@
+<properties>
+    <property id="maxHrOverride" type="number">0</property>
+    <!-- Birth date; year 0 = fall back to the Garmin profile's birth year. -->
+    <property id="birthYear" type="number">0</property>
+    <property id="birthMonth" type="number">0</property>
+    <property id="birthDay" type="number">0</property>
+    <!-- The programme's weekly goal is dynamic; the user enters their current one. -->
+    <property id="weeklyGoal" type="number">600</property>
+</properties>

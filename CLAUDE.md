@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**PointTally** (working name): a Garmin Connect IQ **data field** for the **Vivoactive 5** that
+tracks weekly wellness-programme points on the watch. `PROJECT_BRIEF.md` is the source of truth
+for requirements, edge cases, roadmap and rejected approaches. Read it before non-trivial work.
+
+Status: Milestone 1 skeleton written, not yet validated against real activities.
+
+### Hard rules
+
+- **Never use "Discovery" or "Vitality"** in the app name, icon, strings, colours, store metadata,
+  code identifiers or comments that ship. Say "the wellness rewards programme". The parent
+  folder name is legacy and doesn't count.
+- **Milestone 1 only.** Build the data field and nothing else: no glance, no device app, no
+  complications, no step points, no notifications. The point of M1 is to check whether our
+  reading of the rules matches the official tally.
+- Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
+  internet, intensity-minutes proxy) without a new reason. `PROJECT_BRIEF.md` §2 and §4 explain why.
+- The developer key lives **outside the repo** at `~/.garmin/developer_key.der`. `*.der` and
+  `*.pem` are gitignored.
+
+## Why it's a data field
+
+Connect IQ cannot read completed activities or FIT history. `Toybox.Activity.getActivityInfo()`
+(`timerTime`, `elapsedTime`, `averageHeartRate`, …) is only populated while a recording is live.
+So points can only be captured by a data field running inside the activity. **The main
+correctness risk:** if the user hasn't added the field to an activity profile, sessions from that
+profile silently score zero.
+
+## Architecture
+
+- `source/PointsConfig.mc`: **every** rule value (tiers, weekly caps per member category, max HR
+  formula, timer vs elapsed duration, speed sanity limits, week start day), grouped as named
+  `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
+  official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
+  rules: max HR is exactly 220 − age, duration is **elapsed** time (pauses count), there are no
+  speed limits, every activity type is scored the same way, and the week starts **Saturday
+  00:00**. A session that runs past midnight counts towards the **next** day (assumed).
+- `reference/`: the official points tables as CSV, one file per year/age group. When the rules
+  change, add a new CSV, mirror it in `PointsConfig`, and update the boundary cases in
+  `classifier_2026TableBoundaries` (or add a new test for the new year).
+- `source/Classifier.mc`: the `Tier` / `Schema` / `SessionSummary` / `ClassifyResult` types
+  and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
+  access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
+  so new tiers are just config entries. HR % is a float comparison, with no rounding.
+  **Only the best session per local calendar day counts** (confirmed programme rule,
+  `Schema.bestSessionPerDay`), applied in `sumSessions`.
+- **Weekly goal vs. caps, don't mix them up.** The programme's weekly goal is dynamic. The
+  published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
+  total is **never capped**. The field shows `total/goal`, where the goal is a user setting
+  (default 600), not a rule in `PointsConfig`.
+- `source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
+  unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
+  birth year (year-only, so age can be a year out).
+- `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
+  `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
+  decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`).
+- `source/PointTallyField.mc`: a `SimpleDataField`. `compute()` caches the last non-null
+  `Activity.Info` values and returns `"total/goal"`. The session is committed in
+  **`onTimerReset`**, not `onTimerStop`, because stop also fires on resumable pauses. Reset fires
+  on save *and* discard, and discards can't be told apart. Multisport is scored as one session
+  for now.
+- `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
+  `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
+  `maxHrOverride`.
+
+**The log is the product in M1.** Every commit `System.println`s the CSV header plus a
+`SESSION,…` line holding start, timer and elapsed seconds, avg HR, HR%×10, max HR, points, a
+reason code and the schema id. On the watch, println output goes to
+`/GARMIN/APPS/LOGS/<PRGNAME>.TXT` only if that file already exists (create it empty to turn
+logging on). Diff it against the official tally, which lags 24–48 h.
+
+Memory: data fields have a tight budget, so check the VA5 figure on the Device Reference page.
+Keep config as compiled code, not JSON resources.
+
+## Commands
+
+Toolchain: Temurin JDK 21, Connect IQ SDK 9.2.0 (in `%APPDATA%\Garmin\ConnectIQ\Sdks\`, set as
+current in `current-sdk.cfg`, `bin\` on the user PATH), and VS Code with `garmin.monkey-c`
+(`monkeyC.developerKeyPath` set). Device definitions need a Garmin login: run
+`~/Downloads/connectiq-sdk-manager-windows/sdkmanager.exe` → Devices → **Vivoactive 5**.
+
+VS Code palette: `Monkey C: Build for Device`, `Monkey C: Run App` (simulator), `Monkey C: Run Tests`.
+
+CLI (from the repo root):
+
+```powershell
+$KEY = "$HOME\.garmin\developer_key.der"
+
+# Build for the watch (type checker strict)
+monkeyc -f monkey.jungle -d vivoactive5 -y $KEY -l 3 -o bin\PointTally.prg
+
+# Start the simulator (must be running before monkeydo), then run
+connectiq
+monkeydo bin\PointTally.prg vivoactive5
+
+# Unit tests: build with --unit-test, then run all tests or one by function name
+monkeyc -f monkey.jungle -d vivoactive5 -y $KEY -l 3 --unit-test -o bin\PointTallyTest.prg
+monkeydo bin\PointTallyTest.prg vivoactive5 /t
+monkeydo bin\PointTallyTest.prg vivoactive5 /t classifier_2026TableBoundaries
+```
+
+- Tests are global `(:test)` functions in `test/`, named `<area>_<behaviour>`. They're stripped
+  from release builds automatically.
+- To validate against past workouts, replay FIT files in the simulator (Simulation → FIT Data →
+  Playback File). It's the fastest end-to-end check of classification.
+- To sideload, copy `bin\PointTally.prg` to `/GARMIN/APPS` on the watch over USB.
+- Font style names are literal (for example Inter `"Semi Bold"`, not `"SemiBold"`).

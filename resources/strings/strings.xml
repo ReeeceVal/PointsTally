@@ -1,0 +1,15 @@
+<strings>
+    <!-- Never name the rewards programme or its provider here; see CLAUDE.md. -->
+    <string id="AppName">PointTally</string>
+    <string id="FieldLabel">Week pts</string>
+
+    <string id="WeeklyGoalTitle">Current weekly goal (points)</string>
+
+    <string id="BirthDateGroupTitle">Birth date</string>
+    <string id="BirthDateGroupDescription">Used to work out your exact age for max heart rate (220 - age).</string>
+    <string id="BirthYearTitle">Year (0 = use Garmin profile)</string>
+    <string id="BirthMonthTitle">Month (1-12)</string>
+    <string id="BirthDayTitle">Day (1-31)</string>
+
+    <string id="MaxHrOverrideTitle">Max heart rate override (0 = calculate from age)</string>
+</strings>

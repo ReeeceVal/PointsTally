@@ -1,0 +1,16 @@
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <!-- minApiLevel is deliberately conservative; confirm against the VA5 Device Reference. -->
+    <iq:application id="e27f8582d5ee45ee85fb7108c556ed0a" type="datafield" name="@Strings.AppName" entry="PointTallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.1.0">
+        <iq:products>
+            <iq:product id="vivoactive5"/>
+        </iq:products>
+        <iq:permissions>
+            <!-- Birth year fallback for the age-based max HR formula. -->
+            <iq:uses-permission id="UserProfile"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

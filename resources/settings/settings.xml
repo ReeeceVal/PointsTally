@@ -1,0 +1,21 @@
+<settings>
+    <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
+        <settingConfig type="numeric" min="0" max="5000" />
+    </setting>
+
+    <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
+        <setting propertyKey="@Properties.birthYear" title="@Strings.BirthYearTitle">
+            <settingConfig type="numeric" min="0" max="2100" />
+        </setting>
+        <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
+            <settingConfig type="numeric" min="0" max="12" />
+        </setting>
+        <setting propertyKey="@Properties.birthDay" title="@Strings.BirthDayTitle">
+            <settingConfig type="numeric" min="0" max="31" />
+        </setting>
+    </group>
+
+    <setting propertyKey="@Properties.maxHrOverride" title="@Strings.MaxHrOverrideTitle">
+        <settingConfig type="numeric" min="0" max="240" />
+    </setting>
+</settings>

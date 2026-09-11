@@ -1,0 +1,135 @@
+import Toybox.Lang;
+import Toybox.Test;
+import Toybox.Time.Gregorian;
+
+// Max HR 190 (age 30, 220 - age): 60% = 114 bpm, 70% = 133 bpm, 80% = 152 bpm.
+const TEST_MAX_HR = 190;
+
+function testSession(minutes as Number, avgHr as Number?) as SessionSummary {
+    return new SessionSummary(0, minutes * 60, minutes * 60, avgHr, null);
+}
+
+function testSchema() as Schema {
+    return PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+}
+
+function expectPoints(session as SessionSummary, expected as Number) as Boolean {
+    var result = Classifier.classify(session, TEST_MAX_HR, testSchema());
+    Test.assertEqualMessage(result.points, expected, "got " + result.points + " (" + result.reason + ")");
+    return true;
+}
+
+//! Every boundary of reference/fitness_points_2026_18-64.csv: [avg HR, minutes, expected points].
+(:test)
+function classifier_2026TableBoundaries(logger as Logger) as Boolean {
+    var cases = [
+        [113, 120, 0],   // 59.5%: below every band
+        [114, 29, 0],    // 60%
+        [114, 30, 100],
+        [114, 59, 100],
+        [114, 60, 200],
+        [114, 89, 200],
+        [114, 90, 300],
+        [132, 90, 300],  // 69.5%: the 90+ min tier is 60%+, not capped at 69%
+        [133, 14, 0],    // 70%
+        [133, 15, 100],
+        [133, 29, 100],
+        [133, 30, 200],
+        [133, 59, 200],
+        [133, 60, 300],
+        [151, 59, 200],  // 79.5%
+        [152, 14, 0],    // 80%
+        [152, 15, 100],
+        [152, 29, 100],
+        [152, 30, 300]
+    ] as Array<[Number, Number, Number]>;
+
+    var schema = testSchema();
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i];
+        var result = Classifier.classify(testSession(c[1], c[0]), TEST_MAX_HR, schema);
+        Test.assertEqualMessage(result.points, c[2],
+            c[0] + " bpm for " + c[1] + " min: got " + result.points + ", expected " + c[2]);
+    }
+    return true;
+}
+
+(:test)
+function classifier_missingHrScoresZero(logger as Logger) as Boolean {
+    var result = Classifier.classify(testSession(45, null), TEST_MAX_HR, testSchema());
+    Test.assertEqual(result.points, 0);
+    Test.assertEqual(result.reason, "no_hr");
+    return true;
+}
+
+(:test)
+function classifier_pausedTimeCounts(logger as Logger) as Boolean {
+    // 25 min moving inside a 35 min activity at 80%: 300 on elapsed time (100 on timer time).
+    return expectPoints(new SessionSummary(0, 25 * 60, 35 * 60, 152, null), 300);
+}
+
+(:test)
+function classifier_bestSessionPerDayOnly(logger as Logger) as Boolean {
+    // Day 1: 100 and 300 -> 300. Day 2: 200 -> 200.
+    var dayKeys = [20260907, 20260907, 20260908] as Array<Number>;
+    var points = [100, 300, 200] as Array<Number>;
+    Test.assertEqual(Classifier.sumSessions(dayKeys, points, true), 500);
+    Test.assertEqual(Classifier.sumSessions(dayKeys, points, false), 600);
+    return true;
+}
+
+(:test)
+function classifier_weeklyTotalIsUncapped(logger as Logger) as Boolean {
+    // Seven 300-point days: 2100, well past any goal or goal cap.
+    var dayKeys = [1, 2, 3, 4, 5, 6, 7] as Array<Number>;
+    var points = [300, 300, 300, 300, 300, 300, 300] as Array<Number>;
+    Test.assertEqual(Classifier.sumSessions(dayKeys, points, true), 2100);
+    return true;
+}
+
+(:test)
+function maxHr_overrideWins(logger as Logger) as Boolean {
+    Test.assertEqual(MaxHr.resolve(185, 36, PointsConfig.MAXHR_220_MINUS_AGE), 185);
+    return true;
+}
+
+(:test)
+function maxHr_220MinusAge(logger as Logger) as Boolean {
+    Test.assertEqual(MaxHr.resolve(0, 30, PointsConfig.MAXHR_220_MINUS_AGE), 190);
+    Test.assertEqual(MaxHr.resolve(0, null, PointsConfig.MAXHR_220_MINUS_AGE), 0);
+    return true;
+}
+
+function expectAge(actual as Number?, expected as Number) as Void {
+    Test.assertMessage(actual != null && actual == expected,
+        "age: got " + (actual == null ? "null" : actual.toString()) + ", expected " + expected);
+}
+
+(:test)
+function maxHr_exactAgeFromBirthDate(logger as Logger) as Boolean {
+    // Born 12 Sep 1996: 29 on 11 Sep 2026, 30 on 12 Sep 2026.
+    expectAge(MaxHr.ageOn(1996, 9, 12, 2026, 9, 11), 29);
+    expectAge(MaxHr.ageOn(1996, 9, 12, 2026, 9, 12), 30);
+    expectAge(MaxHr.ageOn(1996, 10, 1, 2026, 9, 30), 29);
+    // Month/day unknown: year only.
+    expectAge(MaxHr.ageOn(1996, 0, 0, 2026, 1, 1), 30);
+    Test.assert(MaxHr.ageOn(0, 0, 0, 2026, 1, 1) == null);
+    return true;
+}
+
+(:test)
+function sessionLog_weekStartsSaturday(logger as Logger) as Boolean {
+    Test.assertEqual(SessionLog.daysSinceWeekStart(Gregorian.DAY_SATURDAY, Gregorian.DAY_SATURDAY), 0);
+    Test.assertEqual(SessionLog.daysSinceWeekStart(Gregorian.DAY_SUNDAY, Gregorian.DAY_SATURDAY), 1);
+    Test.assertEqual(SessionLog.daysSinceWeekStart(Gregorian.DAY_FRIDAY, Gregorian.DAY_SATURDAY), 6);
+    return true;
+}
+
+(:test)
+function sessionLog_overnightSessionCountsNextDay(logger as Logger) as Boolean {
+    // Starts 23:30, runs 60 min: the day is decided by the end, 00:30.
+    var start = 1000000;
+    Test.assertEqual(SessionLog.sessionDayEpoch(start, 3600, true), start + 3600);
+    Test.assertEqual(SessionLog.sessionDayEpoch(start, 3600, false), start);
+    return true;
+}

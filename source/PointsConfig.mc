@@ -1,0 +1,55 @@
+import Toybox.Lang;
+import Toybox.Time.Gregorian;
+
+//! Every points rule lives in this file. The annual rule change should touch nothing else.
+//! Human-readable source tables live in reference/.
+//!
+//! The weekly goal isn't a rule here: it's dynamic per member, so the user enters
+//! their current goal in settings (default 600).
+module PointsConfig {
+
+    enum MaxHrFormula {
+        MAXHR_220_MINUS_AGE,
+        MAXHR_TANAKA // 208 - 0.7 * age
+    }
+
+    enum DurationSource {
+        DURATION_TIMER,  // moving time; excludes pauses
+        DURATION_ELAPSED // wall-clock time including pauses
+    }
+
+    //! All users are assumed to be 18–64 for now.
+    const DEFAULT_SCHEMA_ID = "2026-18-64";
+
+    //! Only one schema for now. User-selectable and custom schemas come later.
+    function getSchema(id as String) as Schema {
+        return adults2026();
+    }
+
+    //! Tiers verified against reference/fitness_points_2026_18-64.csv. Upper bounds
+    //! in that table ("30 – 59 minutes", "60% - 69%") are implied by the best
+    //! qualifying tier winning, so only lower bounds are listed here.
+    //! Step tiers (5,000 → 50, 10,000 → 100) are milestone 4 and not wired up yet.
+    //! Every activity type is scored with the same tiers.
+    function adults2026() as Schema {
+        return new Schema(
+            DEFAULT_SCHEMA_ID,
+            [
+                new Tier(60, 30, 100),
+                new Tier(60, 60, 200),
+                new Tier(60, 90, 300),
+                new Tier(70, 15, 100),
+                new Tier(70, 30, 200),
+                new Tier(70, 60, 300),
+                new Tier(80, 30, 300)
+            ] as Array<Tier>,
+            MAXHR_220_MINUS_AGE,    // confirmed: exactly 220 - age
+            DURATION_ELAPSED,       // confirmed: paused time counts towards duration
+            null,                   // confirmed: no minimum speed limit
+            null,                   // confirmed: no maximum speed limit
+            Gregorian.DAY_SATURDAY, // confirmed: week starts Saturday 00:00
+            true,                   // confirmed: only the best session per day counts
+            true                    // assumed: a session past midnight counts towards the next day
+        );
+    }
+}
