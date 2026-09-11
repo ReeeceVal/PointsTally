@@ -1,6 +1,6 @@
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-    <!-- minApiLevel is deliberately conservative; confirm against the VA5 Device Reference. -->
-    <iq:application id="e27f8582d5ee45ee85fb7108c556ed0a" type="datafield" name="@Strings.AppName" entry="PointTallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.1.0">
+    <!-- 3.2.0 for on-device data field settings (getSettingsView). The VA5 is at 5.2. -->
+    <iq:application id="e27f8582d5ee45ee85fb7108c556ed0a" type="datafield" name="@Strings.AppName" entry="PointTallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
         <iq:products>
             <iq:product id="vivoactive5"/>
         </iq:products>

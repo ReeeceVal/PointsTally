@@ -16,7 +16,14 @@ class PointTallyApp extends Application.AppBase {
         return [field];
     }
 
-    //! The displayed weekly goal comes from settings.
+    //! On-watch settings, from the activity's Connect IQ settings menu.
+    public function getSettingsView() as [Views] or [Views, InputDelegates] or Null {
+        var menu = new SettingsMenu();
+        return [menu, new SettingsMenuDelegate(menu)];
+    }
+
+    //! The displayed weekly goal comes from settings. Called by the system for phone
+    //! changes and by SettingPickerDelegate for on-watch ones.
     public function onSettingsChanged() as Void {
         var field = _field;
         if (field != null) {

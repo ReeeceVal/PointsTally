@@ -5,7 +5,6 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
-import Toybox.UserProfile;
 import Toybox.WatchUi;
 
 //! Caches the live activity stats every second and commits a session when the
@@ -178,28 +177,9 @@ class PointTallyField extends WatchUi.DataField {
     private function maxHr() as Number {
         var maxHr = _maxHr;
         if (maxHr == null) {
-            maxHr = currentMaxHr(_schema);
+            maxHr = MaxHr.current(_schema);
             _maxHr = maxHr;
         }
         return maxHr;
-    }
-
-    private function currentMaxHr(schema as Schema) as Number {
-        var overrideBpm = Properties.getValue("maxHrOverride") as Number;
-        var birthYear = Properties.getValue("birthYear") as Number;
-        var birthMonth = Properties.getValue("birthMonth") as Number;
-        var birthDay = Properties.getValue("birthDay") as Number;
-        if (birthYear <= 0) {
-            // The Garmin profile only has a birth year, so age may be a year out.
-            birthMonth = 0;
-            birthDay = 0;
-            var profileYear = UserProfile.getProfile().birthYear;
-            if (profileYear != null) {
-                birthYear = profileYear;
-            }
-        }
-        var today = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
-        var age = MaxHr.ageOn(birthYear, birthMonth, birthDay, today.year as Number, today.month as Number, today.day);
-        return MaxHr.resolve(overrideBpm, age, schema.maxHrFormula);
     }
 }
