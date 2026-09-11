@@ -9,6 +9,10 @@ gen/
 *.prg.debug.xml
 *.iq
 
+# Copied off the watch by tools/pull_watch.ps1 (personal activity data)
+watch_data/
+__pycache__/
+
 # Editor / OS
 .vscode/*
 !.vscode/settings.json

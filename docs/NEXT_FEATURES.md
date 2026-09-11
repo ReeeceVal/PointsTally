@@ -70,6 +70,11 @@ last preview's tier.
 
 ## 3. Missed-workout check (PC tool)
 
+**Status: built 2026-09-11.** Plug the watch in and double-click `Check-Watch.cmd` in the repo
+root. `tools/pull_watch.ps1` copies the logs and the last 28 days of FIT files into
+`watch_data/` (gitignored, read-only on the watch). `tools/check_sessions.py` prints the weekly
+report and saves it to `watch_data/report.txt`. Tests: `py tools/test_check_sessions.py`.
+
 **Why.** The brief's main correctness risk: if the field isn't on an activity profile's data
 screens, or a session is dropped (as happened once on 2026-09-11), those points silently go
 missing. The wear test is only valid if every watch activity has a matching `SESSION`.

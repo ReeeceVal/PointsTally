@@ -150,4 +150,12 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   callback never fired, so add a fallback commit at stop.
 - To verify a session, compare its `SESSION` line with the FIT file's session message (start,
   `total_elapsed_time`, `avg_heart_rate`): `py tools\fit_session.py <activity.fit> [...]`.
-  It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 11 = walk.
+  It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 10 = training, 11 = walk.
+- **Missed-workout check:** plug the watch in and double-click `Check-Watch.cmd`. It runs
+  `tools\pull_watch.ps1` (MTP copy of `LOGS\*` and the last 28 days of FIT files into the
+  gitignored `watch_data\`, read-only on the watch), then `py tools\check_sessions.py`. That
+  script matches each FIT activity to a `SESSION` (start ±2 s), reports MISSING / MISMATCH /
+  ORPHAN with a diagnosis from the `EVENT` trail, and prints one table per Saturday-start week
+  with the PointTally total. It skips activities from before the first log line unless given
+  `--all`. It never re-scores: the points come from the `SESSION` lines. Tests:
+  `py tools\test_check_sessions.py`.
