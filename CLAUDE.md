@@ -5,13 +5,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 **PointTally** (working name): a Garmin Connect IQ **data field** for the **Vivoactive 5** that
-tracks weekly wellness-programme points on the watch. `PROJECT_BRIEF.md` is the source of truth
-for requirements, edge cases, roadmap and rejected approaches. Read it before non-trivial work.
+tracks weekly wellness-programme points on the watch. `docs/VISION.md` says what the product is
+for, `docs/DECISIONS.md` records the choices behind it and why. Read both before non-trivial work.
 
 Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
 FIT files. Next: a 1-week wear test compared against the official tally. On-watch settings
 (feature 1), the live points preview (feature 2) and the missed-workout check (feature 3) are
-built. The backlog is in `docs/NEXT_FEATURES.md`.
+built. The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -23,12 +23,34 @@ built. The backlog is in `docs/NEXT_FEATURES.md`.
   complications, no step points, no notifications. The point of M1 is to check whether our
   reading of the rules matches the official tally.
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
-  internet, intensity-minutes proxy) without a new reason. `PROJECT_BRIEF.md` §2 and §4 explain why.
+  internet, intensity-minutes proxy) without a new reason. `docs/DECISIONS.md` D-018 to D-021
+  explain why.
 - The developer key lives **outside the repo** at `~/.garmin/developer_key.der`. `*.der` and
   `*.pem` are gitignored.
 - **Never commit or push to `main`.** Every change goes through a squash-merged PR. See
   [Git workflow](#git-workflow) and `CONTRIBUTING.md`. The repo will become public, so nothing
   personal (watch data, logs, settings, keys) gets committed. `tools/ci/repo_checks.py` enforces this.
+
+## Planning process
+
+Three documents, deliberately layered. Read them in this order before non-trivial work.
+
+1. **`docs/VISION.md`** — why the product exists and how to judge a design. Read it when
+   designing any roadmap item. It holds nothing that can go stale; keep it that way.
+2. **`docs/ROADMAP.md`** — the whole feature list, one or two lines each, with a status and an
+   area. The **only** file touched when priorities shift. An item earns a row if it is worth its
+   own worktree and PR.
+3. **`docs/features/NNN-slug.md`** — the real spec, written **just before implementation** from
+   `docs/features/000-TEMPLATE.md`, agreed with the user, then filled in as the work happens.
+
+Alongside them, **`docs/DECISIONS.md`** holds the durable choices and their reasoning — platform
+constraints, rule semantics and rejected approaches. Consult it before proposing anything that
+contradicts one; supersede an entry rather than editing it. `PROJECT_BRIEF.md` and
+`docs/NEXT_FEATURES.md` are frozen history.
+
+**Standing instruction:** when a conversation surfaces a future feature, a risk, or a decision
+deferred to later, offer to add it to `ROADMAP.md` as an `idea` row before moving on. Judge it by
+the same bar — is it worth a worktree of its own? Never leave it only in the transcript.
 
 ## Git workflow
 
