@@ -105,12 +105,16 @@ profile silently score zero.
   UserProfile; the field caches it once per activity, and the settings menu shows it.
 - `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
   `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
-  decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`).
+  decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`). `commit` upserts on
+  `F_START`, so committing the same session twice replaces the entry instead of duplicating it.
 - `source/PointTallyField.mc`: a custom `WatchUi.DataField`. `compute()` caches `Activity.Info`
   values (see below) and builds a `LivePreview`, with the max HR read once per activity.
   `onUpdate` hands a `DisplayData` to `FieldDisplay`. The session is committed in
-  **`onTimerReset`**, not `onTimerStop`, because stop also fires on resumable pauses. Reset fires
-  on save *and* discard, and discards can't be told apart. Multisport is scored as one session
+  **`onTimerReset`**, which fires on save *and* discard, with discards indistinguishable.
+  `onTimerStop` commits too, as a fallback for a reset that never fires (D-022); stop also fires
+  on resumable pauses, so it relies on the upsert to stay one entry, and it deliberately does
+  **not** refresh the totals — that would zero the live gain on the stop screen. Only a stop with
+  a known start epoch commits, or reset couldn't match it. Multisport is scored as one session
   for now. **Values are cached only while the timer is running**, plus an exact snapshot in
   `onTimerStop`/`onTimerPause`, and zero/null never overwrites a good value. Found on the watch:
   - `elapsedTime` keeps counting on the save screen, which logged +10 s versus the FIT file.
@@ -132,7 +136,9 @@ profile silently score zero.
 
 **The log is the product in M1.** Every commit `System.println`s the CSV header plus a
 `SESSION,…` line holding start, timer and elapsed seconds, avg HR, HR%×10, max HR, points, a
-reason code and the schema id. Each timer event also logs
+reason code, the schema id and which callback committed it (`stop` | `reset`). A session is
+logged twice, once per commit; `check_sessions.py` keeps the last line per start epoch, and a
+`stop` with no `reset` means the reset callback never fired. Each timer event also logs
 `EVENT,<start|stop|pause|resume|reset>,<epoch>,<timer_ms>,<elapsed_ms>`, so a missing
 `SESSION` can be traced. On the watch, println output goes to
 `/GARMIN/APPS/LOGS/<PRGNAME>.TXT` only if that file already exists (create it empty to turn
@@ -218,9 +224,10 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   already at ~600 ms, so `compute()` saw a running timer before `onTimerStart`. Assume the
   same can happen around save/reset. Never trust `compute()` values once the timer isn't ON.
 - One Walk session (2026-09-11 19:35, from the build before the event logging) was dropped
-  with no crash. The suspected cause is the reset race above, and it's fixed. If a `SESSION`
-  ever goes missing again, check the `EVENT` lines: `stop` with no `reset` means the reset
-  callback never fired, so add a fallback commit at stop.
+  with no crash. The suspected cause is the reset race above, and it's fixed. The stop fallback
+  (D-022) now covers it even if reset never fires: a `SESSION` line ending `,stop` with no
+  `,reset` line after it is that case, caught. If a `SESSION` still goes missing, the `EVENT`
+  lines say why — a `stop` logged with `timer_ms` at 0 means there was nothing left to commit.
 - To verify a session, compare its `SESSION` line with the FIT file's session message (start,
   `total_elapsed_time`, `avg_heart_rate`): `py tools\fit_session.py <activity.fit> [...]`.
   It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 10 = training, 11 = walk.

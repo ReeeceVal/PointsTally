@@ -69,6 +69,7 @@ class LogSession:
     points: int
     reason: str
     schema: str
+    commit: "str | None" = None  # "stop" | "reset"; None on logs predating the column
 
     @property
     def end(self):
@@ -141,21 +142,32 @@ def parse_log(lines):
     for raw in lines:
         parts = raw.strip().strip("\x00").split(",")
         if parts[0] == "SESSION" and len(parts) >= 10 and is_int(parts[1]):
-            key = tuple(parts[:10])
+            key = tuple(parts[:11])
             if key in seen:
                 continue
             seen.add(key)
             avg_hr = int(parts[4])
             sessions.append(LogSession(int(parts[1]), int(parts[2]), int(parts[3]),
                                        None if avg_hr < 0 else avg_hr, int(parts[5]) / 10,
-                                       int(parts[6]), int(parts[7]), parts[8], parts[9]))
+                                       int(parts[6]), int(parts[7]), parts[8], parts[9],
+                                       parts[10] if len(parts) >= 11 else None))
         elif parts[0] == "EVENT" and len(parts) >= 5 and all(is_int(p) for p in parts[2:5]):
             key = tuple(parts[:5])
             if key in seen:
                 continue
             seen.add(key)
             events.append(LogEvent(parts[1], int(parts[2]), int(parts[3]), int(parts[4])))
-    return sessions, events
+    return collapse(sessions), events
+
+
+def collapse(sessions):
+    """One session per start epoch. The field commits at timer stop and again at reset, so a
+    session is logged twice; the later line supersedes the earlier one. Two activities can't
+    share a start epoch, so this never merges different sessions."""
+    by_start = {}
+    for s in sessions:
+        by_start[s.start] = s  # a repeated key keeps its position, takes the new value
+    return list(by_start.values())
 
 
 def is_int(text):
@@ -222,12 +234,15 @@ def compare(fit, session):
     if abs(elapsed_diff) > ELAPSED_TOLERANCE_S:
         notes.append(f"elapsed off by {elapsed_diff:+.0f} s "
                      f"(log {fmt_dur(session.elapsed)}, FIT {fmt_dur(fit.elapsed)})")
+    advisory = []
     if fit.sessions > 1:
-        notes.append(f"multisport ({fit.sessions} legs), avg HR not compared")
+        advisory.append(f"multisport ({fit.sessions} legs), avg HR not compared")
     elif fit.avg_hr != session.avg_hr:
         notes.append(f"avg HR log {fmt_hr(session.avg_hr)} vs FIT {fmt_hr(fit.avg_hr)}")
-    real_problems = [n for n in notes if not n.startswith("multisport")]
-    return Row("MISMATCH" if real_problems else "OK", fit, session, notes)
+    if session.commit == "stop":
+        advisory.append("committed at timer stop with no reset line: the reset callback never "
+                        "fired and the fallback commit saved this session")
+    return Row("MISMATCH" if notes else "OK", fit, session, notes + advisory)
 
 
 def missing_row(fit, events, next_start, first_log, first_event, last_log):
@@ -252,7 +267,8 @@ def missing_row(fit, events, next_start, first_log, first_event, last_log):
             why = ("no EVENT lines at all: PointTally wasn't running. Add the field to this "
                    f"activity profile's data screens ({fit.sport})")
     elif "reset" not in names:
-        why = "timer events but no reset: the reset callback never fired. Add a fallback commit at stop"
+        why = ("timer events but no reset, and the stop fallback didn't commit either: check "
+               "whether the stop event carried a timer time (a stop at 0 ms writes nothing)")
     elif all(e.timer_ms == 0 for e in trail if e.name == "reset"):
         why = "reset fired with the timer already at 0 (the save/reset race), so nothing was committed"
     else:

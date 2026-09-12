@@ -133,3 +133,44 @@ function sessionLog_overnightSessionCountsNextDay(logger as Logger) as Boolean {
     Test.assertEqual(SessionLog.sessionDayEpoch(start, 3600, false), start);
     return true;
 }
+
+//! One stored entry per session: the start epoch is the identity, so the reset commit lands
+//! on top of the stop commit instead of counting the session twice (ROADMAP #009).
+function testEntry(startEpoch as Number, points as Number) as SessionLog.Entry {
+    return [startEpoch, 1800, 1800, 140, 700, 190, points, "ok", "2026"] as SessionLog.Entry;
+}
+
+(:test)
+function sessionLog_resetCommitReplacesStopCommit(logger as Logger) as Boolean {
+    var entries = [testEntry(500, 25)] as Array<SessionLog.Entry>;
+    entries = SessionLog.upsert(entries, testEntry(1000, 50));
+    Test.assertEqualMessage(entries.size(), 2, "the stop commit should add an entry");
+
+    entries = SessionLog.upsert(entries, testEntry(1000, 100));
+    Test.assertEqualMessage(entries.size(), 2, "the reset commit should replace, not append");
+    Test.assertEqual(entries[1][SessionLog.F_POINTS] as Number, 100);
+    Test.assertEqual(entries[0][SessionLog.F_POINTS] as Number, 25);
+    return true;
+}
+
+(:test)
+function sessionLog_repeatedStopsKeepOneEntry(logger as Logger) as Boolean {
+    // start, stop, resume, stop, reset: three commits, one session, the last one wins.
+    var entries = [] as Array<SessionLog.Entry>;
+    entries = SessionLog.upsert(entries, testEntry(1000, 25));
+    entries = SessionLog.upsert(entries, testEntry(1000, 50));
+    entries = SessionLog.upsert(entries, testEntry(1000, 100));
+    Test.assertEqual(entries.size(), 1);
+    Test.assertEqual(entries[0][SessionLog.F_POINTS] as Number, 100);
+    return true;
+}
+
+(:test)
+function sessionLog_upsertOnlyMatchesTheSameStart(logger as Logger) as Boolean {
+    Test.assertEqual(SessionLog.indexOfStart([] as Array<SessionLog.Entry>, 1000), -1);
+    var entries = [testEntry(1000, 25), testEntry(2000, 50)] as Array<SessionLog.Entry>;
+    Test.assertEqual(SessionLog.indexOfStart(entries, 2000), 1);
+    Test.assertEqualMessage(SessionLog.indexOfStart(entries, 1500), -1,
+        "a different session must never match");
+    return true;
+}

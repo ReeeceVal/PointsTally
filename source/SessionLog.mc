@@ -24,11 +24,20 @@ module SessionLog {
         F_SCHEMA
     }
 
-    const CSV_HEADER = "SESSION,start_epoch,timer_sec,elapsed_sec,avg_hr,hr_pct_x10,max_hr,points,reason,schema";
+    const CSV_HEADER = "SESSION,start_epoch,timer_sec,elapsed_sec,avg_hr,hr_pct_x10,max_hr,points,reason,schema,commit";
+
+    //! Which callback wrote the line. A "stop" with no matching "reset" means the reset
+    //! callback never fired, which is the loss this defends against (ROADMAP #009).
+    const COMMIT_STOP = "stop";
+    const COMMIT_RESET = "reset";
 
     typedef Entry as Array<Number or String>;
 
-    function append(session as SessionSummary, maxHr as Number, result as ClassifyResult, schemaId as String) as Void {
+    //! Stores the session and logs it. The same session is committed at timer stop and
+    //! again at reset; the second commit replaces the first rather than adding an entry.
+    //! The commit stage is logged but not stored, so entries keep their layout.
+    function commit(session as SessionSummary, maxHr as Number, result as ClassifyResult, schemaId as String,
+                    stage as String) as Void {
         var avgHr = session.avgHr;
         var entry = [
             session.startEpoch,
@@ -42,8 +51,7 @@ module SessionLog {
             schemaId
         ] as Entry;
 
-        var entries = load();
-        entries.add(entry);
+        var entries = upsert(load(), entry);
         if (entries.size() > MAX_ENTRIES) {
             entries = entries.slice(entries.size() - MAX_ENTRIES, null);
         }
@@ -51,15 +59,38 @@ module SessionLog {
 
         // On device this goes to /GARMIN/APPS/LOGS/<PRGNAME>.TXT if that file exists.
         System.println(CSV_HEADER);
-        System.println(toCsv(entry));
+        System.println(toCsv(entry, stage));
     }
 
-    function toCsv(entry as Entry) as String {
+    //! Replaces the entry for the same session, or appends a new one. A session's start
+    //! epoch comes from Activity.Info and doesn't move, so it identifies the session.
+    function upsert(entries as Array<Entry>, entry as Entry) as Array<Entry> {
+        var index = indexOfStart(entries, entry[F_START] as Number);
+        if (index >= 0) {
+            entries[index] = entry;
+        } else {
+            entries.add(entry);
+        }
+        return entries;
+    }
+
+    //! The last entry with this start epoch, or -1. Searched backwards: the session being
+    //! committed twice is the most recent one.
+    function indexOfStart(entries as Array<Entry>, startEpoch as Number) as Number {
+        for (var i = entries.size() - 1; i >= 0; i--) {
+            if ((entries[i][F_START] as Number) == startEpoch) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    function toCsv(entry as Entry, stage as String) as String {
         var line = "SESSION";
         for (var i = 0; i < entry.size(); i++) {
             line += "," + entry[i].toString();
         }
-        return line;
+        return line + "," + stage;
     }
 
     function load() as Array<Entry> {
