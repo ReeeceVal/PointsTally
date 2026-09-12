@@ -2,7 +2,7 @@
 
 Shallow on purpose. One or two lines per item, and this is the **only** file that changes when
 priorities shift. Depth lives in `docs/features/NNN-*.md`, written just before implementation.
-Direction lives in [VISION.md](VISION.md).
+Direction lives in [VISION.md](VISION.md); the choices already made, in [DECISIONS.md](DECISIONS.md).
 
 **Bar for an entry:** an item earns a row if it is worth its own worktree, branch and PR. If it
 is smaller than that, it is part of another item, not a row.
@@ -49,7 +49,7 @@ is smaller than that, it is part of another item, not a row.
 
 | # | Status | Area | Item |
 |---|---|---|---|
-| — | parked | platform | **Garmin Activity API / backend, Strava, watch-side internet, intensity-minutes proxy.** Rejected with reasons in `PROJECT_BRIEF.md` §2 and §4. Do not revisit without a new reason. |
+| — | parked | platform | **Garmin Activity API / backend, Strava, watch-side internet, intensity-minutes proxy.** Rejected with reasons in [DECISIONS.md](DECISIONS.md) D-018 to D-021. Do not revisit without a new reason. |
 
 ## Done
 

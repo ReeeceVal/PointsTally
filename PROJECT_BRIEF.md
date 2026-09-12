@@ -1,3 +1,12 @@
+> **Frozen — the origination document.** Written before any code existed, and kept as the
+> record of what was believed at the start. It is **not** maintained: the roadmap in section 4,
+> the environment steps in section 5 and the open questions in section 7 have all been overtaken.
+>
+> The durable half — the platform constraints, the rule semantics and the rejected approaches,
+> with their reasoning — lives in [docs/DECISIONS.md](docs/DECISIONS.md). Direction is in
+> [docs/VISION.md](docs/VISION.md), the feature list in [docs/ROADMAP.md](docs/ROADMAP.md), and
+> the build and test commands in `CLAUDE.md`. Read those first; read this one for history.
+
 # PointTally — Garmin Connect IQ wellness points tracker
 
 Working name. **Do not use the programme's brand names anywhere** (they're listed in

@@ -13,5 +13,7 @@ Status: Milestone 1, verified on the watch. Next up is a 1-week wear test agains
 - `source/`: Monkey C source. All rule values are in `PointsConfig.mc`.
 - `test/`: unit tests. `reference/`: official points tables (CSV). `tools/`: simulator, deploy
   and FIT file helpers. `tools/ci/`: the checks CI runs.
-- `PROJECT_BRIEF.md`: requirements and roadmap. `CLAUDE.md`: build, test and sideload commands.
+- `docs/VISION.md`: what the product is for. `docs/ROADMAP.md`: the feature list.
+  `docs/DECISIONS.md`: the choices behind the design, and why. `CLAUDE.md`: build, test and
+  sideload commands. `PROJECT_BRIEF.md` is the frozen origination document.
 - `CONTRIBUTING.md`: branches, commit messages, pull requests and CI.

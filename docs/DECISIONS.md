@@ -1,0 +1,172 @@
+# Decisions
+
+The durable half of the original brief: the choices that shaped the product, and **why**. These
+do not drift when features ship, so this is the file to read before proposing something that
+contradicts one.
+
+Extracted from `PROJECT_BRIEF.md`, which is kept frozen as the origination document.
+
+**Scope.** Decisions and reasoning only. Rule *values* live in `source/PointsConfig.mc` and
+`reference/*.csv`; how the code is arranged lives in `CLAUDE.md`; what is built and what is next
+lives in [ROADMAP.md](ROADMAP.md); why the product exists lives in [VISION.md](VISION.md).
+
+**Status vocabulary.** `confirmed` — checked against the programme's own rules or observed on the
+device. `assumed` — chosen deliberately without confirmation; the app behaves this way until
+evidence says otherwise. `provisional` — a known-incomplete answer with a roadmap item against it.
+`rejected` — considered and ruled out.
+
+**Changing one.** Supersede it with a new entry that says what changed and why. Don't rewrite
+history: a decision log is only useful if it records what was believed at the time.
+
+---
+
+## Platform and shape
+
+### D-001 — Capture happens inside the activity, as a data field
+
+**Status:** confirmed.
+Connect IQ cannot read completed activities. There is no API for saved FIT files, no activity
+history, no way to ask what Tuesday's average HR was. This is true of every app type, so a
+different app type does not solve it. `Toybox.Activity.getActivityInfo()` exposes the session's
+stats only while a recording is live, which forces capture into a data field running during the
+activity. Those are the same numbers the watch writes into the FIT file, so this is as accurate as
+any server-side approach could be.
+
+### D-002 — The field must be on every activity profile, and that is the main correctness risk
+
+**Status:** confirmed.
+A data field only runs if the user added it to that profile's data screens. If they forget
+Cycling, every ride silently scores zero. Accepted as the cost of D-001, but it is the single
+largest threat to the product's one goal, so it earns product-level handling rather than a line in
+onboarding. See ROADMAP #010.
+
+### D-003 — Anything outside the capturing app needs an explicit bridge
+
+**Status:** confirmed.
+`Application.Storage` is sandboxed per app ID, so a separate device app cannot read the data
+field's sessions. Any glance or device app depends on solving this first, most likely with
+Complications. See ROADMAP #016 and #017.
+
+## Rule semantics
+
+The values are in `PointsConfig`. These entries record which semantics were chosen, and how sure
+we are.
+
+### D-004 — Duration is elapsed time, not timer time
+
+**Status:** confirmed. Paused time counts towards the session's duration.
+
+### D-005 — Maximum heart rate is 220 minus age
+
+**Status:** confirmed.
+Exactly that formula, with age from the birth date. A user override exists for people with a
+measured max HR. With no birth date, the Garmin profile's birth year is used, which is
+year-accurate only. An unknown max HR scores as unknown, never as zero-by-default.
+
+### D-006 — The week starts Saturday 00:00
+
+**Status:** confirmed.
+
+### D-007 — Only the best session per calendar day counts
+
+**Status:** confirmed. A second, lower-scoring session on the same day adds nothing.
+
+### D-008 — A session belongs to the day its timer ends
+
+**Status:** assumed.
+For a session straddling midnight, the end decides the day and therefore the week. Chosen because
+it is the only boundary the field can observe reliably. Unverified against the programme.
+
+### D-009 — There are no speed or pace sanity limits
+
+**Status:** confirmed.
+The brief anticipated minimum-pace and implausibility checks. The published rules have none, so
+neither does the app.
+
+### D-010 — Every activity type is scored the same way
+
+**Status:** confirmed. Sport type does not change the tier table.
+
+### D-011 — The points total is never capped
+
+**Status:** confirmed.
+The published 600 / 900 / 1,200 figures are the ceiling the *weekly goal* can rise to, not a cap
+on points earned. The goal is dynamic and is therefore a user setting, not a rule in
+`PointsConfig`. Not mixing these two up matters: it changes what the display means.
+
+### D-012 — Multisport counts as one session
+
+**Status:** provisional. Unconfirmed, and the simplest behaviour to implement. See ROADMAP #011.
+
+## Implementation
+
+### D-013 — The session is committed on timer reset, not timer stop
+
+**Status:** confirmed on the device.
+Stop also fires on resumable pauses, so committing there would log a session per pause. Reset
+fires on both save and discard, and the two cannot be told apart, which is why discarded
+activities appear as orphan `SESSION` lines. Known risk: if reset never fires, the session is
+lost — observed once. See ROADMAP #009.
+
+### D-014 — Values are cached only while the timer is running
+
+**Status:** confirmed on the device.
+`elapsedTime` keeps counting on the save screen, and saving can zero the timer before
+`onTimerReset` runs. So the field snapshots values while the timer is on, plus an exact snapshot
+at stop and pause, and never lets zero or null overwrite a good value. Timer callbacks are not in
+step with `compute()`: `EVENT,start` has been logged with the timer already at ~600 ms.
+
+### D-015 — Scoring is one pure implementation, and nothing else re-implements it
+
+**Status:** confirmed.
+`Classifier` has no thresholds, no device access, no UI and no storage, so it can be tested off
+the watch and the live preview can reuse the same path as the committed score. PC tools compare
+captured inputs; they never re-score. Two implementations of the rules would mean two answers.
+
+### D-016 — Validation is by diff against the official tally
+
+**Status:** confirmed.
+Every session is logged as a CSV line, and every timer event alongside it, so a week of watch
+activity can be put next to the official total and each divergence explained. The programme's own
+numbers lag 24 to 48 hours, which the comparison has to allow for. This is what makes D-001's
+accuracy claim checkable rather than asserted.
+
+### D-017 — The programme's brand names appear nowhere
+
+**Status:** confirmed.
+They are third-party trademarks; using them would block store review and invite a complaint. Say
+"the wellness rewards programme". Enforced by `tools/ci/repo_checks.py` and the commit-msg hook,
+with no exceptions.
+
+## Rejected
+
+Do not revisit these without a new reason.
+
+### D-018 — Intensity minutes as a retrospective proxy
+
+**Status:** rejected.
+`ActivityMonitor` gives about 30 days of daily moderate and vigorous minutes, which is tempting
+because it needs no data field. But it accumulates across the whole day rather than per session,
+so two brisk walks look identical to one qualifying workout. That fails the one thing the product
+is for.
+
+### D-019 — The Garmin Activity API and a backend
+
+**Status:** rejected.
+Part of the Garmin Connect Developer Program, which is separate from Connect IQ: business use
+only, with an application, an approval step, an integration call, a publicly hosted HTTPS webhook
+and per-user OAuth. Decisively, it reads the same watch-computed numbers the data field already
+has, so it buys **no accuracy** — only plumbing, at the cost of a server and an account system
+that VISION rules out.
+
+### D-020 — Strava as a data source
+
+**Status:** rejected. Same conclusion as D-019, plus a sync dependency the user has to maintain.
+
+### D-021 — Relying on internet from the watch
+
+**Status:** rejected.
+The watch has no independent connection. `makeWebRequest` tunnels through the Garmin Connect app
+on a paired phone over BLE and fails when the phone is absent, with no queuing and no retry.
+Wi-Fi is generally not available on these watches. Anything that needs the network is a feature
+that silently stops working mid-run.
