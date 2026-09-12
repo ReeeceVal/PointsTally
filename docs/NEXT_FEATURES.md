@@ -1,3 +1,7 @@
+> **Frozen — historical.** Superseded by [ROADMAP.md](ROADMAP.md) and `docs/features/`.
+> Kept because it holds the build notes for roadmap items 001–004, which predate the spec
+> process. Do not add new items here.
+
 # Next features (proposed before the 1-week wear test)
 
 Status: **#3, #2 and #1 built 2026-09-11; #1 verified on the watch.** Captured 2026-09-11, after the capture path was

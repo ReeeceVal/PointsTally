@@ -11,7 +11,7 @@ for requirements, edge cases, roadmap and rejected approaches. Read it before no
 Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
 FIT files. Next: a 1-week wear test compared against the official tally. On-watch settings
 (feature 1), the live points preview (feature 2) and the missed-workout check (feature 3) are
-built. The backlog is in `docs/NEXT_FEATURES.md`.
+built. The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -29,6 +29,25 @@ built. The backlog is in `docs/NEXT_FEATURES.md`.
 - **Never commit or push to `main`.** Every change goes through a squash-merged PR. See
   [Git workflow](#git-workflow) and `CONTRIBUTING.md`. The repo will become public, so nothing
   personal (watch data, logs, settings, keys) gets committed. `tools/ci/repo_checks.py` enforces this.
+
+## Planning process
+
+Three documents, deliberately layered. Read them in this order before non-trivial work.
+
+1. **`docs/VISION.md`** — why the product exists and how to judge a design. Read it when
+   designing any roadmap item. It holds nothing that can go stale; keep it that way.
+2. **`docs/ROADMAP.md`** — the whole feature list, one or two lines each, with a status and an
+   area. The **only** file touched when priorities shift. An item earns a row if it is worth its
+   own worktree and PR.
+3. **`docs/features/NNN-slug.md`** — the real spec, written **just before implementation** from
+   `docs/features/000-TEMPLATE.md`, agreed with the user, then filled in as the work happens.
+
+`PROJECT_BRIEF.md` remains the record of the original requirements, edge cases and rejected
+approaches. `docs/NEXT_FEATURES.md` is frozen history.
+
+**Standing instruction:** when a conversation surfaces a future feature, a risk, or a decision
+deferred to later, offer to add it to `ROADMAP.md` as an `idea` row before moving on. Judge it by
+the same bar — is it worth a worktree of its own? Never leave it only in the transcript.
 
 ## Git workflow
 
