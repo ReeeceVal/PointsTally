@@ -100,6 +100,27 @@ on points earned. The goal is dynamic and is therefore a user setting, not a rul
 
 **Status:** provisional. Unconfirmed, and the simplest behaviour to implement. See ROADMAP #011.
 
+### D-024 — The HR percentage is rounded up before the tier comparison
+
+**Status:** assumed. Replaces the original behaviour, a raw float comparison with no rounding.
+The wear test turned up a session on Sat 12 Sep 2026: 91 minutes at an average of 116 bpm against
+a max HR of 196, which is 59.18%. We scored it 0. The programme paid the 60% tier, and its record
+shows the same 116 bpm, so the heart rate matches and only the comparison differs. Rounding the
+percentage up to a whole number explains it. Rounding to nearest doesn't (59%), and neither does
+rounding the threshold in bpm (60% of 196 is 117.6).
+
+The rule is assumed to apply at every threshold (70% and 80% as well), though only 60% has been
+observed. A percentage that is already whole stays as it is: exactly 60% is 60, not 61.
+
+**How to reverse it:** set `HR_PCT_EXACT` instead of `HR_PCT_CEIL` in
+`PointsConfig.adults2026()`. That single edit brings back the old behaviour for scoring, the
+preview and the display, and `classifier_hrPctRoundsUp` already covers the exact mode. Reverse it
+if a session between N−1% and N% misses a tier officially, or if the programme publishes a
+different rule. The `SESSION` log keeps the raw `hr_pct_x10`, so any such session is easy to spot.
+Stored sessions keep the points they were scored with. ROADMAP #024 and
+`docs/features/024-hr-tier-threshold-rounding.md` hold the details. It covers only the heart-rate
+tiers: the speed tiers (D-023) are still compared exactly.
+
 ### D-023 — Speed workouts are a second way to score, and they depend on sport type
 
 **Status:** rule values confirmed; the activity-type requirement is assumed. Supersedes D-010.

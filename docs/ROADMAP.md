@@ -19,9 +19,7 @@ is smaller than that, it is part of another item, not a row.
 | # | Status | Area | Item |
 |---|---|---|---|
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
-| 009 | now | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
-| 024 | next | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Record it as an assumed decision and revisit if a divergence contradicts it. Supersedes the "float comparison, no rounding" behaviour in `Classifier`. |
-| 025 | now | rules | **Speed-based workouts.** 30+ min speed workout = 100 points: run at 5.5+ km/h, swim 1.5+ km/h or cycle 10+ km/h average, with that activity type selected (assumed). Wear-test finding: a 30+ min run (Tue 15 Sep, 58% HR) earned it as "speed data only" where we scored 0. Supersedes D-010 (D-023). Spec: [025](features/025-speed-workouts.md). |
+| 024 | now | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Recorded as assumed in D-024, with how to reverse it. Spec: [024](features/024-hr-tier-threshold-rounding.md). |
 
 ## Planned
 
@@ -46,6 +44,7 @@ is smaller than that, it is part of another item, not a row.
 | 017 | idea | platform | **Cross-app storage bridge.** `Application.Storage` is per-app-ID, so a device app cannot read the field's data. Complications (CIQ 4.1+) are the leading option. Blocks 016. |
 | 019 | idea | ui | **Streaks and history.** Weekly streak, past-week breakdown. |
 | 020 | idea | ui | **Goal notifications.** Alert when the weekly goal is close or missed. Deliberately late — noisy if the tally is not yet trusted. |
+| 026 | idea | rules | **Duration rounding (HIGHLY QUESTIONABLE, to be confirmed).** Raised alongside 024: does the programme also round duration in the user's favour, so 29 min 40 s counts as 30 min? No evidence yet. The user will check it against the official tally before anything is built. We floor to whole minutes today. |
 
 ## Parked
 
@@ -64,6 +63,8 @@ is smaller than that, it is part of another item, not a row.
 | 005 | done | tooling | **Build, sideload and simulator scripts.** `Sim.cmd`, `Deploy-Watch.cmd`, `Check-Repo.cmd`, documented in `COMMANDS.md`. |
 | 006 | done | ci/cd | **CI, commit conventions and Git hooks.** PR checks in a pinned SDK container, conventional commits, branch-and-squash-merge workflow. |
 | 007 | done | rules | **Brand-word guard.** `tools/ci/repo_checks.py` blocks the programme's brand names in code, docs, commits and PR titles. |
+| 009 | done | capture | **Fallback commit at timer stop.** The session is committed at timer stop as well as reset, and saved sessions are matched by start time so a second commit replaces the first instead of adding a duplicate. The checker keeps only the last `SESSION` line per start (D-022, #4). |
+| 025 | done | rules | **Speed-based workouts.** A 30+ min session scores 100 on average speed alone (run 5.5+ km/h, swim 1.5+ km/h, cycle 10+ km/h) when that activity type is recorded (assumed). It earns the higher of its speed and heart-rate scores, and the live preview counts down to either. Supersedes D-010 (D-023, #6). Spec: [025](features/025-speed-workouts.md). |
 
 Items 001–004 predate this process; their build notes live in the frozen
 [NEXT_FEATURES.md](NEXT_FEATURES.md). Everything from 008 onward gets a spec in

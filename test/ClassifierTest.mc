@@ -20,25 +20,31 @@ function expectPoints(session as SessionSummary, expected as Number) as Boolean 
 }
 
 //! Every boundary of reference/fitness_points_2026_18-64.csv: [avg HR, minutes, expected points].
+//! HR % is rounded up before the comparison (D-024), so each threshold is probed from just below.
 (:test)
 function classifier_2026TableBoundaries(logger as Logger) as Boolean {
     var cases = [
-        [113, 120, 0],   // 59.5%: below every band
-        [114, 29, 0],    // 60%
+        [112, 120, 0],   // 58.95% -> 59%: below every band
+        [113, 29, 0],    // 59.47% -> 60%
+        [113, 30, 100],
+        [114, 29, 0],    // exactly 60%
         [114, 30, 100],
         [114, 59, 100],
         [114, 60, 200],
         [114, 89, 200],
         [114, 90, 300],
-        [132, 90, 300],  // 69.5%: the 90+ min tier is 60%+, not capped at 69%
-        [133, 14, 0],    // 70%
+        [132, 90, 300],  // 69.47% -> 70%: the 90+ min tier is 60%+, not capped at 69%
+        [131, 15, 0],    // 68.95% -> 69%: short of the 70% tier
+        [132, 15, 100],  // 69.47% -> 70%
+        [133, 14, 0],    // exactly 70%
         [133, 15, 100],
         [133, 29, 100],
         [133, 30, 200],
         [133, 59, 200],
         [133, 60, 300],
-        [151, 59, 200],  // 79.5%
-        [152, 14, 0],    // 80%
+        [150, 30, 200],  // 78.95% -> 79%
+        [151, 30, 300],  // 79.47% -> 80%
+        [152, 14, 0],    // exactly 80%
         [152, 15, 100],
         [152, 29, 100],
         [152, 30, 300]
@@ -51,6 +57,31 @@ function classifier_2026TableBoundaries(logger as Logger) as Boolean {
         Test.assertEqualMessage(result.points, c[2],
             c[0] + " bpm for " + c[1] + " min: got " + result.points + ", expected " + c[2]);
     }
+    return true;
+}
+
+(:test)
+function classifier_hrPctRoundsUp(logger as Logger) as Boolean {
+    // The wear-test session (ROADMAP #024): 116 bpm / max 196 = 59.18%, 91 min elapsed.
+    // Officially paid as 60%+, so it takes the 90+ min tier.
+    var wearTest = new SessionSummary(0, 5474, 5474, 116, null, null);
+    var result = Classifier.classify(wearTest, 196, testSchema());
+    Test.assertEqualMessage(result.points, 300, "got " + result.points + " (" + result.reason + ")");
+    Test.assertEqual(result.reason, "ok");
+    Test.assertMessage(result.tierPct == 60.0, "tierPct " + result.tierPct);
+    Test.assertMessage(result.hrPct < 60.0, "the logged hrPct stays raw: " + result.hrPct);
+
+    // A whole percentage is exact: never pushed up to the next one.
+    Test.assertMessage(Classifier.classify(testSession(30, 114), TEST_MAX_HR, testSchema()).tierPct == 60.0, "114/190");
+    Test.assertMessage(Classifier.classify(testSession(30, 133), TEST_MAX_HR, testSchema()).tierPct == 70.0, "133/190");
+
+    // Switching the schema back to exact comparison restores the old behaviour (the rollback).
+    var exact = testSchema();
+    exact.hrPctRounding = PointsConfig.HR_PCT_EXACT;
+    result = Classifier.classify(wearTest, 196, exact);
+    Test.assertEqual(result.points, 0);
+    Test.assertEqual(result.reason, "below_tiers");
+    Test.assertEqual(Classifier.classify(testSession(120, 113), TEST_MAX_HR, exact).points, 0);
     return true;
 }
 

@@ -19,6 +19,12 @@ module PointsConfig {
         DURATION_ELAPSED // wall-clock time including pauses
     }
 
+    //! How the HR percentage is turned into the number compared with tier thresholds.
+    enum HrPctRounding {
+        HR_PCT_EXACT, // the raw percentage: 59.2% misses a 60% tier
+        HR_PCT_CEIL   // rounded up to a whole number: 59.2% counts as 60%, exactly 60% stays 60%
+    }
+
     //! All users are assumed to be 18–64 for now.
     const DEFAULT_SCHEMA_ID = "2026-18-64";
 
@@ -47,6 +53,7 @@ module PointsConfig {
             ] as Array<Tier>,
             MAXHR_220_MINUS_AGE,    // confirmed: exactly 220 - age
             DURATION_ELAPSED,       // confirmed: paused time counts towards duration
+            HR_PCT_CEIL,            // assumed (D-024): HR % rounded up before comparing with tiers
             null,                   // confirmed: no minimum speed limit
             null,                   // confirmed: no maximum speed limit
             Gregorian.DAY_SATURDAY, // confirmed: week starts Saturday 00:00

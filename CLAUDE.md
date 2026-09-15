@@ -84,7 +84,8 @@ profile silently score zero.
   rules: max HR is exactly 220 − age, duration is **elapsed** time (pauses count), there are no
   speed sanity limits, the heart-rate tiers score every activity type the same way, and the week
   starts **Saturday 00:00**. A session that runs past midnight counts towards the **next** day
-  (assumed). **Speed workouts** (D-023): 30+ min at an average of 5.5+ km/h running, 1.5+ km/h
+  (assumed). The HR % is rounded up before it is compared with the tiers (assumed, D-024).
+  **Speed workouts** (D-023): 30+ min at an average of 5.5+ km/h running, 1.5+ km/h
   swimming or 10+ km/h cycling = 100, needing no heart rate. Assumed: only those activity types
   (sub-sports included), speed over **timer** time, exact comparison.
 - `reference/`: the official points tables as CSV, one file per year/age group. When the rules
@@ -93,7 +94,10 @@ profile silently score zero.
 - `source/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
   types and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
-  so new tiers are just config entries. HR % is a float comparison, with no rounding. `classify`
+  so new tiers are just config entries. The HR % is **rounded up** to a whole number before the
+  comparison (`Schema.hrPctRounding`, assumed, D-024; `HR_PCT_EXACT` reverses it).
+  `ClassifyResult.hrPct` is the raw value, which is what gets logged. `tierPct` is the value that
+  was compared, and the display and preview use it. `classify`
   scores heart rate (`classifyHr`) and speed (`speedPoints`, sport must match) separately and
   keeps the higher; a tie keeps the HR reason, and a speed score logs `ok_speed`. Speed
   thresholds are integer metres per hour, compared as `distance × 3600 ≥ threshold × seconds`.
