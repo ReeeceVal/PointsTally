@@ -19,8 +19,8 @@ is smaller than that, it is part of another item, not a row.
 | # | Status | Area | Item |
 |---|---|---|---|
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
-| 024 | now | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Record it as an assumed decision and revisit if a divergence contradicts it. Supersedes the "float comparison, no rounding" behaviour in `Classifier`. |
-| 025 | next | rules | **Speed-based workouts (placeholder).** Wear-test finding: a 30+ min run (Tue 15 Sep, 58% HR) earned 100 points as "30+ min workout (speed data only)", a separate speed-based category we don't model. Requirements to follow from the user. Detecting it may be harder, and it likely supersedes D-009 (no speed limits) and D-010 (every activity type scored the same). |
+| 024 | now | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Recorded as assumed in D-024, with how to reverse it. Spec: [024](features/024-hr-tier-threshold-rounding.md). |
+| 025 | now | rules | **Speed-based workouts.** 30+ min speed workout = 100 points: run at 5.5+ km/h, swim 1.5+ km/h or cycle 10+ km/h average, with that activity type selected (assumed). Wear-test finding: a 30+ min run (Tue 15 Sep, 58% HR) earned it as "speed data only" where we scored 0. Supersedes D-010 (D-023). Spec: [025](features/025-speed-workouts.md). |
 
 ## Planned
 

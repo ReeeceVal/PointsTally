@@ -47,7 +47,7 @@ so it lives in config as a named, commented choice that one edit can undo.
       60 tick is green and the marker sits on it. Checked in the simulator with
       `Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35` (the demo fixes max HR at 190, so this is
       59.47%).
-- [x] `DECISIONS.md` has D-023 (assumed) recording the rule and the evidence. `CLAUDE.md` no longer
+- [x] `DECISIONS.md` has D-024 (assumed) recording the rule and the evidence. `CLAUDE.md` no longer
       says "float comparison, with no rounding".
 - [x] `./Check-Repo.cmd -MonkeyC` passes.
 
@@ -99,13 +99,13 @@ the `Schema` constructor.
 - ~~**Is it really rounding?**~~ Settled: the official record shows 116 bpm, the same as the
   watch, so the average HR matches and only the comparison differs.
 - **Do the 70% and 80% boundaries round the same way?** Assumed yes, and agreed with the user.
-  Recorded in D-023 so it can be reversed.
+  Recorded in D-024 so it can be reversed.
 
 ## Risks and rollback
 
 - **Over-scoring is the new failure mode.** If the assumption is wrong, sessions between 59% and
   60% (and the same just below 70% and 80%) show points the programme won't pay. That is the
-  "close but wrong" number VISION warns about. Mitigations: D-023 marks it assumed, the wear test
+  "close but wrong" number VISION warns about. Mitigations: D-024 marks it assumed, the wear test
   watches for it, and the log's `hr_pct_x10` makes any such session easy to spot.
 - **Memory and compute:** one extra `Number` on `ClassifyResult` and one field on `Schema`.
   Integer division per `compute()`. Negligible.
@@ -123,7 +123,7 @@ one value, and the exact mode behaves exactly as it did before, with no branches
 
 Evidence check: the official record shows 116 bpm, the same as the FIT session message. Averaging
 the 1,098 per-record HR samples gives 115.5 (plain mean) to 116.1 (time-weighted), so the input
-agrees and only the comparison differs. That is the basis for D-023.
+agrees and only the comparison differs. That is the basis for D-024.
 
 **Unit tests:** `Check-Repo.cmd -MonkeyC`, all checks passed, 23 tests passed.
 

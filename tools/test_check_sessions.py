@@ -5,17 +5,23 @@ import unittest
 from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_sessions import FitActivity, LogSession, match, parse_log, week_start, week_total  # noqa: E402
+from check_sessions import FitActivity, LogSession, match, parse_log, report, week_start, week_total  # noqa: E402
 
 T0 = int(datetime(2026, 9, 11, 14, 46, 52).timestamp())  # a Friday
 
 
-def fit(start=T0, elapsed=1800.7, avg_hr=120, sport="walk"):
-    return FitActivity("a.fit", start, elapsed, avg_hr, sport)
+def fit(start=T0, elapsed=1800.7, avg_hr=120, sport="walk", sport_code=None, distance=None):
+    return FitActivity("a.fit", start, elapsed, avg_hr, sport, 1, sport_code, distance)
 
 
-def session(start=T0, elapsed=1800, avg_hr=120, points=100, commit=None):
-    return LogSession(start, elapsed, elapsed, avg_hr, 650.0, 180, points, "ok", "2026", commit)
+def session(start=T0, elapsed=1800, avg_hr=120, points=100, commit=None, sport=None, distance=None):
+    return LogSession(start, elapsed, elapsed, avg_hr, 650.0, 180, points, "ok", "2026", commit,
+                      sport, None, distance, None)
+
+
+def speed_line(sport=1, sub_sport=0, distance=5695, speed=10585):
+    return (f"SESSION,{T0},1937,1939,114,581,196,100,ok_speed,2026-18-64,reset,"
+            f"{sport},{sub_sport},{distance},{speed}")
 
 
 def session_line(start=T0, elapsed=1800, points=100, commit=None):
@@ -54,6 +60,18 @@ class ParseLogTest(unittest.TestCase):
                                  session_line(elapsed=1800, commit="stop")])
         self.assertEqual([s.elapsed for s in sessions], [1800])
 
+    def test_speed_columns_parse(self):
+        s = parse_log([speed_line()])[0][0]
+        self.assertEqual((s.commit, s.sport, s.sub_sport, s.distance, s.speed_mph), ("reset", 1, 0, 5695, 10585))
+
+    def test_unknown_speed_columns_are_none(self):
+        s = parse_log([speed_line(sport=-1, sub_sport=-1, distance=-1, speed=-1)])[0][0]
+        self.assertEqual((s.sport, s.sub_sport, s.distance, s.speed_mph), (None, None, None, None))
+
+    def test_line_without_speed_columns_still_parses(self):
+        s = parse_log([session_line(commit="reset")])[0][0]
+        self.assertEqual((s.commit, s.sport, s.distance), ("reset", None, None))
+
     def test_different_sessions_are_not_collapsed(self):
         sessions, _ = parse_log([session_line(commit="reset"),
                                  session_line(start=T0 + 7200, commit="reset")])
@@ -77,6 +95,32 @@ class MatchTest(unittest.TestCase):
     def test_avg_hr_off_is_mismatch(self):
         rows = match([fit()], [session(avg_hr=119)], [])
         self.assertEqual(rows[0].status, "MISMATCH")
+
+    def test_matching_sport_and_distance_is_ok(self):
+        rows = match([fit(sport_code=1, distance=5695.3)], [session(sport=1, distance=5695)], [])
+        self.assertEqual(rows[0].status, "OK")
+
+    def test_sport_off_is_mismatch(self):
+        rows = match([fit(sport_code=1)], [session(sport=11)], [])
+        self.assertEqual(rows[0].status, "MISMATCH")
+        self.assertIn("sport log walk vs FIT run", rows[0].notes[0])
+
+    def test_distance_within_one_percent_is_ok(self):
+        rows = match([fit(distance=5000.0)], [session(distance=5040)], [])
+        self.assertEqual(rows[0].status, "OK")
+
+    def test_distance_off_is_mismatch(self):
+        rows = match([fit(distance=5000.0)], [session(distance=5100)], [])
+        self.assertEqual(rows[0].status, "MISMATCH")
+        self.assertIn("distance off by +100 m", rows[0].notes[0])
+
+    def test_short_distance_gets_ten_metres(self):
+        rows = match([fit(distance=500.0)], [session(distance=509)], [])
+        self.assertEqual(rows[0].status, "OK")
+
+    def test_log_without_sport_or_distance_is_not_compared(self):
+        rows = match([fit(sport_code=1, distance=5000.0)], [session()], [])
+        self.assertEqual(rows[0].status, "OK")
 
     def test_overlapping_session_with_wrong_start_is_mismatch_not_missing(self):
         rows = match([fit()], [session(start=T0 + 30, elapsed=1770)], [])
@@ -124,6 +168,16 @@ class MatchTest(unittest.TestCase):
         rows = match([fit()], [session(), session(start=T0 + 7200)], [])
         self.assertEqual([r.status for r in rows], ["OK", "ORPHAN"])
         self.assertIn("discarded", rows[1].notes[0])
+
+
+class ReportTest(unittest.TestCase):
+    def test_speed_workout_is_reported_as_such_not_as_zero(self):
+        sessions, _ = parse_log([speed_line()])
+        rows = match([fit(elapsed=1939.5, avg_hr=114, sport="run", sport_code=1, distance=5695.3)], sessions, [])
+        text = "\n".join(report(rows, [], 0, None, []))
+        self.assertIn("speed workout: 10.6 km/h", text)
+        self.assertNotIn("0 points", text)
+        self.assertEqual(rows[0].status, "OK")
 
 
 class WeekTest(unittest.TestCase):

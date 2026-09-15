@@ -77,24 +77,30 @@ profile silently score zero.
 
 ## Architecture
 
-- `source/PointsConfig.mc`: **every** rule value (tiers, max HR formula, timer vs elapsed
-  duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
+- `source/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
+  elapsed duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
   grouped as named `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
   official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
   rules: max HR is exactly 220 − age, duration is **elapsed** time (pauses count), there are no
-  speed limits, every activity type is scored the same way, and the week starts **Saturday
-  00:00**. A session that runs past midnight counts towards the **next** day (assumed). The HR %
-  is rounded up before it is compared with the tiers (assumed, D-023).
+  speed sanity limits, the heart-rate tiers score every activity type the same way, and the week
+  starts **Saturday 00:00**. A session that runs past midnight counts towards the **next** day
+  (assumed). The HR % is rounded up before it is compared with the tiers (assumed, D-024).
+  **Speed workouts** (D-023): 30+ min at an average of 5.5+ km/h running, 1.5+ km/h
+  swimming or 10+ km/h cycling = 100, needing no heart rate. Assumed: only those activity types
+  (sub-sports included), speed over **timer** time, exact comparison.
 - `reference/`: the official points tables as CSV, one file per year/age group. When the rules
   change, add a new CSV, mirror it in `PointsConfig`, and update the boundary cases in
   `classifier_2026TableBoundaries` (or add a new test for the new year).
-- `source/Classifier.mc`: the `Tier` / `Schema` / `SessionSummary` / `ClassifyResult` types
-  and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
+- `source/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
+  types and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
   so new tiers are just config entries. The HR % is **rounded up** to a whole number before the
-  comparison (`Schema.hrPctRounding`, assumed, D-023; `HR_PCT_EXACT` reverses it).
+  comparison (`Schema.hrPctRounding`, assumed, D-024; `HR_PCT_EXACT` reverses it).
   `ClassifyResult.hrPct` is the raw value, which is what gets logged. `tierPct` is the value that
-  was compared, and the display and preview use it.
+  was compared, and the display and preview use it. `classify`
+  scores heart rate (`classifyHr`) and speed (`speedPoints`, sport must match) separately and
+  keeps the higher; a tie keeps the HR reason, and a speed score logs `ok_speed`. Speed
+  thresholds are integer metres per hour, compared as `distance × 3600 ≥ threshold × seconds`.
   **Only the best session per local calendar day counts** (confirmed programme rule,
   `Schema.bestSessionPerDay`), applied in `sumSessions`. `Classifier.preview` scores a session
   in progress for the live display (`weeklyGain`, `nextTimeTier`, `hrThresholds`). It goes

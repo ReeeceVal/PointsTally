@@ -59,12 +59,8 @@ function preview_hrScalePosition(logger as Logger) as Boolean {
 }
 
 function expectNextTier(preview as LivePreview, points as Number, secToGo as Number) as Void {
-    var tier = preview.nextTier;
-    Test.assertMessage(tier != null, "expected a next tier of " + points);
-    if (tier != null) {
-        Test.assertEqual(tier.points, points);
-        Test.assertEqual(preview.secToNextTier, secToGo);
-    }
+    Test.assertEqualMessage(preview.nextPoints, points, "next tier: got " + preview.nextPoints + ", expected " + points);
+    Test.assertEqualMessage(preview.secToNextTier, secToGo, "seconds to next tier: got " + preview.secToNextTier);
 }
 
 (:test)
@@ -77,9 +73,9 @@ function preview_nextTimeTier(logger as Logger) as Boolean {
     // 124 bpm = 65%: 100 now, 200 at 60 min.
     expectNextTier(testPreview(45, 124, 0), 200, 15 * 60);
     // 65% for 95 min already scores 300: nothing more at this heart rate.
-    Test.assert(testPreview(95, 124, 0).nextTier == null);
+    Test.assertEqual(testPreview(95, 124, 0).nextPoints, 0);
     // Below 60% no tier is reachable by time alone.
-    Test.assert(testPreview(10, 100, 0).nextTier == null);
+    Test.assertEqual(testPreview(10, 100, 0).nextPoints, 0);
     // 113 bpm = 59.47%, rounded up to 60%: the preview agrees with the committed score.
     expectNextTier(testPreview(20, 113, 0), 100, 10 * 60);
     return true;

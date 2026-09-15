@@ -267,12 +267,12 @@ module FieldDisplay {
         ] as Array<Seg>;
     }
 
-    //! Time left at this heart rate until the next tier, e.g. "200 pts in 7:42".
+    //! Time left at this heart rate or speed until the next tier, e.g. "200 pts in 7:42".
     function tierHintSeg(preview as LivePreview, font as Graphics.FontType) as Seg? {
-        var tier = preview.nextTier;
-        if (tier != null) {
+        var points = preview.nextPoints;
+        if (points > 0) {
             var sec = preview.secToNextTier;
-            return new Seg(tier.points.format("%d") + " pts in " + (sec / 60).format("%d") + ":" + (sec % 60).format("%02d"), font, fg);
+            return new Seg(points.format("%d") + " pts in " + (sec / 60).format("%d") + ":" + (sec % 60).format("%02d"), font, fg);
         }
         if (preview.result.points > 0) {
             return new Seg("Max for this HR", font, muted);
