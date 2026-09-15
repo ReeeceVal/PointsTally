@@ -115,9 +115,15 @@ per day (D-007) applies across both. Speed data alone is enough; heart rate isn'
 speed. Chosen because the rule names those three sports, and because the watch reports the
 activity's sport directly. Revisit if a Walk session is ever officially scored this way.
 
+Also **assumed**: every sub-sport counts as its sport (treadmill, indoor cycling, pool swim);
+average speed is taken over timer time, as Garmin records it, while the 30-minute test stays on
+elapsed time (D-004); the speed is compared exactly, with no rounding; and the thresholds are the
+same for every age band. **Confirmed on the device:** Connect IQ data fields can be added to the
+Vivoactive 5's swim profiles, so swims are capturable. The rule text's asterisk refers to
+something unrelated.
+
 D-009 is unaffected. A speed threshold is a way to qualify, not a sanity limit, and it never
-disqualifies an HR score. Open details (sub-sports, timer vs elapsed speed, rounding, the
-asterisk's footnote) are tracked in `docs/features/025-speed-workouts.md`.
+disqualifies an HR score. The spec is `docs/features/025-speed-workouts.md`.
 
 ## Implementation
 

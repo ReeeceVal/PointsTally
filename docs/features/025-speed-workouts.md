@@ -1,6 +1,6 @@
 # 025 — Speed-based workouts
 
-**Status:** draft
+**Status:** agreed
 **Roadmap:** ROADMAP.md #025 · **Area:** rules
 **Branch:** `feat-speed-workouts`
 
@@ -29,7 +29,7 @@ For a slow, steady runner that can be most of their week.
 ## Not in scope
 
 - Walking, hiking, e-biking or any other sport qualifying on speed. **Assumed rule:** the user has
-  to select the Run, Swim or Bike activity type; speed alone doesn't count (see Open questions).
+  to select the Run, Swim or Bike activity type; speed alone doesn't count (see Resolved questions).
 - Multisport / triathlon legs scoring speed per leg (#011). A multisport activity isn't one of the
   three sports, so it doesn't score on speed.
 - HR threshold rounding (#024), a separate rule change. The two must compose, not merge.
@@ -47,6 +47,10 @@ For a slow, steady runner that can be most of their week.
       5,000 m in 30:00), and just under either bar (29:59, or 1 m short) scores 0. Unit tests.
 - [ ] A **walk** (or any sport other than run/swim/bike) at 7 km/h for 45 min scores 0 on speed.
       Unit test.
+- [ ] Sub-sports qualify like their sport: a treadmill run or a pool swim over the bar scores 100,
+      and an indoor ride with no distance scores 0. Unit tests.
+- [ ] Average speed uses timer time and the 30-minute test uses elapsed time: a run with a long
+      pause, over 5.5 km/h on timer time but under it on elapsed time, scores 100. Unit test.
 - [ ] A session with **no HR or no max HR** still scores 100 on speed. Speed data alone is enough,
       as the programme's own label says. Unit test.
 - [ ] A session qualifying on both gets the higher of the two. For example, 60 min at 70% HR is
@@ -85,7 +89,7 @@ the HR reason wins, so existing logs read the same. If neither scores, keep the 
 `nextTimeTier` treat a speed tier as reachable when the sport matches and the current average
 speed is at or above the bar, so the "time to next tier" shows the countdown to 30:00.
 
-**Speed basis (assumed, see Open questions).** Duration for the 30-minute test is **elapsed**,
+**Speed basis (assumed, see Resolved questions).** Duration for the 30-minute test is **elapsed**,
 as D-004 says. Average speed is distance ÷ **timer** time, which is Garmin's own `avg_speed`: the
 number the user sees, and what the programme most likely receives. This is the one place the two
 clocks differ, so name it in config (`Schema.speedDurationSource`) rather than burying it.
@@ -107,25 +111,24 @@ regardless of sport. It contradicts the stated activity-type assumption and woul
 walks. **Rejected:** float km/h thresholds, because the boundary at exactly 5.5 would depend on
 float rounding.
 
-## Open questions
+## Resolved questions
 
-1. **Activity type.** Assumed: only Run, Swim and Bike count, whatever the speed. A 6 km/h walk
-   logged as Walk scores 0. *Watch the wear test for a Walk session officially scored "speed data
-   only"; that would disprove it.*
-2. **Sub-sports.** Do treadmill runs, indoor cycling, virtual rides, trail runs, pool and open-water
-   swims all count? Assumed: yes, since matching is at sport level. A sub-sport that records no
-   distance (indoor cycling without a sensor) just can't qualify, and logs `distance_m` 0 rather
-   than a guess.
-3. **Speed over timer or elapsed time.** Assumed: timer (Garmin's average speed). The two differ only
-   with long pauses; a paused run near 5.5 km/h would settle it.
-4. **Rounding.** Assumed: exact `≥` comparison, no rounding. If #024 confirms the programme rounds
-   HR up, check whether speed gets the same treatment.
-5. **Do Connect IQ data fields run in Pool Swim / Open Water on the VA5?** If they don't, swim speed
-   workouts can't be captured at all. That's a known, documented gap for #010, not something to
-   hide. *Needs a check on the watch.*
-6. **The asterisk on "speed workout\*".** The footnote text isn't recorded. What does it say?
-   Assumed: it doesn't change the rule.
-7. **Age bands.** Assumed: the same thresholds for every age group (#012).
+Answered by the user on 2026-09-15. "Assumed" means we build it this way and revisit only if the
+wear test contradicts it.
+
+1. **Activity type — assumed:** only Run, Swim and Bike count, whatever the speed. A 6 km/h walk
+   logged as Walk scores 0. A Walk session officially scored "speed data only" would disprove it.
+2. **Sub-sports — assumed:** they all count (treadmill, trail, indoor and virtual cycling, pool and
+   open-water swims), because matching happens at sport level. A sub-sport that records no
+   distance (indoor cycling without a sensor) can't qualify, and logs `distance_m` 0, not a guess.
+3. **Speed basis — assumed:** average speed over **timer** time, Garmin's own recorded average
+   speed. The 30-minute duration test stays on elapsed time (D-004).
+4. **Rounding — assumed:** exact `≥` comparison, no rounding, independent of #024's HR rounding.
+5. **Swim profiles — confirmed on the device:** Connect IQ data fields can be added to the swim
+   profiles on the Vivoactive 5, so swims are captured like any other activity.
+6. **The asterisk — confirmed irrelevant:** its footnote is about something else and doesn't
+   affect this rule.
+7. **Age bands — assumed:** the same thresholds for every age group (#012).
 
 ## Risks and rollback
 
