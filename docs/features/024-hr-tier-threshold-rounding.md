@@ -43,7 +43,7 @@ so it lives in config as a named, commented choice that one edit can undo.
 - [x] The live preview agrees with the committed score: `nextTimeTier` and `preview` use the same
       rounded percentage as `classify`. At 113 bpm / max 190 for 20 min, the next tier is 100
       points in 10:00. Unit test.
-- [ ] The watch face never contradicts the score. At 59.2% the readout says **60%**, the scale's
+- [x] The watch face never contradicts the score. At 59.2% the readout says **60%**, the scale's
       60 tick is green and the marker sits on it. Checked in the simulator with
       `Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35` (the demo fixes max HR at 190, so this is
       59.47%).
@@ -137,5 +137,9 @@ agrees and only the comparison differs. That is the basis for D-023.
 **Unchanged:** `repo_checks.py`'s rules check, the storage layout, the `SESSION` log format and
 the settings.
 
-**Still to do:** the simulator display check (`Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35`:
-the readout says 60%, the 60 tick is green and the marker sits on it).
+**Simulator:** `Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35` (59.47% of 190), full-screen
+field on the Vivoactive 5. It shows `100/600`, "+100 this session", "113 avg 60%", a green 60
+tick with the marker on it, and "200 pts in 25:00". Memory is 24.1 of 252.5 kB.
+
+**Not done here:** a real session on the watch between 59% and 60%. The next wear-test session
+in that band will confirm it against the official tally.
