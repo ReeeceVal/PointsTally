@@ -1,3 +1,4 @@
+import Toybox.Activity;
 import Toybox.Lang;
 import Toybox.Time.Gregorian;
 
@@ -30,7 +31,8 @@ module PointsConfig {
     //! in that table ("30 – 59 minutes", "60% - 69%") are implied by the best
     //! qualifying tier winning, so only lower bounds are listed here.
     //! Step tiers (5,000 → 50, 10,000 → 100) are milestone 4 and not wired up yet.
-    //! Every activity type is scored with the same tiers.
+    //! The heart-rate tiers apply to every activity type. The speed tiers, from
+    //! reference/fitness_points_speed_2026_18-64.csv, apply only to their own sport (D-023).
     function adults2026() as Schema {
         return new Schema(
             DEFAULT_SCHEMA_ID,
@@ -49,7 +51,15 @@ module PointsConfig {
             null,                   // confirmed: no maximum speed limit
             Gregorian.DAY_SATURDAY, // confirmed: week starts Saturday 00:00
             true,                   // confirmed: only the best session per day counts
-            true                    // assumed: a session past midnight counts towards the next day
+            true,                   // assumed: a session past midnight counts towards the next day
+            [
+                // confirmed: 30+ min speed workout = 100, at these averages (km/h x 1000)
+                // assumed: only when that activity type is selected; its sub-sports count too
+                new SpeedTier(Activity.SPORT_RUNNING, 5500, 30, 100),
+                new SpeedTier(Activity.SPORT_SWIMMING, 1500, 30, 100),
+                new SpeedTier(Activity.SPORT_CYCLING, 10000, 30, 100)
+            ] as Array<SpeedTier>,
+            DURATION_TIMER          // assumed: average speed over timer time, as Garmin records it
         );
     }
 }

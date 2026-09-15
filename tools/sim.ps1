@@ -18,6 +18,7 @@
 .EXAMPLE
     ./Sim.cmd open
     ./Sim.cmd open -Demo -DemoHr 140 -DemoMinutes 20
+    ./Sim.cmd open -Demo -DemoHr 100 -DemoMinutes 20 -DemoKmh 10
     ./Sim.cmd close
     ./Sim.cmd test
 #>
@@ -28,6 +29,10 @@ param(
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
     [int]$DemoHr = 128,
     [int]$DemoMinutes = 35,
+    # The demo's average speed in km/h (0 = no distance, so no speed workout), and its sport
+    # as an Activity.SPORT_* value: 1 run, 2 cycling, 5 swimming.
+    [double]$DemoKmh = 0,
+    [int]$DemoSport = 1,
     # Load what's already in bin\ instead of building.
     [switch]$NoBuild
 )
@@ -114,7 +119,13 @@ function Invoke-DemoBuild {
     $field = "$dir\source\PointTallyField.mc"
     $anchor = '        if (Time.now().value() >= _dayEndEpoch) {'
     $ms = $DemoMinutes * 60000
-    $fake = "        _timerMs = $ms; _elapsedMs = $ms; _avgHr = $DemoHr; _maxHr = 190; // DEMO: fake live session"
+    $fake = "        _timerMs = $ms; _elapsedMs = $ms; _avgHr = $DemoHr; _maxHr = 190;"
+    if ($DemoKmh -gt 0) {
+        # A Float literal needs its decimal point, whatever the PC's culture.
+        $metres = ($DemoKmh * 1000 * $DemoMinutes / 60).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+        $fake += " _distanceM = $metres; _sport = $DemoSport;"
+    }
+    $fake += " // DEMO: fake live session"
     $text = [IO.File]::ReadAllText($field)
     if (-not $text.Contains($anchor)) {
         throw 'Demo: the line to patch in PointTallyField.compute() has changed; update tools\sim.ps1.'
@@ -166,7 +177,8 @@ try {
             Open-Simulator
             Invoke-MonkeyDo $prg $extra
             if ($Demo) {
-                Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min (max HR 190)."
+                $speed = if ($DemoKmh -gt 0) { " at $DemoKmh km/h (sport $DemoSport)" } else { '' }
+                Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min$speed (max HR 190)."
             } else {
                 Write-Host 'Simulator open with PointTally. Start the timer (and a FIT playback for heart rate) to see the live preview.'
             }

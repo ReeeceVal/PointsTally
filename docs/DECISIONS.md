@@ -86,6 +86,8 @@ neither does the app.
 ### D-010 — Every activity type is scored the same way
 
 **Status:** confirmed. Sport type does not change the tier table.
+**Superseded by D-023:** still true of the heart-rate tiers, but the speed-workout category
+depends on sport type.
 
 ### D-011 — The points total is never capped
 
@@ -97,6 +99,31 @@ on points earned. The goal is dynamic and is therefore a user setting, not a rul
 ### D-012 — Multisport counts as one session
 
 **Status:** provisional. Unconfirmed, and the simplest behaviour to implement. See ROADMAP #011.
+
+### D-023 — Speed workouts are a second way to score, and they depend on sport type
+
+**Status:** rule values confirmed; the activity-type requirement is assumed. Supersedes D-010.
+The published rule is **"30+ minutes speed workout\*" = 100 points**, qualifying by average speed:
+running 5.5+ km/h, swimming 1.5+ km/h, cycling 10+ km/h (values in
+`reference/fitness_points_speed_2026_18-64.csv`). The wear test confirmed the category exists: a
+32-minute run on 2026-09-15 at 58% of max HR, below every HR tier, was officially awarded 100
+points as "30+ min workout (speed data only)".
+
+It sits alongside the heart-rate tiers. A session earns the higher of the two, and the best session
+per day (D-007) applies across both. Speed data alone is enough; heart rate isn't needed.
+**Assumed:** the recorded activity has to be a Run, Swim or Bike, so a fast walk doesn't qualify on
+speed. Chosen because the rule names those three sports, and because the watch reports the
+activity's sport directly. Revisit if a Walk session is ever officially scored this way.
+
+Also **assumed**: every sub-sport counts as its sport (treadmill, indoor cycling, pool swim);
+average speed is taken over timer time, as Garmin records it, while the 30-minute test stays on
+elapsed time (D-004); the speed is compared exactly, with no rounding; and the thresholds are the
+same for every age band. **Confirmed on the device:** Connect IQ data fields can be added to the
+Vivoactive 5's swim profiles, so swims are capturable. The rule text's asterisk refers to
+something unrelated.
+
+D-009 is unaffected. A speed threshold is a way to qualify, not a sanity limit, and it never
+disqualifies an HR score. The spec is `docs/features/025-speed-workouts.md`.
 
 ## Implementation
 

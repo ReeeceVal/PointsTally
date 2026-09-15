@@ -12,7 +12,7 @@ Easiest: double-click Check-Watch.cmd in the repo root (copies from the watch, t
     py tools/check_sessions.py --since 2026-09-12
     py tools/check_sessions.py --fit <file or folder> ... --log <POINTTALLY.TXT> ...
 
-It compares captured inputs (start, elapsed, avg HR) and never re-scores: points come from the
+It compares captured inputs (start, elapsed, avg HR, sport, distance) and never re-scores: points come from the
 SESSION lines, so the tiers live only in PointsConfig / Classifier on the watch.
 """
 import argparse
@@ -33,6 +33,9 @@ BEST_SESSION_PER_DAY = True
 
 START_TOLERANCE_S = 2
 ELAPSED_TOLERANCE_S = 2
+# The field's last cached distance against the FIT total: whichever is larger.
+DISTANCE_TOLERANCE_M = 10
+DISTANCE_TOLERANCE_FRACTION = 0.01
 # How long after an activity ends to look for its EVENT lines (the save screen can wait).
 EVENT_WINDOW_AFTER_S = 30 * 60
 
@@ -52,6 +55,8 @@ class FitActivity:
     avg_hr: "int | None"
     sport: str
     sessions: int = 1
+    sport_code: "int | None" = None  # FIT sport, the same numbers as Activity.SPORT_*
+    distance: "float | None" = None  # metres
 
     @property
     def end(self):
@@ -70,6 +75,11 @@ class LogSession:
     reason: str
     schema: str
     commit: "str | None" = None  # "stop" | "reset"; None on logs predating the column
+    # The speed-workout columns; None when unknown or on logs predating them.
+    sport: "int | None" = None
+    sub_sport: "int | None" = None
+    distance: "int | None" = None  # metres
+    speed_mph: "int | None" = None  # metres per hour, over timer time
 
     @property
     def end(self):
@@ -123,13 +133,17 @@ def read_fit(path):
     starts = [s["start_time"] + FIT_EPOCH for s in sessions]
     ends = [st + (s.get("total_elapsed_time") or 0) / 1000 for st, s in zip(starts, sessions)]
     start = min(starts)
+    sport_code = distance = None
     if len(sessions) == 1:
         avg_hr = sessions[0].get("avg_heart_rate")
         avg_hr = None if avg_hr in (None, 0, 0xFF) else avg_hr
-        sport = sport_name(sessions[0].get("sport"))
+        sport_code = sessions[0].get("sport")
+        sport = sport_name(sport_code)
+        raw_distance = sessions[0].get("total_distance")
+        distance = None if raw_distance in (None, INVALID_U32) else raw_distance / 100
     else:
         avg_hr, sport = None, "multisport"
-    return FitActivity(path, start, max(ends) - start, avg_hr, sport, len(sessions)), None
+    return FitActivity(path, start, max(ends) - start, avg_hr, sport, len(sessions), sport_code, distance), None
 
 
 def sport_name(code):
@@ -142,15 +156,18 @@ def parse_log(lines):
     for raw in lines:
         parts = raw.strip().strip("\x00").split(",")
         if parts[0] == "SESSION" and len(parts) >= 10 and is_int(parts[1]):
-            key = tuple(parts[:11])
+            key = tuple(parts[:15])
             if key in seen:
                 continue
             seen.add(key)
             avg_hr = int(parts[4])
+            speed = [None] * 4
+            if len(parts) >= 15 and all(is_int(p) for p in parts[11:15]):
+                speed = [None if int(p) < 0 else int(p) for p in parts[11:15]]
             sessions.append(LogSession(int(parts[1]), int(parts[2]), int(parts[3]),
                                        None if avg_hr < 0 else avg_hr, int(parts[5]) / 10,
                                        int(parts[6]), int(parts[7]), parts[8], parts[9],
-                                       parts[10] if len(parts) >= 11 else None))
+                                       parts[10] if len(parts) >= 11 else None, *speed))
         elif parts[0] == "EVENT" and len(parts) >= 5 and all(is_int(p) for p in parts[2:5]):
             key = tuple(parts[:5])
             if key in seen:
@@ -237,8 +254,17 @@ def compare(fit, session):
     advisory = []
     if fit.sessions > 1:
         advisory.append(f"multisport ({fit.sessions} legs), avg HR not compared")
-    elif fit.avg_hr != session.avg_hr:
-        notes.append(f"avg HR log {fmt_hr(session.avg_hr)} vs FIT {fmt_hr(fit.avg_hr)}")
+    else:
+        if fit.avg_hr != session.avg_hr:
+            notes.append(f"avg HR log {fmt_hr(session.avg_hr)} vs FIT {fmt_hr(fit.avg_hr)}")
+        # Speed workouts depend on both, so a wrong sport or distance is a wrong score.
+        if session.sport is not None and fit.sport_code is not None and session.sport != fit.sport_code:
+            notes.append(f"sport log {sport_name(session.sport)} vs FIT {sport_name(fit.sport_code)}")
+        if session.distance is not None and fit.distance is not None:
+            distance_diff = session.distance - fit.distance
+            if abs(distance_diff) > max(DISTANCE_TOLERANCE_M, fit.distance * DISTANCE_TOLERANCE_FRACTION):
+                notes.append(f"distance off by {distance_diff:+.0f} m "
+                             f"(log {session.distance} m, FIT {fit.distance:.0f} m)")
     if session.commit == "stop":
         advisory.append("committed at timer stop with no reset line: the reset callback never "
                         "fired and the fallback commit saved this session")
@@ -329,6 +355,10 @@ def fmt_hr(hr):
     return "none" if hr is None else str(hr)
 
 
+def fmt_speed(metres_per_hour):
+    return "unknown speed" if metres_per_hour is None else f"{metres_per_hour / 1000:.1f} km/h"
+
+
 def fmt_time(epoch):
     return local(epoch).strftime("%H:%M:%S")
 
@@ -346,7 +376,7 @@ def report(rows, skipped, ignored, since, crash_notes):
         out.append(f"  {'When':<18}{'Sport':<12}{'Elapsed':>8}  {'Avg HR':>7}  {'Points':>7}   Status")
         for r in week_rows:
             src = r.fit or r.session
-            sport = r.fit.sport if r.fit else "?"
+            sport = r.fit.sport if r.fit else (sport_name(r.session.sport) if r.session.sport is not None else "?")
             hr = r.session.avg_hr if r.session else (r.fit.avg_hr if r.fit else None)
             points = "-"
             if r.session:
@@ -357,7 +387,9 @@ def report(rows, skipped, ignored, since, crash_notes):
                        f"{fmt_hr(hr):>7}  {points:>7}   {r.status}")
             for note in r.notes:
                 out.append(f"      -> {note}")
-            if r.session and r.session.reason != "ok":  # the watch's own reason code, not re-scored
+            if r.session and r.session.reason == "ok_speed":  # the watch's own reason code, not re-scored
+                out.append(f"      .. speed workout: {fmt_speed(r.session.speed_mph)} average over timer time")
+            elif r.session and r.session.reason != "ok":
                 out.append(f"      .. 0 points: {r.session.reason}, avg HR {r.session.hr_pct:.1f}% "
                            f"of max HR {r.session.max_hr}")
             for e in r.trail:

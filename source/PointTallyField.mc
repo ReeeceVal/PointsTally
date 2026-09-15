@@ -24,6 +24,10 @@ class PointTallyField extends WatchUi.DataField {
     private var _avgHr as Number? = null;
     private var _distanceM as Float? = null;
     private var _startEpoch as Number? = null;
+    //! The activity's Activity.SPORT_* and SUB_SPORT_*, read once per activity: speed
+    //! workouts only count for some sports (D-023).
+    private var _sport as Number? = null;
+    private var _subSport as Number? = null;
 
     private var _schema as Schema;
     private var _hrThresholds as Array<Number>;
@@ -101,6 +105,18 @@ class PointTallyField extends WatchUi.DataField {
         if (startTime != null) {
             _startEpoch = startTime.value();
         }
+        if (_sport == null) {
+            readProfile();
+        }
+    }
+
+    //! The sport can't change during an activity, so this runs once per activity.
+    private function readProfile() as Void {
+        if (Activity has :getProfileInfo) {
+            var profile = Activity.getProfileInfo();
+            _sport = profile.sport;
+            _subSport = profile.subSport;
+        }
     }
 
     //! Exact values at the stop, rather than up to 1 s stale from compute().
@@ -151,6 +167,8 @@ class PointTallyField extends WatchUi.DataField {
         _avgHr = null;
         _distanceM = null;
         _startEpoch = null;
+        _sport = null;
+        _subSport = null;
         _maxHr = null;
         _preview = null;
     }
@@ -170,7 +188,7 @@ class PointTallyField extends WatchUi.DataField {
         if (startEpoch == null) {
             startEpoch = Time.now().value() - _elapsedMs / 1000;
         }
-        return new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM);
+        return new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM, _sport);
     }
 
     //! The stop commit deliberately leaves the totals alone: refreshing them would fold the
@@ -181,7 +199,7 @@ class PointTallyField extends WatchUi.DataField {
         var session = currentSession();
         var result = Classifier.classify(session, maxHr, _schema);
 
-        SessionLog.commit(session, maxHr, result, _schema.id, stage);
+        SessionLog.commit(session, _subSport, maxHr, result, _schema, stage);
         if (stage.equals(SessionLog.COMMIT_RESET)) {
             refreshTotal();
         }

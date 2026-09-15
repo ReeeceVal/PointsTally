@@ -1,0 +1,4 @@
+category,sport,min_minutes,min_avg_speed_kmh,points,footnote,source_text
+speed,running,30,5.5,100,true,"30+ minutes speed workout* / Running at an average of 5.5+ km/hr"
+speed,swimming,30,1.5,100,true,"30+ minutes speed workout* / Swimming at an average of 1.5+ km/hr"
+speed,cycling,30,10,100,true,"30+ minutes speed workout* / Cycling at an average of 10+ km/hr"

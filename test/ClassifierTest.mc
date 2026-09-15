@@ -6,7 +6,7 @@ import Toybox.Time.Gregorian;
 const TEST_MAX_HR = 190;
 
 function testSession(minutes as Number, avgHr as Number?) as SessionSummary {
-    return new SessionSummary(0, minutes * 60, minutes * 60, avgHr, null);
+    return new SessionSummary(0, minutes * 60, minutes * 60, avgHr, null, null);
 }
 
 function testSchema() as Schema {
@@ -65,7 +65,7 @@ function classifier_missingHrScoresZero(logger as Logger) as Boolean {
 (:test)
 function classifier_pausedTimeCounts(logger as Logger) as Boolean {
     // 25 min moving inside a 35 min activity at 80%: 300 on elapsed time (100 on timer time).
-    return expectPoints(new SessionSummary(0, 25 * 60, 35 * 60, 152, null), 300);
+    return expectPoints(new SessionSummary(0, 25 * 60, 35 * 60, 152, null, null), 300);
 }
 
 (:test)
