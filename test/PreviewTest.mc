@@ -80,5 +80,7 @@ function preview_nextTimeTier(logger as Logger) as Boolean {
     Test.assert(testPreview(95, 124, 0).nextTier == null);
     // Below 60% no tier is reachable by time alone.
     Test.assert(testPreview(10, 100, 0).nextTier == null);
+    // 113 bpm = 59.47%, rounded up to 60%: the preview agrees with the committed score.
+    expectNextTier(testPreview(20, 113, 0), 100, 10 * 60);
     return true;
 }

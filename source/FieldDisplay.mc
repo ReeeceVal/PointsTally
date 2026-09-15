@@ -258,7 +258,8 @@ module FieldDisplay {
         if (avgHr == null || avgHr <= 0) {
             return [heartSeg, new Seg("No heart rate", smallFont, muted)] as Array<Seg>;
         }
-        var pct = preview.result.hrPct.toNumber().format("%d") + "%";
+        // The scored percentage, so the readout never says 59% while paying the 60% tier.
+        var pct = preview.result.tierPct.toNumber().format("%d") + "%";
         return [
             heartSeg,
             new Seg(avgHr.format("%d"), bigFont, fg),
@@ -360,7 +361,7 @@ module FieldDisplay {
         if (preview == null) {
             return;
         }
-        var hrPct = preview.result.hrPct;
+        var hrPct = preview.result.tierPct;
         var thresholds = data.hrThresholds;
         var inBand = thresholds.size() > 0 && hrPct >= thresholds[0];
         var fill = inBand ? green : amber;

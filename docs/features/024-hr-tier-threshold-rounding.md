@@ -1,6 +1,6 @@
 # 024 — HR tier threshold rounding
 
-**Status:** draft
+**Status:** building
 **Roadmap:** ROADMAP.md #024 · **Area:** rules
 **Branch:** `fix-hr-tier-rounding`
 
@@ -30,25 +30,26 @@ so it lives in config as a named, commented choice that one edit can undo.
 
 ## Acceptance criteria
 
-- [ ] The 12 Sep session (avg 116, max 196, 90+ min elapsed) scores **300** with reason `ok`. Unit
+- [x] The 12 Sep session (avg 116, max 196, 90+ min elapsed) scores **300** with reason `ok`. Unit
       test, with the real numbers.
-- [ ] An HR percentage that is already a whole number is not pushed up to the next one. At max 190,
+- [x] An HR percentage that is already a whole number is not pushed up to the next one. At max 190,
       114 bpm (exactly 60%) compares as 60, and 133 bpm (exactly 70%) as 70, never 71. Unit test.
-- [ ] `classifier_2026TableBoundaries` checks each threshold from just below. At max 190:
+- [x] `classifier_2026TableBoundaries` checks each threshold from just below. At max 190:
       112 bpm (58.95%) → 0, 113 bpm (59.47%) → 60%, 131 → 69%, 132 → 70%, 150 → 79%, 151 → 80%.
       Unit test.
-- [ ] The rule is one named field on `Schema`, set in `PointsConfig.adults2026()` with an
+- [x] The rule is one named field on `Schema`, set in `PointsConfig.adults2026()` with an
       `// assumed:` comment. Switching it back to exact comparison restores today's behaviour.
       Unit test on a schema built with the exact setting.
-- [ ] The live preview agrees with the committed score: `nextTimeTier` and `preview` use the same
+- [x] The live preview agrees with the committed score: `nextTimeTier` and `preview` use the same
       rounded percentage as `classify`. At 113 bpm / max 190 for 20 min, the next tier is 100
       points in 10:00. Unit test.
 - [ ] The watch face never contradicts the score. At 59.2% the readout says **60%**, the scale's
       60 tick is green and the marker sits on it. Checked in the simulator with
-      `Sim.cmd open -Demo -DemoHr 116`, with the max HR override set to 196.
-- [ ] `DECISIONS.md` has D-023 (assumed) recording the rule and the evidence. `CLAUDE.md` no longer
+      `Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35` (the demo fixes max HR at 190, so this is
+      59.47%).
+- [x] `DECISIONS.md` has D-023 (assumed) recording the rule and the evidence. `CLAUDE.md` no longer
       says "float comparison, with no rounding".
-- [ ] `./Check-Repo.cmd -MonkeyC` passes.
+- [x] `./Check-Repo.cmd -MonkeyC` passes.
 
 ## Approach
 
@@ -95,12 +96,10 @@ the `Schema` constructor.
 
 ## Open questions
 
-- **Is it really rounding?** A max HR of 193 would give 60.1% with no rounding, and so would the
-  programme computing its own average from the synced HR stream (118 bpm or more). If the official
-  record shows the percentage or average HR it used for 12 Sep, that would settle it. If no answer
-  comes, keep the ceiling rule as assumed and let the wear test (#008) contradict it.
-- **Does the 70% and 80% boundary round the same way?** Assumed yes, because one rule is simpler
-  than three. The 12 Sep session is only evidence for 60%.
+- ~~**Is it really rounding?**~~ Settled: the official record shows 116 bpm, the same as the
+  watch, so the average HR matches and only the comparison differs.
+- **Do the 70% and 80% boundaries round the same way?** Assumed yes, and agreed with the user.
+  Recorded in D-023 so it can be reversed.
 
 ## Risks and rollback
 
@@ -116,4 +115,27 @@ the `Schema` constructor.
 
 ## Verification
 
-<!-- Filled in during implementation. -->
+Built as specified, with one change of shape. `tierPct` is a `Float`, not a `Number`. With
+`HR_PCT_CEIL` it holds a whole number, and with `HR_PCT_EXACT` it holds the raw percentage. That
+way every consumer (`classify`, `nextTimeTier`, `FieldDisplay.hrSegs` and `drawScale`) compares
+one value, and the exact mode behaves exactly as it did before, with no branches outside
+`Classifier.tierPct`.
+
+Evidence check: the official record shows 116 bpm, the same as the FIT session message. Averaging
+the 1,098 per-record HR samples gives 115.5 (plain mean) to 116.1 (time-weighted), so the input
+agrees and only the comparison differs. That is the basis for D-023.
+
+**Unit tests:** `Check-Repo.cmd -MonkeyC`, all checks passed, 23 tests passed.
+
+- `classifier_hrPctRoundsUp`: the 12 Sep session scores 300 (`ok`, `tierPct` 60, raw `hrPct`
+  below 60). 114/190 compares as 60 and 133/190 as 70. With `HR_PCT_EXACT`, the same session
+  scores 0 (`below_tiers`).
+- `classifier_2026TableBoundaries`: each threshold probed from just below (112/113, 131/132,
+  150/151 bpm) as well as at the exact value.
+- `preview_nextTimeTier`: 113 bpm for 20 min previews 100 points in 10:00.
+
+**Unchanged:** `repo_checks.py`'s rules check, the storage layout, the `SESSION` log format and
+the settings.
+
+**Still to do:** the simulator display check (`Sim.cmd open -Demo -DemoHr 113 -DemoMinutes 35`:
+the readout says 60%, the 60 tick is green and the marker sits on it).

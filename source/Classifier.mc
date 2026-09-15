@@ -19,6 +19,8 @@ class Schema {
     public var tiers as Array<Tier>;
     public var maxHrFormula as Number;
     public var durationSource as Number;
+    //! PointsConfig.HR_PCT_*: how the HR percentage is rounded before the tier comparison.
+    public var hrPctRounding as Number;
     //! Average-speed sanity limits in m/s; null disables the check.
     public var minAvgSpeedMps as Float?;
     public var maxAvgSpeedMps as Float?;
@@ -35,6 +37,7 @@ class Schema {
         tiers as Array<Tier>,
         maxHrFormula as Number,
         durationSource as Number,
+        hrPctRounding as Number,
         minAvgSpeedMps as Float?,
         maxAvgSpeedMps as Float?,
         weekStartDay as Number,
@@ -45,6 +48,7 @@ class Schema {
         self.tiers = tiers;
         self.maxHrFormula = maxHrFormula;
         self.durationSource = durationSource;
+        self.hrPctRounding = hrPctRounding;
         self.minAvgSpeedMps = minAvgSpeedMps;
         self.maxAvgSpeedMps = maxAvgSpeedMps;
         self.weekStartDay = weekStartDay;
@@ -72,13 +76,18 @@ class SessionSummary {
 
 class ClassifyResult {
     public var points as Number;
+    //! The raw percentage of max HR, as logged.
     public var hrPct as Float;
+    //! The percentage compared with tier thresholds (Schema.hrPctRounding applied). Anything
+    //! that shows or compares against a threshold uses this, so it never disagrees with points.
+    public var tierPct as Float;
     //! Short code logged alongside the points so mismatches can be diagnosed.
     public var reason as String;
 
-    public function initialize(points as Number, hrPct as Float, reason as String) {
+    public function initialize(points as Number, hrPct as Float, tierPct as Float, reason as String) {
         self.points = points;
         self.hrPct = hrPct;
+        self.tierPct = tierPct;
         self.reason = reason;
     }
 }
@@ -111,24 +120,25 @@ module Classifier {
         var durationSec = durationSec(session, schema);
 
         if (maxHr <= 0) {
-            return new ClassifyResult(0, 0.0, "no_max_hr");
+            return new ClassifyResult(0, 0.0, 0.0, "no_max_hr");
         }
         var avgHr = session.avgHr;
         if (avgHr == null || avgHr <= 0) {
-            return new ClassifyResult(0, 0.0, "no_hr");
+            return new ClassifyResult(0, 0.0, 0.0, "no_hr");
         }
         var hrPct = avgHr * 100.0 / maxHr;
+        var tierPct = tierPct(avgHr, maxHr, schema);
 
         var distanceM = session.distanceM;
         if (distanceM != null && distanceM > 0 && durationSec > 0) {
             var speedMps = distanceM / durationSec;
             var minSpeed = schema.minAvgSpeedMps;
             if (minSpeed != null && speedMps < minSpeed) {
-                return new ClassifyResult(0, hrPct, "too_slow");
+                return new ClassifyResult(0, hrPct, tierPct, "too_slow");
             }
             var maxSpeed = schema.maxAvgSpeedMps;
             if (maxSpeed != null && speedMps > maxSpeed) {
-                return new ClassifyResult(0, hrPct, "too_fast");
+                return new ClassifyResult(0, hrPct, tierPct, "too_fast");
             }
         }
 
@@ -137,11 +147,20 @@ module Classifier {
         var best = 0;
         for (var i = 0; i < schema.tiers.size(); i++) {
             var tier = schema.tiers[i];
-            if (hrPct >= tier.minHrPct && minutes >= tier.minMinutes && tier.points > best) {
+            if (tierPct >= tier.minHrPct && minutes >= tier.minMinutes && tier.points > best) {
                 best = tier.points;
             }
         }
-        return new ClassifyResult(best, hrPct, best > 0 ? "ok" : "below_tiers");
+        return new ClassifyResult(best, hrPct, tierPct, best > 0 ? "ok" : "below_tiers");
+    }
+
+    //! The percentage of max HR that tiers are compared against. HR_PCT_CEIL uses integer
+    //! ceiling division, so a whole percentage is exact and never bumped to the next one.
+    function tierPct(avgHr as Number, maxHr as Number, schema as Schema) as Float {
+        if (schema.hrPctRounding == PointsConfig.HR_PCT_CEIL) {
+            return ((avgHr * 100 + maxHr - 1) / maxHr).toFloat();
+        }
+        return avgHr * 100.0 / maxHr;
     }
 
     //! Scores a session still in progress. todayBest is the most points already logged
@@ -157,7 +176,7 @@ module Classifier {
         // A session failing the speed checks won't score by carrying on.
         if (result.reason.equals("ok") || result.reason.equals("below_tiers")) {
             var durationSec = durationSec(session, schema);
-            var tier = nextTimeTier(result.hrPct, durationSec, result.points, schema);
+            var tier = nextTimeTier(result.tierPct, durationSec, result.points, schema);
             if (tier != null) {
                 preview.nextTier = tier;
                 preview.secToNextTier = tier.minMinutes * 60 - durationSec;
