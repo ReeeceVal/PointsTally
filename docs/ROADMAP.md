@@ -20,8 +20,9 @@ is smaller than that, it is part of another item, not a row.
 |---|---|---|---|
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
 | 009 | next | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
-| 024 | next | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. The programme appears to round the percentage up into the tier above (ceiling, or a 1-point tolerance). The exact rule and its boundary still need pinning down. Supersedes the "float comparison, no rounding" behaviour in `Classifier`. |
+| 024 | next | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Record it as an assumed decision and revisit if a divergence contradicts it. Supersedes the "float comparison, no rounding" behaviour in `Classifier`. |
 | 025 | next | rules | **Speed-based workouts (placeholder).** Wear-test finding: a 30+ min run (Tue 15 Sep, 58% HR) earned 100 points as "30+ min workout (speed data only)", a separate speed-based category we don't model. Requirements to follow from the user. Detecting it may be harder, and it likely supersedes D-009 (no speed limits) and D-010 (every activity type scored the same). |
+| 026 | next | tooling | **De-duplicate SESSION lines in the missed-workout check.** A pause then resume logs a `stop` commit and a later final commit with the same start time; `check_sessions.py` reads them as two sessions and reports a false MISMATCH + ORPHAN (Tue 15 Sep). Keep only the last `SESSION` line per start. Also confirm `SessionLog` overwrites rather than appends on the second commit. |
 
 ## Planned
 
@@ -35,6 +36,7 @@ is smaller than that, it is part of another item, not a row.
 | 021 | planned | platform | **Store publication.** The point of the product, not an afterthought: `.iq` bundle, screenshots, review. Expect branding, permissions and device-support scrutiny. |
 | 022 | planned | platform | **Device breadth.** A store app on one watch model has almost no audience. The Vivoactive 5 is the proving ground; each further target costs layout and memory work. |
 | 023 | planned | docs | **Public-repo readiness.** Licence, an unaffiliated / no-warranty disclaimer, a README written for strangers, and a history scan for anything predating the brand-word hook. Gates 021. |
+| 018 | planned | rules | **Step points.** The step-based tier from `ActivityMonitor`; needs no data field. Raised from `idea`: 100 of the first 500 official points in the wear test came from steps (5,000–9,999 steps = 50 a day). Outside the Milestone 1 scope rule in `CLAUDE.md`, so that rule changes before this is built. |
 
 ## Later
 
@@ -43,7 +45,6 @@ is smaller than that, it is part of another item, not a row.
 | 015 | idea | rules | **Selectable and custom point schemas.** Programme categories (at-risk / standard / endurance) selectable by the user; the `Schema` layer already has the shape for a second scheme later. |
 | 016 | idea | platform | **Glance + device app.** A card in the carousel showing weekly progress, opening into a fuller screen. Verify the right app type for a System 5 device first. |
 | 017 | idea | platform | **Cross-app storage bridge.** `Application.Storage` is per-app-ID, so a device app cannot read the field's data. Complications (CIQ 4.1+) are the leading option. Blocks 016. |
-| 018 | idea | rules | **Step points.** The step-based tier from `ActivityMonitor`; needs no data field. |
 | 019 | idea | ui | **Streaks and history.** Weekly streak, past-week breakdown. |
 | 020 | idea | ui | **Goal notifications.** Alert when the weekly goal is close or missed. Deliberately late — noisy if the tally is not yet trusted. |
 
