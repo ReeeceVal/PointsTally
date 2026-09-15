@@ -14,8 +14,13 @@ def fit(start=T0, elapsed=1800.7, avg_hr=120, sport="walk"):
     return FitActivity("a.fit", start, elapsed, avg_hr, sport)
 
 
-def session(start=T0, elapsed=1800, avg_hr=120, points=100):
-    return LogSession(start, elapsed, elapsed, avg_hr, 650.0, 180, points, "ok", "2026")
+def session(start=T0, elapsed=1800, avg_hr=120, points=100, commit=None):
+    return LogSession(start, elapsed, elapsed, avg_hr, 650.0, 180, points, "ok", "2026", commit)
+
+
+def session_line(start=T0, elapsed=1800, points=100, commit=None):
+    line = f"SESSION,{start},{elapsed},{elapsed},120,650,180,{points},ok,2026"
+    return line + f",{commit}" if commit else line
 
 
 def event(name, epoch, timer_ms=0):
@@ -31,6 +36,28 @@ class ParseLogTest(unittest.TestCase):
         self.assertIsNone(sessions[0].avg_hr)
         self.assertEqual(sessions[0].hr_pct, 0)
         self.assertEqual([e.name for e in events], ["start"])
+
+    def test_line_without_commit_column_still_parses(self):
+        sessions, _ = parse_log([session_line()])
+        self.assertIsNone(sessions[0].commit)
+
+    def test_stop_and_reset_lines_collapse_to_the_reset(self):
+        sessions, _ = parse_log([session_line(elapsed=1700, points=50, commit="stop"),
+                                 session_line(elapsed=1800, points=100, commit="reset")])
+        self.assertEqual(len(sessions), 1)
+        self.assertEqual(sessions[0].elapsed, 1800)
+        self.assertEqual(sessions[0].points, 100)
+        self.assertEqual(sessions[0].commit, "reset")
+
+    def test_repeated_stop_lines_keep_the_last(self):
+        sessions, _ = parse_log([session_line(elapsed=600, commit="stop"),
+                                 session_line(elapsed=1800, commit="stop")])
+        self.assertEqual([s.elapsed for s in sessions], [1800])
+
+    def test_different_sessions_are_not_collapsed(self):
+        sessions, _ = parse_log([session_line(commit="reset"),
+                                 session_line(start=T0 + 7200, commit="reset")])
+        self.assertEqual(len(sessions), 2)
 
 
 class MatchTest(unittest.TestCase):
@@ -56,12 +83,17 @@ class MatchTest(unittest.TestCase):
         self.assertEqual([r.status for r in rows], ["MISMATCH"])
         self.assertIn("start off by +30 s", rows[0].notes[0])
 
-    def test_stop_without_reset_says_fallback_commit(self):
+    def test_stop_without_reset_and_no_session_blames_the_stop_fallback(self):
         _, events = parse_log([event("start", T0), event("stop", T0 + 1800, 1800000)])
         rows = match([fit()], [session(start=T0 - 86400)], events)
         missing = [r for r in rows if r.status == "MISSING"][0]
-        self.assertIn("fallback commit", missing.notes[0])
+        self.assertIn("stop fallback didn't commit", missing.notes[0])
         self.assertEqual(len(missing.trail), 2)
+
+    def test_session_saved_by_the_stop_fallback_is_ok_but_flagged(self):
+        rows = match([fit()], [session(commit="stop")], [])
+        self.assertEqual(rows[0].status, "OK")
+        self.assertIn("reset callback never fired", rows[0].notes[0])
 
     def test_trail_ignores_neighbouring_activities_events(self):
         nxt = fit(start=T0 + 1805, elapsed=100)

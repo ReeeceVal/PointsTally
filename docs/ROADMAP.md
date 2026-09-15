@@ -19,10 +19,9 @@ is smaller than that, it is part of another item, not a row.
 | # | Status | Area | Item |
 |---|---|---|---|
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
-| 009 | next | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
+| 009 | now | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
 | 024 | next | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Record it as an assumed decision and revisit if a divergence contradicts it. Supersedes the "float comparison, no rounding" behaviour in `Classifier`. |
 | 025 | next | rules | **Speed-based workouts (placeholder).** Wear-test finding: a 30+ min run (Tue 15 Sep, 58% HR) earned 100 points as "30+ min workout (speed data only)", a separate speed-based category we don't model. Requirements to follow from the user. Detecting it may be harder, and it likely supersedes D-009 (no speed limits) and D-010 (every activity type scored the same). |
-| 026 | next | tooling | **De-duplicate SESSION lines in the missed-workout check.** A pause then resume logs a `stop` commit and a later final commit with the same start time; `check_sessions.py` reads them as two sessions and reports a false MISMATCH + ORPHAN (Tue 15 Sep). Keep only the last `SESSION` line per start. Also confirm `SessionLog` overwrites rather than appends on the second commit. |
 
 ## Planned
 
