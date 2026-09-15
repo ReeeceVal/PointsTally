@@ -13,6 +13,23 @@ class Tier {
     }
 }
 
+//! A speed workout: an average of at least minMetresPerHour for at least minMinutes, in one
+//! sport (an Activity.SPORT_* value). Speeds are whole metres per hour (km/h x 1000), so a
+//! boundary such as exactly 5.5 km/h compares without float rounding.
+class SpeedTier {
+    public var sport as Number;
+    public var minMetresPerHour as Number;
+    public var minMinutes as Number;
+    public var points as Number;
+
+    public function initialize(sport as Number, minMetresPerHour as Number, minMinutes as Number, points as Number) {
+        self.sport = sport;
+        self.minMetresPerHour = minMetresPerHour;
+        self.minMinutes = minMinutes;
+        self.points = points;
+    }
+}
+
 //! A complete points ruleset. Instances live only in PointsConfig.
 class Schema {
     public var id as String;
@@ -29,6 +46,10 @@ class Schema {
     //! When true a session belongs to the day (and week) it ends in, so one that
     //! runs past midnight counts towards the next day.
     public var sessionDayByEnd as Boolean;
+    //! Scored alongside the heart-rate tiers; a session earns the better of the two (D-023).
+    public var speedTiers as Array<SpeedTier>;
+    //! The clock average speed is measured over. The minutes test uses durationSource.
+    public var speedDurationSource as Number;
 
     public function initialize(
         id as String,
@@ -39,7 +60,9 @@ class Schema {
         maxAvgSpeedMps as Float?,
         weekStartDay as Number,
         bestSessionPerDay as Boolean,
-        sessionDayByEnd as Boolean
+        sessionDayByEnd as Boolean,
+        speedTiers as Array<SpeedTier>,
+        speedDurationSource as Number
     ) {
         self.id = id;
         self.tiers = tiers;
@@ -50,6 +73,8 @@ class Schema {
         self.weekStartDay = weekStartDay;
         self.bestSessionPerDay = bestSessionPerDay;
         self.sessionDayByEnd = sessionDayByEnd;
+        self.speedTiers = speedTiers;
+        self.speedDurationSource = speedDurationSource;
     }
 }
 
@@ -60,13 +85,17 @@ class SessionSummary {
     public var elapsedSec as Number;
     public var avgHr as Number?;
     public var distanceM as Float?;
+    //! The activity profile's Activity.SPORT_* value; null when unknown, which never qualifies.
+    public var sport as Number?;
 
-    public function initialize(startEpoch as Number, timerSec as Number, elapsedSec as Number, avgHr as Number?, distanceM as Float?) {
+    public function initialize(startEpoch as Number, timerSec as Number, elapsedSec as Number, avgHr as Number?,
+                               distanceM as Float?, sport as Number?) {
         self.startEpoch = startEpoch;
         self.timerSec = timerSec;
         self.elapsedSec = elapsedSec;
         self.avgHr = avgHr;
         self.distanceM = distanceM;
+        self.sport = sport;
     }
 }
 
@@ -89,8 +118,9 @@ class LivePreview {
     public var result as ClassifyResult;
     //! What the session adds to the week (see Classifier.weeklyGain).
     public var gain as Number;
-    //! The next tier reached by keeping the current average up; null when none pays more.
-    public var nextTier as Tier? = null;
+    //! The points of the next heart-rate or speed tier reached by keeping the current
+    //! average up; 0 when none pays more.
+    public var nextPoints as Number = 0;
     public var secToNextTier as Number = 0;
 
     public function initialize(result as ClassifyResult, gain as Number) {
@@ -107,7 +137,23 @@ module Classifier {
         return schema.durationSource == PointsConfig.DURATION_ELAPSED ? session.elapsedSec : session.timerSec;
     }
 
+    //! The seconds average speed is measured over.
+    function speedSec(session as SessionSummary, schema as Schema) as Number {
+        return schema.speedDurationSource == PointsConfig.DURATION_ELAPSED ? session.elapsedSec : session.timerSec;
+    }
+
+    //! The better of the heart-rate and speed scores. A tie keeps the heart-rate result, and
+    //! when neither scores, the heart-rate reason is kept as the more useful diagnosis.
     function classify(session as SessionSummary, maxHr as Number, schema as Schema) as ClassifyResult {
+        var result = classifyHr(session, maxHr, schema);
+        var speedPoints = speedPoints(session, schema);
+        if (speedPoints > result.points) {
+            return new ClassifyResult(speedPoints, result.hrPct, "ok_speed");
+        }
+        return result;
+    }
+
+    function classifyHr(session as SessionSummary, maxHr as Number, schema as Schema) as ClassifyResult {
         var durationSec = durationSec(session, schema);
 
         if (maxHr <= 0) {
@@ -144,23 +190,69 @@ module Classifier {
         return new ClassifyResult(best, hrPct, best > 0 ? "ok" : "below_tiers");
     }
 
+    //! The best speed tier the session qualifies for, or 0. Needs no heart rate.
+    function speedPoints(session as SessionSummary, schema as Schema) as Number {
+        var minutes = durationSec(session, schema) / 60;
+        var best = 0;
+        for (var i = 0; i < schema.speedTiers.size(); i++) {
+            var tier = schema.speedTiers[i];
+            if (minutes >= tier.minMinutes && tier.points > best && meetsSpeed(session, tier, schema)) {
+                best = tier.points;
+            }
+        }
+        return best;
+    }
+
+    //! True when the session is in the tier's sport and averages at least the tier's speed.
+    function meetsSpeed(session as SessionSummary, tier as SpeedTier, schema as Schema) as Boolean {
+        var sport = session.sport;
+        var distanceM = session.distanceM;
+        var sec = speedSec(session, schema);
+        if (sport == null || sport != tier.sport || distanceM == null || distanceM <= 0 || sec <= 0) {
+            return false;
+        }
+        // distance / sec >= minMetresPerHour / 3600, without dividing.
+        return distanceM.toDouble() * 3600 >= tier.minMetresPerHour.toLong() * sec;
+    }
+
+    //! Average speed in whole metres per hour, or -1 when unknown. Logged, never scored.
+    function avgSpeedMph(session as SessionSummary, schema as Schema) as Number {
+        var distanceM = session.distanceM;
+        var sec = speedSec(session, schema);
+        if (distanceM == null || distanceM <= 0 || sec <= 0) {
+            return -1;
+        }
+        return (distanceM.toDouble() * 3600 / sec).toNumber();
+    }
+
     //! Scores a session still in progress. todayBest is the most points already logged
     //! for the day the session counts towards.
     function preview(session as SessionSummary, maxHr as Number, todayBest as Number, schema as Schema) as LivePreview {
         var result = classify(session, maxHr, schema);
         var preview = new LivePreview(result, weeklyGain(result.points, todayBest, schema.bestSessionPerDay));
+        var durationSec = durationSec(session, schema);
+
+        // A session failing the heart-rate checks won't reach an HR tier by carrying on.
         var avgHr = session.avgHr;
-        if (maxHr <= 0 || avgHr == null || avgHr <= 0) {
-            return preview;
+        if (maxHr > 0 && avgHr != null && avgHr > 0) {
+            var hr = classifyHr(session, maxHr, schema);
+            if (hr.reason.equals("ok") || hr.reason.equals("below_tiers")) {
+                var tier = nextTimeTier(hr.hrPct, durationSec, result.points, schema);
+                if (tier != null) {
+                    preview.nextPoints = tier.points;
+                    preview.secToNextTier = tier.minMinutes * 60 - durationSec;
+                }
+            }
         }
 
-        // A session failing the speed checks won't score by carrying on.
-        if (result.reason.equals("ok") || result.reason.equals("below_tiers")) {
-            var durationSec = durationSec(session, schema);
-            var tier = nextTimeTier(result.hrPct, durationSec, result.points, schema);
-            if (tier != null) {
-                preview.nextTier = tier;
-                preview.secToNextTier = tier.minMinutes * 60 - durationSec;
+        // The sooner of the two wins; on a tie, the one paying more.
+        var speedTier = nextSpeedTier(session, durationSec, result.points, schema);
+        if (speedTier != null) {
+            var sec = speedTier.minMinutes * 60 - durationSec;
+            if (preview.nextPoints == 0 || sec < preview.secToNextTier
+                    || (sec == preview.secToNextTier && speedTier.points > preview.nextPoints)) {
+                preview.nextPoints = speedTier.points;
+                preview.secToNextTier = sec;
             }
         }
         return preview;
@@ -205,6 +297,24 @@ module Classifier {
         for (var i = 0; i < schema.tiers.size(); i++) {
             var tier = schema.tiers[i];
             if (hrPct < tier.minHrPct || tier.minMinutes * 60 <= durationSec || tier.points <= currentPoints) {
+                continue;
+            }
+            if (next == null || tier.minMinutes < next.minMinutes
+                    || (tier.minMinutes == next.minMinutes && tier.points > next.points)) {
+                next = tier;
+            }
+        }
+        return next;
+    }
+
+    //! The soonest speed tier worth more than currentPoints that the session reaches by keeping
+    //! its sport and current average speed, or null. Ties go to the higher-scoring tier.
+    function nextSpeedTier(session as SessionSummary, durationSec as Number, currentPoints as Number,
+                           schema as Schema) as SpeedTier? {
+        var next = null as SpeedTier?;
+        for (var i = 0; i < schema.speedTiers.size(); i++) {
+            var tier = schema.speedTiers[i];
+            if (tier.minMinutes * 60 <= durationSec || tier.points <= currentPoints || !meetsSpeed(session, tier, schema)) {
                 continue;
             }
             if (next == null || tier.minMinutes < next.minMinutes

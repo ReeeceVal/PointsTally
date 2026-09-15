@@ -1,7 +1,7 @@
 """Print the session summary and timer events from Garmin FIT activity files.
 
 Used to verify PointTally's SESSION log lines against what the watch itself recorded:
-compare start (unix), elapsed seconds and avg HR.
+compare start (unix), elapsed seconds, avg HR, sport and distance.
 
     py tools/fit_session.py <activity.fit> [<activity.fit> ...]
 
@@ -90,8 +90,12 @@ def report(path):
             print(f"  elapsed          {rec['total_elapsed_time'] / 1000:.1f} s")
             print(f"  timer            {rec['total_timer_time'] / 1000:.1f} s")
             print(f"  avg / max HR     {rec.get('avg_heart_rate')} / {rec.get('max_heart_rate')}")
-            if rec.get("total_distance") not in (None, INVALID_U32):
-                print(f"  distance         {rec['total_distance'] / 100:.0f} m")
+            distance = rec.get("total_distance")
+            if distance not in (None, INVALID_U32):
+                print(f"  distance         {distance / 100:.0f} m")
+                timer = rec["total_timer_time"] / 1000
+                if timer > 0:  # Garmin's average speed, over timer time as the speed tiers use
+                    print(f"  avg speed        {distance / 100 / timer * 3.6:.2f} km/h")
 
 
 if __name__ == "__main__":

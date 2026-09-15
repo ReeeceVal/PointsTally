@@ -1,6 +1,6 @@
 # 025 — Speed-based workouts
 
-**Status:** agreed
+**Status:** building
 **Roadmap:** ROADMAP.md #025 · **Area:** rules
 **Branch:** `feat-speed-workouts`
 
@@ -41,31 +41,31 @@ For a slow, steady runner that can be most of their week.
 
 ## Acceptance criteria
 
-- [ ] A run of ≥ 30:00 at ≥ 5.5 km/h average scores 100 with reason `ok_speed`, even with avg HR
+- [x] A run of ≥ 30:00 at ≥ 5.5 km/h average scores 100 with reason `ok_speed`, even with avg HR
       below every tier. Unit test, including exactly 30:00 at exactly 5.5 km/h (2,750 m).
-- [ ] The same thresholds hold for swimming (1.5 km/h, 750 m in 30:00) and cycling (10 km/h,
+- [x] The same thresholds hold for swimming (1.5 km/h, 750 m in 30:00) and cycling (10 km/h,
       5,000 m in 30:00), and just under either bar (29:59, or 1 m short) scores 0. Unit tests.
-- [ ] A **walk** (or any sport other than run/swim/bike) at 7 km/h for 45 min scores 0 on speed.
+- [x] A **walk** (or any sport other than run/swim/bike) at 7 km/h for 45 min scores 0 on speed.
       Unit test.
-- [ ] Sub-sports qualify like their sport: a treadmill run or a pool swim over the bar scores 100,
+- [x] Sub-sports qualify like their sport: a treadmill run or a pool swim over the bar scores 100,
       and an indoor ride with no distance scores 0. Unit tests.
-- [ ] Average speed uses timer time and the 30-minute test uses elapsed time: a run with a long
+- [x] Average speed uses timer time and the 30-minute test uses elapsed time: a run with a long
       pause, over 5.5 km/h on timer time but under it on elapsed time, scores 100. Unit test.
-- [ ] A session with **no HR or no max HR** still scores 100 on speed. Speed data alone is enough,
+- [x] A session with **no HR or no max HR** still scores 100 on speed. Speed data alone is enough,
       as the programme's own label says. Unit test.
-- [ ] A session qualifying on both gets the higher of the two. For example, 60 min at 70% HR is
+- [x] A session qualifying on both gets the higher of the two. For example, 60 min at 70% HR is
       300 (HR), not 100. Best session per day still applies across both categories. Unit tests.
-- [ ] Replaying the captured 15 Sep run (sport 1, 1,939 s elapsed, 5,695 m, HR 114, max HR 196)
+- [x] Replaying the captured 15 Sep run (sport 1, 1,939 s elapsed, 5,695 m, HR 114, max HR 196)
       scores 100 `ok_speed`. Unit test built from the logged values.
-- [ ] The live preview's gain reflects a speed score, and the time-to-next-tier counts down to
+- [x] The live preview's gain reflects a speed score, and the time-to-next-tier counts down to
       30:00 while a qualifying run is below it. Simulator, `Sim.cmd open -Demo` with a run
       profile, or a FIT replay of the 15 Sep run.
-- [ ] The `SESSION` line carries sport, sub-sport, distance and average speed, and
+- [x] The `SESSION` line carries sport, sub-sport, distance and average speed, and
       `check_sessions.py` flags a sport or distance mismatch against the FIT file. Covered by
       `py tools\test_check_sessions.py`; old log lines without the columns still parse.
 - [ ] On the Vivoactive 5, a real run produces a `SESSION` line whose sport and distance match
       `py tools\fit_session.py`, and the week table shows its points.
-- [ ] `./Check-Repo.cmd -MonkeyC` passes.
+- [x] `./Check-Repo.cmd -MonkeyC` passes.
 
 ## Approach
 
@@ -120,7 +120,8 @@ wear test contradicts it.
    logged as Walk scores 0. A Walk session officially scored "speed data only" would disprove it.
 2. **Sub-sports — assumed:** they all count (treadmill, trail, indoor and virtual cycling, pool and
    open-water swims), because matching happens at sport level. A sub-sport that records no
-   distance (indoor cycling without a sensor) can't qualify, and logs `distance_m` 0, not a guess.
+   distance (indoor cycling without a sensor) can't qualify, and logs `distance_m` -1 (unknown),
+   not a guess.
 3. **Speed basis — assumed:** average speed over **timer** time, Garmin's own recorded average
    speed. The 30-minute duration test stays on elapsed time (D-004).
 4. **Rounding — assumed:** exact `≥` comparison, no rounding, independent of #024's HR rounding.
@@ -145,4 +146,38 @@ wear test contradicts it.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+Built as specified. Choices made during implementation:
+
+- `LivePreview.nextTier` (a heart-rate `Tier`) became `nextPoints`, because the next tier can now
+  be a `SpeedTier`. `FieldDisplay` only ever showed its points, so the hint looks the same.
+- `classify` wraps the old body, now `classifyHr`, unchanged, so the existing HR boundary tests
+  guard it. `preview` asks `classifyHr` whether an HR tier is still reachable, because
+  `ok_speed` would otherwise hide the HR reason.
+- Unknown log values are `-1`, as `avg_hr` already is. The field never caches a zero distance,
+  so a ride with no distance logs `-1`.
+- `Sim.cmd open -Demo` gained `-DemoKmh` and `-DemoSport`, which fake a distance and a sport.
+- `fit_session.py` now prints the average speed over timer time.
+
+**Unit tests:** `Sim.cmd test`, 32 passed (22 existing, 10 new in `test/SpeedTest.mc`):
+`classifier_2026SpeedBoundaries`, `classifier_speedNeedsAMatchingSport`,
+`classifier_speedSubSportsCountAsTheirSport`, `classifier_speedUsesTimerTimeAndElapsedDuration`,
+`classifier_speedNeedsNoHeartRate`, `classifier_higherOfHeartRateAndSpeed`,
+`classifier_capturedRunScoresOnSpeed`, `classifier_bestSessionPerDayAcrossCategories`,
+`preview_speedTierCountdown`, `sessionLog_csvCarriesSpeedColumns`.
+
+**PC tools:** `py tools/test_check_sessions.py`, 29 passed. The new cases: speed columns parse;
+`-1` reads as unknown; old lines still parse; a matching sport and distance is OK; a sport
+mismatch and a distance more than max(10 m, 1%) off are `MISMATCH`; a log without the columns
+isn't compared; and a speed-scored session is reported as "speed workout: 10.6 km/h", not
+"0 points".
+
+**Build and checks:** `Sim.cmd build` succeeded and `Check-Repo.cmd` passed. Both run separately
+from `Sim.cmd test`, which covers the `-MonkeyC` part. Every Python line is within ruff's 120
+characters; ruff itself isn't installed locally, and CI runs it.
+
+**Simulator:** `Sim.cmd open -Demo -DemoHr 100 -DemoMinutes 20 -DemoKmh 10` showed 52% HR (below
+every HR tier) with **"100 pts in 10:00"**, the countdown to the speed workout. Before this
+change, that screen showed no hint at all.
+
+**Still to do, on the watch:** record a run, then run `Check-Watch.cmd`. Its `SESSION` line
+should carry sport 1 and a distance within tolerance of the FIT file.

@@ -24,7 +24,9 @@ module SessionLog {
         F_SCHEMA
     }
 
-    const CSV_HEADER = "SESSION,start_epoch,timer_sec,elapsed_sec,avg_hr,hr_pct_x10,max_hr,points,reason,schema,commit";
+    //! The speed-workout columns come after commit, so older parsers keep reading the rest.
+    const CSV_HEADER = "SESSION,start_epoch,timer_sec,elapsed_sec,avg_hr,hr_pct_x10,max_hr,points,reason,schema,commit,"
+        + "sport,sub_sport,distance_m,speed_mph";
 
     //! Which callback wrote the line. A "stop" with no matching "reset" means the reset
     //! callback never fired, which is the loss this defends against (ROADMAP #009).
@@ -35,9 +37,9 @@ module SessionLog {
 
     //! Stores the session and logs it. The same session is committed at timer stop and
     //! again at reset; the second commit replaces the first rather than adding an entry.
-    //! The commit stage is logged but not stored, so entries keep their layout.
-    function commit(session as SessionSummary, maxHr as Number, result as ClassifyResult, schemaId as String,
-                    stage as String) as Void {
+    //! The commit stage and the speed inputs are logged but not stored, so entries keep their layout.
+    function commit(session as SessionSummary, subSport as Number?, maxHr as Number, result as ClassifyResult,
+                    schema as Schema, stage as String) as Void {
         var avgHr = session.avgHr;
         var entry = [
             session.startEpoch,
@@ -48,7 +50,7 @@ module SessionLog {
             maxHr,
             result.points,
             result.reason,
-            schemaId
+            schema.id
         ] as Entry;
 
         var entries = upsert(load(), entry);
@@ -59,7 +61,16 @@ module SessionLog {
 
         // On device this goes to /GARMIN/APPS/LOGS/<PRGNAME>.TXT if that file exists.
         System.println(CSV_HEADER);
-        System.println(toCsv(entry, stage));
+        System.println(toCsv(entry, stage) + captureCsv(session, subSport, Classifier.avgSpeedMph(session, schema)));
+    }
+
+    //! ",sport,sub_sport,distance_m,speed_mph", with -1 for anything unknown. Speed is whole
+    //! metres per hour (km/h x 1000), as the speed tiers are.
+    function captureCsv(session as SessionSummary, subSport as Number?, speedMph as Number) as String {
+        var sport = session.sport;
+        var distanceM = session.distanceM;
+        return "," + (sport != null ? sport : -1) + "," + (subSport != null ? subSport : -1)
+            + "," + (distanceM != null ? distanceM.toNumber() : -1) + "," + speedMph;
     }
 
     //! Replaces the entry for the same session, or appends a new one. A session's start
