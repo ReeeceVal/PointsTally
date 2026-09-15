@@ -11,9 +11,10 @@ import Toybox.WatchUi;
 //! activity ends. Shows the weekly total against the goal and, during an activity,
 //! a live preview of what the session is worth (FieldDisplay draws it).
 //!
-//! onTimerStop also fires on pauses the user may resume, so the commit happens on
-//! onTimerReset, which fires once when the activity is saved *or discarded*.
-//! Discarded activities can't be told apart and are logged too.
+//! onTimerReset is the commit point: it fires once when the activity is saved *or
+//! discarded*, and the two can't be told apart, so discards are logged too. onTimerStop
+//! also fires on pauses the user may resume, so it commits only as a fallback — reset has
+//! been seen not to fire, and its commit replaces the stop's entry (same start epoch).
 //! TODO: confirm this in the simulator with FIT playback.
 //! TODO: multisport legs (onNextMultisportLeg) are currently scored as one session.
 class PointTallyField extends WatchUi.DataField {
@@ -118,9 +119,16 @@ class PointTallyField extends WatchUi.DataField {
         logEvent("resume");
     }
 
+    //! Commits defensively: reset is the real commit point, but it has been seen not to
+    //! fire, and a lost session is invisible to the user (ROADMAP #009). The reset commit
+    //! replaces this entry rather than adding one. A stop with no start epoch would be
+    //! stored under a synthesised start that reset couldn't match, so it is skipped.
     public function onTimerStop() as Void {
         snapshot();
         logEvent("stop");
+        if (_timerMs > 0 && _startEpoch != null) {
+            commitSession(SessionLog.COMMIT_STOP);
+        }
     }
 
     public function onTimerPause() as Void {
@@ -136,7 +144,7 @@ class PointTallyField extends WatchUi.DataField {
     public function onTimerReset() as Void {
         logEvent("reset");
         if (_timerMs > 0) {
-            commitSession();
+            commitSession(SessionLog.COMMIT_RESET);
         }
         _timerMs = 0;
         _elapsedMs = 0;
@@ -165,13 +173,18 @@ class PointTallyField extends WatchUi.DataField {
         return new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM);
     }
 
-    private function commitSession() as Void {
+    //! The stop commit deliberately leaves the totals alone: refreshing them would fold the
+    //! session into _weekTotal and _todayBest, and the live preview's gain would drop to zero
+    //! on the stop screen. The displayed total is the same either way; this keeps it steady.
+    private function commitSession(stage as String) as Void {
         var maxHr = maxHr();
         var session = currentSession();
         var result = Classifier.classify(session, maxHr, _schema);
 
-        SessionLog.append(session, maxHr, result, _schema.id);
-        refreshTotal();
+        SessionLog.commit(session, maxHr, result, _schema.id, stage);
+        if (stage.equals(SessionLog.COMMIT_RESET)) {
+            refreshTotal();
+        }
     }
 
     private function maxHr() as Number {

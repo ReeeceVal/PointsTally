@@ -19,7 +19,7 @@ is smaller than that, it is part of another item, not a row.
 | # | Status | Area | Item |
 |---|---|---|---|
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
-| 009 | next | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
+| 009 | now | capture | **Fallback commit at timer stop.** `onTimerReset` is the only commit point; one session was lost when it appears not to have fired. Commit defensively at stop and de-duplicate at reset. |
 
 ## Planned
 

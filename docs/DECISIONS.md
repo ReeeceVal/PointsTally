@@ -106,7 +106,7 @@ on points earned. The goal is dynamic and is therefore a user setting, not a rul
 Stop also fires on resumable pauses, so committing there would log a session per pause. Reset
 fires on both save and discard, and the two cannot be told apart, which is why discarded
 activities appear as orphan `SESSION` lines. Known risk: if reset never fires, the session is
-lost — observed once. See ROADMAP #009.
+lost — observed once. See ROADMAP #009. **Amended by D-022:** stop now commits as well.
 
 ### D-014 — Values are cached only while the timer is running
 
@@ -137,6 +137,22 @@ accuracy claim checkable rather than asserted.
 They are third-party trademarks; using them would block store review and invite a complaint. Say
 "the wellness rewards programme". Enforced by `tools/ci/repo_checks.py` and the commit-msg hook,
 with no exceptions.
+
+### D-022 — Timer stop commits too, and reset overwrites it
+
+**Status:** confirmed. Amends D-013.
+D-013's known risk turned real: a session was lost because reset appears never to have fired.
+Losing a session is worse than logging one twice, so stop now commits as well, and both commits
+go through an upsert keyed on the session's start epoch — which comes from `Activity.Info`, never
+moves, and is already how the PC tools match a `SESSION` to its FIT file. Stop keeps firing on
+resumable pauses, but each one overwrites the same entry rather than adding another, so a
+stop → resume → stop → reset sequence still leaves exactly one session.
+
+D-013's reasoning is untouched: reset is still the commit that matters, still the only one that
+refreshes the on-screen totals, and discards are still indistinguishable from saves. The stop
+commit is a floor, not a second opinion. The `SESSION` line gains a `commit` column
+(`stop` | `reset`) so the two are distinguishable in the log, and a `stop` with no `reset`
+becomes the visible fingerprint of the bug that motivated this.
 
 ## Rejected
 
