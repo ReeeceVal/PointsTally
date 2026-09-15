@@ -61,10 +61,12 @@ act on it**. Fidelity is what makes that worth showing.
 
 These are platform facts, not decisions, and they shape every design:
 
-- Connect IQ cannot read completed activities. Session data exists only while a recording is live,
-  which is why capture happens inside the activity.
-- `Application.Storage` is sandboxed per app ID, so anything outside the capturing app needs an
-  explicit bridge.
+- Connect IQ cannot read a completed activity's recorded data. The watch will say *that* an
+  activity happened (start, duration, sport) and keeps a coarse heart-rate history, but exact
+  session data exists only while a recording is live, inside that activity.
+- `Application.Storage` is sandboxed per app ID, and a data field has no way to hand its data to
+  another app: it can't publish complications, and it can't have a glance. Anything outside the
+  capturing app works from its own data.
 - The watch has no independent internet connection.
 - Data-field memory budgets are tight, and vary by device. Config belongs in compiled code, not
   parsed resources.

@@ -31,6 +31,9 @@ different app type does not solve it. `Toybox.Activity.getActivityInfo()` expose
 stats only while a recording is live, which forces capture into a data field running during the
 activity. Those are the same numbers the watch writes into the FIT file, so this is as accurate as
 any server-side approach could be.
+**Amended by D-025:** "no activity history" was too strong. The watch does list recent
+activities, and keeps an HR sample history, but a completed activity's own heart-rate data is
+still out of reach. The field remains the only exact capture.
 
 ### D-002 — The field must be on every activity profile, and that is the main correctness risk
 
@@ -46,6 +49,79 @@ onboarding. See ROADMAP #010.
 `Application.Storage` is sandboxed per app ID, so a separate device app cannot read the data
 field's sessions. Any glance or device app depends on solving this first, most likely with
 Complications. See ROADMAP #016 and #017.
+**Amended by D-026:** Complications turned out not to work for this, and no other on-device
+bridge exists.
+
+### D-025 — The watch knows an activity happened, but not its heart rate
+
+**Status:** confirmed from the docs. Amends D-001. What the data is worth for scoring is
+unmeasured: ROADMAP #027.
+Three APIs reach into the past, and none of them existed in the brief's reading of the platform:
+
+- `UserProfile.getUserActivityHistory()` (API 3.3.0) lists recent activities with `startTime`,
+  `duration`, `distance` and sport `type`, but no heart rate. Forum reports say it holds only the
+  last few activities.
+- `Background.registerForActivityCompletedEvent()` (API 3.0.10) wakes a device app's background
+  service whenever any activity finishes, from any profile, with its sport and sub-sport.
+- `SensorHistory.getHeartRateHistory()` and `ActivityMonitor.getHeartRateHistory()` return the
+  watch's all-day HR samples, with no guaranteed interval or range. Forum reports suggest about one
+  sample every 2 minutes, for about 4 hours.
+
+Together they might let a device app **rebuild** a finished session: its window from the
+activity history, its average HR from the samples in that window. That is a different thing from
+the rejected intensity-minutes proxy (D-018), which had no session boundaries at all. Whether
+sampled HR lands in the same tier as the FIT file's average is unknown, and it is exactly what
+decides the product's shape (D-028). The activity-completed event and the activity history also
+give #010 (profile coverage) a way to notice an activity the field never saw. Every fact, with
+its source, is in `docs/PLATFORM.md`.
+
+### D-026 — No on-device bridge from the data field to another app
+
+**Status:** confirmed from the docs. Amends D-003.
+The Complications docs say "Connect IQ device apps and audio content providers can publish
+complication data, but only watch faces can subscribe." So a data field can't publish, a device
+app can't subscribe, and the bridge D-003 expected isn't there. Storage, Properties and settings
+stay per app ID; background services belong to device apps; and the docs describe no shared files
+or messages between apps. A phone relay is ruled out by D-021.
+
+What this means: a glance or device app can never show the field's sessions, and a setting
+changed in one app (weekly goal, birth date, max HR) never reaches the other. ROADMAP #017 is
+parked on this entry. Revisit only if Garmin opens a channel that a data field can write and a
+device app can read.
+
+### D-028 — Product shape: the data field plus a glance app that rebuilds sessions
+
+**Status:** provisional. Decided by ROADMAP #027; nothing past the spike is built until then.
+Chosen by the user on 2026-09-15, as the combination of two shapes:
+
+- **The data field stays** as the in-activity half: exact capture, and the live answer to "what
+  is this session worth, and what would get me more" while there is still time to act (VISION).
+- **A device app with a glance** (a "super app", #016) becomes the between-activities half: the
+  week's `total/goal` in the glance list, and a weekly breakdown when opened, including step
+  points (#018) and on-watch settings. Because of D-026 it can't read the field, so its workout
+  points must come from reconstruction (D-025), and its steps from `ActivityMonitor`.
+
+The two apps share rule *code* (D-029), never data, so they can disagree: the field from exact
+inputs, the app from rebuilt ones. That is only acceptable if #027 shows reconstruction scores
+like the field. #027's spec fixes its GO / CONDITIONAL GO / NO-GO criteria in advance. On a
+NO-GO, the app can't show workout points, and this entry is superseded with the alternative
+chosen then (for example, the field gaining step points and a week screen, and no glance).
+
+### D-029 — One repository, with shared rule code and a folder per app
+
+**Status:** assumed. The restructure itself is ROADMAP #028, after #027.
+The field and the glance app stay in this repository. Both compile the same `Classifier`,
+`PointsConfig` and `MaxHr` source through their jungle files' source paths, so there is one
+implementation of the rules (D-015, VISION principle 1) and no Monkey Barrel to maintain. The CI,
+brand-word checks, hooks, planning documents and FIT validation tools all apply to both apps
+without being copied.
+
+The store doesn't care: each app has its own manifest, app ID and `.iq`, and gets its own
+listing. The expected layout is a shared rules folder, one folder per app, and the existing
+`reference/`, `tools/` and `docs/`. The field's app ID never changes, so installed settings and
+stored sessions survive the move. A separate repository would only make sense if the field were
+retired entirely and a clean public history outweighed the tooling. #023's history scan covers
+the history concern anyway.
 
 ## Rule semantics
 
@@ -146,6 +222,21 @@ something unrelated.
 D-009 is unaffected. A speed threshold is a way to qualify, not a sanity limit, and it never
 disqualifies an HR score. The spec is `docs/features/025-speed-workouts.md`.
 
+### D-027 — Steps and workouts compete for the day; only the better counts
+
+**Status:** confirmed by the user from the programme's rules, 2026-09-15. Extends D-007.
+The step tiers (5,000–9,999 steps = 50, 10,000+ = 100, in
+`reference/fitness_points_2026_18-64.csv`) are not added to a day's workout points. A day earns
+the single best of its step points and its best session, whether that session scored on heart rate
+or on speed (D-023). So 7,000 steps and a 30-minute session at 70% is 200, not 250; 12,000 steps
+and no qualifying session is 100.
+
+What follows: step points only change a day's total when no session that day beat them, and
+best-of-day has to be applied across steps and sessions together, in `Classifier`, as it already
+is across HR and speed. A day's steps are the watch's daily total, which includes steps taken
+during activities. Which day's total counts is the local calendar day (`ActivityMonitor` history
+is per day, from `startOfDay`). ROADMAP #018.
+
 ## Implementation
 
 ### D-013 — The session is committed on timer reset, not timer stop
@@ -234,3 +325,15 @@ The watch has no independent connection. `makeWebRequest` tunnels through the Ga
 on a paired phone over BLE and fails when the phone is absent, with no queuing and no retry.
 Wi-Fi is generally not available on these watches. Anything that needs the network is a feature
 that silently stops working mid-run.
+
+### D-030 — Recording workouts inside our own app
+
+**Status:** rejected by the user, 2026-09-15.
+A device app can record its own activity (`ActivityRecording.createSession()`, present on the
+VA5). It would capture exact session data in the same app as the glance, and sidestep D-026
+entirely. But the user would have to start every workout from our app instead of Garmin's own
+Run, Walk or Strength profiles, losing their screens, features and habits, and every spontaneous
+walk started the normal way would score nothing. That breaks the point of the product for any
+member (VISION: nothing that only works for one wrist, silent loss is the enemy). **Garmin's own
+activity profiles are non-negotiable.** Capture stays inside them: the data field, or
+reconstruction afterwards (D-025, D-028).

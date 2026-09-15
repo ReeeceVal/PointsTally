@@ -2,7 +2,8 @@
 
 Shallow on purpose. One or two lines per item, and this is the **only** file that changes when
 priorities shift. Depth lives in `docs/features/NNN-*.md`, written just before implementation.
-Direction lives in [VISION.md](VISION.md); the choices already made, in [DECISIONS.md](DECISIONS.md).
+Direction lives in [VISION.md](VISION.md); the choices already made, in [DECISIONS.md](DECISIONS.md);
+what the platform allows, in [PLATFORM.md](PLATFORM.md).
 
 **Bar for an entry:** an item earns a row if it is worth its own worktree, branch and PR. If it
 is smaller than that, it is part of another item, not a row.
@@ -18,30 +19,32 @@ is smaller than that, it is part of another item, not a row.
 
 | # | Status | Area | Item |
 |---|---|---|---|
+| 027 | next | platform | **Session reconstruction spike.** Decides the product's shape (D-028). A throwaway device app, with no data field, rebuilds each finished session from the watch's activity history and HR sensor history (woken by the activity-completed background event), scores it with the shared `Classifier`, and logs it next to the field's `SESSION` line and the FIT file. Pre-registered GO / CONDITIONAL GO / NO-GO criteria on a held-out set of sessions. Also measures steps history, glance memory and the background budget. Spec: [027](features/027-session-reconstruction-spike.md). |
 | 008 | next | docs | **One-week wear test.** Wear the field for a full week, diff its tally against the official one, and record every divergence. This is the Milestone 1 deliverable that validates our reading of the rules. |
 | 024 | now | rules | **HR tier threshold rounding.** Wear-test finding: a 90+ min session (Sat 12 Sep) at avg HR 116 / max 196 = 59.2% was officially awarded the 60–69% tier, where we scored 0. **Assumed rule:** the HR percentage is always rounded UP to the nearest whole number (ceiling) before comparing it with the tier thresholds, so 59.01% counts as 60%. Recorded as assumed in D-024, with how to reverse it. Spec: [024](features/024-hr-tier-threshold-rounding.md). |
+| 018 | next | rules | **Step points.** 5,000–9,999 steps = 50 a day, 10,000+ = 100, from `ActivityMonitor` (today plus up to 7 previous days, so a whole Saturday-to-Friday week needs no capture or storage). **Confirmed:** a day earns only the better of its step points and its best session, never both (D-027). 100 of the first 500 official points in the wear test came from steps. The pure rule part (tiers in `PointsConfig`, best-of-day across categories in `Classifier`) isn't blocked; where it is displayed is #016's, after #027. |
 
 ## Planned
 
 | # | Status | Area | Item |
 |---|---|---|---|
-| 010 | planned | rules | **Profile-coverage check.** The brief's main correctness risk: a profile without the field scores zero, silently. Detect or warn, on-watch or in the PC tool. |
+| 016 | planned | platform | **Glance + device app ("super app"), VA5 first.** Blocked on #027. A glance with the week's `total/goal` and a progress bar; opening it shows the Saturday-to-Friday breakdown per day (step points, best session, the points that count); on-watch settings such as the weekly goal. A device app can't read the field (D-026), so workouts come from reconstruction and steps from `ActivityMonitor`. Shape and conditions in D-028. Glance memory is 64 KB. |
+| 028 | planned | tooling | **Monorepo restructure.** After #027: shared rule code in one folder, one folder per app (the field and #016), with jungle source paths instead of a barrel, and `Sim.cmd`, `Deploy-Watch.cmd`, `Check-Repo.cmd` and CI taught about both apps. Moves only, with no behaviour change, and the field's app ID unchanged. D-029. |
+| 010 | planned | rules | **Profile-coverage check.** The brief's main correctness risk: a profile without the field scores zero, silently. Detect or warn, on-watch or in the PC tool. New lever (D-025): the activity-completed event and the activity history can reveal an activity the field never captured. |
 | 011 | planned | rules | **Multisport legs.** Currently scored as one session. Confirm what the programme does and match it. |
 | 012 | planned | rules | **Age groups beyond 18–64.** The HR tables differ by band; today every user is assumed 18–64. |
 | 013 | planned | ci/cd | **Monkey C tests in CI.** `Sim.cmd test` runs locally only; CI builds but does not run the unit tests. |
 | 014 | planned | docs | **Annual rule-refresh procedure.** A written, repeatable path from a new published table to a new CSV in `reference/` plus `PointsConfig` and boundary tests. |
-| 021 | planned | platform | **Store publication.** The point of the product, not an afterthought: `.iq` bundle, screenshots, review. Expect branding, permissions and device-support scrutiny. |
+| 021 | planned | platform | **Store publication.** The point of the product, not an afterthought: `.iq` bundle, screenshots, review. Expect branding, permissions and device-support scrutiny. With D-028 that is likely two listings, the field and the glance app. |
 | 022 | planned | platform | **Device breadth.** A store app on one watch model has almost no audience. The Vivoactive 5 is the proving ground; each further target costs layout and memory work. |
 | 023 | planned | docs | **Public-repo readiness.** Licence, an unaffiliated / no-warranty disclaimer, a README written for strangers, and a history scan for anything predating the brand-word hook. Gates 021. |
-| 018 | planned | rules | **Step points.** The step-based tier from `ActivityMonitor`; needs no data field. Raised from `idea`: 100 of the first 500 official points in the wear test came from steps (5,000–9,999 steps = 50 a day). Outside the Milestone 1 scope rule in `CLAUDE.md`, so that rule changes before this is built. |
 
 ## Later
 
 | # | Status | Area | Item |
 |---|---|---|---|
+| 029 | idea | capture | **Manual session entry.** Add a session the watch missed (field not on the profile, a lost commit, a gym session without the watch) from the device app: date, duration, average HR or distance, scored by the same `Classifier` and marked as manual everywhere it is shown. A recovery path for VISION principle 3. Needs #016. |
 | 015 | idea | rules | **Selectable and custom point schemas.** Programme categories (at-risk / standard / endurance) selectable by the user; the `Schema` layer already has the shape for a second scheme later. |
-| 016 | idea | platform | **Glance + device app.** A card in the carousel showing weekly progress, opening into a fuller screen. Verify the right app type for a System 5 device first. |
-| 017 | idea | platform | **Cross-app storage bridge.** `Application.Storage` is per-app-ID, so a device app cannot read the field's data. Complications (CIQ 4.1+) are the leading option. Blocks 016. |
 | 019 | idea | ui | **Streaks and history.** Weekly streak, past-week breakdown. |
 | 020 | idea | ui | **Goal notifications.** Alert when the weekly goal is close or missed. Deliberately late — noisy if the tally is not yet trusted. |
 | 026 | idea | rules | **Duration rounding (HIGHLY QUESTIONABLE, to be confirmed).** Raised alongside 024: does the programme also round duration in the user's favour, so 29 min 40 s counts as 30 min? No evidence yet. The user will check it against the official tally before anything is built. We floor to whole minutes today. |
@@ -50,6 +53,8 @@ is smaller than that, it is part of another item, not a row.
 
 | # | Status | Area | Item |
 |---|---|---|---|
+| 017 | parked | platform | **Cross-app storage bridge.** Ruled out: data fields can't publish complications and device apps can't subscribe to them, and there is no other on-device channel (D-026). #027 tests the alternative, rebuilding sessions without the field. Revisit only if Garmin adds a channel a data field can write and a device app can read. |
+| — | parked | platform | **Recording workouts inside our own app.** Rejected by the user: Garmin's own activity profiles are non-negotiable (D-030). |
 | — | parked | platform | **Garmin Activity API / backend, Strava, watch-side internet, intensity-minutes proxy.** Rejected with reasons in [DECISIONS.md](DECISIONS.md) D-018 to D-021. Do not revisit without a new reason. |
 
 ## Done

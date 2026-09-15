@@ -1,0 +1,75 @@
+# Connect IQ platform facts
+
+What the platform allows, and where each fact came from. Recorded so the product-shape fork
+(ROADMAP #027, DECISIONS D-028) is decided on evidence rather than memory. These are facts, not
+decisions: the choices that rest on them live in [DECISIONS.md](DECISIONS.md).
+
+Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 device definition
+(Connect IQ 5.2.0). Re-check a fact before building on it if the SDK or the target device changes.
+
+**Source key.** `docs`: Garmin's API reference or the SDK's offline core topics (`<sdk>\doc`).
+`device file`: `%APPDATA%\Garmin\ConnectIQ\Devices\vivoactive5\` (`compiler.json`,
+`vivoactive5.api.debug.xml`). `forum`: developer forum reports, not verified by us.
+`spike`: unknown until #027 measures it on the watch.
+
+## App types and identity
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| One manifest has one app ID and one app type (`datafield`, `watchApp`, `watchFace`, `audioContentProvider`, …). | docs | The data field and a glance app are two separate apps, with two store listings. |
+| From API 4.0.0 there are no separate widgets: a device app shows in the glance list only if it implements `getGlanceView()`, and the same app opens full screen when selected (a "super app"). | docs | The glance and the week view are one device app. |
+| A data field cannot have a glance. | docs | Weekly progress in the glance list needs a device app. |
+| VA5 memory limits: data field **256 KB**, glance **64 KB**, background **64 KB**, device app **768 KB**, watch face 128 KB. | device file | The glance has to draw from a small precomputed summary. The core topic's "32 KB for most devices" is out of date for the VA5. |
+| Only code annotated `(:glance)` loads in glance mode, and only `(:background)` code in the background process. | docs | Shared rule code needs those annotations before a glance or background task can use it. |
+
+## Sharing data between apps
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| `Application.Storage`, Properties and settings are sandboxed per app ID. | docs | A device app can't read the field's sessions or settings, and a goal set in one app never reaches the other. |
+| Storage: 8 KB per key and per value, 128 KB in total. | docs | A week of reconstructed sessions fits easily; raw HR samples must be kept short. |
+| Complications: "Connect IQ device apps and audio content providers can publish complication data, but only watch faces can subscribe." Up to four per publisher, string or numeric values. | docs | **No bridge from the field.** A data field can't publish, and a device app can't subscribe (D-026). |
+| A background process can write Storage; the foreground gets `AppBase.onStorageChanged()`. | docs | A background task can prepare the summary the glance reads. |
+| No other on-device channel between apps (shared files or inter-app messages) appears in the docs. | docs (absence) | Phone relays are ruled out by D-021 and VISION principle 6. |
+
+## Background services
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| Device apps can register background services. The docs mention device apps, widgets and watch faces; we don't rely on them for data fields. | docs | Background work belongs to the device app. |
+| `Background.registerForActivityCompletedEvent()` (API 3.0.10) wakes the service "whenever an activity is completed", calling `ServiceDelegate.onActivityCompleted({:sport, :subSport})`. Present on the VA5. | docs, device file | The app can react to every finished activity from any profile, with no field installed. Whether it fires on discard, and how quickly: spike. |
+| Temporal events run at most every **5 minutes**. | docs | Periodic catch-up is possible; tight polling isn't. |
+| Background services "are allowed to run at any time, including while the user is in an activity", are terminated if they don't exit within **30 s**, and can be killed to free memory. | docs | Work per wake must be small and resumable, with catch-up for a missed wake. |
+| `Background.exit()` data is limited to about 8 KB. | docs | Pass results through Storage, not `exit()`. |
+
+## Reading the past
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| `Activity.getActivityInfo()` is populated only while a recording is live. | docs | The field is still the only exact per-session capture (D-001). |
+| `UserProfile.getUserActivityHistory()` (API 3.3.0) iterates recent activities, each with `startTime`, `duration`, `distance` and `type` (sport). **No heart rate.** | docs | We can see *that* an activity happened, and its window (D-025). Whether `duration` is elapsed or timer time: spike. |
+| It returns "only a few of the last activities", and can return `null` when there are none. | forum | Read it promptly after each activity; handle `null`. How many it keeps: spike. |
+| `SensorHistory.getHeartRateHistory()` (API 2.1.0, `SensorHistory` permission) returns HR samples "up to the last power cycle", most recent first. "There are no guarantees on the sample interval or that the requested range will be available." | docs | A possible source for a session's average HR afterwards. The VA5's interval and retention: spike. |
+| HR history is sampled about every 2 minutes and covers about the last 4 hours. | forum (older devices) | If the VA5 matches this, a 30-minute session has about 15 samples. Accuracy is the spike's central question. |
+| `ActivityMonitor.getHeartRateHistory()` (API 1.2.1) is a second HR history source (`heartRate`, `when`; 255 means invalid). | docs | The spike tests both sources. |
+| `ActivityMonitor.getInfo().steps` is today's steps since midnight, with `stepGoal`. `ActivityMonitor.getHistory()` returns up to **7** previous days, most recent first, each with `steps`, `stepGoal` and `startOfDay`; "a seven day history is fairly typical" and varies with how long the device has been on. | docs | Step points need no capture and no storage: today plus six previous days covers a Saturday-to-Friday week. Whether history ever includes today: spike. |
+| `ActivityMonitor` history also holds daily intensity minutes (about 30 days). | docs | Rejected as a scoring source (D-018). |
+| `ActivityRecording.createSession()` lets a device app record its own activity. Present on the VA5. | device file | Rejected: workouts stay on Garmin's own activity profiles (D-030). |
+
+## Sources
+
+- SDK 9.2.0 offline docs: `Complications.html`, `Backgrounding.html`, `Glances.html`,
+  `Persisting_Data.html`, `Quantifying_the_User.html`, `Toybox/Background.html`,
+  `Toybox/System/ServiceDelegate.html`, `Toybox/SensorHistory.html`.
+- [Toybox.Complications](https://developer.garmin.com/connect-iq/api-docs/Toybox/Complications.html)
+- [Toybox.UserProfile](https://developer.garmin.com/connect-iq/api-docs/Toybox/UserProfile.html) ·
+  [UserActivity](https://developer.garmin.com/connect-iq/api-docs/Toybox/UserProfile/UserActivity.html)
+- [Toybox.ActivityMonitor](https://developer.garmin.com/connect-iq/api-docs/Toybox/ActivityMonitor.html) ·
+  [History](https://developer.garmin.com/connect-iq/api-docs/Toybox/ActivityMonitor/History.html)
+- [Toybox.SensorHistory](https://developer.garmin.com/connect-iq/api-docs/Toybox/SensorHistory.html)
+- [Toybox.Background](https://developer.garmin.com/connect-iq/api-docs/Toybox/Background.html)
+- Forum: [Super apps and widgets in CIQ 4.0](https://forums.garmin.com/developer/connect-iq/f/discussion/245387/super-apps-and-widgets-in-ciq-4-0),
+  [complications questions (VA5 super app publishing)](https://forums.garmin.com/developer/connect-iq/f/discussion/349460/stupid-complications-questions),
+  [SensorHistory](https://forums.garmin.com/developer/connect-iq/f/discussion/5887/sensorhistory),
+  [getUserActivityHistory can return null](https://forums.garmin.com/developer/connect-iq/i/bug-reports/userprofile-getuseractivityhistory-can-return-null-contrary-to-documentation-and-sdk-type-information),
+  [fetching user activities from all time](https://forums.garmin.com/developer/connect-iq/f/discussion/399961/fetching-user-activities-from-all-time)

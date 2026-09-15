@@ -19,9 +19,13 @@ built. The backlog is in `docs/ROADMAP.md`.
   anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
   messages or PR titles. Say "the wellness rewards programme". The repo checks and the
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
-- **Milestone 1 only.** Build the data field and nothing else: no glance, no device app, no
-  complications, no step points, no notifications. The point of M1 is to check whether our
-  reading of the rules matches the official tally.
+- **Build only what has an agreed spec.** The data field is Milestone 1, and its wear test
+  (ROADMAP #008) still checks whether our reading of the rules matches the official tally.
+  Beyond the field, the only sanctioned work is the session reconstruction spike (#027): a
+  throwaway device app under `spikes/`, never shipped. No production glance or device app, step
+  points display or notifications until #027's decision lands and their specs are agreed.
+  Complications can't bridge the field to another app (D-026), and workouts are never recorded
+  inside our own app (D-030).
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
   internet, intensity-minutes proxy) without a new reason. `docs/DECISIONS.md` D-018 to D-021
   explain why.
@@ -45,8 +49,11 @@ Three documents, deliberately layered. Read them in this order before non-trivia
 
 Alongside them, **`docs/DECISIONS.md`** holds the durable choices and their reasoning — platform
 constraints, rule semantics and rejected approaches. Consult it before proposing anything that
-contradicts one; supersede an entry rather than editing it. `PROJECT_BRIEF.md` and
-`docs/NEXT_FEATURES.md` are frozen history.
+contradicts one; supersede an entry rather than editing it. **`docs/PLATFORM.md`** holds the
+Connect IQ platform facts behind those decisions (app types, memory limits, what can be shared
+between apps, what can be read after the fact), each with its source; check it before designing
+anything that crosses an app boundary. `PROJECT_BRIEF.md` and `docs/NEXT_FEATURES.md` are frozen
+history.
 
 **Standing instruction:** when a conversation surfaces a future feature, a risk, or a decision
 deferred to later, offer to add it to `ROADMAP.md` as an `idea` row before moving on. Judge it by
@@ -74,6 +81,15 @@ Connect IQ cannot read completed activities or FIT history. `Toybox.Activity.get
 So points can only be captured by a data field running inside the activity. **The main
 correctness risk:** if the user hasn't added the field to an activity profile, sessions from that
 profile silently score zero.
+
+**The fork ahead (D-025 to D-030, `docs/PLATFORM.md`).** A glance belongs to a device app, and a
+device app can never read the field: Storage is per app ID, and Complications only go from device
+apps to watch faces. The chosen shape (D-028, provisional) keeps this field for exact in-activity
+capture and adds a glance app that **rebuilds** each finished session from the watch's activity
+history and HR sensor history. Whether rebuilt sessions score like the field is ROADMAP #027's
+spike, with go/no-go criteria fixed in its spec. Steps and workouts compete for the day, and only
+the better counts (D-027). Workouts are always recorded on Garmin's own activity profiles, never
+inside our app (D-030). Both apps will live in this repo, sharing rule code (D-029, #028).
 
 ## Architecture
 
