@@ -93,7 +93,11 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 
 ## Architecture
 
-- `source/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
+- `source/shared/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
+  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031). The field compiles it directly; the spike
+  compiles generated `(:background)` copies, because that annotation cannot live in the field's
+  own sources (see `docs/PLATFORM.md` and `tools/spike_shared.py`).
+- `source/shared/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
   elapsed duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
   grouped as named `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
   official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
@@ -107,7 +111,7 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 - `reference/`: the official points tables as CSV, one file per year/age group. When the rules
   change, add a new CSV, mirror it in `PointsConfig`, and update the boundary cases in
   `classifier_2026TableBoundaries` (or add a new test for the new year).
-- `source/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
+- `source/shared/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
   types and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
   so new tiers are just config entries. The HR % is **rounded up** to a whole number before the
@@ -125,7 +129,7 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
   total is **never capped**. The field shows `total/goal`, where the goal is a user setting
   (default 600), not a rule in `PointsConfig`.
-- `source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
+- `source/shared/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
   unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
   birth year (year-only, so age can be a year out). `MaxHr.current` reads Properties and
   UserProfile; the field caches it once per activity, and the settings menu shows it.
@@ -155,6 +159,12 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 - `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
+- `spikes/reconstruct/`: the **throwaway** reconstruction spike (ROADMAP #027), a device app with
+  its own app ID that rebuilds each finished session from `UserProfile.getUserActivityHistory()`
+  and the HR sensor history, scores it with the shared `Classifier`, and logs `RECON` lines for
+  `tools/spike_reconstruct.py` to compare with the field's `SESSION` lines and the FIT files. It
+  is never published, and it is deleted or promoted when #027's decision lands. Build and deploy
+  it with `-Project spike`; its on-watch log is `GARMIN\Apps\LOGS\RECONSPIKE.TXT`.
 - `source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls

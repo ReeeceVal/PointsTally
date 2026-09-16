@@ -1,6 +1,6 @@
 # 027 — Session reconstruction spike
 
-**Status:** draft
+**Status:** building (the app and the tooling are built; the wear days and the verdict are next)
 **Roadmap:** ROADMAP.md #027 · **Area:** platform
 **Branch:** `chore-reconstruction-spike`
 
@@ -158,15 +158,24 @@ VA5 only, `minApiLevel` 3.3.0) and its own `monkey.jungle`. Permissions: `Backgr
 D-015 forbids a second scoring implementation, so the spike compiles the field's own
 `Classifier.mc`, `PointsConfig.mc`, `MaxHr.mc` and `NumberRange.mc`.
 
-- Move those four files to `source/shared/`. The field's `base.sourcePath = source;test` is
-  expected to pick up subdirectories, so the field build shouldn't change; **check this first**,
-  and if it doesn't, add `source/shared` to the field's jungle explicitly.
-- The spike's jungle uses `../../source/shared;source;test`.
-- Add `(:background)` and `(:glance)` annotations to the shared modules and classes. Annotations
-  don't change a data field's behaviour; the existing field tests prove it.
+- Move those four files to `source/shared/`. The field's `base.sourcePath = source;test` picks up
+  subdirectories, so the field build needed no change (**checked first**, as planned).
+- **Corrected during the build.** The plan above said "add `(:background)` and `(:glance)`
+  annotations to the shared modules … annotations don't change a data field's behaviour". That is
+  false, and the spike measured it: a background service cannot call un-annotated code, but the
+  annotation in the field's own sources makes the compiler treat the *field* as a background
+  application, demanding the `Background` permission and pulling `PointTallyApp` and the settings
+  menu into background scope. The errors are recorded in `docs/PLATFORM.md`.
+- So the rules stay un-annotated in `source/shared/`, and `tools/spike_shared.py` generates
+  `(:background)` copies into a gitignored `spikes/reconstruct/gen/shared/` at build time
+  (inserting nothing but the annotation). The spike's jungle uses `gen/shared;source;test`.
+  Recorded as **D-031**, amending D-029; #028 inherits it.
 - **Rejected:** copying the files into the spike, which is two implementations on day one.
   **Rejected:** a Monkey Barrel, which is more ceremony and memory than a throwaway needs, and is
-  #028's call.
+  #028's call. **Rejected:** the field carrying the `Background` permission and annotations
+  throughout, which changes the shipped field mid-wear-test. **Rejected:** scoring in the spike's
+  foreground instead of its background service, which would move scoring away from the moment of
+  capture that this spike exists to measure.
 
 ### Estimators: a pure `HrWindow` module in the spike
 
@@ -176,6 +185,11 @@ The window is inclusive at both ends. Time-weighted: each sample's weight is the
 `[its time, next sample's time)` with the window. The last sample holds until the window's end.
 A sample before the window that holds into it counts for the overlapping part. No device access,
 so it is fully unit-tested:
+
+A sample holds forward for at most `MAX_HOLD_SEC` (300 s), which the tests forced out: without a
+staleness limit, "the last sample holds until the window's end" let a reading from hours earlier
+fill a window with no samples in it at all, which is exactly the "close but wrong" number VISION
+rules out. Time no sample stands for is left out of the average instead.
 
 - `hrWindow_meanOfSamplesInsideWindow`
 - `hrWindow_samplesOutsideWindowIgnored`
@@ -187,6 +201,9 @@ so it is fully unit-tested:
 - `hrWindow_priorSampleHoldsIntoWindow`
 - `hrWindow_singleSample`
 - `hrWindow_unsortedInputHandled` (the SensorHistory iterator is newest-first by default)
+- `hrWindow_staleSampleDoesNotHoldForever` (added: the staleness limit above, and that a gap
+  between samples is a gap rather than a plateau)
+- `hrWindow_medianIntervalOfSamples` (added: the median gap `HRPROBE` reports)
 - `recon_scoresThroughClassifier` (a reconstructed summary for the 12 Sep and 15 Sep wear-test
   sessions gives the same points as their logged `SESSION` lines)
 
@@ -206,6 +223,22 @@ HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>
 STEPS,<now>,<start_of_day>,<steps>,<step_goal>,<is_today 0|1>
 GLANCE,<now>,<peak_bytes>
 ```
+
+Added while building, and parsed by the PC tool:
+
+```text
+MAXHR,<now>,<max_hr>,<source live|stored|none>   which max HR scored, and where it came from
+REGISTER,<now>,<temporal_minutes>                the background events were registered
+REGISTER_FAIL,<now>,<message>                    ... or could not be
+SKIP,<start>,<why>                               a history entry that can't be reconstructed
+DUMP,<now>,<lines>,<dropped>                     the foreground emptied the Storage buffer
+BUF,<any line above>                             a line recovered from that buffer
+```
+
+`BUF,` lines are the fallback for `System.println` not reaching the log file from a background
+process (unknown until day one on the watch). Every line is buffered in Storage as well as
+printed; the foreground dumps the buffer when opened, and the PC tool strips the prefix and
+drops exact duplicates, so a line that arrived both ways is counted once.
 
 The boundary columns are the average HR (×10) at which the session would move down or up a tier,
 worked out on the watch by probing `Classifier.classify` with the other inputs held, so the PC
@@ -319,5 +352,59 @@ days, stop and report what's blocking rather than cutting a question.
 
 ## Verification
 
-<!-- Filled in during the spike: estimator chosen on the tuning set (before the holdout is run),
-the report's tables, each Q1–Q10 answer, the verdict, and the decision entry it produced. -->
+<!-- The build half is filled in. The wear days, the estimator choice, each Q1–Q10 answer and the
+verdict follow in a second PR, as agreed with the user. -->
+
+### Build (2026-09-16)
+
+Order of work steps 1–5 are done; steps 6–8 (wear, choose the estimator, record the decision)
+need the watch and the wear days.
+
+**Platform findings, which changed the approach.** Measured against SDK 9.2.0 and recorded in
+`docs/PLATFORM.md` with the exact compiler errors:
+
+- A jungle's `sourcePath` **does** include subdirectories, so moving the four rule files to
+  `source/shared/` needed no jungle change (the spec's first open question).
+- A background service cannot call un-annotated code, *and* the `(:background)` annotation cannot
+  live in the field's own sources. The spec's assumption that "annotations don't change a data
+  field's behaviour" was wrong. Resolved with generated annotated copies (**D-031**), chosen by
+  the user; see the Approach section.
+- Several annotations go in one list, `(:background, :glance)`; an un-annotated declaration is
+  foreground-only. An app class marked `(:background)` has every method checked against all three
+  scopes, so the foreground-only ones carry
+  `(:typecheck([disableBackgroundCheck, disableGlanceCheck]))`.
+- The manifest app type is `watch-app`, not `watchApp`.
+
+**Field unchanged.** `./Sim.cmd test`: **33 passed, 0 failed** — every existing test, before and
+after the move, with no edit to any field source file. `py tools/ci/repo_checks.py` passes (its
+rules check now reads `source/shared/PointsConfig.mc`).
+
+**Spike app.** `spikes/reconstruct/`, its own app ID and `watch-app` manifest (VA5,
+`minApiLevel` 3.3.0, permissions `Background`, `SensorHistory`, `UserProfile`), builds strict
+(`-l 3`): `./Sim.cmd build -Project spike`. `./Sim.cmd test -Project spike`: **12 passed, 0
+failed** (`hrWindow_*`, `recon_scoresThroughClassifier`).
+
+- `recon_scoresThroughClassifier` scores rebuilt summaries of the 12 Sep walk (300, `ok`) and the
+  15 Sep run (100, `ok_speed`) through the shared `Classifier`, and an unknown HR as `no_hr`.
+- The estimator tests forced one design change: a sample holds forward for at most 300 s, so an
+  empty window stays unknown instead of being filled by a stale reading.
+- Choices made while building: the reconstructed average is rounded to the nearest bpm before
+  scoring (the FIT file's own average is an integer) while the log keeps the unrounded value ×10;
+  the history's single duration is used as *both* timer and elapsed time, which can only
+  under-score a paused session; tier boundaries are found by probing `Classifier` on the watch, so
+  the PC tool never works out tiers itself; and the glance deliberately has no rule code in
+  glance scope, which is what Q9 measures.
+
+**PC tooling.** `py tools/test_spike_reconstruct.py`: **28 passed**. It covers FIT record
+decoding (including that `parse()` still yields no records by default, so `check_sessions.py`
+stays fast), every spike log line type, unknowns staying unknown, `BUF` de-duplication, the ±2 s
+matching tolerance, the error statistics, the tuning/holdout split being by time and holding
+exactly 8, all six verdict branches (GO, CONDITIONAL GO with E, NO-GO on a mismatch outside the
+band, NO-GO above 3 bpm, NO-GO on a missed activity, NO-GO on a session with no reconstructed HR,
+and NOT ENOUGH DATA), the refusal to print a verdict or even summarise the holdout without
+`--estimator`, and the generated shared copies being current.
+
+**Not yet verified** (needs the watch, and it is what the wear days are for): that
+`onActivityCompleted` fires at all and for every profile, whether `System.println` reaches
+`RECONSPIKE.TXT` from the background, the real memory and time cost of a wake, the glance's peak
+memory, and every Q1–Q10 number.

@@ -6,10 +6,13 @@ decisions: the choices that rest on them live in [DECISIONS.md](DECISIONS.md).
 
 Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 device definition
 (Connect IQ 5.2.0). Re-check a fact before building on it if the SDK or the target device changes.
+The rows marked `measured` were added on 2026-09-16 while building ROADMAP #027; the ones that
+still say `spike` need the watch and are answered by that spike's wear days.
 
 **Source key.** `docs`: Garmin's API reference or the SDK's offline core topics (`<sdk>\doc`).
 `device file`: `%APPDATA%\Garmin\ConnectIQ\Devices\vivoactive5\` (`compiler.json`,
 `vivoactive5.api.debug.xml`). `forum`: developer forum reports, not verified by us.
+`measured`: observed here, with the compiler or on the watch; the note says which item measured it.
 `spike`: unknown until #027 measures it on the watch.
 
 ## App types and identity
@@ -21,6 +24,12 @@ Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 de
 | A data field cannot have a glance. | docs | Weekly progress in the glance list needs a device app. |
 | VA5 memory limits: data field **256 KB**, glance **64 KB**, background **64 KB**, device app **768 KB**, watch face 128 KB. | device file | The glance has to draw from a small precomputed summary. The core topic's "32 KB for most devices" is out of date for the VA5. |
 | Only code annotated `(:glance)` loads in glance mode, and only `(:background)` code in the background process. | docs | Shared rule code needs those annotations before a glance or background task can use it. |
+| **A background service cannot call un-annotated code.** Without `(:background)` the compiler refuses: `Value 'Classifier' not available in all function scopes`. | measured (#027, SDK 9.2.0) | Confirms the row above, as a hard error rather than a memory hint. |
+| **Putting `(:background)` in the data field's own sources breaks the field.** The compiler then treats the field as a background application: `ERROR: The 'Background' permission is required in the manifest file in order to create a background application`. Adding that permission makes it compile but pulls `PointTallyApp`, `SettingsMenu` and everything they touch into background scope. | measured (#027) | A data field and a background app **cannot share one annotated source file**. #027 generates annotated copies instead (D-031); the spec's original "annotations don't change a data field's behaviour" was wrong. |
+| Several annotations go in one list: `(:background, :glance)`. A declaration with no annotation is foreground-only. | measured (#027) | How to make one module available to more than one scope. |
+| An app class annotated `(:background)` has **every** method type-checked against the foreground, background *and* glance scopes. Methods that only ever run in one scope use `(:typecheck(disableBackgroundCheck))`, `(:typecheck(disableGlanceCheck))` or `(:typecheck([disableBackgroundCheck, disableGlanceCheck]))`. | docs (Monkey Types), measured (#027) | Keeps views out of the 64 KB background and glance scopes without fighting the checker. |
+| A jungle's `sourcePath` includes **subdirectories** of each listed folder. | measured (#027) | `source/shared/` needed no jungle change for the field. |
+| The manifest app type for a device app is `watch-app`, not `watchApp`. | measured (#027) | `Unknown app type: watchApp` otherwise. |
 
 ## Sharing data between apps
 

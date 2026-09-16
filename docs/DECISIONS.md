@@ -123,6 +123,31 @@ stored sessions survive the move. A separate repository would only make sense if
 retired entirely and a clean public history outweighed the tooling. #023's history scan covers
 the history concern anyway.
 
+### D-031 — Shared rule code is compiled twice: directly by the field, as generated annotated copies by the background app
+
+**Status:** assumed, and measured against SDK 9.2.0 on 2026-09-16. Amends D-029, whose
+"both compile the same `Classifier` … through their jungle files' source paths" turns out not to
+be possible as written. Revisit at ROADMAP #028, which inherits this.
+
+A background service can only call code marked `(:background)`, but that annotation in a *data
+field's* sources makes the compiler treat the field as a background application: it then demands
+the `Background` permission and drags `PointTallyApp` and the settings menu into background
+scope. So one annotated file cannot serve both apps. The facts and the exact errors are in
+[PLATFORM.md](PLATFORM.md).
+
+The rules therefore live once, un-annotated, in `source/shared/`. The field compiles that folder
+directly. `tools/spike_shared.py` derives `(:background)` copies into a gitignored
+`spikes/reconstruct/gen/shared/` at build time, inserting nothing but the annotation, and the
+spike compiles those. This keeps D-015 (one implementation, never a second hand-written one) and
+VISION principle 1, at the cost of a generated folder and a build step.
+
+Alternatives rejected: giving the field the `Background` permission and annotating it throughout
+(changes the shipped field's permissions and scope for a throwaway spike, mid-wear-test); copying
+the files into the spike by hand (two implementations on day one); a Monkey Barrel (more ceremony
+and memory than a throwaway needs, and #028's call); and scoring in the spike's foreground
+instead of its background service (workable, but it moves scoring away from the moment of
+capture, which is what #027 has to measure). The user chose the generated copies on 2026-09-16.
+
 ## Rule semantics
 
 The values are in `PointsConfig`. These entries record which semantics were chosen, and how sure
