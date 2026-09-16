@@ -10,6 +10,11 @@
     test   Builds the unit tests, runs them in the simulator, then closes it.
     build  Only builds bin\PointTally.prg (used by deploy_watch.ps1). The simulator is left alone.
 
+    -Project spike works on the throwaway reconstruction spike in spikes\reconstruct
+    (ROADMAP #027) instead of the field: a device app, so open/build/test all apply, but
+    -Demo does not. Its build first regenerates the annotated copies of the shared rule
+    files (tools\spike_shared.py); see that script for why they exist.
+
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
     Java for 1 GB up front) and monkeydo.bat (unbounded heap) are bypassed, and their
@@ -21,10 +26,15 @@
     ./Sim.cmd open -Demo -DemoHr 100 -DemoMinutes 20 -DemoKmh 10
     ./Sim.cmd close
     ./Sim.cmd test
+    ./Sim.cmd test -Project spike
+    ./Sim.cmd open -Project spike
 #>
 param(
     [ValidateSet('open', 'close', 'test', 'build')]
     [string]$Action = 'open',
+    # Which app: the data field (default) or the reconstruction spike in spikes\reconstruct.
+    [ValidateSet('field', 'spike')]
+    [string]$Project = 'field',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
     [int]$DemoHr = 128,
@@ -44,15 +54,34 @@ $Sdk = (Get-Content "$env:APPDATA\Garmin\ConnectIQ\current-sdk.cfg" -Raw).Trim()
 $SdkBin = Join-Path $Sdk 'bin'
 $Key = Join-Path $HOME '.garmin\developer_key.der'
 $Device = 'vivoactive5'
-# Keep the file name PointTally.prg everywhere: the simulator remembers an app by the
+# Keep each app's .prg file name the same everywhere: the simulator remembers an app by the
 # first file name it saw (see CLAUDE.md).
-$SettingsDest = 'GARMIN\Settings\POINTTALLY-settings.json'
+$IsSpike = $Project -eq 'spike'
+$ProjectDir = if ($IsSpike) { Join-Path $Root 'spikes\reconstruct' } else { $Root }
+$Jungle = Join-Path $ProjectDir 'monkey.jungle'
+$PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$Prg = Join-Path $ProjectDir "bin\$PrgName"
+$TestPrg = Join-Path $ProjectDir "bin\test\$PrgName"
+$SettingsDest = if ($IsSpike) { 'GARMIN\Settings\RECONSPIKE-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',
     "-XX:ErrorFile=$env:TEMP\pointtally_hs_err_%p.log", "-XX:ReplayDataFile=$env:TEMP\pointtally_replay_%p.log")
 
+#! The spike compiles generated copies of source\shared\*.mc, so they are refreshed before
+#! every spike build. Nothing to do for the field, which compiles source\shared directly.
+function Update-SpikeShared {
+    if (-not $IsSpike) {
+        return
+    }
+    & py (Join-Path $PSScriptRoot 'spike_shared.py') | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Could not generate the spike''s copies of the shared rule files.'
+    }
+}
+
 function Invoke-Compiler([string]$Jungle, [string]$Out, [string[]]$Extra = @()) {
+    Update-SpikeShared
     Write-Host "Building $Out ..."
     & java -Xms32m -Xmx384m @JvmLean '-Dfile.encoding=UTF-8' -cp "$SdkBin\monkeybrains.jar" com.garmin.monkeybrains.Monkeybrains `
         -f $Jungle -d $Device -y $Key -l 3 @Extra -o $Out | Out-Host
@@ -142,15 +171,15 @@ try {
             Close-Simulator
         }
         'build' {
-            Invoke-Compiler 'monkey.jungle' 'bin\PointTally.prg'
+            Invoke-Compiler $Jungle $Prg
         }
         'test' {
             Close-Simulator
             if (-not $NoBuild) {
-                Invoke-Compiler 'monkey.jungle' 'bin\test\PointTally.prg' @('--unit-test')
+                Invoke-Compiler $Jungle $TestPrg @('--unit-test')
             }
             Open-Simulator
-            $output = Invoke-MonkeyDo 'bin\test\PointTally.prg' @('-t') -Wait
+            $output = Invoke-MonkeyDo $TestPrg @('-t') -Wait
             Close-Simulator
             # monkeydo's exit code is non-zero even when every test passes, so read the last
             # line instead: PASSED or FAILED, with the counts. Check-Repo.cmd relies on this.
@@ -161,16 +190,19 @@ try {
         }
         'open' {
             Close-Simulator
+            if ($Demo -and $IsSpike) {
+                throw '-Demo fakes a live activity for the data field; it does not apply to the spike.'
+            }
             if ($Demo) {
                 $prg = Invoke-DemoBuild
             } else {
                 if (-not $NoBuild) {
-                    Invoke-Compiler 'monkey.jungle' 'bin\PointTally.prg'
+                    Invoke-Compiler $Jungle $Prg
                 }
-                $prg = 'bin\PointTally.prg'
+                $prg = $Prg
             }
             $extra = @()
-            $settings = Join-Path (Split-Path $prg) 'PointTally-settings.json'
+            $settings = Join-Path (Split-Path $prg) ($PrgName -replace '\.prg$', '-settings.json')
             if (Test-Path $settings) {
                 $extra = @('-a', "$settings;$SettingsDest")
             }
@@ -179,6 +211,9 @@ try {
             if ($Demo) {
                 $speed = if ($DemoKmh -gt 0) { " at $DemoKmh km/h (sport $DemoSport)" } else { '' }
                 Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min$speed (max HR 190)."
+            } elseif ($IsSpike) {
+                Write-Host 'Simulator open with the reconstruction spike. Trigger its background service from'
+                Write-Host 'Simulation > Trigger Background Event, and set the birth date from its own menu.'
             } else {
                 Write-Host 'Simulator open with PointTally. Start the timer (and a FIT playback for heart rate) to see the live preview.'
             }

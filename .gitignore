@@ -14,6 +14,7 @@ watch_data/
 *.fit
 *.FIT
 POINTTALLY*.TXT
+RECONSPIKE*.TXT
 
 # Python
 __pycache__/

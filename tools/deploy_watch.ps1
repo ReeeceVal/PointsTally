@@ -1,23 +1,32 @@
 <#
-Copies the built field (bin\PointTally.prg) onto the Vivoactive 5 over USB (MTP), into
-GARMIN\Apps. The watch installs it when it's unplugged, and the .prg then disappears from Apps.
+Copies a built app onto the Vivoactive 5 over USB (MTP), into GARMIN\Apps. The watch installs it
+when it's unplugged, and the .prg then disappears from Apps.
 
 Usually run through Deploy-Watch.cmd in the repo root:
-    Deploy-Watch.cmd            build, then copy
-    Deploy-Watch.cmd -NoBuild   copy what's already in bin\
+    Deploy-Watch.cmd                     build the field, then copy
+    Deploy-Watch.cmd -NoBuild            copy what's already in bin\
+    Deploy-Watch.cmd -Project spike      the reconstruction spike (ROADMAP #027) instead
 
-MTP won't overwrite, so a PointTally.prg already in GARMIN\Apps (copied but not installed yet)
-is first moved off the watch into watch_data\replaced\. The copy is then read back and its hash
-compared with the local file, since MTP reports no sizes. Exit codes: 0 copied, 2 watch not
+MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
+yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
+hash compared with the local file, since MTP reports no sizes. Exit codes: 0 copied, 2 watch not
 found, 1 other error.
 #>
 param(
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # Which app to deploy: the data field (default) or the reconstruction spike.
+    [ValidateSet('field', 'spike')]
+    [string]$Project = 'field'
 )
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path $PSScriptRoot -Parent
-$Prg = Join-Path $Root 'bin\PointTally.prg'
+$IsSpike = $Project -eq 'spike'
+$PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
+# The on-watch log file the app writes to, which must already exist for logging to work.
+$LogName = if ($IsSpike) { 'RECONSPIKE.TXT' } else { 'POINTTALLY.TXT' }
+$Prg = if ($IsSpike) { Join-Path $Root "spikes\reconstruct\bin\$PrgName" } else { Join-Path $Root "bin\$PrgName" }
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
 $MtpFlags = 4 + 16 + 1024  # no progress UI, yes to all, no error UI
@@ -32,7 +41,7 @@ function Get-SubFolder($folder, [string]$name) {
 
 # Explorer may hide the extension in MTP item names, so match with or without it.
 function Find-Prg($folder) {
-    return $folder.Items() | Where-Object { -not $_.IsFolder -and ($_.Name -ieq 'PointTally.prg' -or $_.Name -ieq 'PointTally') } |
+    return $folder.Items() | Where-Object { -not $_.IsFolder -and ($_.Name -ieq $PrgName -or $_.Name -ieq $PrgBase) } |
         Select-Object -First 1
 }
 
@@ -79,11 +88,11 @@ if (-not $device) {
 
 try {
     if (-not $NoBuild) {
-        & (Join-Path $PSScriptRoot 'sim.ps1') build
+        & (Join-Path $PSScriptRoot 'sim.ps1') build -Project $Project
         if ($LASTEXITCODE -ne 0) { throw 'Build failed, so nothing was copied.' }
     }
     if (-not (Test-Path -LiteralPath $Prg)) {
-        throw "There's no bin\PointTally.prg. Run without -NoBuild to build it."
+        throw "There's no $Prg. Run without -NoBuild to build it."
     }
 
     $storage = ($device.GetFolder.Items() | Select-Object -First 1).GetFolder
@@ -92,23 +101,23 @@ try {
 
     $old = Find-Prg $apps
     if ($old) {
-        Write-Host 'A PointTally.prg is already in GARMIN\Apps (copied but not installed yet).'
+        Write-Host "A $PrgName is already in GARMIN\Apps (copied but not installed yet)."
         Write-Host 'Moving it off the watch into watch_data\replaced\ ...'
         Reset-Staging
         $shell.NameSpace($Staging).MoveHere($old, $MtpFlags)
         $moved = Wait-Staged 120
         if (-not $moved -or -not (Wait-Until { -not (Find-Prg $apps) } 60)) {
-            throw "Couldn't move the old PointTally.prg off the watch. Delete it from GARMIN\Apps by hand and try again."
+            throw "Couldn't move the old $PrgName off the watch. Delete it from GARMIN\Apps by hand and try again."
         }
         $replaced = Join-Path $Work 'replaced'
         New-Item -ItemType Directory -Force -Path $replaced | Out-Null
-        $backup = Join-Path $replaced ('PointTally-{0:yyyyMMdd-HHmmss}.prg' -f (Get-Date))
+        $backup = Join-Path $replaced ("$PrgBase-{0:yyyyMMdd-HHmmss}.prg" -f (Get-Date))
         Move-Item -LiteralPath $moved -Destination $backup
         Write-Host "  saved as $backup"
     }
 
     $built = (Get-Item -LiteralPath $Prg).LastWriteTime
-    Write-Host ("Copying bin\PointTally.prg (built {0:yyyy-MM-dd HH:mm}) to GARMIN\Apps ..." -f $built)
+    Write-Host ("Copying $PrgName (built {0:yyyy-MM-dd HH:mm}) to GARMIN\Apps ..." -f $built)
     $apps.CopyHere($Prg, $MtpFlags)
     if (-not (Wait-Until { Find-Prg $apps } 120)) {
         throw 'The copy never showed up in GARMIN\Apps on the watch.'
@@ -125,15 +134,15 @@ try {
     }
     Remove-Item -LiteralPath $Staging -Recurse -Force
     if (-not $ok) {
-        throw "The copy on the watch doesn't match bin\PointTally.prg. Delete GARMIN\Apps\PointTally.prg on the watch and try again."
+        throw "The copy on the watch doesn't match $Prg. Delete GARMIN\Apps\$PrgName on the watch and try again."
     }
 
-    $logs = (Get-SubFolder $apps 'LOGS').Items() | Where-Object { $_.Name -like 'POINTTALLY*' }
+    $logs = (Get-SubFolder $apps 'LOGS').Items() | Where-Object { $_.Name -like "$PrgBase*" }
     if (-not $logs) {
-        Write-Host '  ! No POINTTALLY.TXT in GARMIN\Apps\LOGS, so PointTally won''t log. Create an empty one there.'
+        Write-Host "  ! No $LogName in GARMIN\Apps\LOGS, so $PrgBase won't log. Create an empty one there."
     }
 
-    Write-Host 'Done: PointTally.prg is on the watch and matches bin\. Unplug the watch to install it.'
+    Write-Host "Done: $PrgName is on the watch and matches the build. Unplug the watch to install it."
     exit 0
 } catch {
     Write-Host "Deploy failed: $($_.Exception.Message)" -ForegroundColor Red
