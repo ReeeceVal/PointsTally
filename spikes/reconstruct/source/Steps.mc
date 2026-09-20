@@ -18,8 +18,8 @@ module Steps {
         var goal = info.stepGoal;
         SpikeLog.line("STEPS," + now + "," + Time.today().value() + ","
             + (steps != null ? steps : -1) + "," + (goal != null ? goal : -1) + ",1");
-        if (steps != null) {
-            SpikeStore.setSteps(steps, goal != null ? goal : -1, now);
+        if (steps != null && !SpikeStore.setSteps(steps, goal != null ? goal : -1, now)) {
+            SpikeLog.line("STOREFAIL," + now + ",steps");
         }
 
         var history = ActivityMonitor.getHistory();

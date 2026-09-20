@@ -6,6 +6,12 @@ import Toybox.Lang;
 //!
 //! Storage can't hold class instances, so everything here is a flat array, as the field's
 //! SessionLog does.
+//!
+//! Every write can throw: the watch crashed once on 19 Sep 2026 inside setMaxHr, from the menu
+//! opening, with an unhandled exception out of Storage.setValue. A spike that dies while
+//! recording its own findings costs wear days, so each mutator catches, returns false and lets
+//! its caller log a STOREFAIL line (Q12). The logging is not done here because this module is
+//! also in glance scope, where the log module is not.
 (:background, :glance)
 module SpikeStore {
 
@@ -42,13 +48,15 @@ module SpikeStore {
         return false;
     }
 
-    function markDone(startEpoch as Number) as Void {
+    //! False if the write threw: the activity is then reconstructed again on the next wake,
+    //! which the PC tool sees as a duplicate rather than as silence.
+    function markDone(startEpoch as Number) as Boolean {
         var done = doneList();
         done.add(startEpoch);
         if (done.size() > MAX_DONE) {
             done = done.slice(done.size() - MAX_DONE, null);
         }
-        Storage.setValue(KEY_DONE, done as Array<Storage.ValueType>);
+        return put(KEY_DONE, done as Array<Storage.ValueType>);
     }
 
     function doneList() as Array<Number> {
@@ -60,13 +68,13 @@ module SpikeStore {
     }
 
     //! Newest last. The glance and the foreground list read these.
-    function addResult(result as Result) as Void {
+    function addResult(result as Result) as Boolean {
         var results = resultList();
         results.add(result);
         if (results.size() > MAX_RESULTS) {
             results = results.slice(results.size() - MAX_RESULTS, null);
         }
-        Storage.setValue(KEY_RESULTS, results as Array<Storage.ValueType>);
+        return put(KEY_RESULTS, results as Array<Storage.ValueType>);
     }
 
     function resultList() as Array<Result> {
@@ -78,8 +86,8 @@ module SpikeStore {
     }
 
     //! [steps, step goal, when], so the glance shows today's steps without reading sensors.
-    function setSteps(steps as Number, goal as Number, when as Number) as Void {
-        Storage.setValue(KEY_STEPS, [steps, goal, when] as Array<Storage.ValueType>);
+    function setSteps(steps as Number, goal as Number, when as Number) as Boolean {
+        return put(KEY_STEPS, [steps, goal, when] as Array<Storage.ValueType>);
     }
 
     function steps() as Array<Number>? {
@@ -92,12 +100,23 @@ module SpikeStore {
 
     //! The fallback for scoring if Properties or UserProfile turn out to be unreadable in the
     //! background: whatever the foreground resolved last time it ran.
-    function setMaxHr(maxHr as Number) as Void {
-        Storage.setValue(KEY_MAX_HR, maxHr);
+    function setMaxHr(maxHr as Number) as Boolean {
+        return put(KEY_MAX_HR, maxHr);
     }
 
     function storedMaxHr() as Number {
         var value = Storage.getValue(KEY_MAX_HR);
         return value != null ? value as Number : 0;
+    }
+
+    //! The one place this module writes. A full or unhappy data store throws rather than
+    //! returning anything, and a throw from a background wake loses the whole wake.
+    function put(key as String, value as Storage.ValueType) as Boolean {
+        try {
+            Storage.setValue(key, value);
+            return true;
+        } catch (e) {
+            return false;
+        }
     }
 }

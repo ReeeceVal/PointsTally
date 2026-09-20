@@ -8,6 +8,11 @@ import Toybox.WatchUi;
 (:glance)
 class ReconGlance extends WatchUi.GlanceView {
 
+    //! One GLANCE line per launch. onUpdate runs on every redraw, and logging each one put
+    //! about a hundred lines into a log that rotates — crowding out the RECON lines the spike
+    //! exists to collect (Q12). The number Q9 wants is the same on every draw anyway.
+    private var _logged as Boolean = false;
+
     public function initialize() {
         GlanceView.initialize();
     }
@@ -30,6 +35,9 @@ class ReconGlance extends WatchUi.GlanceView {
         dc.drawText(0, dc.getHeight() / 2, Graphics.FONT_GLANCE, line + "  |  " + second,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         // Peak glance memory, the number Q9 asks for.
-        System.println("GLANCE," + Time.now().value() + "," + System.getSystemStats().usedMemory);
+        if (!_logged) {
+            _logged = true;
+            System.println("GLANCE," + Time.now().value() + "," + System.getSystemStats().usedMemory);
+        }
     }
 }

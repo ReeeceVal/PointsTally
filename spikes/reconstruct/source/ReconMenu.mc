@@ -30,11 +30,22 @@ class ReconMenu extends WatchUi.Menu2 {
 
     //! Runs once per open. The dump is what makes a background-only log recoverable, and the
     //! stored max HR is the background's fallback if it can't read Properties itself.
+    //! Nothing here may throw. On 19 Sep 2026 the watch crashed on exactly this path, out of
+    //! Storage.setValue inside setMaxHr, which took the app down at launch — and the dump above
+    //! is how a background-only log gets recovered at all, so losing it loses wear days (Q12).
     private function onOpened() as Void {
-        SpikeLog.dump();
-        var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-        if (maxHr > 0) {
-            SpikeStore.setMaxHr(maxHr);
+        try {
+            SpikeLog.dump();
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",dump");
+        }
+        try {
+            var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+            if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
+                System.println("STOREFAIL," + Time.now().value() + ",maxhr");
+            }
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",maxhr_read");
         }
     }
 

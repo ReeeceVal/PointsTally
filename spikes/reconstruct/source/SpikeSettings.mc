@@ -108,8 +108,8 @@ class SpikePickerDelegate extends WatchUi.PickerDelegate {
         // The background scores with whatever the foreground last resolved if it can't read
         // Properties itself, so keep that fallback in step with the change just made.
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-        if (maxHr > 0) {
-            SpikeStore.setMaxHr(maxHr);
+        if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
+            System.println("STOREFAIL," + Time.now().value() + ",maxhr");
         }
         _menu.refresh();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
