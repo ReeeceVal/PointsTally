@@ -41,6 +41,24 @@ Each gets a recorded answer, with numbers, in [Verification](#verification).
 | Q8 | **Steps.** Does `ActivityMonitor.getHistory()` cover the whole Saturday-to-Friday week? Does it ever include today? Do `startOfDay` values align with local midnight? Do daily steps match Garmin Connect's daily totals, and the days the programme paid step points? | #018 depends on it, and it's almost free to check here. |
 | Q9 | **Glance budget.** Peak memory of a minimal glance that reads a stored week summary and today's steps and draws them, against 64 KB. | Tells #016 whether its glance design fits. |
 | Q10 | **Coexistence.** With the field and the spike app both installed, does the field still capture every session (a clean `Check-Watch.cmd`)? Is there a noticeable battery cost? | The hybrid shape (D-028) runs both. |
+| Q11 | **Does the activity history ever gain a new activity?** Not "is it there yet when the trigger fires" (Q2), but whether an activity recorded today appears in `getUserActivityHistory()` at all, ever, and how long it takes. | Added 20 Sep 2026: the first pull found 8 entries, all from May 2025, unchanged over two days, while the watch held 20 activities from Aug–Sep 2026. If the history never updates, nothing downstream can save reconstruction. **This is the gate.** |
+| Q12 | **Can the spike record its own findings?** Lines logged per session against the watch log's rotation and the 150-line Storage buffer; whether background `println` reaches the file; what a Storage write does when it throws. | Added 20 Sep 2026: the first two days lost every `RECON` line, and the buffer's oldest-first eviction would have dropped the raw samples *and* both SensorHistory estimators before the ActivityMonitor tail. A lost line is a lost wear day. |
+
+## The gate: Q11 before any wear days
+
+**Run this before the session protocol, and stop if it fails.** One short activity, then
+`Check-Watch.cmd` and `py tools/spike_reconstruct.py`, which prints an *Activity history
+freshness* block naming every activity recorded since the log begins and whether it ever reached
+the history.
+
+- **Passes** — the activity appears in `getUserActivityHistory()`, with a plausible start and
+  duration: carry on to the protocol.
+- **Fails** — it never appears, over at least 24 hours and several hourly catch-ups: the spike
+  stops here at **NO-GO**, because there is nothing to rebuild a session from. Record it as such,
+  with the follow-up taken, rather than spending 7–10 days of wear proving it again.
+
+The criteria below stay exactly as they were fixed; the gate only decides whether there is any
+point collecting the data they judge.
 
 ## Decision criteria (fixed now, before data)
 
@@ -112,7 +130,8 @@ The spike is done when a decision can be made, **not** when reconstruction passe
       matching, error statistics, the tuning/holdout split and the verdict rules.
 - [ ] At least **15** activities are recorded over at least **7** days, covering every row of the
       [session protocol](#session-protocol). On the watch.
-- [ ] Every question Q1–Q10 has a numeric or yes/no answer in Verification.
+- [ ] Every question Q1–Q12 has a numeric or yes/no answer in Verification.
+- [ ] The gate (Q11) is answered before any wear day is spent on the protocol.
 - [ ] `py tools/spike_reconstruct.py` prints the per-session table, per-estimator summary and the
       verdict. It's quoted in Verification.
 - [ ] The decision is recorded: a new DECISIONS entry resolving D-028, ROADMAP rows updated
@@ -219,7 +238,11 @@ UAH,<now>,<index>,<start>,<duration_s>,<distance_m>,<type>
 HRS,<start>,<source sh|am>,<sample_epoch>,<bpm>
 RECON,<start>,<estimator>,<n_samples>,<avg_hr_x10>,<duration_s>,<distance_m>,<sport>,<max_hr>,<points>,<reason>,<lower_boundary_bpm_x10>,<upper_boundary_bpm_x10>
 BUDGET,<start>,<used_bytes>,<peak_bytes>,<elapsed_ms>
-HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>
+HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>,<requested_s>,<capped 0|1>
+HRGAPS,<now>,<source>,<gaps per bucket: <=1,<=2,<=5,<=10,<=15,<=30,<=60,<=120,<=300,>300 s>
+UAHN,<now>,<entries offered>,<we stopped asking 0|1>
+TRUNC,<start>,<source>,<samples kept>
+STOREFAIL,<now>,<which write threw>
 STEPS,<now>,<start_of_day>,<steps>,<step_goal>,<is_today 0|1>
 GLANCE,<now>,<peak_bytes>
 ```
@@ -239,6 +262,14 @@ BUF,<any line above>                             a line recovered from that buff
 process (unknown until day one on the watch). Every line is buffered in Storage as well as
 printed; the foreground dumps the buffer when opened, and the PC tool strips the prefix and
 drops exact duplicates, so a line that arrived both ways is counted once.
+
+`HRPROBE` reads the history **newest first** and streams it, so its span and its "how old is the
+newest sample" are the watch's limits: the first version read oldest first and stopped at a
+400-sample cap, which made every probe report the same 6.65 h span and a newest sample 81 minutes
+old — its own cap, reported as if it were the watch's. `capped` says when the probe stopped
+early, so the number can never be mistaken for a limit again. `HRGAPS` is the distribution the
+median hides, and answers the one thing that sets the ceiling on Q4: whether the watch samples
+faster during an activity than the 60 s it uses at rest.
 
 The boundary columns are the average HR (×10) at which the session would move down or up a tier,
 worked out on the watch by probing `Classifier.classify` with the other inputs held, so the PC
@@ -314,10 +345,14 @@ those days, to compare (Q8).
 3. The background task, log lines and the println check on the watch (day one: one walk).
 4. Catch-up, probe, steps, glance.
 5. `fit_session.py` record decoding, `spike_reconstruct.py` and tests.
-6. Wear through the protocol (7–10 days), pulling with `Check-Watch.cmd` every day or two, so a
-   broken log is caught early rather than at the end.
-7. Choose the estimator on the tuning set, write it in Verification, then run the verdict.
-8. Record the decision (DECISIONS, ROADMAP, PLATFORM) in the same PR.
+6. **The gate.** One short activity, a pull the same day and another the next, and read the
+   *Activity history freshness* block. Stop here if it fails (see [The gate](#the-gate-q11-before-any-wear-days)).
+7. Wear through the protocol (7–10 days), pulling with `Check-Watch.cmd` every day or two, so a
+   broken log is caught early rather than at the end. Read the *Instrumentation health* block on
+   every pull: dropped buffer lines, `TRUNC` windows or `STOREFAIL` lines mean the days being
+   worn are not being recorded.
+8. Choose the estimator on the tuning set, write it in Verification, then run the verdict.
+9. Record the decision (DECISIONS, ROADMAP, PLATFORM) in the same PR.
 
 Timebox: about 2 days of build, 7–10 days of wear, half a day of analysis. If the build overruns 4
 days, stop and report what's blocking rather than cutting a question.
@@ -333,6 +368,17 @@ days, stop and report what's blocking rather than cutting a question.
   first.
 - **A 60-minute catch-up** is assumed frequent enough given about 4 h of HR history. Q3's
   retention measurement confirms or shortens it.
+- **Where did the May 2025 activities come from?** They are the user's own, but the watch was not
+  new then, so they may have arrived with a restore from Garmin Connect at setup rather than from
+  the watch's own recording. Either way the history has not moved since. Q11 decides whether that
+  matters.
+- **Are the two HR sources the same data?** Every probe so far gave `sh` and `am` an identical
+  count, span and interval. If the first real session's `HRS` lines agree sample for sample, the
+  four estimators are really two, and the tuning set is larger than the choice needs.
+- **Does a 60 s sampling interval leave room for a GO at all?** A 32-minute session is about 32
+  samples. If the interval does not tighten during an activity (`HRGAPS` says), the error against
+  the FIT file's own average may exceed the 1 bpm GO bar for reasons no estimator can fix. Worth
+  knowing from the first session rather than the fifteenth.
 
 ## Risks and rollback
 
