@@ -97,6 +97,10 @@ class ParseSpikeLogTest(unittest.TestCase):
             f"GLANCE,{T0 + 9100},31000",
             f"MAXHR,{T0},196,live",
             f"SKIP,{T0 - DAY},no_duration",
+            f"UAHN,{T0 + 5500},8,0",
+            f"HRGAPS,{T0 + 9000},sh,0,0,0,0,0,0,110,4,1,2",
+            f"TRUNC,{T0},sh,800",
+            f"STOREFAIL,{T0 + 10},done",
         ])
         self.assertEqual(log.completed, [(T0 + 5500, 11, 0)])
         self.assertEqual(log.catchup, [(T0 + 9000, T0)])
@@ -108,6 +112,22 @@ class ParseSpikeLogTest(unittest.TestCase):
         self.assertEqual(log.glance, [(T0 + 9100, 31000)])
         self.assertEqual(log.max_hr, [(T0, 196, "live")])
         self.assertEqual(log.skipped, [(T0 - DAY, "no_duration")])
+        self.assertEqual(log.history_counts, [(T0 + 5500, 8, False)])
+        self.assertEqual(log.gaps[0].buckets, [0, 0, 0, 0, 0, 0, 110, 4, 1, 2])
+        self.assertEqual(log.truncated, [(T0, "sh", 800)])
+        self.assertEqual(log.store_failures, [(T0 + 10, "done")])
+
+    def test_probe_columns_added_later_are_optional(self):
+        """The first wear days logged seven columns; the cap and what was asked for came after.
+        Both have to read, or the early probes would have to be thrown away."""
+        old = sr.parse_spike_log([f"HRPROBE,{T0 + 9000},sh,400,{T0 - 3600},{T0 + 4155},60"])
+        self.assertIsNone(old.probes[0].requested)
+        self.assertFalse(old.probes[0].capped)
+        self.assertEqual(old.probes[0].staleness, 4845)
+        new = sr.parse_spike_log([f"HRPROBE,{T0 + 9000},sh,5000,{T0 - 3600},{T0 + 9000},60,86400,1"])
+        self.assertEqual(new.probes[0].requested, 86400)
+        self.assertTrue(new.probes[0].capped)
+        self.assertEqual(new.probes[0].staleness, 0)
 
     def test_buffered_lines_are_unprefixed_and_deduplicated(self):
         # The same record reaching the file directly and through the Storage dump counts once.
@@ -283,6 +303,61 @@ class StepReportTest(unittest.TestCase):
                                     f"STEPS,{T0},{T0 + 7 * DAY},9000,7500,1"])
         text = "\n".join(sr.step_report(spike))
         self.assertEqual(text.count("Week from"), 2)  # a Saturday starts each programme week
+
+
+class HistoryGateTest(unittest.TestCase):
+    """Q11: an activity that never reaches the watch's activity history can never be rebuilt, so
+    the report has to say so plainly rather than leaving a page of empty reconstructions."""
+
+    def test_stale_history_is_called_out_against_activities_since_the_log_began(self):
+        old_start = T0 - 400 * DAY
+        lines = [f"UAH,{T0 - 60},0,{old_start},1585,5010,1", f"UAHN,{T0 - 60},8,0",
+                 f"HRPROBE,{T0 - 60},sh,400,{T0 - 3600},{T0 - 100},60,28800,1"]
+        spike = sr.parse_spike_log(lines)
+        activities = [fit(start=T0, elapsed=1800.0)]
+        rows = sr.match(activities, spike, [session(start=T0)], want_records=False)
+        text = "\n".join(sr.history_report(rows, spike))
+        self.assertIn("400.0 days old", text)
+        self.assertIn("NEVER appeared in the history", text)
+        self.assertIn("GATE FAILED", text)
+        self.assertIn("that is all it keeps", text)  # UAHN said we did not stop asking early
+
+    def test_an_activity_that_reaches_the_history_passes_the_gate(self):
+        # A probe before the activity, so the spike was demonstrably watching when it ran.
+        lines = [f"HRPROBE,{T0 - 100},sh,400,{T0 - 3600},{T0 - 100},60,86400,0",
+                 f"UAH,{T0 + 2000},0,{T0},1800,3000,11", f"UAHN,{T0 + 2000},9,1"]
+        spike = sr.parse_spike_log(lines)
+        rows = sr.match([fit(start=T0, elapsed=1800.0)], spike, [session(start=T0)],
+                        want_records=False)
+        text = "\n".join(sr.history_report(rows, spike))
+        self.assertIn("of those, 1 reached the history", text)
+        self.assertNotIn("GATE FAILED", text)
+        self.assertIn("we stopped asking", text)  # UAHN said the history had more to give
+
+    def test_no_activity_since_the_log_began_leaves_the_gate_open(self):
+        spike = sr.parse_spike_log([f"UAH,{T0},0,{T0 - 400 * DAY},1585,5010,1"])
+        text = "\n".join(sr.history_report([], spike))
+        self.assertIn("still open", text)
+        self.assertNotIn("GATE FAILED", text)
+
+
+class InstrumentationTest(unittest.TestCase):
+    """Q12: the spike must be able to record its own findings, and say when it could not."""
+
+    def test_losses_are_reported_rather_than_implied(self):
+        spike = sr.parse_spike_log([f"DUMP,{T0},20,7", f"TRUNC,{T0},sh,800",
+                                    f"STOREFAIL,{T0},done", f"STOREFAIL,{T0 + 1},done",
+                                    "BUF," + recon_line()])
+        text = "\n".join(sr.instrumentation_report(spike))
+        self.assertIn("7 were dropped", text)
+        self.assertIn("hit the sample cap", text)
+        self.assertIn("done x2", text)
+
+    def test_a_clean_run_says_so(self):
+        text = "\n".join(sr.instrumentation_report(sr.parse_spike_log([recon_line()])))
+        self.assertIn("none were dropped", text)
+        self.assertIn("No window hit the sample cap", text)
+        self.assertIn("No Storage write threw", text)
 
 
 class ReportTest(unittest.TestCase):

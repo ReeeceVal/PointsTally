@@ -69,6 +69,29 @@ class Probe:
     oldest: int
     newest: int
     median_interval: int
+    requested: "int | None" = None   # how many seconds back the probe asked for
+    capped: bool = False             # the probe stopped at its own cap, so this is not the limit
+
+    @property
+    def staleness(self):
+        """How old the newest sample was when the probe ran. The first probes reported about
+        4,845 s here, which turned out to be their own sample cap and not the watch's lag."""
+        return None if self.newest <= 0 else self.when - self.newest
+
+
+@dataclass
+class Gaps:
+    """The HRGAPS histogram: how many gaps between consecutive samples fell in each bucket. It
+    answers what a median hides — whether the watch samples faster during an activity."""
+    when: int
+    source: str
+    buckets: list
+
+    EDGES = [1, 2, 5, 10, 15, 30, 60, 120, 300]
+
+    def text(self):
+        labels = [f"<={e}s" for e in self.EDGES] + [">300s"]
+        return "  ".join(f"{label}: {n}" for label, n in zip(labels, self.buckets) if n)
 
 
 @dataclass
@@ -91,6 +114,10 @@ class SpikeLog:
     probes: list = field(default_factory=list)
     steps: list = field(default_factory=list)
     glance: list = field(default_factory=list)      # (when, peak_bytes)
+    gaps: list = field(default_factory=list)
+    history_counts: list = field(default_factory=list)  # (when, count, capped)
+    truncated: list = field(default_factory=list)   # (start, source, kept) windows cut short
+    store_failures: list = field(default_factory=list)  # (when, which Storage write threw)
     max_hr: list = field(default_factory=list)      # (when, max_hr, source)
     skipped: list = field(default_factory=list)     # (start, why)
     buffered: int = 0                               # lines recovered from the Storage buffer
@@ -101,6 +128,22 @@ class SpikeLog:
             if r.start == start and r.estimator == estimator:
                 return r
         return None
+
+    def first_seen(self):
+        """The earliest timestamp anywhere in the spike's log: roughly when the app went on the
+        watch, except that the watch's log file rotates, so a pull that came late can make this
+        look later than it was. Activities before it are not the spike's to have caught."""
+        whens = ([c[0] for c in self.completed] + [c[0] for c in self.catchup]
+                 + [u[0] for u in self.uah] + [p.when for p in self.probes]
+                 + [d.when for d in self.steps] + [g[0] for g in self.glance]
+                 + [h[0] for h in self.history_counts] + [r.start for r in self.recon])
+        whens = [w for w in whens if w]
+        return min(whens) if whens else None
+
+    def newest_history_start(self):
+        """The newest activity start the watch's activity history has ever offered."""
+        starts = [u[2] for u in self.uah if u[2] and u[2] > 0]
+        return max(starts) if starts else None
 
     def estimators_seen(self):
         seen = [e for e in ESTIMATORS if any(r.estimator == e for r in self.recon)]
@@ -159,8 +202,20 @@ def parse_spike_log(lines):
         elif kind == "BUDGET" and len(parts) >= 5:
             log.budget.append(Budget(numbers[0], numbers[1] or 0, numbers[2] or 0, numbers[3] or 0))
         elif kind == "HRPROBE" and len(parts) >= 7:
+            # Columns 8 and 9 (what the probe asked for, and whether it hit its own cap) were
+            # added after the first wear days, so older lines are still read.
             log.probes.append(Probe(numbers[0], parts[2], numbers[2] or 0, numbers[3] or -1,
-                                    numbers[4] or -1, numbers[5] if numbers[5] is not None else -1))
+                                    numbers[4] or -1, numbers[5] if numbers[5] is not None else -1,
+                                    requested=numbers[6] if len(parts) >= 8 else None,
+                                    capped=len(parts) >= 9 and numbers[7] == 1))
+        elif kind == "HRGAPS" and len(parts) >= 4:
+            log.gaps.append(Gaps(numbers[0], parts[2], [n or 0 for n in numbers[2:]]))
+        elif kind == "UAHN" and len(parts) >= 4:
+            log.history_counts.append((numbers[0], numbers[1], numbers[2] == 1))
+        elif kind == "TRUNC" and len(parts) >= 4:
+            log.truncated.append((numbers[0], parts[2], numbers[2] or 0))
+        elif kind == "STOREFAIL" and len(parts) >= 3:
+            log.store_failures.append((numbers[0], parts[2]))
         elif kind == "STEPS" and len(parts) >= 6:
             log.steps.append(StepDay(numbers[0], numbers[1], unknown_to_none(numbers[2]),
                                      unknown_to_none(numbers[3]), numbers[4] == 1))
@@ -465,11 +520,25 @@ def report(rows, spike, args):
         probes = [p for p in spike.probes if p.source == source]
         spans = [(p.newest - p.oldest) / 3600 for p in probes if p.oldest > 0 and p.newest > 0]
         intervals = [p.median_interval for p in probes if p.median_interval > 0]
+        stale = [p.staleness for p in probes if p.staleness is not None]
+        capped = [p for p in probes if p.capped]
         out.append(f"  Q3 {source}: {len(probes)} probes, samples {min(p.count for p in probes)}-"
                    f"{max(p.count for p in probes)}, span "
                    f"{fmt(min(spans) if spans else None)}-{fmt(max(spans) if spans else None)} h, "
                    f"median interval {fmt(min(intervals) if intervals else None, 0)}-"
                    f"{fmt(max(intervals) if intervals else None, 0)} s")
+        if stale:
+            out.append(f"     newest sample was {min(stale)}-{max(stale)} s old when read")
+        if capped:
+            out.append(f"     {len(capped)} probe(s) stopped at their own cap, so that span is "
+                       "ours and not the watch's")
+        gaps = [g for g in spike.gaps if g.source == source]
+        if gaps:
+            totals = [0] * max(len(g.buckets) for g in gaps)
+            for g in gaps:
+                for i, n in enumerate(g.buckets):
+                    totals[i] += n
+            out.append(f"     gaps: {Gaps(0, source, totals).text()}")
     if spike.budget:
         out.append(f"  Q6 background: peak {max(b.peak_bytes for b in spike.budget)} bytes of 65536, "
                    f"slowest {max(b.elapsed_ms for b in spike.budget)} ms of 30000")
@@ -479,6 +548,8 @@ def report(rows, spike, args):
         out.append(f"  Skipped by the watch: {len(spike.skipped)} "
                    + ", ".join(f"{s[1]}" for s in spike.skipped[:5]))
 
+    out += history_report(rows, spike)
+    out += instrumentation_report(spike)
     out += step_report(spike)
 
     out.append("")
@@ -491,6 +562,78 @@ def report(rows, spike, args):
         out.append(f"  {args.estimator} on {len(holdout)} holdout sessions: {result}")
         for reason in reasons:
             out.append(f"    - {reason}")
+    return out
+
+
+def history_report(rows, spike):
+    """Q11, the gate: does the watch's activity history ever gain a new activity? Reconstruction
+    reads the session's window from there, so if a finished activity never appears, no estimator
+    can help and the answer is NO-GO whatever the heart-rate numbers say."""
+    out = ["", "== Activity history freshness (Q11, the gate) " + "=" * 31]
+    if not spike.uah:
+        out.append("  No UAH lines: the history was never read, so the gate is untested.")
+        return out
+
+    newest = spike.newest_history_start()
+    counts = [c[1] for c in spike.history_counts if c[1] is not None and c[1] >= 0]
+    if counts:
+        capped = any(c[2] for c in spike.history_counts)
+        out.append(f"  Entries offered: {min(counts)}-{max(counts)}"
+                   + (" (we stopped asking, so the watch may keep more)" if capped
+                      else " (the watch ran out, so that is all it keeps)"))
+    distinct = sorted({u[2] for u in spike.uah if u[2] and u[2] > 0})
+    if distinct:
+        out.append(f"  Distinct activities the history has ever offered: {len(distinct)}, "
+                   f"from {local(distinct[0]):%d %b %Y} to {local(distinct[-1]):%d %b %Y}")
+
+    last_read = max(u[0] for u in spike.uah)
+    if newest:
+        age_days = (last_read - newest) / 86400
+        out.append(f"  Newest entry is {local(newest):%a %d %b %Y %H:%M}, "
+                   f"{age_days:.1f} days old at the last read")
+
+    first = spike.first_seen()
+    since = [r for r in rows if first is not None and r.fit.end >= first]
+    found = [r for r in since
+             if any(abs(u[2] - r.start) <= START_TOLERANCE_S for u in spike.uah if u[2])]
+    if not since:
+        out.append("  No activity has been recorded since the spike's log begins, so the gate is")
+        out.append("  still open. One short activity, then a pull, answers it.")
+    else:
+        out.append(f"  Activities recorded since the log begins: {len(since)}; "
+                   f"of those, {len(found)} reached the history.")
+        for row in since:
+            mark = "in the history" if row in found else "NEVER appeared in the history"
+            out.append(f"    {local(row.start):%a %d %b %H:%M}  {row.fit.sport:<10} {mark}")
+        if not found:
+            out.append("  GATE FAILED so far: reconstruction has nothing to rebuild from. Before")
+            out.append("  spending wear days, settle whether the history ever updates at all.")
+    return out
+
+
+def instrumentation_report(spike):
+    """Q12: is the spike able to record its own findings? A lost RECON line is a lost wear day."""
+    out = ["", "== Instrumentation health (Q12) " + "=" * 45]
+    out.append(f"  Lines recovered from the Storage buffer: {spike.buffered}"
+               + (f"; {spike.dropped} were dropped before they could be read" if spike.dropped
+                  else "; none were dropped"))
+    if spike.truncated:
+        out.append(f"  {len(spike.truncated)} window(s) hit the sample cap and were logged as "
+                   "TRUNC rather than averaged: "
+                   + ", ".join(f"{local(t[0]):%d %b %H:%M} {t[1]} kept {t[2]}"
+                               for t in spike.truncated[:5]))
+    else:
+        out.append("  No window hit the sample cap.")
+    if spike.store_failures:
+        kinds = {}
+        for _, which in spike.store_failures:
+            kinds[which] = kinds.get(which, 0) + 1
+        out.append("  Storage writes that threw: "
+                   + ", ".join(f"{k} x{n}" for k, n in sorted(kinds.items())))
+    else:
+        out.append("  No Storage write threw.")
+    out.append(f"  GLANCE lines: {len(spike.glance)} (one per launch; they share the log with "
+               "the findings)")
     return out
 
 
@@ -571,8 +714,10 @@ def main(argv=None):
         activity, _ = read_fit(path)
         if activity:
             activities.append(activity)
-    # Only activities the spike could have seen: before its first line there is nothing to compare.
-    first = min([r.start for r in spike.recon] + [c[0] for c in spike.completed], default=None)
+    # Only activities the spike could have seen: before its first line there is nothing to
+    # compare. Every kind of line counts, not just the reconstructions — with none of those, the
+    # probe and step lines still say when the spike was watching.
+    first = spike.first_seen()
     if first is not None:
         activities = [a for a in activities if a.end >= first - START_TOLERANCE_S]
 
