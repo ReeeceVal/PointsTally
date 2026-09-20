@@ -23,11 +23,16 @@ module Reconstruct {
     //! Read history from a little before the session, so a sample that was already holding when
     //! the session started can be clipped into the window (HrWindow.timeWeighted).
     const PRE_WINDOW_SEC = 300;
-    //! How far back the periodic probe asks for samples, to measure retention (Q3).
-    const PROBE_SEC = 8 * 3600;
+    //! How far back the periodic probe asks for samples, to measure retention (Q3). A day: the
+    //! first 8-hour probe came back with its own cap, so it could never show where the watch's
+    //! own limit is. The probe streams, so asking for more costs time rather than memory.
+    const PROBE_SEC = 24 * 3600;
     //! A wake has 30 s; two sessions is plenty for a catch-up and keeps the worst case bounded.
     const MAX_PER_WAKE = 2;
-    const MAX_HISTORY_ENTRIES = 8;
+    //! Generous, because how many the watch keeps is itself Q2: the VA5 returned exactly 8, and
+    //! a cap of 8 could not tell "the watch keeps 8" from "we stopped asking at 8". Anything
+    //! beyond this is reported as capped rather than passed over.
+    const MAX_HISTORY_ENTRIES = 25;
     //! Raw samples are logged to see where an error comes from, but capped: a log line per
     //! sample per source is the biggest thing a wake writes.
     const MAX_LOGGED_SAMPLES = 150;
@@ -66,16 +71,24 @@ module Reconstruct {
         }
     }
 
-    //! The activity history as [start epoch, duration s, distance m, sport] rows, newest first,
-    //! with -1 for anything the watch didn't give us. Each row is logged as a UAH line (Q2).
+    //! The activity history as [start epoch, duration s, distance m, sport] rows, **newest
+    //! first**, with -1 for anything the watch didn't give us. Each row is logged as a UAH line
+    //! in the order the iterator gave it, so the log records the watch's order and not ours,
+    //! and a UAHN line says how many there were (Q2).
+    //!
+    //! Measured on the VA5, 20 Sep 2026: the iterator returns **oldest first**, the opposite of
+    //! what this function used to assume. process() takes the first few unprocessed entries, so
+    //! the assumption mattered — it would have reconstructed the oldest pending activity rather
+    //! than the one that just finished. The rows are sorted here instead of trusted.
     function readHistory() as Array<Array<Number>> {
         var entries = [] as Array<Array<Number>>;
         if (!(UserProfile has :getUserActivityHistory)) {
+            SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
             return entries;
         }
         var iterator = UserProfile.getUserActivityHistory();
         if (iterator == null) {  // documented as non-null, but reported otherwise on the forum
-            SpikeLog.line("UAH," + Time.now().value() + ",-1,-1,-1,-1,-1");
+            SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
             return entries;
         }
         var now = Time.now().value();
@@ -98,6 +111,22 @@ module Reconstruct {
             activity = iterator.next();
             index++;
         }
+        SpikeLog.line("UAHN," + now + "," + index + "," + (activity != null ? 1 : 0));
+        return sortNewestFirst(entries);
+    }
+
+    //! Newest start first. Insertion sort: the history is tens of rows at most, and it allocates
+    //! nothing in a 64 KB process.
+    function sortNewestFirst(entries as Array<Array<Number>>) as Array<Array<Number>> {
+        for (var i = 1; i < entries.size(); i++) {
+            var row = entries[i];
+            var j = i - 1;
+            while (j >= 0 && entries[j][0] < row[0]) {
+                entries[j + 1] = entries[j];
+                j--;
+            }
+            entries[j + 1] = row;
+        }
         return entries;
     }
 
@@ -111,14 +140,13 @@ module Reconstruct {
         }
         if (durationSec <= 0) {
             SpikeLog.line("SKIP," + start + ",no_duration");
-            SpikeStore.markDone(start);
+            storeDone(start);
             return;
         }
 
         var startedMs = System.getTimer();
         var peakBytes = usedBytes();
         var end = start + durationSec;
-        var secondsBack = Time.now().value() - (start - PRE_WINDOW_SEC);
 
         var maxHr = resolveMaxHr();
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
@@ -127,7 +155,13 @@ module Reconstruct {
         var sources = [HrHistory.SOURCE_SENSOR, HrHistory.SOURCE_MONITOR] as Array<String>;
         for (var s = 0; s < sources.size(); s++) {
             var source = sources[s];
-            var samples = HrHistory.read(source, secondsBack);
+            // Bounded by the session's own window, so what a reconstruction costs follows the
+            // session's length rather than how late the catch-up ran.
+            var samples = HrHistory.readWindow(source, start - PRE_WINDOW_SEC, end);
+            if (HrHistory.truncated) {
+                // A window cut short is an honest unknown, not an average of its first part.
+                SpikeLog.line("TRUNC," + start + "," + source + "," + samples.size());
+            }
             logSamples(source, start, end, samples);
             var inside = HrWindow.countInside(samples, start, end);
             var means = [HrWindow.mean(samples, start, end),
@@ -148,9 +182,9 @@ module Reconstruct {
 
         SpikeLog.line("BUDGET," + start + "," + usedBytes() + "," + peakBytes + ","
             + (System.getTimer() - startedMs));
-        SpikeStore.markDone(start);
-        if (display != null) {
-            SpikeStore.addResult(display);
+        storeDone(start);
+        if (display != null && !SpikeStore.addResult(display)) {
+            SpikeLog.line("STOREFAIL," + Time.now().value() + ",results");
         }
     }
 
@@ -243,6 +277,15 @@ module Reconstruct {
         }
         SpikeLog.line("MAXHR," + Time.now().value() + "," + maxHr + "," + source);
         return maxHr;
+    }
+
+    //! A Storage write that throws would otherwise end the wake and lose everything in it,
+    //! including the reconstruction just made. A failed markDone means the activity is
+    //! reconstructed again next wake, which shows up as a duplicate rather than as silence.
+    function storeDone(start as Number) as Void {
+        if (!SpikeStore.markDone(start)) {
+            SpikeLog.line("STOREFAIL," + Time.now().value() + ",done");
+        }
     }
 
     function usedBytes() as Number {

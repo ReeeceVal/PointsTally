@@ -1,6 +1,7 @@
 import Toybox.Activity;
 import Toybox.Lang;
 import Toybox.Test;
+import Toybox.Time;
 
 // Tests for the spike's estimators (ROADMAP #027). HrWindow is pure, so these cover it
 // completely; the rest of the spike needs a watch and is answered by the log.
@@ -124,13 +125,81 @@ function hrWindow_unsortedInputHandled(logger as Logger) as Boolean {
     return true;
 }
 
+//! What HRPROBE and HRGAPS report. The gap histogram is the thing that says whether the watch
+//! samples faster during an activity than the 60 s it uses at rest — the ceiling on how close
+//! any estimator can get (Q3, Q4) — so it is worth a test of its own.
 (:test)
-function hrWindow_medianIntervalOfSamples(logger as Logger) as Boolean {
-    // What HRPROBE reports: the median gap, so one power-cycle gap doesn't distort it.
-    var hr = HrWindow.sortByTime(samples([[0, 100], [120, 100], [240, 100], [4000, 100]]
-        as Array<Array<Number>>));
-    Test.assertEqual(HrHistory.medianInterval(hr), 120);
-    Test.assertEqual(HrHistory.medianInterval([[0, 100]] as Array<Array<Number>>), -1);
+function hrGaps_bucketsAndMedian(logger as Logger) as Boolean {
+    var gaps = new HrGaps();
+    Test.assertEqual(gaps.median(), -1);          // nothing seen yet
+    Test.assertEqual(gaps.oldest, -1);
+    // Newest first, as the probe reads: 120 s apart, then one long power-cycle gap.
+    gaps.add(4000);
+    gaps.add(240);
+    gaps.add(120);
+    gaps.add(0);
+    Test.assertEqual(gaps.count, 4);
+    Test.assertEqual(gaps.oldest, 0);
+    Test.assertEqual(gaps.newest, 4000);
+    // The median gap is 120 s whichever way round the samples arrived, and the 3760 s gap sits
+    // in the "more than 300" bucket rather than dragging the middle with it.
+    Test.assertEqual(gaps.median(), 120);
+    Test.assertEqual(gaps.buckets[gaps.bucketFor(120)], 2);
+    Test.assertEqual(gaps.buckets[gaps.buckets.size() - 1], 1);
+    Test.assertEqual(gaps.bucketFor(1), 0);
+    Test.assertEqual(gaps.bucketFor(60), 6);
+    Test.assertEqual(gaps.bucketFor(301), 9);
+
+    // A one-second cadence is the case that would break the window reads, so it must be
+    // visible in the histogram rather than rounded into the same bucket as a minute.
+    var fast = new HrGaps();
+    for (var t = 0; t < 10; t++) {
+        fast.add(t);
+    }
+    Test.assertEqual(fast.median(), 1);
+    return true;
+}
+
+//! The history iterator gave oldest first on the VA5, and process() takes the first entries it
+//! is handed, so the sort is what stops the spike reconstructing a year-old activity instead of
+//! the one that just finished.
+(:test)
+function recon_historySortedNewestFirst(logger as Logger) as Boolean {
+    var rows = [[100, 60, 0, 1], [300, 60, 0, 1], [200, 60, 0, 1]] as Array<Array<Number>>;
+    var sorted = Reconstruct.sortNewestFirst(rows);
+    Test.assertEqual(sorted[0][0], 300);
+    Test.assertEqual(sorted[1][0], 200);
+    Test.assertEqual(sorted[2][0], 100);
+    Test.assertEqual(Reconstruct.sortNewestFirst([] as Array<Array<Number>>).size(), 0);
+    return true;
+}
+
+//! When the log buffer overflows, the raw samples go and the findings stay. Getting this the
+//! wrong way round would have lost a whole session's SensorHistory estimators on the first real
+//! session, silently (Q12).
+(:test)
+function spikeLog_dropsSamplesBeforeFindings(logger as Logger) as Boolean {
+    var buffer = [] as Array<String>;
+    for (var i = 0; i < SpikeLog.MAX_BUFFER_LINES; i++) {
+        buffer.add("HRS,100,sh," + i + ",120");
+    }
+    buffer.add("RECON,100,SH-T,30,1200,1800,-1,1,190,300,ok,-1,-1");
+    buffer.add("BUDGET,100,20000,21000,900");
+
+    var dropped = SpikeLog.trim(buffer);
+    var kept = SpikeLog._trimmed;
+    Test.assertEqual(dropped, 2);
+    Test.assertEqual(kept.size(), SpikeLog.MAX_BUFFER_LINES);
+    Test.assert(SpikeLog.isKind(kept[kept.size() - 2], "RECON,"));
+    Test.assert(SpikeLog.isKind(kept[kept.size() - 1], "BUDGET,"));
+    // The oldest samples are the ones that went, not the newest.
+    Test.assert(SpikeLog.isKind(kept[0], "HRS,"));
+    Test.assertEqual(kept[0], "HRS,100,sh,2,120");
+
+    // A buffer inside its limits is left exactly as it is.
+    var small = ["RECON,1,SH-T,1,1200,60,-1,1,190,0,below_tiers,-1,-1"] as Array<String>;
+    Test.assertEqual(SpikeLog.trim(small), 0);
+    Test.assertEqual(SpikeLog._trimmed.size(), 1);
     return true;
 }
 
@@ -169,10 +238,17 @@ function recon_boundaryColumnsFindTheTierEdges(logger as Logger) as Boolean {
 //! simulator supplies varies — the numbers themselves are what the wear days are for.
 (:test)
 function recon_runsAgainstTheSimulatorsHistory(logger as Logger) as Boolean {
-    var sensor = HrHistory.read(HrHistory.SOURCE_SENSOR, 3600);
-    var monitor = HrHistory.read(HrHistory.SOURCE_MONITOR, 3600);
+    var now = Time.now().value();
+    var sensor = HrHistory.readWindow(HrHistory.SOURCE_SENSOR, now - 3600, now);
+    var monitor = HrHistory.readWindow(HrHistory.SOURCE_MONITOR, now - 3600, now);
     Test.assert(sensor != null && monitor != null);
     Test.assert(sensor.size() <= HrHistory.MAX_SAMPLES);
+    // The window is what bounds the read, so nothing outside it may come back.
+    for (var i = 0; i < sensor.size(); i++) {
+        Test.assert(sensor[i][0] >= now - 3600 && sensor[i][0] <= now);
+    }
+    // A window that ends before it starts is empty, not an error.
+    Test.assertEqual(HrHistory.readWindow(HrHistory.SOURCE_SENSOR, now, now - 10).size(), 0);
     // A window before any sample must stay unknown, whatever the history holds.
     Test.assert(HrWindow.mean(sensor, 0, 1) == null);
     Test.assert(HrWindow.timeWeighted(sensor, 0, 1) == null);
