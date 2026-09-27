@@ -3,6 +3,7 @@
          sandboxed per app ID (D-026), so these are the spike's own copies and must be set to the
          same values as the field's — from the spike's own menu, since a sideloaded app gets no
          phone settings. -->
+    <property id="weeklyGoal" type="number">600</property>
     <property id="maxHrOverride" type="number">0</property>
     <property id="birthYear" type="number">0</property>
     <property id="birthMonth" type="number">0</property>

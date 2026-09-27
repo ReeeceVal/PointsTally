@@ -454,3 +454,67 @@ and NOT ENOUGH DATA), the refusal to print a verdict or even summarise the holdo
 `onActivityCompleted` fires at all and for every profile, whether `System.println` reaches
 `RECONSPIKE.TXT` from the background, the real memory and time cost of a wake, the glance's peak
 memory, and every Q1–Q10 number.
+
+### First wear week (20–27 Sep 2026): nothing usable, from spike bugs
+
+Pulled 27 Sep: 3 new activities (20 Sep soccer, 22 Sep training, 27 Sep soccer) and a log
+covering only the last ~10 hours. The report said **GATE FAILED** (0 of 16 activities ever
+reached the history). That verdict was wrong. Three spike bugs, not the platform:
+
+1. **Q11 (the gate) was read from the wrong end.** The history iterator returns **oldest
+   first**, and the spike stopped at 25 entries, so it only ever saw May–Jul 2025. The history
+   *does* update: each new activity pushed the oldest entry off the front (index 0 went from
+   13 May to 15 May 2025 after two activities, then to 21 May after the third). The hourly
+   catch-up spent every wake "rebuilding" May 2025 entries (`no_hr`). The report's
+   `first_seen()` also took those entries' starts, which put a year of activities in the table.
+2. **The hourly probe tripped the watchdog.** Three `Code Executed Too Long` crashes (19:39,
+   20:39, 21:39 local), in `HrHistory.logProbe`, which walked up to 5,000 samples per source.
+   They began during the 27 Sep soccer game: the HR history appears to hold about one sample a
+   second during an activity. A crash loses the whole wake.
+3. **The log kept ~10 hours of the week.** Background `println` never reached the file (Q12:
+   the Storage buffer is the only path). The buffer held ~3 hours of hourly wakes (25 `UAH` + 8
+   `STEPS` lines each), the file rotates at ~5 KB, a single dump was bigger than that, and the
+   dropped-line counter restarted at 0 every wake — so the health block said "none were dropped".
+
+What survived: `COMPLETED` fired **4 s** after the 27 Sep soccer ended, sport 7 (Q1, n = 1).
+HR history at rest: 60 s interval (Q3). Background peak memory 27 KB, glance 22 KB (Q6, Q9).
+
+Separate from the spike: the **field is not on the soccer profile**, so both soccer sessions
+are MISSING from the wear test (#008).
+
+**Fixes (27 Sep):** walk the whole history and keep the newest 5 (`UAH` logged only when it
+changes, `UAHN` gives the total); skip entries older than 7 days; rebuild each session as a
+resumable **job** of at most 2,000 samples per wake (`HrAccumulator`, state in Storage), with the
+temporal event at 5 minutes while a job is pending, a failed chunk retried at half size and then
+`ABANDON`ed as unknown; flush the log before the probe; probe one source per wake, capped at
+1,500; `STEPS` once a day; no raw `HRS` lines; the dropped count kept in Storage; the glance dumps
+the buffer whenever it's shown, so the app never needs opening. New lines: `CHUNK,<start>,
+<source>,<samples>,<more 0|1>,<used_bytes>,<ms>`, `WINDOW,<start>,<source>,<samples>,<duration_s>,
+<wakes>` (samples per second inside a session, Q3) and `ABANDON,<start>,<source>,<samples>`.
+The report now prints the hours the log covers, any silence over 2 h as **LOST LOG**, and the
+spike's crashes from `CIQ_LOG`.
+
+**Glance (added at the user's request, 27 Sep).** So the spike is worth wearing while it
+measures, its glance shows this week's points against the weekly goal as a bar that turns green
+at the goal, and the week's steps. Each day is the better of its step points and its best
+rebuilt session (D-027), scored in the background by the shared `Classifier` (step tiers added to
+`PointsConfig`, `Classifier.stepPoints` / `dayPoints`, tested in the field's suite). A session
+that couldn't be rebuilt shows as `+?`, never 0. It is still the throwaway spike, not #016: its
+workout points are exactly what the verdict is judging.
+
+**Offline check (from `br/friendly-euler-4v1znn`'s #030, check 1).** The FIT files' own HR
+records, sampled every N seconds and compared with the FIT `avg_heart_rate`, for the 11
+sessions of 20+ minutes:
+
+| Sampling | Mean \|error\| | Max | Over 1 bpm | Over 3 bpm |
+|---|---|---|---|---|
+| Records as stored (1–5 s), time-weighted | 0.47 | 2.49 | 1 | 0 |
+| Every 60 s | 0.93 | 3.16 | 4 | 1 |
+| Every 120 s | 1.51 | 3.91 | 5 | 2 |
+
+At a 60 s interval no estimator could reach GO. If the watch really keeps about one sample a
+second during an activity, the ceiling is close to the first row, and the one session over
+1 bpm there (1 Sep, a run with pauses) is a candidate for CONDITIONAL GO rather than GO. The
+spike's `WINDOW` line settles the interval on the first session.
+
+**Next:** the gate. One short activity with the fixed build, then a same-day pull.

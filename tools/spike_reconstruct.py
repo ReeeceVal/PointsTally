@@ -120,6 +120,11 @@ class SpikeLog:
     store_failures: list = field(default_factory=list)  # (when, which Storage write threw)
     max_hr: list = field(default_factory=list)      # (when, max_hr, source)
     skipped: list = field(default_factory=list)     # (start, why)
+    windows: list = field(default_factory=list)     # (start, source, samples, duration, chunks)
+    abandoned: list = field(default_factory=list)   # (start, source, samples read) given up on
+    chunks: int = 0                                 # CHUNK lines: one per wake spent on a job
+    whens: list = field(default_factory=list)       # the time of every line that carries one
+    crashes: list = field(default_factory=list)     # (time text, error, function) from CIQ_LOG
     buffered: int = 0                               # lines recovered from the Storage buffer
     dropped: int = 0                                # lines the buffer had to drop
 
@@ -133,10 +138,12 @@ class SpikeLog:
         """The earliest timestamp anywhere in the spike's log: roughly when the app went on the
         watch, except that the watch's log file rotates, so a pull that came late can make this
         look later than it was. Activities before it are not the spike's to have caught."""
+        # Not the RECON starts: a rebuild of an old history entry carries that entry's start,
+        # which dragged this back to May 2025 and put a year of activities in the report.
         whens = ([c[0] for c in self.completed] + [c[0] for c in self.catchup]
                  + [u[0] for u in self.uah] + [p.when for p in self.probes]
                  + [d.when for d in self.steps] + [g[0] for g in self.glance]
-                 + [h[0] for h in self.history_counts] + [r.start for r in self.recon])
+                 + [h[0] for h in self.history_counts] + list(self.whens))
         whens = [w for w in whens if w]
         return min(whens) if whens else None
 
@@ -179,6 +186,8 @@ def parse_spike_log(lines):
         parts = text.split(",")
         kind = parts[0]
         numbers = [maybe_int(p) for p in parts[1:]]
+        if kind in TIMED_KINDS and numbers and numbers[0]:
+            log.whens.append(numbers[0])
 
         # RECON has 13 fields: the kind, then start .. upper boundary.
         if kind == "RECON" and len(parts) >= 13 and numbers[0] is not None:
@@ -225,9 +234,41 @@ def parse_spike_log(lines):
             log.max_hr.append((numbers[0], numbers[1] or 0, parts[3]))
         elif kind == "SKIP" and len(parts) >= 3:
             log.skipped.append((numbers[0], parts[2]))
+        elif kind == "WINDOW" and len(parts) >= 6:
+            log.windows.append((numbers[0], parts[2], numbers[2] or 0, numbers[3] or 0, numbers[4] or 0))
+        elif kind == "ABANDON" and len(parts) >= 4:
+            log.abandoned.append((numbers[0], parts[2], numbers[2] or 0))
+        elif kind == "CHUNK":
+            log.chunks += 1
         elif kind == "DUMP" and len(parts) >= 4 and numbers[2] is not None:
             log.dropped = max(log.dropped, numbers[2])
     return log
+
+
+# Line kinds whose first field is the time the line was written (the others carry a session's
+# start there), for the log-coverage check.
+TIMED_KINDS = {"COMPLETED", "CATCHUP", "UAH", "UAHN", "HRPROBE", "HRGAPS", "STEPS", "GLANCE",
+               "MAXHR", "REGISTER", "REGISTER_FAIL", "DUMP", "STOREFAIL"}
+# A healthy spike writes at least one line an hour (the probe), so a longer silence is lost log.
+SILENCE_S = 2 * 3600
+
+
+def parse_crash_log(lines, app="Recon Spike"):
+    """(time, error, first function) for each of `app`'s crashes in a CIQ_LOG file."""
+    crashes, entry = [], None
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("Error:"):
+            entry = {"error": line[6:].strip().strip("'")}
+        elif entry is not None and line.startswith("Time:"):
+            entry["time"] = line[5:].strip()
+        elif entry is not None and line.startswith("Appname:"):
+            entry["app"] = line[8:].strip()
+        elif entry is not None and line.startswith("Function:") and "function" not in entry:
+            entry["function"] = line[9:].strip()
+            if entry.get("app") == app:
+                crashes.append((entry.get("time", "?"), entry["error"], entry["function"]))
+    return crashes
 
 
 def spike_log_files(logs):
@@ -539,6 +580,12 @@ def report(rows, spike, args):
                 for i, n in enumerate(g.buckets):
                     totals[i] += n
             out.append(f"     gaps: {Gaps(0, source, totals).text()}")
+    for source in sorted({w[1] for w in spike.windows}):
+        wins = [w for w in spike.windows if w[1] == source and w[2] > 0]
+        if wins:
+            out.append(f"  Q3 {source} inside sessions: "
+                       + ", ".join(f"{local(w[0]):%d %b %H:%M} one sample per {w[3] / w[2]:.1f} s"
+                                   f" ({w[4]} wake{'s' if w[4] != 1 else ''})" for w in wins[-6:]))
     if spike.budget:
         out.append(f"  Q6 background: peak {max(b.peak_bytes for b in spike.budget)} bytes of 65536, "
                    f"slowest {max(b.elapsed_ms for b in spike.budget)} ms of 30000")
@@ -617,13 +664,26 @@ def instrumentation_report(spike):
     out.append(f"  Lines recovered from the Storage buffer: {spike.buffered}"
                + (f"; {spike.dropped} were dropped before they could be read" if spike.dropped
                   else "; none were dropped"))
+    whens = sorted(w for w in spike.whens if w)
+    if whens:
+        gap, gap_at = max(((b - a, a) for a, b in zip(whens, whens[1:])), default=(0, None))
+        out.append(f"  The log covers {local(whens[0]):%a %d %b %H:%M} to {local(whens[-1]):%a %d %b %H:%M}")
+        if gap > SILENCE_S:
+            out.append(f"  LOST LOG: {gap / 3600:.1f} h with no line from {local(gap_at):%a %d %b %H:%M}. "
+                       "The watch keeps about 10 KB of log, so pull more often, or the wake crashed")
+    if spike.crashes:
+        out.append(f"  CRASHES in CIQ_LOG: {len(spike.crashes)}: "
+                   + "; ".join(f"{c[0]} {c[1]} in {c[2]}" for c in spike.crashes[:5]))
+    else:
+        out.append("  No spike crash in CIQ_LOG.")
+    if spike.abandoned:
+        out.append(f"  {len(spike.abandoned)} rebuild(s) abandoned after repeated failures: "
+                   + ", ".join(f"{local(a[0]):%d %b %H:%M} {a[1]}" for a in spike.abandoned[:5]))
     if spike.truncated:
         out.append(f"  {len(spike.truncated)} window(s) hit the sample cap and were logged as "
                    "TRUNC rather than averaged: "
                    + ", ".join(f"{local(t[0]):%d %b %H:%M} {t[1]} kept {t[2]}"
                                for t in spike.truncated[:5]))
-    else:
-        out.append("  No window hit the sample cap.")
     if spike.store_failures:
         kinds = {}
         for _, which in spike.store_failures:
@@ -708,6 +768,10 @@ def main(argv=None):
             spike_lines += f.readlines()
     sessions, _ = parse_log(field_lines)
     spike = parse_spike_log(spike_lines)
+    for folder in [p for p in logs if os.path.isdir(p)]:
+        for path in sorted(glob.glob(os.path.join(folder, "CIQ_LOG*"))):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                spike.crashes += parse_crash_log(f.readlines())
 
     activities = []
     for path in fit_files(args.fit or [os.path.join(args.data, "fit")]):

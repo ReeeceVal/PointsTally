@@ -8,9 +8,21 @@ import Toybox.Time;
 (:background)
 module Steps {
 
+    //! Once a day is enough for Q8, and logging all eight days every hour filled the log buffer
+    //! with the same numbers (27 Sep 2026).
+    function logDaily() as Void {
+        var today = Time.today().value();
+        var last = SpikeStore.get("stepsDay");
+        if (last != null && (last as Number) == today) {
+            return;
+        }
+        log();
+        SpikeStore.put("stepsDay", today);
+    }
+
     //! "STEPS,<now>,<start_of_day>,<steps>,<step_goal>,<is_today 0|1>" for today and every day
     //! ActivityMonitor keeps (up to 7 previous days, most recent first). Whether the history
-//! ever includes today is one of the things this answers.
+    //! ever includes today is one of the things this answers.
     function log() as Void {
         var now = Time.now().value();
         var info = ActivityMonitor.getInfo();

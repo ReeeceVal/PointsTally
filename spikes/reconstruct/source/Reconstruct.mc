@@ -1,5 +1,6 @@
 import Toybox.Activity;
 import Toybox.Application;
+import Toybox.Background;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
@@ -11,187 +12,304 @@ import Toybox.UserProfile;
 //!
 //! Every estimator is computed for every session, so which one to trust is decided by the data
 //! and not here (ROADMAP #027's tuning/holdout split).
+//!
+//! **Rewritten 27 Sep 2026 after the first wear week, which recorded nothing usable:**
+//! - The history iterator returns **oldest first**, and the old code stopped after 25 entries,
+//!   so it only ever saw May–Jul 2025 and reported the gate as failed. The history does move:
+//!   each new activity pushed the oldest entry off the front. Now every entry is walked and only
+//!   the newest few are kept.
+//! - During an activity the HR history holds about one sample a second, and walking thousands
+//!   of samples in one wake trips the watchdog, which kills the wake and everything it logged.
+//!   A session is now rebuilt as a **job**: at most HrHistory.CHUNK_SAMPLES per wake, its state
+//!   saved in Storage, with the temporal event brought forward to 5 minutes until it is done.
+//!   A chunk that crashes is retried at half the size, then abandoned as unknown, so one bad
+//!   session can never stall the spike.
 (:background)
 module Reconstruct {
 
     //! HR source and averaging. The ids match the spec's table and the PC tool's --estimator.
     const ESTIMATORS = ["SH-M", "SH-T", "AM-M", "AM-T"] as Array<String>;
-    //! Which estimator's points the glance and the foreground list show. It is a display choice
-    //! only: the verdict is taken on the PC from all four (and must not be read off the watch).
+    //! Which estimator's points the glance and the week total use. A display choice only: the
+    //! verdict is taken on the PC from all four (and must not be read off the watch).
     const DISPLAY_ESTIMATOR = "SH-T";
+    //! Sources in the order a job reads them. SensorHistory first, because the display
+    //! estimator comes from it and the glance shouldn't wait for the second source.
+    const SOURCES = ["sh", "am"] as Array<String>;
 
     //! Read history from a little before the session, so a sample that was already holding when
     //! the session started can be clipped into the window (HrWindow.timeWeighted).
     const PRE_WINDOW_SEC = 300;
-    //! How far back the periodic probe asks for samples, to measure retention (Q3). A day: the
-    //! first 8-hour probe came back with its own cap, so it could never show where the watch's
-    //! own limit is. The probe streams, so asking for more costs time rather than memory.
+    //! How far back the periodic probe asks for samples, to measure retention (Q3).
     const PROBE_SEC = 24 * 3600;
-    //! A wake has 30 s; two sessions is plenty for a catch-up and keeps the worst case bounded.
-    const MAX_PER_WAKE = 2;
-    //! Generous, because how many the watch keeps is itself Q2: the VA5 returned exactly 8, and
-    //! a cap of 8 could not tell "the watch keeps 8" from "we stopped asking at 8". Anything
-    //! beyond this is reported as capped rather than passed over.
-    const MAX_HISTORY_ENTRIES = 25;
-    //! Raw samples are logged to see where an error comes from, but capped: a log line per
-    //! sample per source is the biggest thing a wake writes.
-    const MAX_LOGGED_SAMPLES = 150;
+    //! The newest history entries kept per read. The watch keeps many more (all of them are
+    //! walked, and UAHN logs how many), but only recent ones can still be rebuilt.
+    const KEEP_NEWEST = 5;
+    //! Older activities can't have HR history left and aren't in this week anyway.
+    const MAX_AGE_SEC = 7 * 86400;
+    //! A chunk that fails this many times in a row is abandoned.
+    const MAX_TRIES = 2;
+    //! Minutes between wakes: normally, and while a job is part done.
+    const TEMPORAL_MINUTES = 60;
+    const JOB_MINUTES = 5;
 
     const TRIGGER_COMPLETED = "completed";
     const TRIGGER_CATCHUP = "catchup";
+
+    const KEY_JOB = "job";
 
     //! Q1: does this fire for every saved activity, and does it fire for a discarded one? The
     //! sport and sub-sport it carries are logged to compare with the FIT file.
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
         SpikeLog.line("COMPLETED," + Time.now().value() + ","
             + (sport != null ? sport : -1) + "," + (subSport != null ? subSport : -1));
-        process(TRIGGER_COMPLETED);
+        wake(TRIGGER_COMPLETED, false);
     }
 
-    //! The hourly wake: catch up on anything the trigger missed (Q7), then measure the history
-    //! sources (Q3) and the step data (Q8).
+    //! The periodic wake: carry on with a job or catch up on anything the trigger missed (Q7),
+    //! then, when nothing is pending, measure the HR history (Q3) and log the day's steps (Q8).
     function onTemporalEvent() as Void {
-        process(TRIGGER_CATCHUP);
-        HrHistory.logProbe(HrHistory.SOURCE_SENSOR, PROBE_SEC);
-        HrHistory.logProbe(HrHistory.SOURCE_MONITOR, PROBE_SEC);
-        Steps.log();
+        wake(TRIGGER_CATCHUP, true);
     }
 
-    //! Reconstructs up to MAX_PER_WAKE activities that haven't been processed yet, newest first.
-    function process(trigger as String) as Void {
-        var entries = readHistory();
-        var processed = 0;
-        for (var i = 0; i < entries.size() && processed < MAX_PER_WAKE; i++) {
-            var start = entries[i][0];
-            if (start <= 0 || SpikeStore.isDone(start)) {
-                continue;
-            }
-            reconstruct(entries[i], trigger);
-            processed++;
+    //! Everything a wake does, **most important first**, with the log flushed before anything
+    //! that walks the HR history for measurement only: a watchdog kill there must not take the
+    //! findings with it.
+    function wake(trigger as String, periodic as Boolean) as Void {
+        var pending = hasJob();
+        if (!pending) {
+            pending = startNextJob(trigger);
+        }
+        if (pending) {
+            pending = workOnJob();
+        }
+        WeekTally.update();
+        if (periodic) {
+            Steps.logDaily();
+        }
+        SpikeLog.flush();
+        scheduleNext(pending);
+        if (periodic && !pending) {
+            HrHistory.logProbe(nextProbeSource(), PROBE_SEC);
+            SpikeLog.flush();
         }
     }
 
-    //! The activity history as [start epoch, duration s, distance m, sport] rows, **newest
-    //! first**, with -1 for anything the watch didn't give us. Each row is logged as a UAH line
-    //! in the order the iterator gave it, so the log records the watch's order and not ours,
-    //! and a UAHN line says how many there were (Q2).
-    //!
-    //! Measured on the VA5, 20 Sep 2026: the iterator returns **oldest first**, the opposite of
-    //! what this function used to assume. process() takes the first few unprocessed entries, so
-    //! the assumption mattered — it would have reconstructed the oldest pending activity rather
-    //! than the one that just finished. The rows are sorted here instead of trusted.
-    function readHistory() as Array<Array<Number>> {
-        var entries = [] as Array<Array<Number>>;
+    function hasJob() as Boolean {
+        return SpikeStore.get(KEY_JOB) != null;
+    }
+
+    //! Starts a job for the newest activity not yet processed. Returns whether one started.
+    function startNextJob(trigger as String) as Boolean {
+        var entries = readHistory(trigger.equals(TRIGGER_COMPLETED));
+        var now = Time.now().value();
+        for (var i = 0; i < entries.size(); i++) {
+            var entry = entries[i];
+            var start = entry[0];
+            if (start <= 0 || SpikeStore.isDone(start)) {
+                continue;
+            }
+            if (start + entry[1] < now - MAX_AGE_SEC) {
+                continue;
+            }
+            storeDone(start);
+            if (entry[1] <= 0) {
+                SpikeLog.line("SKIP," + start + ",no_duration");
+                continue;
+            }
+            if (trigger.equals(TRIGGER_CATCHUP)) {
+                SpikeLog.line("CATCHUP," + now + "," + start);
+            }
+            var job = {"e" => entry, "s" => 0, "try" => 0, "n" => 0, "c" => 0};
+            if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+                SpikeLog.line("STOREFAIL," + now + ",job");
+                return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    //! One chunk of the pending job. Returns whether the job still has work left.
+    function workOnJob() as Boolean {
+        var job = SpikeStore.get(KEY_JOB) as Dictionary<String, Storage.ValueType>;
+        var entry = job["e"] as Array<Number>;
+        var start = entry[0];
+        var end = start + entry[1];
+        var sourceIndex = job["s"] as Number;
+        var source = SOURCES[sourceIndex];
+        var tries = job["try"] as Number;
+
+        if (tries >= MAX_TRIES) {
+            // The last attempts never came back: the watchdog, most likely. Give up on this
+            // source rather than crash on it every wake.
+            SpikeLog.line("ABANDON," + start + "," + source + "," + (job["n"] as Number));
+            if (sourceIndex == 0) {
+                storeResult([start, -1, -1, 0, DISPLAY_ESTIMATOR, Time.now().value(), entry[1]]
+                    as SpikeStore.Result);
+            }
+            return nextSource(job, sourceIndex);
+        }
+        // Counted before the work, so a crash inside it is visible to the next wake.
+        job["try"] = tries + 1;
+        SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>);
+
+        var startedMs = System.getTimer();
+        var state = job["a"];
+        var acc = state != null
+            ? HrAccumulator.fromArray(state as Array<Number or Float>)
+            : new HrAccumulator(start, end);
+        var from = acc.lastAt >= 0 ? acc.lastAt : start - PRE_WINDOW_SEC;
+        var limit = HrHistory.CHUNK_SAMPLES / (1 + tries);
+        var status = HrHistory.stream(source, from, acc, limit);
+        job["n"] = (job["n"] as Number) + HrHistory.streamed;
+        job["c"] = (job["c"] as Number) + 1;
+        SpikeLog.line("CHUNK," + start + "," + source + "," + HrHistory.streamed + ","
+            + (status == HrHistory.STREAM_MORE ? 1 : 0) + "," + usedBytes() + ","
+            + (System.getTimer() - startedMs));
+
+        if (status == HrHistory.STREAM_MORE) {
+            job["a"] = acc.toArray();
+            job["try"] = 0;
+            if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+                SpikeLog.line("STOREFAIL," + Time.now().value() + ",job");
+            }
+            return true;
+        }
+
+        acc.finish();
+        var maxHr = resolveMaxHr();
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var prefix = sourceIndex == 0 ? "SH" : "AM";
+        emitRecon(prefix + "-M", entry, acc.mean(), acc.count, maxHr, schema);
+        var display = emitRecon(prefix + "-T", entry, acc.timeWeighted(), acc.count, maxHr, schema);
+        // Mean seconds between samples inside the window: whether the watch samples faster
+        // during an activity than at rest, which sets the ceiling on accuracy (Q3, Q4).
+        SpikeLog.line("WINDOW," + start + "," + source + "," + acc.count + "," + entry[1] + ","
+            + (job["c"] as Number));
+        SpikeLog.line("BUDGET," + start + "," + usedBytes() + "," + usedBytes() + ","
+            + (System.getTimer() - startedMs));
+        if (sourceIndex == 0) {
+            storeResult(display);
+        }
+        return nextSource(job, sourceIndex);
+    }
+
+    //! Moves the job on to the next source, or ends it. Returns whether work is left.
+    function nextSource(job as Dictionary<String, Storage.ValueType>, sourceIndex as Number) as Boolean {
+        if (sourceIndex + 1 >= SOURCES.size()) {
+            SpikeStore.remove(KEY_JOB);
+            return false;
+        }
+        job["s"] = sourceIndex + 1;
+        job["try"] = 0;
+        job["n"] = 0;
+        job["c"] = 0;
+        job.remove("a");
+        if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+            SpikeLog.line("STOREFAIL," + Time.now().value() + ",job");
+            SpikeStore.remove(KEY_JOB);
+            return false;
+        }
+        return true;
+    }
+
+    //! Wake every 5 minutes while a job is part done, hourly otherwise. Registration is only
+    //! touched when the mode changes, because re-registering restarts the interval.
+    function scheduleNext(pending as Boolean) as Void {
+        var minutes = pending ? JOB_MINUTES : TEMPORAL_MINUTES;
+        var current = SpikeStore.get("tmin");
+        if (current != null && (current as Number) == minutes) {
+            return;
+        }
+        try {
+            Background.registerForTemporalEvent(new Time.Duration(minutes * 60));
+            SpikeStore.put("tmin", minutes);
+            SpikeLog.line("REGISTER," + Time.now().value() + "," + minutes);
+        } catch (e) {
+            SpikeLog.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+        }
+    }
+
+    //! The two sources were identical in every probe so far, so the probe alternates between
+    //! them instead of walking both in one wake.
+    function nextProbeSource() as String {
+        var last = SpikeStore.get("probe");
+        var source = (last != null && (last as String).equals(HrHistory.SOURCE_SENSOR))
+            ? HrHistory.SOURCE_MONITOR : HrHistory.SOURCE_SENSOR;
+        SpikeStore.put("probe", source);
+        return source;
+    }
+
+    //! The newest KEEP_NEWEST history entries as [start epoch, duration s, distance m, sport],
+    //! **newest first**, with -1 for anything the watch didn't give. Every entry is walked,
+    //! because the iterator is oldest first (measured on the VA5), and a UAHN line records how
+    //! many there were. The kept rows are logged as UAH lines only when the newest entry has
+    //! changed since the last read, or when asked: the Q11 evidence without an hourly flood.
+    function readHistory(logRows as Boolean) as Array<Array<Number>> {
+        var kept = [] as Array<Array<Number>>;
         if (!(UserProfile has :getUserActivityHistory)) {
             SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
-            return entries;
+            return kept;
         }
         var iterator = UserProfile.getUserActivityHistory();
         if (iterator == null) {  // documented as non-null, but reported otherwise on the forum
             SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
-            return entries;
+            return kept;
         }
-        var now = Time.now().value();
+        var total = 0;
         var activity = iterator.next();
-        var index = 0;
-        while (activity != null && index < MAX_HISTORY_ENTRIES) {
+        while (activity != null) {
             var startTime = activity.startTime;
             var duration = activity.duration;
             var distance = activity.distance;
             var type = activity.type;
-            var row = [
+            keepNewest(kept, [
                 startTime != null ? startTime.value() : -1,
                 duration != null ? duration.value() : -1,
                 distance != null ? distance : -1,
                 type != null ? type : -1
-            ] as Array<Number>;
-            entries.add(row);
-            SpikeLog.line("UAH," + now + "," + index + "," + row[0] + "," + row[1] + ","
-                + row[2] + "," + row[3]);
+            ] as Array<Number>, KEEP_NEWEST);
+            total++;
             activity = iterator.next();
-            index++;
         }
-        SpikeLog.line("UAHN," + now + "," + index + "," + (activity != null ? 1 : 0));
-        return sortNewestFirst(entries);
-    }
 
-    //! Newest start first. Insertion sort: the history is tens of rows at most, and it allocates
-    //! nothing in a 64 KB process.
-    function sortNewestFirst(entries as Array<Array<Number>>) as Array<Array<Number>> {
-        for (var i = 1; i < entries.size(); i++) {
-            var row = entries[i];
-            var j = i - 1;
-            while (j >= 0 && entries[j][0] < row[0]) {
-                entries[j + 1] = entries[j];
-                j--;
+        var now = Time.now().value();
+        var newest = kept.size() > 0 ? kept[0][0] : -1;
+        var lastNewest = SpikeStore.get("uahNewest");
+        if (logRows || lastNewest == null || (lastNewest as Number) != newest) {
+            for (var i = 0; i < kept.size(); i++) {
+                var row = kept[i];
+                SpikeLog.line("UAH," + now + "," + i + "," + row[0] + "," + row[1] + "," + row[2]
+                    + "," + row[3]);
             }
-            entries[j + 1] = row;
+            SpikeLog.line("UAHN," + now + "," + total + ",0");
+            SpikeStore.put("uahNewest", newest);
         }
-        return entries;
+        return kept;
     }
 
-    //! One activity: read both HR histories over its window, score it with each estimator, and
-    //! record what it cost.
-    function reconstruct(entry as Array<Number>, trigger as String) as Void {
-        var start = entry[0];
-        var durationSec = entry[1];
-        if (trigger.equals(TRIGGER_CATCHUP)) {
-            SpikeLog.line("CATCHUP," + Time.now().value() + "," + start);
+    //! Inserts `row` into `kept` (newest start first) and drops the oldest past `limit`.
+    function keepNewest(kept as Array<Array<Number>>, row as Array<Number>, limit as Number) as Void {
+        var at = kept.size();
+        while (at > 0 && kept[at - 1][0] < row[0]) {
+            at--;
         }
-        if (durationSec <= 0) {
-            SpikeLog.line("SKIP," + start + ",no_duration");
-            storeDone(start);
+        if (at >= limit) {
             return;
         }
-
-        var startedMs = System.getTimer();
-        var peakBytes = usedBytes();
-        var end = start + durationSec;
-
-        var maxHr = resolveMaxHr();
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var display = null as SpikeStore.Result?;
-
-        var sources = [HrHistory.SOURCE_SENSOR, HrHistory.SOURCE_MONITOR] as Array<String>;
-        for (var s = 0; s < sources.size(); s++) {
-            var source = sources[s];
-            // Bounded by the session's own window, so what a reconstruction costs follows the
-            // session's length rather than how late the catch-up ran.
-            var samples = HrHistory.readWindow(source, start - PRE_WINDOW_SEC, end);
-            if (HrHistory.truncated) {
-                // A window cut short is an honest unknown, not an average of its first part.
-                SpikeLog.line("TRUNC," + start + "," + source + "," + samples.size());
-            }
-            logSamples(source, start, end, samples);
-            var inside = HrWindow.countInside(samples, start, end);
-            var means = [HrWindow.mean(samples, start, end),
-                         HrWindow.timeWeighted(samples, start, end)] as Array<Float?>;
-            var suffixes = ["-M", "-T"] as Array<String>;
-            for (var m = 0; m < means.size(); m++) {
-                var estimator = (source.equals(HrHistory.SOURCE_SENSOR) ? "SH" : "AM") + suffixes[m];
-                var result = emitRecon(estimator, entry, means[m], inside, maxHr, schema);
-                if (estimator.equals(DISPLAY_ESTIMATOR)) {
-                    display = result;
-                }
-            }
-            var used = usedBytes();
-            if (used > peakBytes) {
-                peakBytes = used;
-            }
+        if (kept.size() >= limit) {
+            kept.remove(kept[kept.size() - 1]);  // the oldest kept row
         }
-
-        SpikeLog.line("BUDGET," + start + "," + usedBytes() + "," + peakBytes + ","
-            + (System.getTimer() - startedMs));
-        storeDone(start);
-        if (display != null && !SpikeStore.addResult(display)) {
-            SpikeLog.line("STOREFAIL," + Time.now().value() + ",results");
+        kept.add(row);
+        for (var i = kept.size() - 1; i > at; i--) {
+            kept[i] = kept[i - 1];
         }
+        kept[at] = row;
     }
 
-    //! One RECON line, and the [start, points, avg HR x10, samples, estimator, when] row the
-    //! glance shows. The reconstructed average is rounded to the nearest bpm before scoring,
-    //! because that is the shape of the number the FIT file records; the unrounded value is
-    //! logged so the PC tool can see the rounding.
+    //! One RECON line, and the Result row the glance and week total use. The reconstructed
+    //! average is rounded to the nearest bpm before scoring, because that is the shape of the
+    //! number the FIT file records; the unrounded value is logged so the PC tool can see it.
     function emitRecon(estimator as String, entry as Array<Number>, avgHr as Float?, samples as Number,
                        maxHr as Number, schema as Schema) as SpikeStore.Result {
         var start = entry[0];
@@ -211,8 +329,12 @@ module Reconstruct {
             + (sport != null ? sport : -1) + "," + maxHr + "," + result.points + ","
             + result.reason + "," + boundaryBpmX10(session, maxHr, schema, false) + ","
             + boundaryBpmX10(session, maxHr, schema, true));
-        return [start, result.points, avgHrX10, samples, estimator, Time.now().value()]
-            as SpikeStore.Result;
+        // No heart rate or no max HR is an unknown score, not a zero one — unless the session
+        // scored on speed anyway, which needs neither.
+        var unknown = result.points == 0
+            && (result.reason.equals("no_hr") || result.reason.equals("no_max_hr"));
+        return [start, unknown ? -1 : result.points, avgHrX10, samples, estimator,
+                Time.now().value(), durationSec] as SpikeStore.Result;
     }
 
     //! The average HR (x10) at which this session would move up or down a tier, found by asking
@@ -240,28 +362,8 @@ module Reconstruct {
         return found;
     }
 
-    //! HRS lines for the samples inside the window, so the PC report can show where an error
-    //! comes from. Capped, and the cap itself is logged rather than passed over in silence.
-    function logSamples(source as String, start as Number, end as Number,
-                        samples as Array<Array<Number>>) as Void {
-        var logged = 0;
-        for (var i = 0; i < samples.size(); i++) {
-            var at = samples[i][0];
-            if (at < start || at > end) {
-                continue;
-            }
-            if (logged >= MAX_LOGGED_SAMPLES) {
-                SpikeLog.line("HRS," + start + "," + source + ",-1,-1");  // truncated here
-                return;
-            }
-            SpikeLog.line("HRS," + start + "," + source + "," + at + "," + samples[i][1]);
-            logged++;
-        }
-    }
-
-    //! The field's max HR rule, in the background. Whether Properties and UserProfile can be
-    //! read here is one of the spec's open questions, so the source is logged either way and
-    //! the foreground's last resolved value is the fallback.
+    //! The field's max HR rule, in the background, with the foreground's last resolved value as
+    //! the fallback. The source is logged either way.
     function resolveMaxHr() as Number {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         var maxHr = 0;
@@ -279,9 +381,14 @@ module Reconstruct {
         return maxHr;
     }
 
-    //! A Storage write that throws would otherwise end the wake and lose everything in it,
-    //! including the reconstruction just made. A failed markDone means the activity is
-    //! reconstructed again next wake, which shows up as a duplicate rather than as silence.
+    function storeResult(result as SpikeStore.Result) as Void {
+        if (!SpikeStore.addResult(result)) {
+            SpikeLog.line("STOREFAIL," + Time.now().value() + ",results");
+        }
+    }
+
+    //! A failed markDone means the activity is started again next wake, which shows up as a
+    //! duplicate rather than as silence.
     function storeDone(start as Number) as Void {
         if (!SpikeStore.markDone(start)) {
             SpikeLog.line("STOREFAIL," + Time.now().value() + ",done");

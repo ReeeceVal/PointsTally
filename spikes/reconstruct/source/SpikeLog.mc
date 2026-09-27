@@ -21,7 +21,13 @@ import Toybox.Time;
 //! the ActivityMonitor tail behind. So the raw HRS samples are dropped first, oldest first, and
 //! only then anything else. The samples are a nice-to-have that says where an error came from;
 //! the RECON, BUDGET and UAH lines are the spike's findings (Q12).
-(:background)
+//!
+//! Measured on the VA5, 20–27 Sep 2026: println from the background **never** reaches the log
+//! file, so the buffer is the only record, and the watch keeps only about 5 KB per log file
+//! (plus one .BAK). The glance now dumps the buffer whenever it is shown, so the log is
+//! recovered without opening the app, and the dump's summary line comes last so it is the last
+//! thing to rotate away.
+(:background, :glance)
 module SpikeLog {
 
     const KEY_BUFFER = "buf";
@@ -30,8 +36,6 @@ module SpikeLog {
     const MAX_BUFFER_CHARS = 6000;
 
     var _pending as Array<String> = [] as Array<String>;
-    //! Lines dropped because the buffer was full, reported by DUMP so a gap is never silent.
-    var _dropped as Number = 0;
 
     function line(text as String) as Void {
         System.println(text);
@@ -51,13 +55,16 @@ module SpikeLog {
         var dropped = trim(buffer);
         buffer = _trimmed;
         _trimmed = [] as Array<String>;
-        _dropped += dropped;
+        // Each wake is a fresh process, so the running count lives in Storage, not in a
+        // module variable (which restarted at 0 every wake and under-reported every gap).
+        var before = Storage.getValue("dropped");
+        dropped += before != null ? before as Number : 0;
         // A write that throws would end the wake and lose everything in it, so the failure is
         // printed instead: if this line is in the log file, the direct print works anyway.
         try {
             Storage.setValue(KEY_BUFFER, buffer as Array<Storage.ValueType>);
-            if (_dropped > 0) {
-                Storage.setValue("dropped", _dropped);
+            if (dropped > 0) {
+                Storage.setValue("dropped", dropped);
             }
         } catch (e) {
             System.println("STOREFAIL," + Time.now().value() + ",buf");
@@ -141,16 +148,18 @@ module SpikeLog {
     //! where println is known to reach the log file.
     function dump() as Number {
         var buffer = load();
+        if (buffer.size() == 0) {
+            return 0;
+        }
         var dropped = Storage.getValue("dropped");
-        System.println("DUMP," + Time.now().value() + "," + buffer.size() + ","
-            + (dropped != null ? dropped : 0));
         for (var i = 0; i < buffer.size(); i++) {
             System.println("BUF," + buffer[i]);
         }
+        System.println("DUMP," + Time.now().value() + "," + buffer.size() + ","
+            + (dropped != null ? dropped : 0));
         try {
             Storage.deleteValue(KEY_BUFFER);
             Storage.deleteValue("dropped");
-            _dropped = 0;
         } catch (e) {
             System.println("STOREFAIL," + Time.now().value() + ",buf_clear");
         }

@@ -40,6 +40,11 @@ class ReconMenu extends WatchUi.Menu2 {
             System.println("STOREFAIL," + Time.now().value() + ",dump");
         }
         try {
+            WeekTally.update();
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",week");
+        }
+        try {
             var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
             if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
                 System.println("STOREFAIL," + Time.now().value() + ",maxhr");
@@ -87,7 +92,7 @@ class ReconMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
         if (id.equals("catchup")) {
             // The same code path the hourly wake uses, so a manual run and a real wake agree.
-            Reconstruct.process(Reconstruct.TRIGGER_CATCHUP);
+            Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, false);
             _menu.refresh();
             return;
         }
@@ -130,8 +135,9 @@ class ReconResultsView extends WatchUi.View {
         for (var i = results.size() - 1; i >= 0 && y < dc.getHeight() - lineHeight; i--) {
             var row = results[i];
             var when = Gregorian.info(new Time.Moment(row[SpikeStore.R_START] as Number), Time.FORMAT_SHORT);
-            var text = when.hour.format("%02d") + ":" + when.min.format("%02d") + "  "
-                + (row[SpikeStore.R_POINTS] as Number) + " pts  "
+            var points = row[SpikeStore.R_POINTS] as Number;
+            var text = when.day.format("%d") + " " + when.hour.format("%02d") + ":" + when.min.format("%02d") + "  "
+                + (points < 0 ? "?" : points.format("%d")) + " pts  "
                 + ((row[SpikeStore.R_AVG_HR_X10] as Number) / 10) + " bpm  n="
                 + (row[SpikeStore.R_SAMPLES] as Number);
             dc.drawText(x, y, font, text, Graphics.TEXT_JUSTIFY_CENTER);

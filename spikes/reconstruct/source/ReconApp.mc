@@ -17,10 +17,6 @@ import Toybox.WatchUi;
 (:background)
 class ReconApp extends Application.AppBase {
 
-    //! The catch-up and probe interval (Q3, Q7). Temporal events fire at most every 5 minutes;
-    //! 60 minutes is well inside the roughly 4 hours of heart-rate history the forum reports.
-    public static const TEMPORAL_MINUTES = 60;
-
     public function initialize() {
         AppBase.initialize();
     }
@@ -36,9 +32,10 @@ class ReconApp extends Application.AppBase {
         try {
             Background.registerForActivityCompletedEvent();
             if (Background.getTemporalEventRegisteredTime() == null) {
-                Background.registerForTemporalEvent(new Time.Duration(TEMPORAL_MINUTES * 60));
+                // The background moves it to 5 minutes while a session is half rebuilt.
+                Background.registerForTemporalEvent(new Time.Duration(Reconstruct.TEMPORAL_MINUTES * 60));
+                SpikeLog.line("REGISTER," + Time.now().value() + "," + Reconstruct.TEMPORAL_MINUTES);
             }
-            SpikeLog.line("REGISTER," + Time.now().value() + "," + TEMPORAL_MINUTES);
         } catch (e) {
             // Worth knowing about rather than crashing: without registration the spike is blind.
             SpikeLog.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());

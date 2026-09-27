@@ -19,34 +19,36 @@ module HrHistory {
     const SOURCE_SENSOR = "sh";   // SensorHistory.getHeartRateHistory
     const SOURCE_MONITOR = "am";  // ActivityMonitor.getHeartRateHistory
 
-    //! A hard cap on a window read, so a long session can never blow the background memory or
-    //! time budget. At the 60 s interval measured so far a 90-minute session is about 90
-    //! samples; at a 1 s in-activity interval it would be 5,400, which cannot be held in 64 KB
-    //! at all. Hitting the cap is therefore logged as TRUNC rather than quietly averaged: a
-    //! truncated window is an honest unknown, not a number (VISION principle 5).
-    const MAX_SAMPLES = 800;
+    //! The most samples one wake walks, for a window chunk or a probe. Measured on the VA5,
+    //! 27 Sep 2026: an hourly probe that walked up to 5,000 samples per source tripped the
+    //! watchdog ("Code Executed Too Long") three wakes running, once an activity had filled the
+    //! history with one-second samples. A crash loses the whole wake, so everything that walks
+    //! the history stays well under that.
+    const CHUNK_SAMPLES = 2000;
+    const PROBE_MAX_SAMPLES = 1500;
 
-    //! The probe streams, so its cap only bounds wall time inside a 30 s wake.
-    const PROBE_MAX_SAMPLES = 5000;
+    enum {
+        STREAM_DONE,  // reached the window's end, or the end of the history
+        STREAM_MORE   // stopped at the sample limit; resume from the accumulator's lastAt
+    }
 
-    //! Set by readWindow when MAX_SAMPLES cut a window short. Callers read it straight after.
-    var truncated as Boolean = false;
+    //! Samples walked by the last stream() call, for the CHUNK line.
+    var streamed as Number = 0;
 
-    //! Valid [epoch, bpm] pairs inside [from, to], oldest first. Reading stops at `to` rather
-    //! than at "now", so the memory a session costs follows the session's length and not how
-    //! late the catch-up ran.
-    function readWindow(source as String, from as Number, to as Number) as Array<Array<Number>> {
-        truncated = false;
-        var samples = [] as Array<Array<Number>>;
-        var secondsBack = Time.now().value() - from;
+    //! Feeds the valid samples of [from, acc.end] into `acc`, oldest first, stopping after
+    //! `limit` samples. Samples at or before acc.lastAt were fed by an earlier chunk and are
+    //! skipped, so a resumed read picks up exactly where the last one stopped.
+    function stream(source as String, from as Number, acc as HrAccumulator, limit as Number) as Number {
+        streamed = 0;
+        var to = acc.end;
+        var secondsBack = Time.now().value() - from + 1;
         if (to < from || secondsBack <= 0) {
-            return samples;
+            return STREAM_DONE;
         }
-
         if (source.equals(SOURCE_SENSOR)) {
             var iterator = sensorIterator(secondsBack, false);
             if (iterator == null) {
-                return samples;
+                return STREAM_DONE;
             }
             var sample = iterator.next();
             while (sample != null) {
@@ -55,24 +57,24 @@ module HrHistory {
                 if (when != null && data != null && data > 0) {
                     var at = when.value();
                     if (at > to) {
-                        return samples;
+                        return STREAM_DONE;
                     }
-                    if (at >= from) {
-                        if (samples.size() >= MAX_SAMPLES) {
-                            truncated = true;
-                            return samples;
+                    if (at >= from && at > acc.lastAt) {
+                        acc.add(at, data.toNumber());
+                        streamed++;
+                        if (streamed >= limit) {
+                            return STREAM_MORE;
                         }
-                        samples.add([at, data.toNumber()] as Array<Number>);
                     }
                 }
                 sample = iterator.next();
             }
-            return samples;
+            return STREAM_DONE;
         }
 
         var monitorIter = monitorIterator(secondsBack, false);
         if (monitorIter == null) {
-            return samples;
+            return STREAM_DONE;
         }
         var monitorSample = monitorIter.next();
         while (monitorSample != null) {
@@ -82,19 +84,19 @@ module HrHistory {
             if (when != null && bpm != null && bpm > 0 && bpm != ActivityMonitor.INVALID_HR_SAMPLE) {
                 var at = when.value();
                 if (at > to) {
-                    return samples;
+                    return STREAM_DONE;
                 }
-                if (at >= from) {
-                    if (samples.size() >= MAX_SAMPLES) {
-                        truncated = true;
-                        return samples;
+                if (at >= from && at > acc.lastAt) {
+                    acc.add(at, bpm);
+                    streamed++;
+                    if (streamed >= limit) {
+                        return STREAM_MORE;
                     }
-                    samples.add([at, bpm] as Array<Number>);
                 }
             }
             monitorSample = monitorIter.next();
         }
-        return samples;
+        return STREAM_DONE;
     }
 
     //! "HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>,<requested_s>,

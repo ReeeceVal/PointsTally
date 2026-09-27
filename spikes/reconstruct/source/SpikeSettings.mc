@@ -8,11 +8,11 @@ import Toybox.WatchUi;
 
 //! The spike needs the same birth date and max HR override as the field, because Properties are
 //! per app ID (D-026) and a sideloaded app gets no phone settings. Same shape as the field's
-//! SettingsMenu, using the shared NumberRange, minus the weekly goal (the spike shows no total).
+//! SettingsMenu, using the shared NumberRange, including the weekly goal the glance's bar fills towards.
 //!
 //! Keep these ranges in step with the field's settingRange().
-const SPIKE_SETTING_KEYS = ["birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
-const SPIKE_SETTING_TITLES = ["Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
+const SPIKE_SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
+const SPIKE_SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
 
 function spikeSettingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
@@ -25,7 +25,10 @@ function spikeSettingRange(key as String) as NumberRange {
     if (key.equals("birthDay")) {
         return new NumberRange(1, 31, 1, "Not set");
     }
-    return new NumberRange(100, 240, 1, "Off");
+    if (key.equals("maxHrOverride")) {
+        return new NumberRange(100, 240, 1, "Off");
+    }
+    return new NumberRange(0, 2100, 50, null);  // weeklyGoal, as the field's
 }
 
 //! The max HR item shows what the rules would use, which is the number that decides every score.

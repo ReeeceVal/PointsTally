@@ -356,8 +356,36 @@ class InstrumentationTest(unittest.TestCase):
     def test_a_clean_run_says_so(self):
         text = "\n".join(sr.instrumentation_report(sr.parse_spike_log([recon_line()])))
         self.assertIn("none were dropped", text)
-        self.assertIn("No window hit the sample cap", text)
         self.assertIn("No Storage write threw", text)
+        self.assertIn("No spike crash", text)
+
+    def test_a_silent_stretch_is_lost_log(self):
+        # The first wear week: hourly lines, then nothing for six hours.
+        lines = [f"HRPROBE,{T0 + h * 3600},sh,100,{T0 - 3600},{T0},60,86400,0" for h in range(3)]
+        lines.append(f"HRPROBE,{T0 + 9 * 3600},sh,100,{T0 - 3600},{T0},60,86400,0")
+        text = "\n".join(sr.instrumentation_report(sr.parse_spike_log(lines)))
+        self.assertIn("LOST LOG: 7.0 h", text)
+        steady = sr.parse_spike_log(lines[:3])
+        self.assertNotIn("LOST LOG", "\n".join(sr.instrumentation_report(steady)))
+
+    def test_windows_abandons_and_crashes_are_read(self):
+        spike = sr.parse_spike_log([f"WINDOW,{T0},sh,4800,4851,3", f"ABANDON,{T0},am,2000",
+                                    f"CHUNK,{T0},sh,2000,1,30000,900"])
+        self.assertEqual(spike.windows, [(T0, "sh", 4800, 4851, 3)])
+        self.assertEqual(spike.abandoned, [(T0, "am", 2000)])
+        self.assertEqual(spike.chunks, 1)
+        crash = ["Error: 'Watchdog Tripped Error - Code Executed Too Long'",
+                 "Time: 2026-09-27T18:39:17Z", "Appname: Recon Spike", "Stack: ",
+                 "    Function: logProbe", "    Function: onTemporalEvent",
+                 "Error: Unhandled Exception", "Appname: Other App", "    Function: x"]
+        self.assertEqual(sr.parse_crash_log(crash),
+                         [("2026-09-27T18:39:17Z", "Watchdog Tripped Error - Code Executed Too Long",
+                           "logProbe")])
+
+    def test_old_rebuilds_do_not_move_the_start(self):
+        # A rebuild of a May 2025 history entry carries that start; the spike wasn't watching then.
+        spike = sr.parse_spike_log([recon_line(start=1748352439), f"UAHN,{T0},30,0"])
+        self.assertEqual(spike.first_seen(), T0)
 
 
 class ReportTest(unittest.TestCase):

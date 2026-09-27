@@ -160,17 +160,59 @@ function hrGaps_bucketsAndMedian(logger as Logger) as Boolean {
     return true;
 }
 
-//! The history iterator gave oldest first on the VA5, and process() takes the first entries it
-//! is handed, so the sort is what stops the spike reconstructing a year-old activity instead of
-//! the one that just finished.
+//! The history iterator gives oldest first on the VA5 and holds far more than we keep, so the
+//! newest entries must be picked out of the whole walk. Taking the first 25 instead is what made
+//! the first wear week report the gate as failed (27 Sep 2026).
 (:test)
-function recon_historySortedNewestFirst(logger as Logger) as Boolean {
-    var rows = [[100, 60, 0, 1], [300, 60, 0, 1], [200, 60, 0, 1]] as Array<Array<Number>>;
-    var sorted = Reconstruct.sortNewestFirst(rows);
-    Test.assertEqual(sorted[0][0], 300);
-    Test.assertEqual(sorted[1][0], 200);
-    Test.assertEqual(sorted[2][0], 100);
-    Test.assertEqual(Reconstruct.sortNewestFirst([] as Array<Array<Number>>).size(), 0);
+function recon_keepsNewestHistoryEntries(logger as Logger) as Boolean {
+    var kept = [] as Array<Array<Number>>;
+    var starts = [100, 500, 200, 400, 300, 600, 50] as Array<Number>;
+    for (var i = 0; i < starts.size(); i++) {
+        Reconstruct.keepNewest(kept, [starts[i], 60, 0, 1] as Array<Number>, 3);
+    }
+    Test.assertEqual(kept.size(), 3);
+    Test.assertEqual(kept[0][0], 600);
+    Test.assertEqual(kept[1][0], 500);
+    Test.assertEqual(kept[2][0], 400);
+    return true;
+}
+
+//! A long session is averaged over several wakes. Stopping part way, saving the state and
+//! carrying on must give exactly the answer one uninterrupted pass would.
+(:test)
+function hrAccumulator_resumesAcrossChunks(logger as Logger) as Boolean {
+    var hr = [[0, 100], [60, 110], [90, 150], [200, 120], [260, 130], [400, 90]] as Array<Array<Number>>;
+    var whole = HrWindow.feed(hr, 30, 380);
+
+    var first = new HrAccumulator(30, 380);
+    for (var i = 0; i < 3; i++) {
+        first.add(hr[i][0], hr[i][1]);
+    }
+    var resumed = HrAccumulator.fromArray(first.toArray());
+    for (var i = 3; i < hr.size(); i++) {
+        resumed.add(hr[i][0], hr[i][1]);
+    }
+    resumed.finish();
+    expectMean(resumed.mean(), whole.mean() as Float, "mean after resume");
+    expectMean(resumed.timeWeighted(), whole.timeWeighted() as Float, "weighted after resume");
+    Test.assertEqual(resumed.count, whole.count);
+    return true;
+}
+
+//! Each day earns the better of its step points and its best session, never both (D-027).
+(:test)
+function weekTally_dayTakesBetterOfStepsAndSession(logger as Logger) as Boolean {
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    // 12,000 steps and no session: 100. 7,000 steps and a 200 session: 200, not 250.
+    // 4,999 steps: nothing. 5,000 and a 0 session: 50.
+    var steps = [12000, 7000, 4999, 5000, 0, 0, 0] as Array<Number>;
+    var best = [0, 200, 0, 0, 0, 0, 0] as Array<Number>;
+    Test.assertEqual(WeekTally.sumWeek(steps, best, 4, schema), 350);
+    // Only the days so far count.
+    Test.assertEqual(WeekTally.sumWeek(steps, best, 1, schema), 100);
+    Test.assertEqual(WeekTally.dayIndex(1000, 1000), 0);
+    Test.assertEqual(WeekTally.dayIndex(1000 + 86400 * 2 + 5, 1000), 2);
+    Test.assertEqual(WeekTally.dayIndex(999, 1000), -1);
     return true;
 }
 
@@ -239,25 +281,22 @@ function recon_boundaryColumnsFindTheTierEdges(logger as Logger) as Boolean {
 (:test)
 function recon_runsAgainstTheSimulatorsHistory(logger as Logger) as Boolean {
     var now = Time.now().value();
-    var sensor = HrHistory.readWindow(HrHistory.SOURCE_SENSOR, now - 3600, now);
-    var monitor = HrHistory.readWindow(HrHistory.SOURCE_MONITOR, now - 3600, now);
-    Test.assert(sensor != null && monitor != null);
-    Test.assert(sensor.size() <= HrHistory.MAX_SAMPLES);
-    // The window is what bounds the read, so nothing outside it may come back.
-    for (var i = 0; i < sensor.size(); i++) {
-        Test.assert(sensor[i][0] >= now - 3600 && sensor[i][0] <= now);
-    }
+    var acc = new HrAccumulator(now - 3600, now);
+    var status = HrHistory.stream(HrHistory.SOURCE_SENSOR, now - 3600, acc, HrHistory.CHUNK_SAMPLES);
+    Test.assert(status == HrHistory.STREAM_DONE || status == HrHistory.STREAM_MORE);
+    Test.assert(HrHistory.streamed <= HrHistory.CHUNK_SAMPLES);
+    acc.finish();
     // A window that ends before it starts is empty, not an error.
-    Test.assertEqual(HrHistory.readWindow(HrHistory.SOURCE_SENSOR, now, now - 10).size(), 0);
-    // A window before any sample must stay unknown, whatever the history holds.
-    Test.assert(HrWindow.mean(sensor, 0, 1) == null);
-    Test.assert(HrWindow.timeWeighted(sensor, 0, 1) == null);
+    var empty = new HrAccumulator(now, now - 10);
+    Test.assertEqual(HrHistory.stream(HrHistory.SOURCE_MONITOR, now, empty, 10), HrHistory.STREAM_DONE);
+    Test.assert(empty.mean() == null && empty.timeWeighted() == null);
 
-    var history = Reconstruct.readHistory();
-    Test.assert(history != null);
-    // The whole catch-up path, including scoring and logging, must not throw.
-    Reconstruct.process(Reconstruct.TRIGGER_CATCHUP);
-    HrHistory.logProbe(HrHistory.SOURCE_SENSOR, 3600);
+    Test.assert(Reconstruct.readHistory(true) != null);
+    // Whole wakes, including jobs, scoring, the week total and logging, must not throw.
+    Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, true);
+    Reconstruct.wake(Reconstruct.TRIGGER_COMPLETED, false);
+    WeekTally.update();
+    Test.assert(SpikeStore.week() != null);
     Steps.log();
 
     // Either a plausible max HR or an honest 0, never a nonsense number (0 scores as no_max_hr).
