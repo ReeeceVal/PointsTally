@@ -45,6 +45,7 @@ module WeekTally {
         steps[todayIndex] = todaySteps != null ? todaySteps : 0;
 
         var unknown = 0;
+        var unknownDays = [0, 0, 0, 0, 0, 0, 0] as Array<Number>;
         var results = SpikeStore.resultList();
         for (var i = 0; i < results.size(); i++) {
             var row = results[i];
@@ -58,6 +59,7 @@ module WeekTally {
             var points = row[SpikeStore.R_POINTS] as Number;
             if (points < 0) {
                 unknown++;
+                unknownDays[index]++;
             } else if (points > best[index]) {
                 best[index] = points;
             }
@@ -76,6 +78,12 @@ module WeekTally {
         if (!SpikeStore.put("week", summary as Array<Storage.ValueType>)) {
             SpikeLog.line("STOREFAIL," + Time.now().value() + ",week");
         }
+        // Per day, for the app's week view: 7 step totals, 7 best sessions, 7 unknown counts.
+        var days = [] as Array<Number>;
+        days.addAll(steps);
+        days.addAll(best);
+        days.addAll(unknownDays);
+        SpikeStore.put("weekDays", days as Array<Storage.ValueType>);
     }
 
     //! Which day of the week (0 = the week's first day) an epoch falls in. Plain arithmetic on

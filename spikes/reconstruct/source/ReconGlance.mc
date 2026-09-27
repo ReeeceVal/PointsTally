@@ -7,7 +7,7 @@ import Toybox.Time;
 import Toybox.WatchUi;
 
 //! The glance: this week's points against the weekly goal, as a bar that turns green once the
-//! goal is reached, with the week's steps beside it. Redesigned 27 Sep 2026 at the user's
+//! goal is reached. Redesigned 27 Sep 2026 at the user's
 //! request, so the spike is worth wearing while it measures.
 //!
 //! It draws the summary WeekTally stored and brings today up to date with the live step count,
@@ -40,27 +40,22 @@ class ReconGlance extends WatchUi.GlanceView {
         var goal = weeklyGoal();
         var tally = currentTally();
         var total = tally[0];
-        var weekSteps = tally[1];
         var unknown = tally[2];
         var reached = goal > 0 && total >= goal;
 
+        // Just the total and the bar (27 Sep 2026: with the steps beside it the glance was too
+        // cramped; a proper layout is #016's). The text sits in the upper half, the bar below.
         var width = dc.getWidth();
         var height = dc.getHeight();
         var font = Graphics.FONT_GLANCE;
-        var textY = height / 2 - 2;
+        var barHeight = 6;
+        var barY = (height * 7) / 10 - barHeight / 2;
+        var textY = height * 3 / 10;
 
-        var points = total.format("%d") + (unknown > 0 ? "+?" : "") + " / " + goal.format("%d");
+        var points = total.format("%d") + (unknown > 0 ? "+?" : "") + " / " + goal.format("%d") + " pts";
         dc.setColor(reached ? COLOR_DONE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, textY, font, points, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(width, textY, font, thousands(weekSteps) + " steps",
-            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var barHeight = 8;
-        var barY = textY + dc.getFontHeight(font) / 2 + 4;
-        if (barY + barHeight > height) {
-            barY = height - barHeight;
-        }
         dc.setColor(COLOR_BAR_BG, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(0, barY, width, barHeight, barHeight / 2);
         var filled = goal > 0 ? (width * (total < goal ? total : goal)) / goal : 0;
@@ -134,13 +129,5 @@ class ReconGlance extends WatchUi.GlanceView {
         } catch (e) {
         }
         return DEFAULT_GOAL;
-    }
-
-    //! 41230 -> "41,230".
-    function thousands(n as Number) as String {
-        if (n < 1000) {
-            return n.format("%d");
-        }
-        return thousands(n / 1000) + "," + (n % 1000).format("%03d");
     }
 }

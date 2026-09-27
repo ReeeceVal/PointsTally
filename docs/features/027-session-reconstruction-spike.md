@@ -469,8 +469,8 @@ reached the history). That verdict was wrong. Three spike bugs, not the platform
    `first_seen()` also took those entries' starts, which put a year of activities in the table.
 2. **The hourly probe tripped the watchdog.** Three `Code Executed Too Long` crashes (19:39,
    20:39, 21:39 local), in `HrHistory.logProbe`, which walked up to 5,000 samples per source.
-   They began during the 27 Sep soccer game: the HR history appears to hold about one sample a
-   second during an activity. A crash loses the whole wake.
+   The budget is far smaller than assumed: a later manual probe died after ~700 samples of one
+   source. A crash loses the whole wake.
 3. **The log kept ~10 hours of the week.** Background `println` never reached the file (Q12:
    the Storage buffer is the only path). The buffer held ~3 hours of hourly wakes (25 `UAH` + 8
    `STEPS` lines each), the file rotates at ~5 KB, a single dump was bigger than that, and the
@@ -484,7 +484,7 @@ are MISSING from the wear test (#008).
 
 **Fixes (27 Sep):** walk the whole history and keep the newest 5 (`UAH` logged only when it
 changes, `UAHN` gives the total); skip entries older than 7 days; rebuild each session as a
-resumable **job** of at most 2,000 samples per wake (`HrAccumulator`, state in Storage), with the
+resumable **job** of at most 500 samples per wake (`HrAccumulator`, state in Storage), with the
 temporal event at 5 minutes while a job is pending, a failed chunk retried at half size and then
 `ABANDON`ed as unknown; flush the log before the probe; probe one source per wake, capped at
 1,500; `STEPS` once a day; no raw `HRS` lines; the dropped count kept in Storage; the glance dumps
@@ -512,9 +512,15 @@ sessions of 20+ minutes:
 | Every 60 s | 0.93 | 3.16 | 4 | 1 |
 | Every 120 s | 1.51 | 3.91 | 5 | 2 |
 
-At a 60 s interval no estimator could reach GO. If the watch really keeps about one sample a
-second during an activity, the ceiling is close to the first row, and the one session over
-1 bpm there (1 Sep, a run with pauses) is a candidate for CONDITIONAL GO rather than GO. The
-spike's `WINDOW` line settles the interval on the first session.
+**The interval is 60 s, during activities too** (a manual probe after the fixed build went on:
+707 samples over 12 h including the 81-minute soccer game, all 60 s apart but one). So the
+second row is the realistic ceiling: GO (every session within 1 bpm) is out of reach, and the
+one session over 3 bpm would make even CONDITIONAL GO fail. The wear days now mostly confirm
+this on `SensorHistory` itself; #031 (the field's own week view) is the likely fallback.
+
+**Second deploy (27 Sep, same evening).** The glance was too cramped: it now shows only the
+total, goal and bar. The app's debug items (manual catch-up, probe — which crashed with the
+watchdog — and dump) are gone; opening the app now catches up on its own, and "This week" shows
+each day's points and whether steps or a workout earned them.
 
 **Next:** the gate. One short activity with the fixed build, then a same-day pull.

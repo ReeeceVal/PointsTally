@@ -20,12 +20,12 @@ module HrHistory {
     const SOURCE_MONITOR = "am";  // ActivityMonitor.getHeartRateHistory
 
     //! The most samples one wake walks, for a window chunk or a probe. Measured on the VA5,
-    //! 27 Sep 2026: an hourly probe that walked up to 5,000 samples per source tripped the
-    //! watchdog ("Code Executed Too Long") three wakes running, once an activity had filled the
-    //! history with one-second samples. A crash loses the whole wake, so everything that walks
-    //! the history stays well under that.
-    const CHUNK_SAMPLES = 2000;
-    const PROBE_MAX_SAMPLES = 1500;
+    //! 27 Sep 2026: the watchdog ("Code Executed Too Long") killed a probe after about 700
+    //! samples of one source plus part of the next, and the history keeps one sample a minute
+    //! even during an activity. So a whole session is normally one chunk (500 samples is over
+    //! 8 hours), and the probe stops well short of the limit.
+    const CHUNK_SAMPLES = 500;
+    const PROBE_MAX_SAMPLES = 600;
 
     enum {
         STREAM_DONE,  // reached the window's end, or the end of the history

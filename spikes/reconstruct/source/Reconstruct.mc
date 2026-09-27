@@ -44,6 +44,9 @@ module Reconstruct {
     //! The newest history entries kept per read. The watch keeps many more (all of them are
     //! walked, and UAHN logs how many), but only recent ones can still be rebuilt.
     const KEEP_NEWEST = 5;
+    //! A bound on the history walk, so an unexpectedly long history can't trip the watchdog.
+    //! UAHN's last column says when it was reached.
+    const MAX_HISTORY_WALK = 400;
     //! Older activities can't have HR history left and aren't in this week anyway.
     const MAX_AGE_SEC = 7 * 86400;
     //! A chunk that fails this many times in a row is abandoned.
@@ -258,7 +261,7 @@ module Reconstruct {
         }
         var total = 0;
         var activity = iterator.next();
-        while (activity != null) {
+        while (activity != null && total < MAX_HISTORY_WALK) {
             var startTime = activity.startTime;
             var duration = activity.duration;
             var distance = activity.distance;
@@ -282,7 +285,7 @@ module Reconstruct {
                 SpikeLog.line("UAH," + now + "," + i + "," + row[0] + "," + row[1] + "," + row[2]
                     + "," + row[3]);
             }
-            SpikeLog.line("UAHN," + now + "," + total + ",0");
+            SpikeLog.line("UAHN," + now + "," + total + "," + (activity != null ? 1 : 0));
             SpikeStore.put("uahNewest", newest);
         }
         return kept;

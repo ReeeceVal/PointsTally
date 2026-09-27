@@ -1,3 +1,4 @@
+import Toybox.ActivityMonitor;
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -6,21 +7,18 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! The spike's whole user interface: the last few reconstructed results, the manual probes, and
-//! the settings the shared MaxHr needs. Deliberately plain — the spike is a measuring
-//! instrument, not a product (#016 is the real glance app).
+//! The spike's whole user interface: this week's points day by day, and the settings (weekly
+//! goal, and the birth date / max HR the shared MaxHr needs). The debug items (manual catch-up,
+//! probe, dump) went on 27 Sep 2026: everything they did happens on its own, and the manual
+//! probe crashed the app with a watchdog error. #016 is the real app.
 //!
-//! Opening the app also does two jobs that only the foreground can: it dumps the background log
-//! buffer (in case println from the background never reached the log file) and it stores the
-//! resolved max HR as the background's fallback.
+//! Opening the app also catches up at once on any session not yet rebuilt, refreshes the week,
+//! dumps the background log buffer, and stores the resolved max HR as the background's fallback.
 class ReconMenu extends WatchUi.Menu2 {
 
     public function initialize() {
         Menu2.initialize({:title => "Recon Spike"});
-        addItem(new WatchUi.MenuItem("Results", "", "results", null));
-        addItem(new WatchUi.MenuItem("Run catch-up now", "reconstruct any new activity", "catchup", null));
-        addItem(new WatchUi.MenuItem("Probe HR + steps", "log HRPROBE and STEPS", "probe", null));
-        addItem(new WatchUi.MenuItem("Dump log buffer", "", "dump", null));
+        addItem(new WatchUi.MenuItem("This week", "", "week", null));
         for (var i = 0; i < SPIKE_SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SPIKE_SETTING_TITLES[i], "", SPIKE_SETTING_KEYS[i], null));
         }
@@ -40,9 +38,11 @@ class ReconMenu extends WatchUi.Menu2 {
             System.println("STOREFAIL," + Time.now().value() + ",dump");
         }
         try {
-            WeekTally.update();
+            // The same path as a background wake, so a session is counted as soon as the app
+            // opens instead of at the next hourly wake. At most one bounded chunk.
+            Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, false);
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",week");
+            System.println("STOREFAIL," + Time.now().value() + ",catchup");
         }
         try {
             var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
@@ -55,7 +55,7 @@ class ReconMenu extends WatchUi.Menu2 {
     }
 
     public function refresh() as Void {
-        setSublabel("results", SpikeStore.resultList().size() + " stored");
+        setSublabel("week", weekSublabel());
         for (var i = 0; i < SPIKE_SETTING_KEYS.size(); i++) {
             setSublabel(SPIKE_SETTING_KEYS[i], spikeSublabel(SPIKE_SETTING_KEYS[i]));
         }
@@ -86,34 +86,26 @@ class ReconMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as MenuItem) as Void {
         var id = item.getId() as String;
-        if (id.equals("results")) {
-            WatchUi.pushView(new ReconResultsView(), new ReconResultsDelegate(), WatchUi.SLIDE_LEFT);
-            return;
-        }
-        if (id.equals("catchup")) {
-            // The same code path the hourly wake uses, so a manual run and a real wake agree.
-            Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, false);
-            _menu.refresh();
-            return;
-        }
-        if (id.equals("probe")) {
-            HrHistory.logProbe(HrHistory.SOURCE_SENSOR, Reconstruct.PROBE_SEC);
-            HrHistory.logProbe(HrHistory.SOURCE_MONITOR, Reconstruct.PROBE_SEC);
-            Steps.log();
-            _menu.refresh();
-            return;
-        }
-        if (id.equals("dump")) {
-            SpikeLog.dump();
+        if (id.equals("week")) {
+            WatchUi.pushView(new ReconWeekView(), new ReconWeekDelegate(), WatchUi.SLIDE_LEFT);
             return;
         }
         openSpikePicker(id, item.getLabel(), _menu);
     }
 }
 
-//! The stored results, newest first: what the watch itself thinks each session was worth. The
-//! verdict is never read off this screen — it is taken on the PC from all four estimators.
-class ReconResultsView extends WatchUi.View {
+//! "150 / 600 pts" for the menu, from the same numbers the glance shows.
+function weekSublabel() as String {
+    var week = SpikeStore.week();
+    var total = week != null ? week[SpikeStore.W_TOTAL] : 0;
+    var goal = Properties.getValue("weeklyGoal") as Number?;
+    return total.format("%d") + " / " + (goal != null ? goal : 600).format("%d") + " pts";
+}
+
+//! This week, one line per day so far: its points and what earned them — steps, or a rebuilt
+//! workout (D-027: the better of the two counts, never both). A workout whose heart rate
+//! couldn't be rebuilt shows "?", never 0.
+class ReconWeekView extends WatchUi.View {
 
     public function initialize() {
         View.initialize();
@@ -122,31 +114,52 @@ class ReconResultsView extends WatchUi.View {
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        var results = SpikeStore.resultList();
         var font = Graphics.FONT_XTINY;
-        var lineHeight = dc.getFontHeight(font);
+        var lineHeight = dc.getFontHeight(font) + 2;
         var x = dc.getWidth() / 2;
-        if (results.size() == 0) {
-            dc.drawText(x, dc.getHeight() / 2, font, "no sessions yet",
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var y = dc.getHeight() / 6;
+        var justify = Graphics.TEXT_JUSTIFY_CENTER;
+
+        var week = SpikeStore.week();
+        var days = SpikeStore.get("weekDays") as Array<Number>?;
+        if (week == null || days == null || days.size() < 21) {
+            dc.drawText(x, dc.getHeight() / 2, font, "Nothing yet - check back
+in an hour",
+                justify | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        var y = lineHeight;
-        for (var i = results.size() - 1; i >= 0 && y < dc.getHeight() - lineHeight; i--) {
-            var row = results[i];
-            var when = Gregorian.info(new Time.Moment(row[SpikeStore.R_START] as Number), Time.FORMAT_SHORT);
-            var points = row[SpikeStore.R_POINTS] as Number;
-            var text = when.day.format("%d") + " " + when.hour.format("%02d") + ":" + when.min.format("%02d") + "  "
-                + (points < 0 ? "?" : points.format("%d")) + " pts  "
-                + ((row[SpikeStore.R_AVG_HR_X10] as Number) / 10) + " bpm  n="
-                + (row[SpikeStore.R_SAMPLES] as Number);
-            dc.drawText(x, y, font, text, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(x, y, Graphics.FONT_SMALL, "This week  " + weekSublabel(), justify);
+        y += dc.getFontHeight(Graphics.FONT_SMALL) + 4;
+
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var weekStart = week[SpikeStore.W_WEEK_START];
+        var today = Time.today().value();
+        for (var i = 0; i < 7; i++) {
+            var dayStart = weekStart + i * 86400;
+            if (dayStart > today) {
+                break;
+            }
+            var steps = days[i];
+            if (dayStart == today) {
+                var live = ActivityMonitor.getInfo().steps;
+                if (live != null) {
+                    steps = live;
+                }
+            }
+            var workout = days[7 + i];
+            var unknown = days[14 + i];
+            var stepPoints = Classifier.stepPoints(steps, schema);
+            var points = Classifier.dayPoints(stepPoints, workout);
+            var why = workout > stepPoints ? "workout" : thousands(steps) + " steps";
+            var name = Gregorian.info(new Time.Moment(dayStart), Time.FORMAT_MEDIUM).day_of_week as String;
+            var line = name + "  " + points.format("%d") + (unknown > 0 ? "+?" : "") + "  " + why;
+            dc.drawText(x, y, font, line, justify);
             y += lineHeight;
         }
     }
 }
 
-class ReconResultsDelegate extends WatchUi.BehaviorDelegate {
+class ReconWeekDelegate extends WatchUi.BehaviorDelegate {
 
     public function initialize() {
         BehaviorDelegate.initialize();
@@ -156,4 +169,12 @@ class ReconResultsDelegate extends WatchUi.BehaviorDelegate {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
     }
+}
+
+//! 41230 -> "41,230".
+function thousands(n as Number) as String {
+    if (n < 1000) {
+        return n.format("%d");
+    }
+    return thousands(n / 1000) + "," + (n % 1000).format("%03d");
 }
