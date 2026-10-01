@@ -15,10 +15,11 @@ files also work by double-click.
 | `py tools/fit_session.py <file.fit>` | Show a FIT file's session: start, elapsed, avg HR, sport, distance, avg speed |
 | `py tools/test_check_sessions.py` | Tests for the missed-workout check |
 | `./Sim.cmd test -Project glance` | Build and run the glance app's unit tests (its own and the shared rules') |
-| `./Sim.cmd open -Project glance` | Load the glance app in the simulator (Simulation → Trigger Background Event) |
-| `./Deploy-Watch.cmd -Project glance` | Put the glance app on the watch, alongside the field. Unplug to install |
+| `./Sim.cmd open -Project glance` | Load the glance app (`Tally.prg`) in the simulator (Simulation → Trigger Background Event) |
+| `./Sim.cmd open -Project glance -Demo` | Same, with a demo week seeded: a range, an unknown session, a manual entry, past weeks |
+| `./Deploy-Watch.cmd -Project glance` | Put the glance app on the watch, alongside the field, and create its `TALLY.TXT` log. Unplug to install |
 | `py tools/gen_shared.py` | Regenerate the glance app's annotated copies of `shared/source/*.mc` (the builds do this) |
-| `py tools/spike_reconstruct.py` | Reconstruction report: rebuilt sessions against the FIT files and the field |
+| `py tools/spike_reconstruct.py` | Reconstruction report: rebuilt sessions against the FIT files and the field (reads `TALLY*` and the old `RECONSPIKE*` logs) |
 | `py tools/test_spike_reconstruct.py` | Tests for the reconstruction report and the generated shared files |
 | `./Check-Repo.cmd` | Run the CI checks locally (`-MonkeyC` adds both apps' simulator unit tests) |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |

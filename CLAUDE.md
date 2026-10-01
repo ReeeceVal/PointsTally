@@ -10,8 +10,9 @@ for, `docs/DECISIONS.md` records the choices behind it and why. Read both before
 
 Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
 on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
-being cut down to the current workout only (#033). Next: the repo restructure (#028), then glance
-app v1 (#016) with quality monitoring (#032). The backlog is in `docs/ROADMAP.md`.
+being cut down to the current workout only (#033). The repo restructure (#028) is done; glance
+app v1 (#016) is built and awaits its on-watch checks, then quality monitoring (#032). The
+backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -164,13 +165,29 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
 - `apps/field/resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
-- `apps/glance/`: the glance app (D-032), still the #027 spike's code until #016 promotes it: a
-  device app with its own app ID that rebuilds each finished session from
-  `UserProfile.getUserActivityHistory()` and the HR sensor history, scores it with the shared
-  `Classifier`, shows the week in its glance, and logs `RECON` lines for
-  `tools/spike_reconstruct.py` to compare with the field's `SESSION` lines and the FIT files.
-  Build and deploy it with `-Project glance`. Its PRG is still `ReconSpike.prg`, so its on-watch
-  log is `GARMIN\Apps\LOGS\RECONSPIKE.TXT`.
+- `apps/glance/`: **PointTally**, the glance app and the product (D-032, #016), built as
+  `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log), so its
+  on-watch log is `GARMIN\Apps\LOGS\TALLY.TXT`. Same app ID as the #027 spike it grew from.
+  Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
+  - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened) continues or
+    starts a **job** that rebuilds the newest history entry with no session row, from
+    `UserProfile.getUserActivityHistory()` (timer duration, distance, sport) and SensorHistory's
+    60 s HR samples (`HrHistory.mc`, ≤ 500 per wake, plain mean). A killed chunk is retried at
+    half size, then abandoned as unknown. **An activity is done only when its row exists**;
+    there's no done list. Temporal wakes are every 5 min while a job is pending, else 60.
+  - Scoring: `Classifier.hrRange` probes every bpm within the band (D-033, by length D-036) for
+    the session's low and high points. The week counts low ends; unknown HR is `+?`, never 0.
+  - `Store.mc`: every Storage key and record layout (session rows, the glance's summary, the
+    last 12 weeks, steps for 16 days, manual entries for #029), plus the test-only `killAfter`.
+  - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
+    D-034), the glance's summary, and past weeks, which freeze 5 days after they end.
+  - `Journal.mc`: the log lives in Storage (6 KB, tiered eviction: diagnostics, then problems,
+    then results) because background `println` never reaches the file. The glance and the app
+    print only new lines, then `HEALTH` and `JOURNAL` lines; Settings → Write log reprints it
+    all before a pull. `Health` keeps counters (wakes, abandons, store failures, peak memory).
+    `RECON` keeps the spike's 13 columns plus low, high and flags, for `tools/spike_reconstruct.py`.
+  - Views: `TallyGlance` (no rule code; draws the stored summary plus live steps), `WeekView`
+    (ring, total, day columns; swipe for past weeks), `DayMenu`, `DayView`, `Settings.mc`.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
@@ -205,7 +222,9 @@ Simulator shortcut (also from Claude Code's shell mode, `! ./Sim.cmd open -Demo`
 builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` copy that fakes a
 live session (`-DemoHr`, `-DemoMinutes`) so the in-activity preview shows without a FIT
 playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. Add `-Project glance` for the
-glance app (`open`, `build` and `test`; not `-Demo`). It calls the SDK's Java
+glance app (`open`, `build` and `test`); its `-Demo` seeds a demo week into a `%TEMP%` copy
+(`tools/glance_demo/GlanceDemo.mc`), since the simulator has no activity history to rebuild. The
+simulator always starts the glance app in glance mode. It calls the SDK's Java
 classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.
 
 `Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test` for both apps, which
@@ -214,7 +233,7 @@ fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.y
 version changes, bump that image's tag and digest to match.
 
 CLI, for the field (from `apps/field`; the glance app is the same from `apps/glance`, as
-`ReconSpike.prg`, after `py ..\..\tools\gen_shared.py`):
+`Tally.prg`, after `py ..\..\tools\gen_shared.py`):
 
 ```powershell
 $KEY = "$HOME\.garmin\developer_key.der"

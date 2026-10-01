@@ -1,6 +1,6 @@
 # 016 — Glance app v1
 
-**Status:** draft
+**Status:** building (agreed 1 Oct 2026; built and checked in the simulator, on-watch checks next)
 **Roadmap:** ROADMAP.md #016 · **Area:** platform
 **Branch:** `feat-glance-app-v1`
 
@@ -43,31 +43,31 @@ Unit tests run with `./Sim.cmd test -Project glance` (the shared ones in both ap
 
 **Scoring and ranges (unit tests)**
 
-- [ ] `Classifier.hrRange` probes every whole bpm in `avg ± PointsConfig.REBUILT_HR_BAND_BPM`
+- [x] `Classifier.hrRange` probes every whole bpm in `avg ± Classifier.rebuiltBand(minutes)`
       and returns the lowest and highest points. A session is firm exactly when the two are equal.
       Covered at least: a session in the middle of a tier is firm, one within 4 bpm of a line is
       tentative, a speed-scored run whose HR band spans 100–200 is `100–200`, and an unknown HR
       gives `[speed-only points, highest the duration allows]`.
-- [ ] A window with samples under 80% of one per minute is tentative even when its band is firm,
+- [x] A window with samples under 80% of one per minute is tentative even when its band is firm,
       with its low figure the HR-unknown score (D-033).
-- [ ] The day model takes the better of steps, every session's figure and every manual entry
+- [x] The day model takes the better of steps, every session's figure and every manual entry
       (D-027, D-034), separately for the low and high ends. A tentative session that can't change
       the day leaves the day firm (for example, 0–100 on a day with 100 from steps).
-- [ ] The week total is the sum of the days' **low** figures, never the high ones.
-- [ ] The rebuild job survives being killed at every step: a test drives it with a fake HR
+- [x] The week total is the sum of the days' **low** figures, never the high ones.
+- [x] The rebuild job survives being killed at every step: a test drives it with a fake HR
       source, drops the process between any two Storage writes, and checks the next wake finishes
       with exactly one result per activity and no activity marked done without a result.
-- [ ] The journal keeps its byte budget, evicts diagnostics before errors before results, and
+- [x] The journal keeps its byte budget, evicts diagnostics before errors before results, and
       prints each line once in normal use.
-- [ ] Migration turns the spike's stored `results` rows into v1 session rows with the same points
+- [x] Migration turns the spike's stored `results` rows into v1 session rows with the same points
       for a firm session, and queues a fresh rebuild for an unknown one.
 
 **UI (simulator, with `./Sim.cmd open -Project glance -Demo`)**
 
-- [ ] The demo seeds a week with a steps-only day, a firm workout, a tentative day (`100–200?`),
+- [x] The demo seeds a week with a steps-only day, a firm workout, a tentative day (`100–200?`),
       an unknown day (`50+?`), a manual entry, and a goal reached, and every screen below shows
       them correctly, with no text clipped by the round screen.
-- [ ] The glance shows `total / goal pts` as the spike does, `+N?` when points are pending, `+?`
+- [x] The glance shows `total / goal pts` as the spike does, `+N?` when points are pending, `+?`
       when a session is unknown, and the thick bar in three segments: the days before today,
       today, then pending (see [UI](#ui)). Each segment's length matches its points, and the
       firm segments turn green at the goal.
@@ -97,7 +97,7 @@ Unit tests run with `./Sim.cmd test -Project glance` (the shared ones in both ap
 
 **Repo**
 
-- [ ] `./Check-Repo.cmd -MonkeyC` passes, and the field's tests are unchanged.
+- [x] `./Check-Repo.cmd -MonkeyC` passes, and the field's tests are unchanged.
 
 ## Approach
 
@@ -131,9 +131,12 @@ field's `SessionLog` does):
   both timer and elapsed time. That duration is the **timer** time (measured 1 Oct), so a paused
   session can be under-scored, never over-scored. Using the completion event's time to guess
   elapsed time was rejected: a user who waits on the save screen would be over-scored.
-- **The band is `PointsConfig.REBUILT_HR_BAND_BPM = 4`**, with a comment pointing at D-033. It is
-  a property of our measurement, not a programme rule, so it's a module constant and not a
-  `Schema` field.
+- **The band narrows as sessions get longer** (the user's principle, agreed 1 Oct; D-036):
+  ±5 bpm under 30 minutes, ±4 for 30–89, ±3 for 90+, measured on the FIT files on hand. It's
+  a step table, `PointsConfig.REBUILT_BAND_FROM_MINUTES` / `REBUILT_BAND_BPM`, looked up by
+  `Classifier.rebuiltBand(minutes)`. It is a property of our measurement, not a programme rule,
+  so it's module constants and not a `Schema` field (and constants, because the rules check
+  allows `PointsConfig` only its two functions).
 - New pure functions in `shared/source/Classifier.mc`, tested in `shared/test/`:
   - `hrRange(session, maxHr, band, schema)` → `[low, high]`. It probes `classify` at every whole
     bpm from `avg − band` to `avg + band` and takes the minimum and maximum, so it assumes
@@ -237,7 +240,11 @@ thicker bar that says where the week's points came from:
 
 - **Text:** `total / goal pts`, in `FONT_GLANCE`, as the spike. The total is the low figure.
   `+100?` follows it in amber when points are pending, `+?` when a session's heart rate is
-  unknown, or `+100?` then `?` when both.
+  unknown, `+100+?` when both. **Built:** the glance is 260 × 141 px in the simulator, and the
+  round screen hides the right of the text line, so the line sits at 45% of the height and
+  shortens itself to fit about 85% of the width: the `pts` goes first, then the spaces round
+  the `/`, then the doubt shrinks to `FONT_XTINY` and loses its gap, and last it becomes a bare
+  `?`. The doubt never disappears.
 - **Bar:** about twice the spike's 6 px (the final height is set in the simulator at the VA5's
   glance size), rounded ends, full width = the goal. Three segments, left to right:
   1. **The days before today:** their low figures, in the bar colour (blue).
@@ -272,13 +279,18 @@ counted (`Soccer 81 min`, `7,412 steps`, `Manual: Gym`), ranges as `100–200?`.
 on the one that counted:
 
 ```text
- Sun 27 Sep          200
- ✓ Soccer  81 min  ~142 bpm   200
-   Steps   6,210              50
+        Sun 27 Sep
+           200
+ • Soccer           200
+   81 min, ~142 bpm
+   Steps              0
+   3,100 steps
 ```
 
-A tentative session reads `~118 bpm (±4)  100–200?`, an unknown one `no heart rate  +?`, a
-sparse one adds `few HR samples`. Swipe up / down for the next / previous day.
+A tentative session reads `45 min, ~129 bpm +/-4` with `100-200?` in amber, an unknown one
+`40 min, no heart rate` with `0+?`, and a sparse one adds `few samples`. The green dot marks the
+item that counted. Swipe up / down for the next / previous day. (Built with ASCII `-` and
+`+/-`: the system fonts' coverage of `–`, `±` and `✓` wasn't worth the risk.)
 
 **Settings**: the spike's menu as it is (goal, birth date, max HR override, with the max HR in
 use shown as the sublabel), plus "Write log".
@@ -310,15 +322,18 @@ use shown as the sublabel), plus "Write log".
 
 ### Demo mode
 
-`./Sim.cmd open -Project glance -Demo` builds a `%TEMP%` copy with one extra source file that
-seeds Storage with the demo week at `onStart`, as the field's demo patches a copy. Nothing demo
-ships in the real build. It's the only way to see every state in the simulator, which has no
-activity history to rebuild.
+`./Sim.cmd open -Project glance -Demo` builds a `%TEMP%` copy with one extra source file
+(`tools/glance_demo/GlanceDemo.mc`) that seeds Storage with the demo week at `onStart`, as the
+field's demo patches a copy. Nothing demo ships in the real build, and `repo_checks.py` refuses a
+committed patch. It's the only way to see every state in the simulator, which has no activity
+history to rebuild. `onStart` also runs in glance and background scope, so the seed writes
+Storage directly and uses no rule code; it writes the glance's summary from its own documented
+table, and opening the app recomputes it from the seeded rows, so the two agreeing is a check.
 
 ### Order of work
 
 1. Renames (files, classes, strings, PRG, tools), no behaviour change. Builds, tests pass.
-2. Shared: `REBUILT_HR_BAND_BPM`, `hrRange`, `dayRange`, and their tests.
+2. Shared: the band table, `rebuiltBand`, `hrRange`, `dayRange`, and their tests.
 3. Store, migration, session rows, jobs with no done list, and the kill tests.
 4. Journal and health counters; probe and second source removed.
 5. Weeks and past weeks.
@@ -360,4 +375,46 @@ activity history to rebuild.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+### Build and simulator (1 Oct 2026)
+
+**The band, measured.** Agreeing the spec, the user added a principle: fewer minutes, a wider
+band. The FIT files on hand (16 sessions of 10+ minutes, each resampled every 60 s at 12 offsets)
+bore it out. An 18-minute session erred by up to 4.44 bpm, outside the ±4 the spec had. 30–89
+minutes erred by up to 3.16 (one 63-minute session), and 90+ by up to 1.12. So the band is a step
+table, ±5 / ±4 / ±3, recorded as **D-036**.
+
+**Unit tests.** `./Check-Repo.cmd -MonkeyC` passes: the field **41 passed** (its 33, plus the new
+shared range tests), the glance app **55 passed**, and the Python suites (29 + 39 + 19). New:
+
+- `range_*` (shared, so run by both apps): the band by length; firm in the middle of a tier;
+  tentative near a line, including a 20-minute session that only the wider band reaches; unknown
+  HR or max HR gives `[speed-only, best the duration allows]`; speed and HR together; the probe
+  leaves the session as it found it; `dayRange` on each end.
+- `rebuild_scoresARowWithItsRange`, `rebuild_sparseWindowIsTentative`.
+- `rebuild_survivesAKillAtEveryWrite`: for every write position in a wake, the process is
+  "killed" there (`Store.killAfter`). The next wakes always finish with exactly one row and no
+  leftover job.
+- `rebuild_longSessionResumesAcrossWakes` (606 samples over two chunks, the second dying once and
+  retried at half size, with no sample counted twice), `rebuild_abandonedIsUnknownNotLost`.
+- `rebuild_migratesTheSpikesRows`: a known spike row becomes a v1 row without any HR history read.
+  An unknown one is left for an ordinary rebuild, and the spike's keys go.
+- `journal_evictsDiagnosticsFirst`, `journal_printsEachLineOnce`, `week_dayTakesTheBestAndFlagsDoubt`.
+- `rebuild_runsAgainstTheSimulatorsHistory` (the spike's smoke test, on the new code).
+
+**Simulator, with `-Demo`.** Every screen was captured and checked: the glance; the week view
+(this week and two weeks back); the day list; day detail for the tentative Tuesday and the
+unknown Wednesday; and settings. Glance memory **30.5 of 59.9 KB**, app 43 KB. The glance and
+the week view agree (600, `+100+?`), one from the seeded summary and one recomputed from the
+rows. Fixed on the way:
+
+- The glance text ran past the round edge (the line is narrower than the bar below it), so it
+  moved down and shortens itself (Approach, UI).
+- The day detail's points overlapped the session's title, so the minutes moved to the detail line.
+- The number font has no `?` glyph, so ranges and `+?` use a text font.
+- The demo seed crashed in glance and background scope, so it now writes Storage directly.
+
+**Not checked in the simulator.** Driving the views by touch and buttons: the simulator always
+opens the app in glance mode, and the scripted clicks didn't reach it. Each view was opened
+directly in a patched `%TEMP%` copy instead. The delegates (tap / Start, swipe up / down, Back)
+are still to be checked by hand, along with the settings pickers. Everything under
+**On the watch** is next.
