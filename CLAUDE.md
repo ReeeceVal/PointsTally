@@ -82,20 +82,27 @@ profile silently score zero.
 
 **The fork ahead (D-025 to D-030, `docs/PLATFORM.md`).** A glance belongs to a device app, and a
 device app can never read the field: Storage is per app ID, and Complications only go from device
-apps to watch faces. The chosen shape (D-028, provisional) keeps this field for exact in-activity
-capture and adds a glance app that **rebuilds** each finished session from the watch's activity
-history and HR sensor history. Whether rebuilt sessions score like the field is ROADMAP #027's
-spike, with go/no-go criteria fixed in its spec. Steps and workouts compete for the day, and only
-the better counts (D-027). Workouts are always recorded on Garmin's own activity profiles, never
-inside our app (D-030). Both apps will live in this repo, sharing rule code (D-029, #028).
+apps to watch faces. The chosen shape (D-032, superseding D-028): the glance app is the product
+and **rebuilds** each finished session from the watch's activity history and HR sensor history;
+the field shows only the current workout. A rebuilt session near a tier line is tentative until
+the user confirms it (D-033). Steps, sessions and manual sessions compete for the day, and only
+the best counts (D-027, D-034). Workouts are always recorded on Garmin's own activity profiles,
+never inside our app (D-030). Both apps live in this repo, sharing rule code (D-029, #028).
 
 ## Architecture
 
-- `source/shared/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
-  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031). The field compiles it directly; the spike
-  compiles generated `(:background)` copies, because that annotation cannot live in the field's
-  own sources (see `docs/PLATFORM.md` and `tools/spike_shared.py`).
-- `source/shared/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
+Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), `apps/field/`
+(the data field) and `apps/glance/` (the device app with the glance), each app with its own
+`manifest.xml`, `monkey.jungle`, `source/`, `resources/` and `test/`. `reference/`, `tools/` and
+`docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance`.
+
+- `shared/source/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
+  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031). The field compiles it directly; the glance app
+  compiles generated `(:background)` copies in its `gen/shared/`, because that annotation cannot
+  live in the field's own sources (see `docs/PLATFORM.md` and `tools/gen_shared.py`).
+  `shared/test/` holds the rules' tests; **both** apps' test builds run them, so the generated
+  copies are tested too. Tests of an app's own code stay in that app's `test/`.
+- `shared/source/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
   elapsed duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
   grouped as named `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
   official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
@@ -109,7 +116,7 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 - `reference/`: the official points tables as CSV, one file per year/age group. When the rules
   change, add a new CSV, mirror it in `PointsConfig`, and update the boundary cases in
   `classifier_2026TableBoundaries` (or add a new test for the new year).
-- `source/shared/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
+- `shared/source/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
   types and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
   so new tiers are just config entries. The HR % is **rounded up** to a whole number before the
@@ -127,15 +134,15 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
   total is **never capped**. The field shows `total/goal`, where the goal is a user setting
   (default 600), not a rule in `PointsConfig`.
-- `source/shared/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
+- `shared/source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
   unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
   birth year (year-only, so age can be a year out). `MaxHr.current` reads Properties and
   UserProfile; the field caches it once per activity, and the settings menu shows it.
-- `source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
+- `apps/field/source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
   `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
   decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`). `commit` upserts on
   `F_START`, so committing the same session twice replaces the entry instead of duplicating it.
-- `source/PointTallyField.mc`: a custom `WatchUi.DataField`. `compute()` caches `Activity.Info`
+- `apps/field/source/PointTallyField.mc`: a custom `WatchUi.DataField`. `compute()` caches `Activity.Info`
   values (see below) and builds a `LivePreview`, with the max HR read once per activity.
   `onUpdate` hands a `DisplayData` to `FieldDisplay`. The session is committed in
   **`onTimerReset`**, which fires on save *and* discard, with discards indistinguishable.
@@ -148,22 +155,23 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
   - `elapsedTime` keeps counting on the save screen, which logged +10 s versus the FIT file.
   - Saving zeroes the timer, apparently sometimes before `onTimerReset` runs. That silently
     dropped a whole session. Suspected, not proven.
-- `source/FieldDisplay.mc`: all the drawing. It shows `total/goal` (the total includes the live
+- `apps/field/source/FieldDisplay.mc`: all the drawing. It shows `total/goal` (the total includes the live
   session's gain), the gain, avg HR, a 40–100% HR scale with ticks at the tier thresholds, and
   the time to the next tier. Full screen gets a week-progress ring. Other sizes stack rows,
   shrink fonts, then drop the least important rows. On a round screen each row is kept inside
   the circle, using the field's position guessed from the obscurity flags. Colours follow the
   background: black on the watch, white in the simulator.
-- `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
+- `apps/field/resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
-- `spikes/reconstruct/`: the **throwaway** reconstruction spike (ROADMAP #027), a device app with
-  its own app ID that rebuilds each finished session from `UserProfile.getUserActivityHistory()`
-  and the HR sensor history, scores it with the shared `Classifier`, and logs `RECON` lines for
-  `tools/spike_reconstruct.py` to compare with the field's `SESSION` lines and the FIT files. It
-  is never published, and it is deleted or promoted when #027's decision lands. Build and deploy
-  it with `-Project spike`; its on-watch log is `GARMIN\Apps\LOGS\RECONSPIKE.TXT`.
-- `source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
+- `apps/glance/`: the glance app (D-032), still the #027 spike's code until #016 promotes it: a
+  device app with its own app ID that rebuilds each finished session from
+  `UserProfile.getUserActivityHistory()` and the HR sensor history, scores it with the shared
+  `Classifier`, shows the week in its glance, and logs `RECON` lines for
+  `tools/spike_reconstruct.py` to compare with the field's `SESSION` lines and the FIT files.
+  Build and deploy it with `-Project glance`. Its PRG is still `ReconSpike.prg`, so its on-watch
+  log is `GARMIN\Apps\LOGS\RECONSPIKE.TXT`.
+- `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
   `PointTallyApp.onSettingsChanged()`. Keep its ranges in step with `settings.xml`.
@@ -189,19 +197,24 @@ current in `current-sdk.cfg`, `bin\` on the user PATH), and VS Code with `garmin
 `~/Downloads/connectiq-sdk-manager-windows/sdkmanager.exe` → Devices → **Vivoactive 5**.
 
 VS Code palette: `Monkey C: Build for Device`, `Monkey C: Run App` (simulator), `Monkey C: Run Tests`.
+The jungles are in `apps/<app>/`, not the root, so point the extension at one in
+`.vscode/settings.json`: `"monkeyC.jungleFiles": "apps/field/monkey.jungle"` (or open `apps/field`
+as the folder).
 
 Simulator shortcut (also from Claude Code's shell mode, `! ./Sim.cmd open -Demo`): `Sim.cmd open`
 builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` copy that fakes a
 live session (`-DemoHr`, `-DemoMinutes`) so the in-activity preview shows without a FIT
-playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. It calls the SDK's Java
+playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. Add `-Project glance` for the
+glance app (`open`, `build` and `test`; not `-Demo`). It calls the SDK's Java
 classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.
 
-`Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test`, which fails unless
-the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
-`tools/ci/monkeyc.sh` in the pinned `ghcr.io/matco/connectiq-tester` image. When the SDK
+`Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test` for both apps, which
+fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
+`tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` in the pinned `ghcr.io/matco/connectiq-tester` image. When the SDK
 version changes, bump that image's tag and digest to match.
 
-CLI (from the repo root):
+CLI, for the field (from `apps/field`; the glance app is the same from `apps/glance`, as
+`ReconSpike.prg`, after `py ..\..\tools\gen_shared.py`):
 
 ```powershell
 $KEY = "$HOME\.garmin\developer_key.der"
@@ -226,12 +239,16 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   settings file". If that happens, close the simulator and delete
   `%TEMP%\com.garmin.connectiq\GARMIN\APPS\**\POINTTALLY*`.
 
-- Tests are global `(:test)` functions in `test/`, named `<area>_<behaviour>`. They're stripped
-  from release builds automatically.
+- Tests are global `(:test)` functions in `shared/test/` (the rules) or an app's `test/` (its
+  own code), named `<area>_<behaviour>`. They're stripped from release builds automatically,
+  but helper functions without `(:test)` are **not**, so they cost the field memory.
+- **SDK 9.2.0 compiler bug:** string constants are labelled by Java's `String.hashCode`, so two
+  different literals with the same hash in one build crash it ("Redefinition of label (data)
+  str___1396" for `", "` and `"+?"`). If it happens, reword one of the literals.
 - To validate against past workouts, replay FIT files in the simulator (Simulation → FIT Data →
   Playback File). It's the fastest end-to-end check of classification.
-- To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`). It builds, copies
-  `bin\PointTally.prg` to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
+- To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`; `-Project glance` for the
+  glance app). It builds, copies `apps\field\bin\PointTally.prg` to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
   there but not installed yet is moved into `watch_data\replaced\` first. Unplug the watch to
   install. `COMMANDS.md` lists all the shortcuts.
 - Font style names are literal (for example Inter `"Semi Bold"`, not `"SemiBold"`).

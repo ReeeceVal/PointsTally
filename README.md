@@ -10,9 +10,12 @@ Saturday.
 
 Status: Milestone 1, verified on the watch. Next up is a 1-week wear test against the official tally.
 
-- `source/`: Monkey C source. All rule values are in `PointsConfig.mc`.
-- `test/`: unit tests. `reference/`: official points tables (CSV). `tools/`: simulator, deploy
-  and FIT file helpers. `tools/ci/`: the checks CI runs.
+- `apps/field/`: the data field. `apps/glance/`: the device app with a glance, which is becoming
+  the product (D-032).
+- `shared/`: the rule code both apps compile (`shared/source/`, all rule values in
+  `PointsConfig.mc`) and its unit tests (`shared/test/`).
+- `reference/`: official points tables (CSV). `tools/`: simulator, deploy and FIT file helpers.
+  `tools/ci/`: the checks CI runs.
 - `docs/VISION.md`: what the product is for. `docs/ROADMAP.md`: the feature list.
   `docs/DECISIONS.md`: the choices behind the design, and why. `CLAUDE.md`: build, test and
   sideload commands. `PROJECT_BRIEF.md` is the frozen origination document.
