@@ -51,30 +51,53 @@ class TallyGlance extends WatchUi.GlanceView {
 
         var width = dc.getWidth();
         var height = dc.getHeight();
-        var textY = height * 3 / 10;
-        var barY = height * 7 / 10 - BAR_HEIGHT / 2;
+        var textY = height * 45 / 100;
+        var barY = height * 80 / 100 - BAR_HEIGHT / 2;
         var font = Graphics.FONT_GLANCE;
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
+        // "450 / 600 +100? pts", shortened until it fits the glance's width: first the unit
+        // goes, then the spaces, then the doubt shrinks to a smaller font. The doubt itself
+        // never goes, since a number that might be wrong must say so (D-033).
         var main = low.format("%d") + " / " + goal.format("%d");
+        var doubt = "";
+        if (unknown) {
+            doubt = pending > 0 ? "+" + pending.format("%d") + "+?" : "+?";
+        } else if (pending > 0) {
+            doubt = "+" + pending.format("%d") + "?";
+        }
+        var gap = doubt.length() > 0 ? " " : "";
+        // The text sits higher than the bar, where the round screen is narrower: measured in
+        // the simulator (glance 260 px wide), about 85% of the width is visible there.
+        var room = width * 85 / 100;
+        var stale = staleSince();
+        var suffix = stale != null ? " " + stale : " pts";
+        var doubtFont = font;
+        if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
+            suffix = stale != null ? " !" : "";
+        }
+        if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
+            main = low.format("%d") + "/" + goal.format("%d");
+        }
+        if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
+            doubtFont = Graphics.FONT_XTINY;
+        }
+        if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
+            gap = "";
+        }
+        if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
+            doubt = "?";
+        }
         dc.setColor(reached ? COLOR_GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, textY, font, main, left);
         var x = dc.getTextWidthInPixels(main, font);
-        var extra = "";
-        if (pending > 0) {
-            extra += " +" + pending.format("%d") + "?";
-        }
-        if (unknown) {
-            extra += pending > 0 ? " ?" : " +?";
-        }
-        if (extra.length() > 0) {
+        if (doubt.length() > 0) {
             dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, textY, font, extra, left);
-            x += dc.getTextWidthInPixels(extra, font);
+            dc.drawText(x, textY, doubtFont, gap + doubt, left);
+            x += dc.getTextWidthInPixels(gap + doubt, doubtFont);
         }
-        var stale = staleSince();
-        dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, textY, Graphics.FONT_GLANCE, stale != null ? "  " + stale : " pts", left);
+        dc.setColor(stale != null ? COLOR_AMBER : COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, textY, font, suffix, left);
 
         // The bar: full width is the goal. Earlier days, then today, then pending.
         dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
@@ -93,6 +116,11 @@ class TallyGlance extends WatchUi.GlanceView {
             _printed = true;
             recordAndPrint();
         }
+    }
+
+    function textWidth(dc as Graphics.Dc, main as String, extra as String, suffix as String,
+                       font as Graphics.FontType, extraFont as Graphics.FontType) as Number {
+        return dc.getTextWidthInPixels(main + suffix, font) + dc.getTextWidthInPixels(extra, extraFont);
     }
 
     //! Pixels for `points` of `goal`, capped at the bar's end.

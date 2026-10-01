@@ -106,8 +106,10 @@ class RepoChecksTest(unittest.TestCase):
         self.assertEqual(len(r.check_secrets(list(texts), texts)), 2)
 
     def test_demo_patch(self):
-        texts = {"apps/field/source/F.mc": f"x; // {r.DEMO_MARKER}", "tools/sim.ps1": r.DEMO_MARKER}
-        self.assertEqual(len(r.check_demo(list(texts), texts)), 1)
+        field, glance = r.DEMO_MARKERS
+        texts = {"apps/field/source/F.mc": f"x; // {field}", "apps/glance/source/G.mc": f"x; // {glance}",
+                 "tools/sim.ps1": field + glance}
+        self.assertEqual(len(r.check_demo(list(texts), texts)), 2)
 
 
 if __name__ == "__main__":

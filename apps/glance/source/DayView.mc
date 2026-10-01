@@ -41,7 +41,8 @@ class DayView extends WatchUi.View {
         var big = pointsText(low, high, unknown);
         var tentative = high > low || unknown;
         dc.setColor(tentative ? COLOR_AMBER : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 29 / 100, high > low ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MILD, big, center);
+        // The number fonts have digits only, so a range or a "+?" uses a text font.
+        dc.drawText(cx, h * 29 / 100, tentative ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MILD, big, center);
 
         var items = items(dayStart, model);
         var left = w * 16 / 100;
@@ -83,15 +84,15 @@ class DayView extends WatchUi.View {
                 continue;
             }
             var minutes = row[Store.S_DURATION] / 60;
-            var title = sportName(row[Store.S_SPORT]) + " " + minutes.format("%d") + " min";
+            var title = sportName(row[Store.S_SPORT]);
             var unknown = row[Store.S_HR_SOURCE] == Store.HR_NONE;
             var flags = row[Store.S_FLAGS];
             var detail;
             if (unknown) {
-                detail = (flags & Store.FLAG_ABANDONED) != 0 ? "couldn't read heart rate" : "no heart rate";
+                detail = minutes.format("%d") + " min, " + ((flags & Store.FLAG_ABANDONED) != 0 ? "HR unreadable" : "no heart rate");
             } else {
                 var bpm = (row[Store.S_AVG_X10] + 5) / 10;
-                detail = "~" + bpm.format("%d") + " bpm";
+                detail = minutes.format("%d") + " min, ~" + bpm.format("%d") + " bpm";
                 if ((flags & Store.FLAG_SPARSE) != 0) {
                     detail += ", few samples";
                 } else if ((flags & Store.FLAG_TENTATIVE) != 0) {
@@ -107,12 +108,12 @@ class DayView extends WatchUi.View {
         for (var i = 0; i < manual.size(); i++) {
             if (manual[i][0] == dayStart) {
                 var points = manual[i][1];
-                items.add(["Manual", "entered by you", points.format("%d"), points, false]);
+                items.add(["Manual", "entered on the watch", points.format("%d"), points, false]);
             }
         }
         var steps = model[Week.D_STEPS];
         var stepPoints = model[Week.D_STEP_POINTS];
-        items.add(["Steps", steps >= 0 ? thousands(steps) : "not known", stepPoints.format("%d"), stepPoints, false]);
+        items.add(["Steps", steps >= 0 ? thousands(steps) + " steps" : "not known", stepPoints.format("%d"), stepPoints, false]);
         return items;
     }
 }

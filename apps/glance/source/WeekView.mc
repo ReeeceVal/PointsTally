@@ -58,23 +58,25 @@ class WeekView extends WatchUi.View {
         var numberY = h * 35 / 100;
         dc.setColor(reached ? COLOR_SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
+        // "of 600 pts", then the doubt in amber on the same line: "+100?" pending, "+?" unknown.
         var y = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(Graphics.FONT_XTINY) / 2;
-        dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y, Graphics.FONT_XTINY, "of " + data.goal.format("%d") + " pts", center);
-        var extra = "";
-        if (data.high > data.low) {
-            extra = "+" + (data.high - data.low).format("%d") + "?";
-        }
+        var font = Graphics.FONT_XTINY;
+        var of = "of " + data.goal.format("%d") + " pts";
+        var doubt = "";
+        var pending = data.high - data.low;
         if (data.unknown) {
-            extra += extra.length() > 0 ? " ?" : "+?";
+            doubt = pending > 0 ? "  +" + pending.format("%d") + "+?" : "  +?";
+        } else if (pending > 0) {
+            doubt = "  +" + pending.format("%d") + "?";
         }
-        if (extra.length() > 0) {
-            y += dc.getFontHeight(Graphics.FONT_XTINY);
-            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, Graphics.FONT_XTINY, extra, center);
-        }
+        var x = cx - (dc.getTextWidthInPixels(of, font) + dc.getTextWidthInPixels(doubt, font)) / 2;
+        var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, font, of, left);
+        dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
 
-        drawColumns(dc, cx, h * 77 / 100);
+        drawColumns(dc, cx, h * 79 / 100);
     }
 
     //! "This week", "Last week", "19 Sep", or "since 14:20" when the rebuild has stalled.
@@ -135,7 +137,7 @@ class WeekView extends WatchUi.View {
     function drawColumns(dc as Graphics.Dc, cx as Number, base as Number) as Void {
         var width = 22;
         var gap = 12;
-        var full = dc.getHeight() * 15 / 100;
+        var full = dc.getHeight() * 13 / 100;
         var x = cx - (7 * width + 6 * gap) / 2;
         var labelFont = Graphics.FONT_XTINY;
         for (var i = 0; i < 7; i++) {

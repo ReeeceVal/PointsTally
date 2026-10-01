@@ -141,9 +141,22 @@ try {
         throw "The copy on the watch doesn't match $Prg. Delete GARMIN\Apps\$PrgName on the watch and try again."
     }
 
-    $logs = (Get-SubFolder $apps 'LOGS').Items() | Where-Object { $_.Name -like "$PrgBase*" }
+    # Logging only works into a file that already exists, so create an empty one if it's missing.
+    # The glance app was ReconSpike.prg before ROADMAP #016; its old RECONSPIKE.TXT is left alone,
+    # since it isn't known whether the watch keeps logging there after the rename.
+    $logFolder = Get-SubFolder $apps 'LOGS'
+    $logs = $logFolder.Items() | Where-Object { $_.Name -like "$PrgBase*" }
     if (-not $logs) {
-        Write-Host "  ! No $LogName in GARMIN\Apps\LOGS, so $PrgBase won't log. Create an empty one there."
+        Reset-Staging
+        $empty = Join-Path $Staging $LogName
+        [IO.File]::WriteAllBytes($empty, [byte[]]@())
+        $logFolder.CopyHere($empty, $MtpFlags)
+        if (Wait-Until { $logFolder.Items() | Where-Object { $_.Name -like "$PrgBase*" } } 30) {
+            Write-Host "  Created an empty $LogName in GARMIN\Apps\LOGS, so $PrgBase can log."
+        } else {
+            Write-Host "  ! Couldn't create $LogName in GARMIN\Apps\LOGS. Create an empty one there by hand."
+        }
+        Remove-Item -LiteralPath $Staging -Recurse -Force
     }
 
     Write-Host "Done: $PrgName is on the watch and matches the build. Unplug the watch to install it."
