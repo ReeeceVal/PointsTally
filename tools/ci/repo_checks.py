@@ -31,8 +31,10 @@ PRIVATE_PATTERNS = [
     "*.der", "*.pem", "*.p12", "*.pfx", "*.key",   # signing keys
     "*.prg", "*.iq", "*.prg.debug.xml",            # build output
     "*.fit", "*.set", "*.dat",                     # copied off the watch (matched case-insensitively)
-    "pointtally*.txt", "ciq_log.*",                # on-watch logs
-    "bin/*", "gen/*", "watch_data/*", ".claude/worktrees/*",
+    "pointtally*.txt", "reconspike*.txt",          # on-watch logs (the field's and the spike's)
+    "ciq_log.*",
+    "bin/*", "gen/*", "*/gen/*",                   # build output, including the spike's generated
+    "watch_data/*", ".claude/worktrees/*",         # copies of the shared rule files
 ]
 SECRET_PATTERNS = [
     ("private key", re.compile("-----BEGIN [A-Z ]*" + "PRIVATE KEY-----")),
@@ -41,6 +43,8 @@ SECRET_PATTERNS = [
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
 ]
 MAX_BYTES = 512 * 1024
+# The rules table, shared by the field and the reconstruction spike (D-029).
+CONFIG_REL = "source/shared/PointsConfig.mc"
 CRLF_FILES = ("*.cmd", "*.bat")
 LF_FILES = ("*.sh", ".githooks/*")
 DEVICE = "vivoactive5"
@@ -142,17 +146,17 @@ def config_tiers(text):
 
 
 def check_rules():
-    config_path = os.path.join(ROOT, "source", "PointsConfig.mc")
+    config_path = os.path.join(ROOT, *CONFIG_REL.split("/"))
     with open(config_path, encoding="utf-8") as f:
         config = f.read()
     m = re.search(r'DEFAULT_SCHEMA_ID\s*=\s*"(\d{4})-(\d+-\d+)"', config)
     if not m:
-        return ["source/PointsConfig.mc: DEFAULT_SCHEMA_ID isn't \"<year>-<ages>\""]
+        return [f"{CONFIG_REL}: DEFAULT_SCHEMA_ID isn't \"<year>-<ages>\""]
     csv_rel = f"reference/fitness_points_{m[1]}_{m[2]}.csv"
     if not os.path.isfile(os.path.join(ROOT, csv_rel)):
         return [f"{csv_rel}: missing; every schema needs its reference table"]
     if config.count("function ") > 2:  # getSchema + one schema; see the message below
-        return ["source/PointsConfig.mc: more than one schema; teach tools/ci/repo_checks.py "
+        return [f"{CONFIG_REL}: more than one schema; teach tools/ci/repo_checks.py "
                 "check_rules() which tiers belong to which CSV"]
     expected, actual = csv_tiers(os.path.join(ROOT, csv_rel)), config_tiers(config)
     problems = [f"PointsConfig.mc is missing Tier{t} from {csv_rel}" for t in sorted(expected - actual)]

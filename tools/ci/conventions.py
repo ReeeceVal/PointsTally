@@ -46,6 +46,7 @@ SCOPES = {
     "sim": "Sim.cmd / tools/sim.ps1",
     "deploy": "Deploy-Watch.cmd / tools/deploy_watch.ps1",
     "watch-check": "Check-Watch.cmd, pull_watch, check_sessions, fit_session",
+    "spike": "spikes/ and its tooling (the throwaway reconstruction spike, ROADMAP #027)",
     "hooks": ".githooks and tools/ci",
     "deps": "dependency bumps (Dependabot)",
     "release": "version bumps and store releases",

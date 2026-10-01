@@ -8,10 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tracks weekly wellness-programme points on the watch. `docs/VISION.md` says what the product is
 for, `docs/DECISIONS.md` records the choices behind it and why. Read both before non-trivial work.
 
-Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
-FIT files. Next: a 1-week wear test compared against the official tally. On-watch settings
-(feature 1), the live points preview (feature 2) and the missed-workout check (feature 3) are
-built. The backlog is in `docs/ROADMAP.md`.
+Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
+on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
+being cut down to the current workout only (#033). Next: the repo restructure (#028), then glance
+app v1 (#016) with quality monitoring (#032). The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -19,13 +19,11 @@ built. The backlog is in `docs/ROADMAP.md`.
   anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
   messages or PR titles. Say "the wellness rewards programme". The repo checks and the
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
-- **Build only what has an agreed spec.** The data field is Milestone 1, and its wear test
-  (ROADMAP #008) still checks whether our reading of the rules matches the official tally.
-  Beyond the field, the only sanctioned work is the session reconstruction spike (#027): a
-  throwaway device app under `spikes/`, never shipped. No production glance or device app, step
-  points display or notifications until #027's decision lands and their specs are agreed.
-  Complications can't bridge the field to another app (D-026), and workouts are never recorded
-  inside our own app (D-030).
+- **Build only what has an agreed spec.** D-032 makes a production glance app the product,
+  but each roadmap item (#028, #016, #032, #033, #029) is built only once its spec in
+  `docs/features/` is agreed with the user. Rebuilt sessions near a tier line are tentative,
+  never firm (D-033). Complications can't bridge the field to another app (D-026), and workouts
+  are never recorded inside our own app (D-030).
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
   internet, intensity-minutes proxy) without a new reason. `docs/DECISIONS.md` D-018 to D-021
   explain why.
@@ -93,7 +91,11 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 
 ## Architecture
 
-- `source/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
+- `source/shared/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
+  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031). The field compiles it directly; the spike
+  compiles generated `(:background)` copies, because that annotation cannot live in the field's
+  own sources (see `docs/PLATFORM.md` and `tools/spike_shared.py`).
+- `source/shared/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs
   elapsed duration, speed sanity limits, week start day, best-session-per-day, day-by-session-end),
   grouped as named `Schema`s. The annual rule change should touch only this file. The heart-rate tiers are the
   official 2026 table for ages 18–64 (all users are assumed to be 18–64 for now). Confirmed
@@ -107,7 +109,7 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 - `reference/`: the official points tables as CSV, one file per year/age group. When the rules
   change, add a new CSV, mirror it in `PointsConfig`, and update the boundary cases in
   `classifier_2026TableBoundaries` (or add a new test for the new year).
-- `source/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
+- `source/shared/Classifier.mc`: the `Tier` / `SpeedTier` / `Schema` / `SessionSummary` / `ClassifyResult`
   types and the pure `Classifier` module. It has no literal thresholds and no device, UI or Storage
   access. A session earns the **highest qualifying tier** (≥ minHrPct of max HR and ≥ minMinutes),
   so new tiers are just config entries. The HR % is **rounded up** to a whole number before the
@@ -125,7 +127,7 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
   total is **never capped**. The field shows `total/goal`, where the goal is a user setting
   (default 600), not a rule in `PointsConfig`.
-- `source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
+- `source/shared/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
   unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
   birth year (year-only, so age can be a year out). `MaxHr.current` reads Properties and
   UserProfile; the field caches it once per activity, and the settings menu shows it.
@@ -155,6 +157,12 @@ inside our app (D-030). Both apps will live in this repo, sharing rule code (D-0
 - `resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
+- `spikes/reconstruct/`: the **throwaway** reconstruction spike (ROADMAP #027), a device app with
+  its own app ID that rebuilds each finished session from `UserProfile.getUserActivityHistory()`
+  and the HR sensor history, scores it with the shared `Classifier`, and logs `RECON` lines for
+  `tools/spike_reconstruct.py` to compare with the field's `SESSION` lines and the FIT files. It
+  is never published, and it is deleted or promoted when #027's decision lands. Build and deploy
+  it with `-Project spike`; its on-watch log is `GARMIN\Apps\LOGS\RECONSPIKE.TXT`.
 - `source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls

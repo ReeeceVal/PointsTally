@@ -30,6 +30,17 @@ class SpeedTier {
     }
 }
 
+//! A day's step points: at least minSteps in the local calendar day (D-027).
+class StepTier {
+    public var minSteps as Number;
+    public var points as Number;
+
+    public function initialize(minSteps as Number, points as Number) {
+        self.minSteps = minSteps;
+        self.points = points;
+    }
+}
+
 //! A complete points ruleset. Instances live only in PointsConfig.
 class Schema {
     public var id as String;
@@ -52,6 +63,9 @@ class Schema {
     public var speedTiers as Array<SpeedTier>;
     //! The clock average speed is measured over. The minutes test uses durationSource.
     public var speedDurationSource as Number;
+    //! A day earns the better of its step points and its best session, never both (D-027).
+    //! Set after construction, so schemas without step tiers need no change.
+    public var stepTiers as Array<StepTier> = [] as Array<StepTier>;
 
     public function initialize(
         id as String,
@@ -275,6 +289,23 @@ module Classifier {
             }
         }
         return preview;
+    }
+
+    //! The highest step tier a day's total reaches, or 0.
+    function stepPoints(steps as Number, schema as Schema) as Number {
+        var best = 0;
+        for (var i = 0; i < schema.stepTiers.size(); i++) {
+            var tier = schema.stepTiers[i];
+            if (steps >= tier.minSteps && tier.points > best) {
+                best = tier.points;
+            }
+        }
+        return best;
+    }
+
+    //! What a day counts for: the better of its step points and its best session (D-027).
+    function dayPoints(stepPoints as Number, bestSession as Number) as Number {
+        return stepPoints > bestSession ? stepPoints : bestSession;
     }
 
     //! What a session adds to the week. With best-session-per-day only the part above

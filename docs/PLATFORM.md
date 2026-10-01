@@ -6,10 +6,13 @@ decisions: the choices that rest on them live in [DECISIONS.md](DECISIONS.md).
 
 Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 device definition
 (Connect IQ 5.2.0). Re-check a fact before building on it if the SDK or the target device changes.
+The rows marked `measured` were added on 2026-09-16 while building ROADMAP #027; the ones that
+still say `spike` need the watch and are answered by that spike's wear days.
 
 **Source key.** `docs`: Garmin's API reference or the SDK's offline core topics (`<sdk>\doc`).
 `device file`: `%APPDATA%\Garmin\ConnectIQ\Devices\vivoactive5\` (`compiler.json`,
 `vivoactive5.api.debug.xml`). `forum`: developer forum reports, not verified by us.
+`measured`: observed here, with the compiler or on the watch; the note says which item measured it.
 `spike`: unknown until #027 measures it on the watch.
 
 ## App types and identity
@@ -21,6 +24,12 @@ Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 de
 | A data field cannot have a glance. | docs | Weekly progress in the glance list needs a device app. |
 | VA5 memory limits: data field **256 KB**, glance **64 KB**, background **64 KB**, device app **768 KB**, watch face 128 KB. | device file | The glance has to draw from a small precomputed summary. The core topic's "32 KB for most devices" is out of date for the VA5. |
 | Only code annotated `(:glance)` loads in glance mode, and only `(:background)` code in the background process. | docs | Shared rule code needs those annotations before a glance or background task can use it. |
+| **A background service cannot call un-annotated code.** Without `(:background)` the compiler refuses: `Value 'Classifier' not available in all function scopes`. | measured (#027, SDK 9.2.0) | Confirms the row above, as a hard error rather than a memory hint. |
+| **Putting `(:background)` in the data field's own sources breaks the field.** The compiler then treats the field as a background application: `ERROR: The 'Background' permission is required in the manifest file in order to create a background application`. Adding that permission makes it compile but pulls `PointTallyApp`, `SettingsMenu` and everything they touch into background scope. | measured (#027) | A data field and a background app **cannot share one annotated source file**. #027 generates annotated copies instead (D-031); the spec's original "annotations don't change a data field's behaviour" was wrong. |
+| Several annotations go in one list: `(:background, :glance)`. A declaration with no annotation is foreground-only. | measured (#027) | How to make one module available to more than one scope. |
+| An app class annotated `(:background)` has **every** method type-checked against the foreground, background *and* glance scopes. Methods that only ever run in one scope use `(:typecheck(disableBackgroundCheck))`, `(:typecheck(disableGlanceCheck))` or `(:typecheck([disableBackgroundCheck, disableGlanceCheck]))`. | docs (Monkey Types), measured (#027) | Keeps views out of the 64 KB background and glance scopes without fighting the checker. |
+| A jungle's `sourcePath` includes **subdirectories** of each listed folder. | measured (#027) | `source/shared/` needed no jungle change for the field. |
+| The manifest app type for a device app is `watch-app`, not `watchApp`. | measured (#027) | `Unknown app type: watchApp` otherwise. |
 
 ## Sharing data between apps
 
@@ -41,6 +50,9 @@ Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 de
 | Temporal events run at most every **5 minutes**. | docs | Periodic catch-up is possible; tight polling isn't. |
 | Background services "are allowed to run at any time, including while the user is in an activity", are terminated if they don't exit within **30 s**, and can be killed to free memory. | docs | Work per wake must be small and resumable, with catch-up for a missed wake. |
 | `Background.exit()` data is limited to about 8 KB. | docs | Pass results through Storage, not `exit()`. |
+| The watchdog ("Code Executed Too Long") killed a probe after about **700** samples of one HR history source plus part of the second, in the background and in the foreground alike; the crash takes every unflushed line and Storage write with it. | measured (#027, 27 Sep 2026) | Walk at most ~500 samples per call, save state, and resume. |
+| `System.println` from a **background** process never reached the log file on the VA5 (20–27 Sep 2026); only foreground and glance lines did. The log file keeps about **5 KB**, plus one `.BAK`. | measured (#027) | Background findings go through Storage and are printed later; pull often, or the log rotates away. |
+| `onActivityCompleted` fired 4 s after a soccer activity was saved, with the right sport (7). | measured (#027, one activity) | A good sign for Q1; more activities to confirm. |
 
 ## Reading the past
 
@@ -49,8 +61,10 @@ Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 de
 | `Activity.getActivityInfo()` is populated only while a recording is live. | docs | The field is still the only exact per-session capture (D-001). |
 | `UserProfile.getUserActivityHistory()` (API 3.3.0) iterates recent activities, each with `startTime`, `duration`, `distance` and `type` (sport). **No heart rate.** | docs | We can see *that* an activity happened, and its window (D-025). Whether `duration` is elapsed or timer time: spike. |
 | It returns "only a few of the last activities", and can return `null` when there are none. | forum | Read it promptly after each activity; handle `null`. How many it keeps: spike. |
+| On the VA5 the iterator returns **oldest first** and holds far more than "a few": 25 were read without reaching the end, from May 2025. Each new activity drops the oldest entry off the front, so the newest ones are at the far end. | measured (#027, 20–27 Sep 2026) | Walk the whole history and keep the newest; reading the first N entries sees only year-old activities. |
 | `SensorHistory.getHeartRateHistory()` (API 2.1.0, `SensorHistory` permission) returns HR samples "up to the last power cycle", most recent first. "There are no guarantees on the sample interval or that the requested range will be available." | docs | A possible source for a session's average HR afterwards. The VA5's interval and retention: spike. |
 | HR history is sampled about every 2 minutes and covers about the last 4 hours. | forum (older devices) | If the VA5 matches this, a 30-minute session has about 15 samples. Accuracy is the spike's central question. |
+| On the VA5 `SensorHistory` holds one HR sample every **60 s, during activities too**: 707 samples over 12 h that included an 81-minute soccer session, every gap 60 s but one. (An earlier guess of one a second, from the crashes, was wrong.) | measured (#027, 27 Sep 2026) | Offline, 60 s sampling puts the rebuilt average more than 1 bpm from the FIT file's in 4 of 11 sessions, and over 3 bpm in one: #027's GO bar is out of reach, and CONDITIONAL GO is borderline. |
 | `ActivityMonitor.getHeartRateHistory()` (API 1.2.1) is a second HR history source (`heartRate`, `when`; 255 means invalid). | docs | The spike tests both sources. |
 | `ActivityMonitor.getInfo().steps` is today's steps since midnight, with `stepGoal`. `ActivityMonitor.getHistory()` returns up to **7** previous days, most recent first, each with `steps`, `stepGoal` and `startOfDay`; "a seven day history is fairly typical" and varies with how long the device has been on. | docs | Step points need no capture and no storage: today plus six previous days covers a Saturday-to-Friday week. Whether history ever includes today: spike. |
 | `ActivityMonitor` history also holds daily intensity minutes (about 30 days). | docs | Rejected as a scoring source (D-018). |

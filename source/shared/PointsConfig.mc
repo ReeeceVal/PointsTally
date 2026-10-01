@@ -36,11 +36,12 @@ module PointsConfig {
     //! Tiers verified against reference/fitness_points_2026_18-64.csv. Upper bounds
     //! in that table ("30 – 59 minutes", "60% - 69%") are implied by the best
     //! qualifying tier winning, so only lower bounds are listed here.
-    //! Step tiers (5,000 → 50, 10,000 → 100) are milestone 4 and not wired up yet.
     //! The heart-rate tiers apply to every activity type. The speed tiers, from
     //! reference/fitness_points_speed_2026_18-64.csv, apply only to their own sport (D-023).
+    //! The step tiers are in the same CSV as the heart-rate tiers; a day earns the better of
+    //! its step points and its best session (D-027).
     function adults2026() as Schema {
-        return new Schema(
+        var schema = new Schema(
             DEFAULT_SCHEMA_ID,
             [
                 new Tier(60, 30, 100),
@@ -68,5 +69,8 @@ module PointsConfig {
             ] as Array<SpeedTier>,
             DURATION_TIMER          // assumed: average speed over timer time, as Garmin records it
         );
+        // confirmed (D-027): 5,000-9,999 steps = 50, 10,000+ = 100
+        schema.stepTiers = [new StepTier(5000, 50), new StepTier(10000, 100)] as Array<StepTier>;
+        return schema;
     }
 }

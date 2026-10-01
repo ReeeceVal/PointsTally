@@ -1,6 +1,6 @@
 # 027 — Session reconstruction spike
 
-**Status:** draft
+**Status:** closed by decision (D-032, 2026-10-01). The app and tooling were built; the verdict was not reached.
 **Roadmap:** ROADMAP.md #027 · **Area:** platform
 **Branch:** `chore-reconstruction-spike`
 
@@ -41,6 +41,24 @@ Each gets a recorded answer, with numbers, in [Verification](#verification).
 | Q8 | **Steps.** Does `ActivityMonitor.getHistory()` cover the whole Saturday-to-Friday week? Does it ever include today? Do `startOfDay` values align with local midnight? Do daily steps match Garmin Connect's daily totals, and the days the programme paid step points? | #018 depends on it, and it's almost free to check here. |
 | Q9 | **Glance budget.** Peak memory of a minimal glance that reads a stored week summary and today's steps and draws them, against 64 KB. | Tells #016 whether its glance design fits. |
 | Q10 | **Coexistence.** With the field and the spike app both installed, does the field still capture every session (a clean `Check-Watch.cmd`)? Is there a noticeable battery cost? | The hybrid shape (D-028) runs both. |
+| Q11 | **Does the activity history ever gain a new activity?** Not "is it there yet when the trigger fires" (Q2), but whether an activity recorded today appears in `getUserActivityHistory()` at all, ever, and how long it takes. | Added 20 Sep 2026: the first pull found 8 entries, all from May 2025, unchanged over two days, while the watch held 20 activities from Aug–Sep 2026. If the history never updates, nothing downstream can save reconstruction. **This is the gate.** |
+| Q12 | **Can the spike record its own findings?** Lines logged per session against the watch log's rotation and the 150-line Storage buffer; whether background `println` reaches the file; what a Storage write does when it throws. | Added 20 Sep 2026: the first two days lost every `RECON` line, and the buffer's oldest-first eviction would have dropped the raw samples *and* both SensorHistory estimators before the ActivityMonitor tail. A lost line is a lost wear day. |
+
+## The gate: Q11 before any wear days
+
+**Run this before the session protocol, and stop if it fails.** One short activity, then
+`Check-Watch.cmd` and `py tools/spike_reconstruct.py`, which prints an *Activity history
+freshness* block naming every activity recorded since the log begins and whether it ever reached
+the history.
+
+- **Passes** — the activity appears in `getUserActivityHistory()`, with a plausible start and
+  duration: carry on to the protocol.
+- **Fails** — it never appears, over at least 24 hours and several hourly catch-ups: the spike
+  stops here at **NO-GO**, because there is nothing to rebuild a session from. Record it as such,
+  with the follow-up taken, rather than spending 7–10 days of wear proving it again.
+
+The criteria below stay exactly as they were fixed; the gate only decides whether there is any
+point collecting the data they judge.
 
 ## Decision criteria (fixed now, before data)
 
@@ -112,7 +130,8 @@ The spike is done when a decision can be made, **not** when reconstruction passe
       matching, error statistics, the tuning/holdout split and the verdict rules.
 - [ ] At least **15** activities are recorded over at least **7** days, covering every row of the
       [session protocol](#session-protocol). On the watch.
-- [ ] Every question Q1–Q10 has a numeric or yes/no answer in Verification.
+- [ ] Every question Q1–Q12 has a numeric or yes/no answer in Verification.
+- [ ] The gate (Q11) is answered before any wear day is spent on the protocol.
 - [ ] `py tools/spike_reconstruct.py` prints the per-session table, per-estimator summary and the
       verdict. It's quoted in Verification.
 - [ ] The decision is recorded: a new DECISIONS entry resolving D-028, ROADMAP rows updated
@@ -158,15 +177,24 @@ VA5 only, `minApiLevel` 3.3.0) and its own `monkey.jungle`. Permissions: `Backgr
 D-015 forbids a second scoring implementation, so the spike compiles the field's own
 `Classifier.mc`, `PointsConfig.mc`, `MaxHr.mc` and `NumberRange.mc`.
 
-- Move those four files to `source/shared/`. The field's `base.sourcePath = source;test` is
-  expected to pick up subdirectories, so the field build shouldn't change; **check this first**,
-  and if it doesn't, add `source/shared` to the field's jungle explicitly.
-- The spike's jungle uses `../../source/shared;source;test`.
-- Add `(:background)` and `(:glance)` annotations to the shared modules and classes. Annotations
-  don't change a data field's behaviour; the existing field tests prove it.
+- Move those four files to `source/shared/`. The field's `base.sourcePath = source;test` picks up
+  subdirectories, so the field build needed no change (**checked first**, as planned).
+- **Corrected during the build.** The plan above said "add `(:background)` and `(:glance)`
+  annotations to the shared modules … annotations don't change a data field's behaviour". That is
+  false, and the spike measured it: a background service cannot call un-annotated code, but the
+  annotation in the field's own sources makes the compiler treat the *field* as a background
+  application, demanding the `Background` permission and pulling `PointTallyApp` and the settings
+  menu into background scope. The errors are recorded in `docs/PLATFORM.md`.
+- So the rules stay un-annotated in `source/shared/`, and `tools/spike_shared.py` generates
+  `(:background)` copies into a gitignored `spikes/reconstruct/gen/shared/` at build time
+  (inserting nothing but the annotation). The spike's jungle uses `gen/shared;source;test`.
+  Recorded as **D-031**, amending D-029; #028 inherits it.
 - **Rejected:** copying the files into the spike, which is two implementations on day one.
   **Rejected:** a Monkey Barrel, which is more ceremony and memory than a throwaway needs, and is
-  #028's call.
+  #028's call. **Rejected:** the field carrying the `Background` permission and annotations
+  throughout, which changes the shipped field mid-wear-test. **Rejected:** scoring in the spike's
+  foreground instead of its background service, which would move scoring away from the moment of
+  capture that this spike exists to measure.
 
 ### Estimators: a pure `HrWindow` module in the spike
 
@@ -176,6 +204,11 @@ The window is inclusive at both ends. Time-weighted: each sample's weight is the
 `[its time, next sample's time)` with the window. The last sample holds until the window's end.
 A sample before the window that holds into it counts for the overlapping part. No device access,
 so it is fully unit-tested:
+
+A sample holds forward for at most `MAX_HOLD_SEC` (300 s), which the tests forced out: without a
+staleness limit, "the last sample holds until the window's end" let a reading from hours earlier
+fill a window with no samples in it at all, which is exactly the "close but wrong" number VISION
+rules out. Time no sample stands for is left out of the average instead.
 
 - `hrWindow_meanOfSamplesInsideWindow`
 - `hrWindow_samplesOutsideWindowIgnored`
@@ -187,6 +220,9 @@ so it is fully unit-tested:
 - `hrWindow_priorSampleHoldsIntoWindow`
 - `hrWindow_singleSample`
 - `hrWindow_unsortedInputHandled` (the SensorHistory iterator is newest-first by default)
+- `hrWindow_staleSampleDoesNotHoldForever` (added: the staleness limit above, and that a gap
+  between samples is a gap rather than a plateau)
+- `hrWindow_medianIntervalOfSamples` (added: the median gap `HRPROBE` reports)
 - `recon_scoresThroughClassifier` (a reconstructed summary for the 12 Sep and 15 Sep wear-test
   sessions gives the same points as their logged `SESSION` lines)
 
@@ -202,10 +238,38 @@ UAH,<now>,<index>,<start>,<duration_s>,<distance_m>,<type>
 HRS,<start>,<source sh|am>,<sample_epoch>,<bpm>
 RECON,<start>,<estimator>,<n_samples>,<avg_hr_x10>,<duration_s>,<distance_m>,<sport>,<max_hr>,<points>,<reason>,<lower_boundary_bpm_x10>,<upper_boundary_bpm_x10>
 BUDGET,<start>,<used_bytes>,<peak_bytes>,<elapsed_ms>
-HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>
+HRPROBE,<now>,<source>,<count>,<oldest>,<newest>,<median_interval_s>,<requested_s>,<capped 0|1>
+HRGAPS,<now>,<source>,<gaps per bucket: <=1,<=2,<=5,<=10,<=15,<=30,<=60,<=120,<=300,>300 s>
+UAHN,<now>,<entries offered>,<we stopped asking 0|1>
+TRUNC,<start>,<source>,<samples kept>
+STOREFAIL,<now>,<which write threw>
 STEPS,<now>,<start_of_day>,<steps>,<step_goal>,<is_today 0|1>
 GLANCE,<now>,<peak_bytes>
 ```
+
+Added while building, and parsed by the PC tool:
+
+```text
+MAXHR,<now>,<max_hr>,<source live|stored|none>   which max HR scored, and where it came from
+REGISTER,<now>,<temporal_minutes>                the background events were registered
+REGISTER_FAIL,<now>,<message>                    ... or could not be
+SKIP,<start>,<why>                               a history entry that can't be reconstructed
+DUMP,<now>,<lines>,<dropped>                     the foreground emptied the Storage buffer
+BUF,<any line above>                             a line recovered from that buffer
+```
+
+`BUF,` lines are the fallback for `System.println` not reaching the log file from a background
+process (unknown until day one on the watch). Every line is buffered in Storage as well as
+printed; the foreground dumps the buffer when opened, and the PC tool strips the prefix and
+drops exact duplicates, so a line that arrived both ways is counted once.
+
+`HRPROBE` reads the history **newest first** and streams it, so its span and its "how old is the
+newest sample" are the watch's limits: the first version read oldest first and stopped at a
+400-sample cap, which made every probe report the same 6.65 h span and a newest sample 81 minutes
+old — its own cap, reported as if it were the watch's. `capped` says when the probe stopped
+early, so the number can never be mistaken for a limit again. `HRGAPS` is the distribution the
+median hides, and answers the one thing that sets the ceiling on Q4: whether the watch samples
+faster during an activity than the 60 s it uses at rest.
 
 The boundary columns are the average HR (×10) at which the session would move down or up a tier,
 worked out on the watch by probing `Classifier.classify` with the other inputs held, so the PC
@@ -281,10 +345,14 @@ those days, to compare (Q8).
 3. The background task, log lines and the println check on the watch (day one: one walk).
 4. Catch-up, probe, steps, glance.
 5. `fit_session.py` record decoding, `spike_reconstruct.py` and tests.
-6. Wear through the protocol (7–10 days), pulling with `Check-Watch.cmd` every day or two, so a
-   broken log is caught early rather than at the end.
-7. Choose the estimator on the tuning set, write it in Verification, then run the verdict.
-8. Record the decision (DECISIONS, ROADMAP, PLATFORM) in the same PR.
+6. **The gate.** One short activity, a pull the same day and another the next, and read the
+   *Activity history freshness* block. Stop here if it fails (see [The gate](#the-gate-q11-before-any-wear-days)).
+7. Wear through the protocol (7–10 days), pulling with `Check-Watch.cmd` every day or two, so a
+   broken log is caught early rather than at the end. Read the *Instrumentation health* block on
+   every pull: dropped buffer lines, `TRUNC` windows or `STOREFAIL` lines mean the days being
+   worn are not being recorded.
+8. Choose the estimator on the tuning set, write it in Verification, then run the verdict.
+9. Record the decision (DECISIONS, ROADMAP, PLATFORM) in the same PR.
 
 Timebox: about 2 days of build, 7–10 days of wear, half a day of analysis. If the build overruns 4
 days, stop and report what's blocking rather than cutting a question.
@@ -300,6 +368,17 @@ days, stop and report what's blocking rather than cutting a question.
   first.
 - **A 60-minute catch-up** is assumed frequent enough given about 4 h of HR history. Q3's
   retention measurement confirms or shortens it.
+- **Where did the May 2025 activities come from?** They are the user's own, but the watch was not
+  new then, so they may have arrived with a restore from Garmin Connect at setup rather than from
+  the watch's own recording. Either way the history has not moved since. Q11 decides whether that
+  matters.
+- **Are the two HR sources the same data?** Every probe so far gave `sh` and `am` an identical
+  count, span and interval. If the first real session's `HRS` lines agree sample for sample, the
+  four estimators are really two, and the tuning set is larger than the choice needs.
+- **Does a 60 s sampling interval leave room for a GO at all?** A 32-minute session is about 32
+  samples. If the interval does not tighten during an activity (`HRGAPS` says), the error against
+  the FIT file's own average may exceed the 1 bpm GO bar for reasons no estimator can fix. Worth
+  knowing from the first session rather than the fifteenth.
 
 ## Risks and rollback
 
@@ -319,5 +398,162 @@ days, stop and report what's blocking rather than cutting a question.
 
 ## Verification
 
-<!-- Filled in during the spike: estimator chosen on the tuning set (before the holdout is run),
-the report's tables, each Q1–Q10 answer, the verdict, and the decision entry it produced. -->
+<!-- The build half is filled in. The wear days, the estimator choice, each Q1–Q10 answer and the
+verdict follow in a second PR, as agreed with the user. -->
+
+### Build (2026-09-16)
+
+Order of work steps 1–5 are done; steps 6–8 (wear, choose the estimator, record the decision)
+need the watch and the wear days.
+
+**Platform findings, which changed the approach.** Measured against SDK 9.2.0 and recorded in
+`docs/PLATFORM.md` with the exact compiler errors:
+
+- A jungle's `sourcePath` **does** include subdirectories, so moving the four rule files to
+  `source/shared/` needed no jungle change (the spec's first open question).
+- A background service cannot call un-annotated code, *and* the `(:background)` annotation cannot
+  live in the field's own sources. The spec's assumption that "annotations don't change a data
+  field's behaviour" was wrong. Resolved with generated annotated copies (**D-031**), chosen by
+  the user; see the Approach section.
+- Several annotations go in one list, `(:background, :glance)`; an un-annotated declaration is
+  foreground-only. An app class marked `(:background)` has every method checked against all three
+  scopes, so the foreground-only ones carry
+  `(:typecheck([disableBackgroundCheck, disableGlanceCheck]))`.
+- The manifest app type is `watch-app`, not `watchApp`.
+
+**Field unchanged.** `./Sim.cmd test`: **33 passed, 0 failed** — every existing test, before and
+after the move, with no edit to any field source file. `py tools/ci/repo_checks.py` passes (its
+rules check now reads `source/shared/PointsConfig.mc`).
+
+**Spike app.** `spikes/reconstruct/`, its own app ID and `watch-app` manifest (VA5,
+`minApiLevel` 3.3.0, permissions `Background`, `SensorHistory`, `UserProfile`), builds strict
+(`-l 3`): `./Sim.cmd build -Project spike`. `./Sim.cmd test -Project spike`: **12 passed, 0
+failed** (`hrWindow_*`, `recon_scoresThroughClassifier`).
+
+- `recon_scoresThroughClassifier` scores rebuilt summaries of the 12 Sep walk (300, `ok`) and the
+  15 Sep run (100, `ok_speed`) through the shared `Classifier`, and an unknown HR as `no_hr`.
+- The estimator tests forced one design change: a sample holds forward for at most 300 s, so an
+  empty window stays unknown instead of being filled by a stale reading.
+- Choices made while building: the reconstructed average is rounded to the nearest bpm before
+  scoring (the FIT file's own average is an integer) while the log keeps the unrounded value ×10;
+  the history's single duration is used as *both* timer and elapsed time, which can only
+  under-score a paused session; tier boundaries are found by probing `Classifier` on the watch, so
+  the PC tool never works out tiers itself; and the glance deliberately has no rule code in
+  glance scope, which is what Q9 measures.
+
+**PC tooling.** `py tools/test_spike_reconstruct.py`: **28 passed**. It covers FIT record
+decoding (including that `parse()` still yields no records by default, so `check_sessions.py`
+stays fast), every spike log line type, unknowns staying unknown, `BUF` de-duplication, the ±2 s
+matching tolerance, the error statistics, the tuning/holdout split being by time and holding
+exactly 8, all six verdict branches (GO, CONDITIONAL GO with E, NO-GO on a mismatch outside the
+band, NO-GO above 3 bpm, NO-GO on a missed activity, NO-GO on a session with no reconstructed HR,
+and NOT ENOUGH DATA), the refusal to print a verdict or even summarise the holdout without
+`--estimator`, and the generated shared copies being current.
+
+**Not yet verified** (needs the watch, and it is what the wear days are for): that
+`onActivityCompleted` fires at all and for every profile, whether `System.println` reaches
+`RECONSPIKE.TXT` from the background, the real memory and time cost of a wake, the glance's peak
+memory, and every Q1–Q10 number.
+
+### First wear week (20–27 Sep 2026): nothing usable, from spike bugs
+
+Pulled 27 Sep: 3 new activities (20 Sep soccer, 22 Sep training, 27 Sep soccer) and a log
+covering only the last ~10 hours. The report said **GATE FAILED** (0 of 16 activities ever
+reached the history). That verdict was wrong. Three spike bugs, not the platform:
+
+1. **Q11 (the gate) was read from the wrong end.** The history iterator returns **oldest
+   first**, and the spike stopped at 25 entries, so it only ever saw May–Jul 2025. The history
+   *does* update: each new activity pushed the oldest entry off the front (index 0 went from
+   13 May to 15 May 2025 after two activities, then to 21 May after the third). The hourly
+   catch-up spent every wake "rebuilding" May 2025 entries (`no_hr`). The report's
+   `first_seen()` also took those entries' starts, which put a year of activities in the table.
+2. **The hourly probe tripped the watchdog.** Three `Code Executed Too Long` crashes (19:39,
+   20:39, 21:39 local), in `HrHistory.logProbe`, which walked up to 5,000 samples per source.
+   The budget is far smaller than assumed: a later manual probe died after ~700 samples of one
+   source. A crash loses the whole wake.
+3. **The log kept ~10 hours of the week.** Background `println` never reached the file (Q12:
+   the Storage buffer is the only path). The buffer held ~3 hours of hourly wakes (25 `UAH` + 8
+   `STEPS` lines each), the file rotates at ~5 KB, a single dump was bigger than that, and the
+   dropped-line counter restarted at 0 every wake — so the health block said "none were dropped".
+
+What survived: `COMPLETED` fired **4 s** after the 27 Sep soccer ended, sport 7 (Q1, n = 1).
+HR history at rest: 60 s interval (Q3). Background peak memory 27 KB, glance 22 KB (Q6, Q9).
+
+Separate from the spike: the **field is not on the soccer profile**, so both soccer sessions
+are MISSING from the wear test (#008).
+
+**Fixes (27 Sep):** walk the whole history and keep the newest 5 (`UAH` logged only when it
+changes, `UAHN` gives the total); skip entries older than 7 days; rebuild each session as a
+resumable **job** of at most 500 samples per wake (`HrAccumulator`, state in Storage), with the
+temporal event at 5 minutes while a job is pending, a failed chunk retried at half size and then
+`ABANDON`ed as unknown; flush the log before the probe; probe one source per wake, capped at
+1,500; `STEPS` once a day; no raw `HRS` lines; the dropped count kept in Storage; the glance dumps
+the buffer whenever it's shown, so the app never needs opening. New lines: `CHUNK,<start>,
+<source>,<samples>,<more 0|1>,<used_bytes>,<ms>`, `WINDOW,<start>,<source>,<samples>,<duration_s>,
+<wakes>` (samples per second inside a session, Q3) and `ABANDON,<start>,<source>,<samples>`.
+The report now prints the hours the log covers, any silence over 2 h as **LOST LOG**, and the
+spike's crashes from `CIQ_LOG`.
+
+**Glance (added at the user's request, 27 Sep).** So the spike is worth wearing while it
+measures, its glance shows this week's points against the weekly goal as a bar that turns green
+at the goal, and the week's steps. Each day is the better of its step points and its best
+rebuilt session (D-027), scored in the background by the shared `Classifier` (step tiers added to
+`PointsConfig`, `Classifier.stepPoints` / `dayPoints`, tested in the field's suite). A session
+that couldn't be rebuilt shows as `+?`, never 0. It is still the throwaway spike, not #016: its
+workout points are exactly what the verdict is judging.
+
+**Offline check (from `br/friendly-euler-4v1znn`'s #030, check 1).** The FIT files' own HR
+records, sampled every N seconds and compared with the FIT `avg_heart_rate`, for the 11
+sessions of 20+ minutes:
+
+| Sampling | Mean \|error\| | Max | Over 1 bpm | Over 3 bpm |
+|---|---|---|---|---|
+| Records as stored (1–5 s), time-weighted | 0.47 | 2.49 | 1 | 0 |
+| Every 60 s | 0.93 | 3.16 | 4 | 1 |
+| Every 120 s | 1.51 | 3.91 | 5 | 2 |
+
+**The interval is 60 s, during activities too** (a manual probe after the fixed build went on:
+707 samples over 12 h including the 81-minute soccer game, all 60 s apart but one). So the
+second row is the realistic ceiling: GO (every session within 1 bpm) is out of reach, and the
+one session over 3 bpm would make even CONDITIONAL GO fail. The wear days now mostly confirm
+this on `SensorHistory` itself; #031 (the field's own week view) is the likely fallback.
+
+**Second deploy (27 Sep, same evening).** The glance was too cramped: it now shows only the
+total, goal and bar. The app's debug items (manual catch-up, probe — which crashed with the
+watchdog — and dump) are gone; opening the app now catches up on its own, and "This week" shows
+each day's points and whether steps or a workout earned them.
+
+**Next:** the gate. One short activity with the fixed build, then a same-day pull.
+
+### Second pull and closure (1 Oct 2026)
+
+Pulled 1 Oct: 4 activities in the week from Sat 26 Sep (27 Sep soccer, 28 Sep run, 29 Sep
+training, 1 Oct run). The log covered only 30 Sep 12:52 to 1 Oct 18:50 again (64 `GLANCE` lines
+took much of the ~10 KB), so only the 1 Oct run has `RECON` lines.
+
+- **1 Oct run:** `COMPLETED` 3 s after the end (Q1). The history's duration of 1809 s is the
+  **timer** time, not elapsed time, and its distance of 5228 m matched the FIT file's 5229 m
+  (Q2). Rebuilt averages: 112.1 (SH-M, AM-M) and 111.6 (SH-T, AM-T), against the FIT file's 114.
+  That's an error of −1.9 to −2.4 bpm from 30 samples, one per 60.3 s, inside the session (Q3,
+  Q4). All four estimators scored it **100, `ok_speed`**. That's right by the rules (10.4 km/h
+  over 30:09). The field logged 0, `below_tiers`, because the field on the watch is a build from
+  before speed scoring (Q5).
+- **Budget:** background peak 28,848 bytes and 685 ms, glance peak 26,336 bytes (Q6, Q9).
+- **Crashes:** two more watchdog crashes in the hourly probe (`logProbe` on 29 Sep, `bucketFor`
+  on 1 Oct), so even the 1,500-sample cap is too slow.
+- **The glance's week:** 450, the same as a hand count from the FIT files and the step history
+  (Sat 50 from steps, Sun 200 from soccer, Mon 100 from speed, Tue 0, Wed 0, Thu 100 from speed).
+  The field logged 0 for the same week: it isn't on the soccer profile, and it can't score speed.
+
+**Calibration for a tentative band.** Every ≥ 20-minute FIT session on hand (21) was resampled
+every 60 s at 12 different offsets and compared with its FIT average (252 rebuilt averages):
+mean |error| 0.73 bpm, p95 2.27, max 3.16, mean signed error −0.09. A fixed ±3 bpm band covers
+99.2% of them, and ±4 bpm covers 100%. Bands worked out per session from its own samples
+(SD/√n, or successive differences) were no better. Recorded in D-033.
+
+**Closed by decision, not by verdict.** The user made the glance app the product (D-032) on the
+strength of this week. The pre-registered verdict was never reached: 1 usable session, not 15.
+The evidence it would have used points to CONDITIONAL GO at best. The user's sign-off for that is
+D-032, and D-033 keeps VISION's "close but wrong" rule by never showing a session near a tier
+line as firm. Q7, Q8 (Garmin Connect's daily step totals) and Q10 are still open, and pass to
+#032's quality monitoring. The spike code passes to #028 and #016.

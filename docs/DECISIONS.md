@@ -91,7 +91,7 @@ device app can read.
 
 ### D-028 — Product shape: the data field plus a glance app that rebuilds sessions
 
-**Status:** provisional. Decided by ROADMAP #027; nothing past the spike is built until then.
+**Status:** superseded by D-032 (2026-10-01). Was provisional, pending ROADMAP #027.
 Chosen by the user on 2026-09-15, as the combination of two shapes:
 
 - **The data field stays** as the in-activity half: exact capture, and the live answer to "what
@@ -122,6 +122,124 @@ listing. The expected layout is a shared rules folder, one folder per app, and t
 stored sessions survive the move. A separate repository would only make sense if the field were
 retired entirely and a clean public history outweighed the tooling. #023's history scan covers
 the history concern anyway.
+
+### D-031 — Shared rule code is compiled twice: directly by the field, as generated annotated copies by the background app
+
+**Status:** assumed, and measured against SDK 9.2.0 on 2026-09-16. Amends D-029, whose
+"both compile the same `Classifier` … through their jungle files' source paths" turns out not to
+be possible as written. Revisit at ROADMAP #028, which inherits this.
+
+A background service can only call code marked `(:background)`, but that annotation in a *data
+field's* sources makes the compiler treat the field as a background application: it then demands
+the `Background` permission and drags `PointTallyApp` and the settings menu into background
+scope. So one annotated file cannot serve both apps. The facts and the exact errors are in
+[PLATFORM.md](PLATFORM.md).
+
+The rules therefore live once, un-annotated, in `source/shared/`. The field compiles that folder
+directly. `tools/spike_shared.py` derives `(:background)` copies into a gitignored
+`spikes/reconstruct/gen/shared/` at build time, inserting nothing but the annotation, and the
+spike compiles those. This keeps D-015 (one implementation, never a second hand-written one) and
+VISION principle 1, at the cost of a generated folder and a build step.
+
+Alternatives rejected: giving the field the `Background` permission and annotating it throughout
+(changes the shipped field's permissions and scope for a throwaway spike, mid-wear-test); copying
+the files into the spike by hand (two implementations on day one); a Monkey Barrel (more ceremony
+and memory than a throwaway needs, and #028's call); and scoring in the spike's foreground
+instead of its background service (workable, but it moves scoring away from the moment of
+capture, which is what #027 has to measure). The user chose the generated copies on 2026-09-16.
+
+### D-032 — Product shape: the glance app is the product; the field shows the current workout only
+
+**Status:** confirmed, chosen by the user on 2026-10-01. Supersedes D-028. Closes ROADMAP #027
+early, by decision rather than by the pre-registered verdict.
+
+The spike's glance, worn for the week of 26 Sep, showed 450 points and agreed with a hand count
+from the FIT files and step totals, including a 200-point soccer game that the field missed (not
+on that profile). The field showed 0 for the same week. Covering every activity profile
+automatically is worth more than exact heart rate on the profiles that happen to carry the
+field. So:
+
+- **The device app with a glance (#016) is the main product.** It owns the week: rebuilt
+  sessions, steps, manual sessions (D-034), the per-day breakdown, past weeks and settings.
+- **The field shows only the current workout** (#033): the points it would earn now, and what
+  would earn more. No week total, no goal, no week ring. The field can't see the app's week
+  (D-026), so a week number on the field could only disagree with it. The week-related field code
+  is archived under a Git tag before it is removed.
+
+**What the pre-registered criteria would have said.** Only one session reached the spike log
+before the decision (the rest rotated out), so there is no holdout verdict. The offline check
+(#027 Verification) put 60-second sampling at a mean error of 0.7–0.9 bpm and a maximum of
+3.2 bpm: a GO (every session within 1 bpm) was never reachable, and a CONDITIONAL GO needed the
+user's sign-off. This decision is that sign-off, with VISION's "close but wrong" rule kept by
+D-033: a rebuilt number that could be wrong is never shown as firm.
+
+### D-033 — A rebuilt session near a tier line is tentative until the user confirms it
+
+**Status:** assumed, calibrated on 2026-10-01 from 21 FIT sessions. Recalibrated by the quality
+report (#032) as rebuilt sessions accumulate.
+
+A rebuilt average heart rate (60-second samples) is within a band of the FIT file's average,
+which is what the programme is assumed to score. A rebuilt session is **tentative** when the
+points it earns could change anywhere within ±*band* of the rebuilt average. Otherwise it is
+firm. Duration and distance come exactly from the activity history, so only heart rate carries
+the uncertainty.
+
+**The band is ±4 bpm, a fixed value in `PointsConfig`.** Every ≥ 20-minute FIT session on hand
+(21 of them) was resampled every 60 s at 12 different offsets (252 rebuilt averages) and compared
+with the FIT average:
+
+| Band | Rebuilt averages whose true value was inside it |
+|---|---|
+| ±2 bpm | 93.3% |
+| ±3 bpm | 99.2% |
+| ±4 bpm | 100% |
+
+A **per-session** band, computed from the session's own samples, was tested and rejected. The
+naive standard error (SD / √n) is 1–4 bpm, wider than the real error and no better at covering
+it. A successive-difference estimate gives a narrower band on average, but it only covers 95–97%.
+The error comes mostly from how the watch's own average differs from minute samples, which the
+samples can't show. So a fixed band from measured errors beats a statistic from the session.
+
+**Logical rules on top of the band, so the user is only asked when the answer matters:**
+
+- A session is firm if every average HR in ±band gives the same points.
+- A tentative session only needs confirming if the answer would change **the day's** points. For
+  example, a session that is either 0 or 100 on a day that already has 100 from steps doesn't
+  need confirming. Until then the glance shows the day as a range (`100–200?`) and the week total
+  uses the lower figure, never the higher.
+- A window with too few samples (under 80% of one per minute) is tentative whatever its average,
+  and one with none is unknown (`+?`), never zero.
+
+**Confirming.** The app asks one question with the exact line, for example "Your workout's
+average heart rate looked like ~112 bpm. 116 or more earns 200. Check the activity in the watch's
+history: was its average HR 116 or more?" There are three answers: yes, no, or entering the exact
+average. The answer becomes the session's heart-rate input, marked *confirmed*, and is scored by
+`Classifier` like any other. The line itself comes from probing `Classifier`, as the spike does,
+never from tier arithmetic in the UI.
+
+### D-034 — Manual sessions compete for the day like any other session
+
+**Status:** confirmed by the user, 2026-10-01. Extends D-007 and D-027.
+
+Some points can't be detected by the watch, for example 100 points for checking in at a gym. The
+user can add a manual session: a date and a points amount, with an optional label ("Gym"). It is a
+session like any other. The day earns the single best of its steps, its sessions (rebuilt, field,
+or manual) and its manual entries, never their sum. Honesty is the user's: the app doesn't check a
+manual amount against the rules, but it marks every manual entry as manual wherever it appears,
+and the week total says how much of it is manual. Points are entered directly, not as session
+inputs: whatever the programme awards for something the watch can't see, it's the official
+number, not something we score.
+
+### D-035 — Past weeks are kept as final tallies; the weekly goal's movement is unknown
+
+**Status:** provisional. The goal rule is not known yet: ROADMAP #035.
+
+When a week ends (Saturday 00:00, D-006), the app stores that week's final total, its per-day
+points and the goal it had, for the last 12 weeks. Older detail isn't needed: the activity and HR
+histories don't reach back that far, so a past week can't be rebuilt anyway. The programme's
+weekly goal moves up or down with recent performance, between published caps (D-011). The rule
+isn't known, so the goal stays a user setting until it is. Storing the past weeks now means the
+rule can be applied as soon as it is known, with no wait to collect history.
 
 ## Rule semantics
 

@@ -12,12 +12,17 @@ import sys
 from datetime import datetime
 
 FIT_EPOCH = 631065600  # 1989-12-31T00:00:00Z as unix time
-SESSION, EVENT = 18, 21
+SESSION, EVENT, RECORD = 18, 21, 20
 SESSION_FIELDS = {2: "start_time", 5: "sport", 7: "total_elapsed_time", 8: "total_timer_time",
                   9: "total_distance", 16: "avg_heart_rate", 17: "max_heart_rate", 253: "timestamp"}
 EVENT_FIELDS = {0: "event", 1: "event_type", 253: "timestamp"}
+# Per-second samples, used by spike_reconstruct.py to compare the watch's own average with a
+# mean of the samples themselves (ROADMAP #027). 255 means no reading.
+RECORD_FIELDS = {3: "heart_rate", 253: "timestamp"}
 TIMER_EVENT_TYPES = {0: "start", 1: "stop", 4: "stop_all", 8: "stop_disable_all"}
 INVALID_U32 = 0xFFFFFFFF
+INVALID_U8 = 0xFF
+FIELDS_BY_MESSAGE = {SESSION: SESSION_FIELDS, EVENT: EVENT_FIELDS, RECORD: RECORD_FIELDS}
 
 
 def read_uint(raw, little):
@@ -27,9 +32,13 @@ def read_uint(raw, little):
     return struct.unpack(("<" if little else ">") + fmt, raw)[0]
 
 
-def parse(path):
-    """Yield (global message number, {field name: value}) for session and event messages."""
-    data = open(path, "rb").read()
+def parse(path, messages=(SESSION, EVENT)):
+    """Yield (global message number, {field name: value}) for the message types asked for.
+
+    The default is session and event messages. Pass messages=(SESSION, RECORD) to also decode
+    the per-second records, which are thousands per file and only some callers want."""
+    with open(path, "rb") as f:
+        data = f.read()
     header_size = data[0]
     data_size = struct.unpack("<I", data[4:8])[0]
     pos, end = header_size, header_size + data_size
@@ -68,8 +77,8 @@ def parse(path):
             raw[num] = data[pos:pos + size]
             pos += size
         pos += dev_size
-        if global_num in (SESSION, EVENT):
-            names = SESSION_FIELDS if global_num == SESSION else EVENT_FIELDS
+        if global_num in messages:
+            names = FIELDS_BY_MESSAGE.get(global_num, {})
             yield global_num, {name: read_uint(raw[n], little) for n, name in names.items() if n in raw}
 
 

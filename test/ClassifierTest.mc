@@ -205,3 +205,25 @@ function sessionLog_upsertOnlyMatchesTheSameStart(logger as Logger) as Boolean {
         "a different session must never match");
     return true;
 }
+
+//! The step rows of reference/fitness_points_2026_18-64.csv, at every boundary.
+(:test)
+function classifier_2026StepTiers(logger as Logger) as Boolean {
+    var schema = testSchema();
+    Test.assertEqual(Classifier.stepPoints(0, schema), 0);
+    Test.assertEqual(Classifier.stepPoints(4999, schema), 0);
+    Test.assertEqual(Classifier.stepPoints(5000, schema), 50);
+    Test.assertEqual(Classifier.stepPoints(9999, schema), 50);
+    Test.assertEqual(Classifier.stepPoints(10000, schema), 100);
+    Test.assertEqual(Classifier.stepPoints(40000, schema), 100);
+    return true;
+}
+
+//! A day earns the better of its step points and its best session, never both (D-027).
+(:test)
+function classifier_dayTakesBetterOfStepsAndSession(logger as Logger) as Boolean {
+    Test.assertEqual(Classifier.dayPoints(50, 200), 200);
+    Test.assertEqual(Classifier.dayPoints(100, 0), 100);
+    Test.assertEqual(Classifier.dayPoints(100, 100), 100);
+    return true;
+}
