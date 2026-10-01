@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Branch name, commit messages since origin/main, repo hygiene and rules table, Python tests
-    and lint, PowerShell lint. -MonkeyC adds the Monkey C build and unit tests in the simulator
-    (Sim.cmd test), which CI runs in a container.
+    and lint, PowerShell lint. -MonkeyC adds both apps' Monkey C builds and unit tests in the
+    simulator (Sim.cmd test), which CI runs in a container.
     -InstallHooks turns on the Git hooks in .githooks for this clone; every worktree shares them.
 
 .EXAMPLE
@@ -48,7 +48,7 @@ if ($branch -ne 'main') {
 Invoke-Check 'Commit messages since origin/main' { py tools/ci/conventions.py commits origin/main..HEAD }
 Invoke-Check 'Repo checks' { py tools/ci/repo_checks.py }
 Invoke-Check 'Python tests: missed-workout check' { py tools/test_check_sessions.py }
-Invoke-Check 'Python tests: reconstruction spike' { py tools/test_spike_reconstruct.py }
+Invoke-Check 'Python tests: reconstruction report' { py tools/test_spike_reconstruct.py }
 Invoke-Check 'Python tests: CI checks' { py tools/ci/test_ci.py }
 
 py -m ruff --version *> $null
@@ -59,7 +59,8 @@ if ($LASTEXITCODE -eq 0) {
 }
 Invoke-Check 'PowerShell lint' { & "$PSScriptRoot\ci\lint_powershell.ps1" }
 if ($MonkeyC) {
-    Invoke-Check 'Monkey C build and unit tests' { & "$PSScriptRoot\sim.ps1" test }
+    Invoke-Check 'Monkey C build and unit tests: field' { & "$PSScriptRoot\sim.ps1" test -Project field }
+    Invoke-Check 'Monkey C build and unit tests: glance' { & "$PSScriptRoot\sim.ps1" test -Project glance }
 }
 
 Write-Host ''

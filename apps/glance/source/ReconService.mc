@@ -8,7 +8,7 @@ import Toybox.System;
 //! wake rather than lost (ROADMAP #027 Q7).
 //!
 //! Everything reachable from here is (:background), including the generated copies of the rule
-//! files in gen/shared (tools/spike_shared.py).
+//! files in gen/shared (tools/gen_shared.py).
 (:background)
 class ReconService extends System.ServiceDelegate {
 
