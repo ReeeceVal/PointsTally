@@ -5,11 +5,11 @@
 
 Why this exists (ROADMAP #027). A Connect IQ background service can only call code marked
 `(:background)`: without the annotation the compiler says "Value 'Classifier' not available in
-all function scopes". But putting that annotation in source/shared/ makes the *data field* a
+all function scopes". But putting that annotation in shared/source/ makes the *data field* a
 background application, which needs the Background permission and drags PointTallyApp and the
 settings menu into background scope. Measured on SDK 9.2.0; recorded in docs/PLATFORM.md.
 
-So the field compiles source/shared/ as it always has, and the spike compiles a generated copy
+So the field compiles shared/source/ directly, and the spike compiles a generated copy
 with the annotation inserted. There is still one implementation of the rules (D-015): these
 copies are derived mechanically at build time, are gitignored, and are never edited by hand.
 
@@ -21,7 +21,7 @@ import re
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHARED_DIR = os.path.join(REPO_ROOT, "source", "shared")
+SHARED_DIR = os.path.join(REPO_ROOT, "shared", "source")
 GEN_DIR = os.path.join(REPO_ROOT, "spikes", "reconstruct", "gen", "shared")
 
 # Only (:background). Deliberately not (:glance): the glance reads a precomputed summary from
@@ -56,7 +56,7 @@ def shared_files():
 def generated_text(name):
     with open(os.path.join(SHARED_DIR, name), encoding="utf-8") as f:
         source = f.read()
-    banner = BANNER.format(source=f"source/shared/{name}", annotation=ANNOTATION)
+    banner = BANNER.format(source=f"shared/source/{name}", annotation=ANNOTATION)
     return banner + annotate(source)
 
 

@@ -44,7 +44,7 @@ SECRET_PATTERNS = [
 ]
 MAX_BYTES = 512 * 1024
 # The rules table, shared by the field and the reconstruction spike (D-029).
-CONFIG_REL = "source/shared/PointsConfig.mc"
+CONFIG_REL = "shared/source/PointsConfig.mc"
 CRLF_FILES = ("*.cmd", "*.bat")
 LF_FILES = ("*.sh", ".githooks/*")
 DEVICE = "vivoactive5"

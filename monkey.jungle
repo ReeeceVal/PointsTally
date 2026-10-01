@@ -1,4 +1,5 @@
 project.manifest = manifest.xml
 
 # (:test) functions in test/ are stripped from non-test builds automatically.
-base.sourcePath = source;test
+# The rules (shared/source) and their tests (shared/test) are compiled by the glance app too.
+base.sourcePath = source;test;shared/source;shared/test

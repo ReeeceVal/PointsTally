@@ -68,8 +68,8 @@ $SettingsDest = if ($IsSpike) { 'GARMIN\Settings\RECONSPIKE-settings.json' } els
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',
     "-XX:ErrorFile=$env:TEMP\pointtally_hs_err_%p.log", "-XX:ReplayDataFile=$env:TEMP\pointtally_replay_%p.log")
 
-#! The spike compiles generated copies of source\shared\*.mc, so they are refreshed before
-#! every spike build. Nothing to do for the field, which compiles source\shared directly.
+#! The spike compiles generated copies of shared\source\*.mc, so they are refreshed before
+#! every spike build. Nothing to do for the field, which compiles shared\source directly.
 function Update-SpikeShared {
     if (-not $IsSpike) {
         return
@@ -143,7 +143,7 @@ function Invoke-DemoBuild {
         Remove-Item $dir -Recurse -Force
     }
     New-Item -ItemType Directory "$dir\bin" | Out-Null
-    Copy-Item manifest.xml, monkey.jungle, resources, source, test -Destination $dir -Recurse
+    Copy-Item manifest.xml, monkey.jungle, resources, source, test, shared -Destination $dir -Recurse
 
     $field = "$dir\source\PointTallyField.mc"
     $anchor = '        if (Time.now().value() >= _dayEndEpoch) {'
