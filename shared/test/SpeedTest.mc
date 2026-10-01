@@ -38,7 +38,9 @@ function classifier_2026SpeedBoundaries(logger as Logger) as Boolean {
         var session = speedSession(c[0], c[1], c[1], c[2].toFloat(), null);
         var result = Classifier.classify(session, TEST_MAX_HR, schema);
         Test.assertEqualMessage(result.points, c[3],
-            "sport " + c[0] + ", " + c[2] + " m in " + c[1] + " s: got " + result.points + ", expected " + c[3]);
+            // Not ", ": SDK 9.2.0 names string constants by Java's hashCode, and ", " collides
+            // with the glance's "+?" (both 1396), which crashes the glance's test build.
+            "sport " + c[0] + " with " + c[2] + " m in " + c[1] + " s: got " + result.points + ", expected " + c[3]);
     }
     return true;
 }
@@ -129,16 +131,5 @@ function preview_speedTierCountdown(logger as Logger) as Boolean {
     expectNextTier(speedPreview(1200, 3333.0, 137), 200, 600);
     // Too slow and no HR: nothing to count down to.
     Test.assertEqual(speedPreview(1200, 1333.0, null).nextPoints, 0);
-    return true;
-}
-
-(:test)
-function sessionLog_csvCarriesSpeedColumns(logger as Logger) as Boolean {
-    var run = new SessionSummary(1789484849, 1937, 1939, 114, 5695.4, Activity.SPORT_RUNNING);
-    var speed = Classifier.avgSpeedMph(run, testSchema());
-    Test.assertEqual(speed, 10585);  // 5695.4 m over 1937 s of timer time = 10.585 km/h
-    Test.assertEqual(SessionLog.captureCsv(run, 0, speed), ",1,0,5695,10585");
-    var unknown = testSession(30, null);
-    Test.assertEqual(SessionLog.captureCsv(unknown, null, Classifier.avgSpeedMph(unknown, testSchema())), ",-1,-1,-1,-1");
     return true;
 }

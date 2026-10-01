@@ -8,12 +8,13 @@
            in-activity preview shows without starting an activity or a FIT playback.
     close  Closes the simulator.
     test   Builds the unit tests, runs them in the simulator, then closes it.
-    build  Only builds bin\PointTally.prg (used by deploy_watch.ps1). The simulator is left alone.
+    build  Only builds the app's bin\<name>.prg (used by deploy_watch.ps1). The simulator is left alone.
 
-    -Project spike works on the throwaway reconstruction spike in spikes\reconstruct
-    (ROADMAP #027) instead of the field: a device app, so open/build/test all apply, but
-    -Demo does not. Its build first regenerates the annotated copies of the shared rule
-    files (tools\spike_shared.py); see that script for why they exist.
+    -Project picks the app: field (default, apps\field) or glance (apps\glance, the device
+    app with the glance). For the glance, open/build/test all apply but -Demo does not, and its
+    build first regenerates the annotated copies of the shared rule files
+    (tools\gen_shared.py); see that script for why they exist. -Project spike is the old name
+    for glance, kept for now.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
@@ -26,14 +27,14 @@
     ./Sim.cmd open -Demo -DemoHr 100 -DemoMinutes 20 -DemoKmh 10
     ./Sim.cmd close
     ./Sim.cmd test
-    ./Sim.cmd test -Project spike
-    ./Sim.cmd open -Project spike
+    ./Sim.cmd test -Project glance
+    ./Sim.cmd open -Project glance
 #>
 param(
     [ValidateSet('open', 'close', 'test', 'build')]
     [string]$Action = 'open',
-    # Which app: the data field (default) or the reconstruction spike in spikes\reconstruct.
-    [ValidateSet('field', 'spike')]
+    # Which app: the data field (default) or the glance app. 'spike' is the old name for glance.
+    [ValidateSet('field', 'glance', 'spike')]
     [string]$Project = 'field',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
@@ -56,32 +57,36 @@ $Key = Join-Path $HOME '.garmin\developer_key.der'
 $Device = 'vivoactive5'
 # Keep each app's .prg file name the same everywhere: the simulator remembers an app by the
 # first file name it saw (see CLAUDE.md).
-$IsSpike = $Project -eq 'spike'
-$ProjectDir = if ($IsSpike) { Join-Path $Root 'spikes\reconstruct' } else { $Root }
+if ($Project -eq 'spike') {
+    Write-Host '-Project spike is now -Project glance; the old name will go.' -ForegroundColor Yellow
+    $Project = 'glance'
+}
+$IsGlance = $Project -eq 'glance'
+$ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$PrgName = if ($IsGlance) { 'ReconSpike.prg' } else { 'PointTally.prg' }
 $Prg = Join-Path $ProjectDir "bin\$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$PrgName"
-$SettingsDest = if ($IsSpike) { 'GARMIN\Settings\RECONSPIKE-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
+$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\RECONSPIKE-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',
     "-XX:ErrorFile=$env:TEMP\pointtally_hs_err_%p.log", "-XX:ReplayDataFile=$env:TEMP\pointtally_replay_%p.log")
 
-#! The spike compiles generated copies of source\shared\*.mc, so they are refreshed before
-#! every spike build. Nothing to do for the field, which compiles source\shared directly.
-function Update-SpikeShared {
-    if (-not $IsSpike) {
+#! The glance app compiles generated copies of shared\source\*.mc, so they are refreshed before
+#! every glance build. Nothing to do for the field, which compiles shared\source directly.
+function Update-GeneratedShared {
+    if (-not $IsGlance) {
         return
     }
-    & py (Join-Path $PSScriptRoot 'spike_shared.py') | Out-Host
+    & py (Join-Path $PSScriptRoot 'gen_shared.py') | Out-Host
     if ($LASTEXITCODE -ne 0) {
-        throw 'Could not generate the spike''s copies of the shared rule files.'
+        throw 'Could not generate the glance app''s copies of the shared rule files.'
     }
 }
 
 function Invoke-Compiler([string]$Jungle, [string]$Out, [string[]]$Extra = @()) {
-    Update-SpikeShared
+    Update-GeneratedShared
     Write-Host "Building $Out ..."
     & java -Xms32m -Xmx384m @JvmLean '-Dfile.encoding=UTF-8' -cp "$SdkBin\monkeybrains.jar" com.garmin.monkeybrains.Monkeybrains `
         -f $Jungle -d $Device -y $Key -l 3 @Extra -o $Out | Out-Host
@@ -142,10 +147,14 @@ function Invoke-DemoBuild {
     if (Test-Path $dir) {
         Remove-Item $dir -Recurse -Force
     }
-    New-Item -ItemType Directory "$dir\bin" | Out-Null
-    Copy-Item manifest.xml, monkey.jungle, resources, source, test -Destination $dir -Recurse
+    # The field's jungle reaches the rules through ../../shared, so the copy keeps the repo's layout.
+    New-Item -ItemType Directory "$dir\apps" | Out-Null
+    Copy-Item apps\field -Destination "$dir\apps" -Recurse
+    Copy-Item shared -Destination $dir -Recurse
+    $app = "$dir\apps\field"
+    New-Item -ItemType Directory -Force "$app\bin" | Out-Null
 
-    $field = "$dir\source\PointTallyField.mc"
+    $field = "$app\source\PointTallyField.mc"
     $anchor = '        if (Time.now().value() >= _dayEndEpoch) {'
     $ms = $DemoMinutes * 60000
     $fake = "        _timerMs = $ms; _elapsedMs = $ms; _avgHr = $DemoHr; _maxHr = 190;"
@@ -161,8 +170,8 @@ function Invoke-DemoBuild {
     }
     [IO.File]::WriteAllText($field, $text.Replace($anchor, "$fake`n$anchor"))
 
-    Invoke-Compiler "$dir\monkey.jungle" "$dir\bin\PointTally.prg"
-    return "$dir\bin\PointTally.prg"
+    Invoke-Compiler "$app\monkey.jungle" "$app\bin\PointTally.prg"
+    return "$app\bin\PointTally.prg"
 }
 
 try {
@@ -190,8 +199,8 @@ try {
         }
         'open' {
             Close-Simulator
-            if ($Demo -and $IsSpike) {
-                throw '-Demo fakes a live activity for the data field; it does not apply to the spike.'
+            if ($Demo -and $IsGlance) {
+                throw '-Demo fakes a live activity for the data field; it does not apply to the glance app.'
             }
             if ($Demo) {
                 $prg = Invoke-DemoBuild
@@ -211,8 +220,8 @@ try {
             if ($Demo) {
                 $speed = if ($DemoKmh -gt 0) { " at $DemoKmh km/h (sport $DemoSport)" } else { '' }
                 Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min$speed (max HR 190)."
-            } elseif ($IsSpike) {
-                Write-Host 'Simulator open with the reconstruction spike. Trigger its background service from'
+            } elseif ($IsGlance) {
+                Write-Host 'Simulator open with the glance app. Trigger its background service from'
                 Write-Host 'Simulation > Trigger Background Event, and set the birth date from its own menu.'
             } else {
                 Write-Host 'Simulator open with PointTally. Start the timer (and a FIT playback for heart rate) to see the live preview.'

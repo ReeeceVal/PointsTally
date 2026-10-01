@@ -1,0 +1,11 @@
+project.manifest = manifest.xml
+
+# gen/shared holds tools/gen_shared.py's annotated copies of shared/source/*.mc: the same
+# rules, with (:background) added so the background service may call them (D-015 and the
+# annotation finding in docs/PLATFORM.md). Generated at build time and gitignored; run
+# "py tools/gen_shared.py" (Sim.cmd and Deploy-Watch.cmd do it for you).
+# shared/test runs the rules' own tests against those copies.
+base.sourcePath = gen/shared;source;test;../../shared/test
+
+# Its own strings and settings, plus the field's launcher icon (no second copy of the PNG).
+base.resourcePath = resources;../field/resources/drawables

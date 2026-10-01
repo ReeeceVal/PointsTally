@@ -14,7 +14,7 @@ the GitHub website, from PowerShell and from Claude Code agents.
    ```
 
 2. **Commit** using the [message convention](#commit-messages). The `commit-msg` hook checks it.
-3. **Check** locally: `./Check-Repo.cmd`. Add `-MonkeyC` when `source/`, `test/` or `resources/`
+3. **Check** locally: `./Check-Repo.cmd`. Add `-MonkeyC` when `apps/` or `shared/`
    changed (it runs the unit tests in the simulator).
 4. **Push and open a PR:**
 
@@ -75,12 +75,14 @@ the GitHub website, from PowerShell and from Claude Code agents.
 | `display` | `FieldDisplay.mc`: layout, fonts, colours |
 | `log` | `SessionLog.mc`, Storage and the `SESSION`/`EVENT` log lines |
 | `maxhr` | `MaxHr.mc`: age, birth date, override |
-| `settings` | `resources/settings` and on-watch settings |
+| `settings` | `apps/*/resources/settings` and on-watch settings |
 | `manifest` | `manifest.xml`: permissions, products |
 | `sim` | `Sim.cmd`, `tools/sim.ps1` |
 | `deploy` | `Deploy-Watch.cmd`, `tools/deploy_watch.ps1` |
 | `watch-check` | `Check-Watch.cmd`, `pull_watch`, `check_sessions`, `fit_session` |
-| `spike` | `spikes/` and its tooling (the throwaway reconstruction spike, ROADMAP #027) |
+| `glance` | `apps/glance`: the device app and its glance (D-032) |
+| `shared` | `shared/`: the rule code and tests both apps compile |
+| `spike` | retired with `spikes/` (ROADMAP #027); still accepted so old commits pass |
 | `hooks` | `.githooks/`, `tools/ci/` |
 | `deps` | dependency bumps (Dependabot) |
 | `release` | version bumps and store releases |

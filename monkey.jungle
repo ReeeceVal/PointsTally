@@ -1,4 +1,0 @@
-project.manifest = manifest.xml
-
-# (:test) functions in test/ are stripped from non-test builds automatically.
-base.sourcePath = source;test

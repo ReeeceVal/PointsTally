@@ -82,10 +82,19 @@ jobs:
           openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
           openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
 
-      - name: Build, then run the unit tests in the simulator
+      - name: Generate the glance app's annotated copies of the rules
+        run: python3 tools/gen_shared.py
+
+      # Both apps in one job, so the required check names stay the same.
+      - name: Field - build, then run the unit tests in the simulator
         run: >-
           docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
-          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh field
+
+      - name: Glance - build, then run the unit tests in the simulator
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance
 
   ci-passed:
     name: CI passed

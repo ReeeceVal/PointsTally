@@ -4,8 +4,8 @@ when it's unplugged, and the .prg then disappears from Apps.
 
 Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd                     build the field, then copy
-    Deploy-Watch.cmd -NoBuild            copy what's already in bin\
-    Deploy-Watch.cmd -Project spike      the reconstruction spike (ROADMAP #027) instead
+    Deploy-Watch.cmd -NoBuild            copy what's already in apps\field\bin\
+    Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
@@ -14,19 +14,23 @@ found, 1 other error.
 #>
 param(
     [switch]$NoBuild,
-    # Which app to deploy: the data field (default) or the reconstruction spike.
-    [ValidateSet('field', 'spike')]
+    # Which app to deploy: the data field (default) or the glance app. 'spike' is the old name for glance.
+    [ValidateSet('field', 'glance', 'spike')]
     [string]$Project = 'field'
 )
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path $PSScriptRoot -Parent
-$IsSpike = $Project -eq 'spike'
-$PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+if ($Project -eq 'spike') {
+    Write-Host '-Project spike is now -Project glance; the old name will go.' -ForegroundColor Yellow
+    $Project = 'glance'
+}
+$IsGlance = $Project -eq 'glance'
+$PrgName = if ($IsGlance) { 'ReconSpike.prg' } else { 'PointTally.prg' }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
-$LogName = if ($IsSpike) { 'RECONSPIKE.TXT' } else { 'POINTTALLY.TXT' }
-$Prg = if ($IsSpike) { Join-Path $Root "spikes\reconstruct\bin\$PrgName" } else { Join-Path $Root "bin\$PrgName" }
+$LogName = if ($IsGlance) { 'RECONSPIKE.TXT' } else { 'POINTTALLY.TXT' }
+$Prg = Join-Path $Root "apps\$Project\bin\$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
 $MtpFlags = 4 + 16 + 1024  # no progress UI, yes to all, no error UI

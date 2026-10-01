@@ -106,7 +106,7 @@ class RepoChecksTest(unittest.TestCase):
         self.assertEqual(len(r.check_secrets(list(texts), texts)), 2)
 
     def test_demo_patch(self):
-        texts = {"source/F.mc": f"x; // {r.DEMO_MARKER}", "tools/sim.ps1": r.DEMO_MARKER}
+        texts = {"apps/field/source/F.mc": f"x; // {r.DEMO_MARKER}", "tools/sim.ps1": r.DEMO_MARKER}
         self.assertEqual(len(r.check_demo(list(texts), texts)), 1)
 
 
