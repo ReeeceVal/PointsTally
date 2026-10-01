@@ -25,6 +25,17 @@ module PointsConfig {
         HR_PCT_CEIL   // rounded up to a whole number: 59.2% counts as 60%, exactly 60% stays 60%
     }
 
+    //! How far a heart rate rebuilt from the watch's minute samples may be from the activity's
+    //! own average, in ± bpm, by session length: a session is tentative when its points could
+    //! change anywhere inside the band (D-033). Shorter sessions have fewer samples and err more
+    //! (D-036). Each band applies from its minutes up to the next one. Not a programme rule but
+    //! a property of rebuilding; assumed, measured on 16 FIT sessions, recalibrated by #032.
+    const REBUILT_BAND_FROM_MINUTES = [90, 30, 0] as Array<Number>;
+    const REBUILT_BAND_BPM = [3, 4, 5] as Array<Number>;
+    //! A rebuilt window holding fewer samples than this share of its minutes is tentative
+    //! whatever its average (D-033).
+    const REBUILT_MIN_COVERAGE_PCT = 80;
+
     //! All users are assumed to be 18–64 for now.
     const DEFAULT_SCHEMA_ID = "2026-18-64";
 
