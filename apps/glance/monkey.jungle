@@ -8,4 +8,4 @@ project.manifest = manifest.xml
 base.sourcePath = gen/shared;source;test;../../shared/test
 
 # Its own strings and settings, plus the field's launcher icon (no second copy of the PNG).
-base.resourcePath = resources;../../resources/drawables
+base.resourcePath = resources;../field/resources/drawables

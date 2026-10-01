@@ -57,7 +57,7 @@ $Device = 'vivoactive5'
 # Keep each app's .prg file name the same everywhere: the simulator remembers an app by the
 # first file name it saw (see CLAUDE.md).
 $IsSpike = $Project -eq 'spike'
-$ProjectDir = if ($IsSpike) { Join-Path $Root 'spikes\reconstruct' } else { $Root }
+$ProjectDir = Join-Path $Root $(if ($IsSpike) { 'apps\glance' } else { 'apps\field' })
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
 $PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
 $Prg = Join-Path $ProjectDir "bin\$PrgName"
@@ -142,10 +142,14 @@ function Invoke-DemoBuild {
     if (Test-Path $dir) {
         Remove-Item $dir -Recurse -Force
     }
-    New-Item -ItemType Directory "$dir\bin" | Out-Null
-    Copy-Item manifest.xml, monkey.jungle, resources, source, test, shared -Destination $dir -Recurse
+    # The field's jungle reaches the rules through ../../shared, so the copy keeps the repo's layout.
+    New-Item -ItemType Directory "$dir\apps" | Out-Null
+    Copy-Item apps\field -Destination "$dir\apps" -Recurse
+    Copy-Item shared -Destination $dir -Recurse
+    $app = "$dir\apps\field"
+    New-Item -ItemType Directory -Force "$app\bin" | Out-Null
 
-    $field = "$dir\source\PointTallyField.mc"
+    $field = "$app\source\PointTallyField.mc"
     $anchor = '        if (Time.now().value() >= _dayEndEpoch) {'
     $ms = $DemoMinutes * 60000
     $fake = "        _timerMs = $ms; _elapsedMs = $ms; _avgHr = $DemoHr; _maxHr = 190;"
@@ -161,8 +165,8 @@ function Invoke-DemoBuild {
     }
     [IO.File]::WriteAllText($field, $text.Replace($anchor, "$fake`n$anchor"))
 
-    Invoke-Compiler "$dir\monkey.jungle" "$dir\bin\PointTally.prg"
-    return "$dir\bin\PointTally.prg"
+    Invoke-Compiler "$app\monkey.jungle" "$app\bin\PointTally.prg"
+    return "$app\bin\PointTally.prg"
 }
 
 try {

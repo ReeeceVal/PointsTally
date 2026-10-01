@@ -440,7 +440,7 @@ class SpikeSharedTest(unittest.TestCase):
         # The spike build regenerates them, so a stale gen/ folder only matters if it is present.
         if os.path.isdir(ss.GEN_DIR):
             self.assertEqual(ss.write(check=True), [],
-                             "spikes/reconstruct/gen/shared is stale; run py tools/spike_shared.py")
+                             "apps/glance/gen/shared is stale; run py tools/spike_shared.py")
 
     def test_every_shared_file_is_copied_with_a_banner(self):
         for name in ss.shared_files():

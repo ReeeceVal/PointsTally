@@ -5,9 +5,9 @@
 - secrets: private key blocks and API tokens in any tracked file
 - size: nothing over 512 KB
 - line endings: no CRLF in the index; .cmd/.bat are checked out as CRLF, shell scripts and hooks as LF
-- xml: manifest and resources parse, and the manifest targets the Vivoactive 5
+- xml: manifests and resources parse, and every app's manifest targets the Vivoactive 5
 - rules: the tiers in PointsConfig.mc match the reference CSV
-- demo: the simulator's fake-session patch never lands in source/
+- demo: the simulator's fake-session patch never lands in apps/field/source/
 
 Stdlib only. Exit code 0 means clean, 1 lists every problem.
 """
@@ -128,10 +128,10 @@ def check_xml(files):
         except ET.ParseError as e:
             problems.append(f"{path}: invalid XML ({e})")
             continue
-        if path == "manifest.xml":
+        if path.endswith("/manifest.xml"):
             products = [el.get("id") for el in tree.iter() if el.tag.endswith("product")]
             if DEVICE not in products:
-                problems.append(f"manifest.xml: {DEVICE} is missing from the products")
+                problems.append(f"{path}: {DEVICE} is missing from the products")
     return problems
 
 
@@ -166,7 +166,7 @@ def check_rules():
 
 def check_demo(files, texts):
     return [f"{p}: contains the simulator demo patch; build the demo with Sim.cmd open -Demo, don't commit it"
-            for p in files if p.startswith("source/") and DEMO_MARKER in (texts[p] or "")]
+            for p in files if p.startswith("apps/field/source/") and DEMO_MARKER in (texts[p] or "")]
 
 
 def main():

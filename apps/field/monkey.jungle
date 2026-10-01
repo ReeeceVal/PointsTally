@@ -1,0 +1,6 @@
+project.manifest = manifest.xml
+
+# (:test) functions are stripped from non-test builds automatically; test helpers without the
+# annotation are not. The rules and their tests live in ../../shared, which the glance app
+# compiles too.
+base.sourcePath = source;test;../../shared/source;../../shared/test

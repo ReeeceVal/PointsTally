@@ -26,7 +26,7 @@ $PrgName = if ($IsSpike) { 'ReconSpike.prg' } else { 'PointTally.prg' }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
 $LogName = if ($IsSpike) { 'RECONSPIKE.TXT' } else { 'POINTTALLY.TXT' }
-$Prg = if ($IsSpike) { Join-Path $Root "spikes\reconstruct\bin\$PrgName" } else { Join-Path $Root "bin\$PrgName" }
+$Prg = Join-Path $Root "apps\$(if ($IsSpike) { 'glance' } else { 'field' })\bin\$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
 $MtpFlags = 4 + 16 + 1024  # no progress UI, yes to all, no error UI

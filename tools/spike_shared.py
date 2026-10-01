@@ -1,6 +1,6 @@
 """Generate the reconstruction spike's annotated copies of the shared rule files.
 
-    py tools/spike_shared.py              # write spikes/reconstruct/gen/shared/*.mc
+    py tools/spike_shared.py              # write apps/glance/gen/shared/*.mc
     py tools/spike_shared.py --check      # exit 1 if the generated copies are stale
 
 Why this exists (ROADMAP #027). A Connect IQ background service can only call code marked
@@ -22,7 +22,7 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED_DIR = os.path.join(REPO_ROOT, "shared", "source")
-GEN_DIR = os.path.join(REPO_ROOT, "spikes", "reconstruct", "gen", "shared")
+GEN_DIR = os.path.join(REPO_ROOT, "apps", "glance", "gen", "shared")
 
 # Only (:background). Deliberately not (:glance): the glance reads a precomputed summary from
 # Storage and never scores, so keeping the rules out of glance scope is what Q9 measures.
