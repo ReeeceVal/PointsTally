@@ -1,6 +1,6 @@
 # 027 — Session reconstruction spike
 
-**Status:** building (the app and the tooling are built; the wear days and the verdict are next)
+**Status:** closed by decision (D-032, 2026-10-01). The app and tooling were built; the verdict was not reached.
 **Roadmap:** ROADMAP.md #027 · **Area:** platform
 **Branch:** `chore-reconstruction-spike`
 
@@ -524,3 +524,36 @@ watchdog — and dump) are gone; opening the app now catches up on its own, and 
 each day's points and whether steps or a workout earned them.
 
 **Next:** the gate. One short activity with the fixed build, then a same-day pull.
+
+### Second pull and closure (1 Oct 2026)
+
+Pulled 1 Oct: 4 activities in the week from Sat 26 Sep (27 Sep soccer, 28 Sep run, 29 Sep
+training, 1 Oct run). The log covered only 30 Sep 12:52 to 1 Oct 18:50 again (64 `GLANCE` lines
+took much of the ~10 KB), so only the 1 Oct run has `RECON` lines.
+
+- **1 Oct run:** `COMPLETED` 3 s after the end (Q1). The history's duration of 1809 s is the
+  **timer** time, not elapsed time, and its distance of 5228 m matched the FIT file's 5229 m
+  (Q2). Rebuilt averages: 112.1 (SH-M, AM-M) and 111.6 (SH-T, AM-T), against the FIT file's 114.
+  That's an error of −1.9 to −2.4 bpm from 30 samples, one per 60.3 s, inside the session (Q3,
+  Q4). All four estimators scored it **100, `ok_speed`**. That's right by the rules (10.4 km/h
+  over 30:09). The field logged 0, `below_tiers`, because the field on the watch is a build from
+  before speed scoring (Q5).
+- **Budget:** background peak 28,848 bytes and 685 ms, glance peak 26,336 bytes (Q6, Q9).
+- **Crashes:** two more watchdog crashes in the hourly probe (`logProbe` on 29 Sep, `bucketFor`
+  on 1 Oct), so even the 1,500-sample cap is too slow.
+- **The glance's week:** 450, the same as a hand count from the FIT files and the step history
+  (Sat 50 from steps, Sun 200 from soccer, Mon 100 from speed, Tue 0, Wed 0, Thu 100 from speed).
+  The field logged 0 for the same week: it isn't on the soccer profile, and it can't score speed.
+
+**Calibration for a tentative band.** Every ≥ 20-minute FIT session on hand (21) was resampled
+every 60 s at 12 different offsets and compared with its FIT average (252 rebuilt averages):
+mean |error| 0.73 bpm, p95 2.27, max 3.16, mean signed error −0.09. A fixed ±3 bpm band covers
+99.2% of them, and ±4 bpm covers 100%. Bands worked out per session from its own samples
+(SD/√n, or successive differences) were no better. Recorded in D-033.
+
+**Closed by decision, not by verdict.** The user made the glance app the product (D-032) on the
+strength of this week. The pre-registered verdict was never reached: 1 usable session, not 15.
+The evidence it would have used points to CONDITIONAL GO at best. The user's sign-off for that is
+D-032, and D-033 keeps VISION's "close but wrong" rule by never showing a session near a tier
+line as firm. Q7, Q8 (Garmin Connect's daily step totals) and Q10 are still open, and pass to
+#032's quality monitoring. The spike code passes to #028 and #016.

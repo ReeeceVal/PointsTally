@@ -8,10 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tracks weekly wellness-programme points on the watch. `docs/VISION.md` says what the product is
 for, `docs/DECISIONS.md` records the choices behind it and why. Read both before non-trivial work.
 
-Status: Milestone 1 built and verified on the Vivoactive 5. Captured sessions match the watch's
-FIT files. Next: a 1-week wear test compared against the official tally. On-watch settings
-(feature 1), the live points preview (feature 2) and the missed-workout check (feature 3) are
-built. The backlog is in `docs/ROADMAP.md`.
+Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
+on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
+being cut down to the current workout only (#033). Next: the repo restructure (#028), then glance
+app v1 (#016) with quality monitoring (#032). The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -19,13 +19,11 @@ built. The backlog is in `docs/ROADMAP.md`.
   anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
   messages or PR titles. Say "the wellness rewards programme". The repo checks and the
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
-- **Build only what has an agreed spec.** The data field is Milestone 1, and its wear test
-  (ROADMAP #008) still checks whether our reading of the rules matches the official tally.
-  Beyond the field, the only sanctioned work is the session reconstruction spike (#027): a
-  throwaway device app under `spikes/`, never shipped. No production glance or device app, step
-  points display or notifications until #027's decision lands and their specs are agreed.
-  Complications can't bridge the field to another app (D-026), and workouts are never recorded
-  inside our own app (D-030).
+- **Build only what has an agreed spec.** D-032 makes a production glance app the product,
+  but each roadmap item (#028, #016, #032, #033, #029) is built only once its spec in
+  `docs/features/` is agreed with the user. Rebuilt sessions near a tier line are tentative,
+  never firm (D-033). Complications can't bridge the field to another app (D-026), and workouts
+  are never recorded inside our own app (D-030).
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
   internet, intensity-minutes proxy) without a new reason. `docs/DECISIONS.md` D-018 to D-021
   explain why.
