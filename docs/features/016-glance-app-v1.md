@@ -67,8 +67,10 @@ Unit tests run with `./Sim.cmd test -Project glance` (the shared ones in both ap
 - [ ] The demo seeds a week with a steps-only day, a firm workout, a tentative day (`100–200?`),
       an unknown day (`50+?`), a manual entry, and a goal reached, and every screen below shows
       them correctly, with no text clipped by the round screen.
-- [ ] The glance shows `total / goal`, the bar (firm part solid, the tentative part dim, green at
-      the goal), `+N?` when the high figure is higher, and `+?` when a session is unknown.
+- [ ] The glance shows `total / goal pts` as the spike does, `+N?` when points are pending, `+?`
+      when a session is unknown, and the thick bar in three segments: the days before today,
+      today, then pending (see [UI](#ui)). Each segment's length matches its points, and the
+      firm segments turn green at the goal.
 - [ ] The week view, day list, day detail and past weeks behave as in [UI](#ui), on touch and on
       the two buttons.
 - [ ] Settings: the goal, birth date and max HR override, with the same ranges as the field.
@@ -85,7 +87,8 @@ Unit tests run with `./Sim.cmd test -Project glance` (the shared ones in both ap
 - [ ] A pull after at least 3 days without opening the app still has a `RECON` line for every
       activity rebuilt in those days, and no `GLANCE` lines.
 - [ ] The first wake after Saturday 00:00 adds last week to the past weeks with the total the
-      glance showed on its last day, its days and its goal.
+      glance showed on its last day, its days and its goal. It still changes if a rebuild of
+      one of its activities finishes within 5 days of the week's end, and never after that.
 - [ ] Peak memory recorded in the health counters: glance ≤ 40 KB (limit 64), background
       ≤ 48 KB (limit 64), background wake ≤ 5 s (limit 30). The spike measured 26 KB, 29 KB and
       0.7 s.
@@ -171,16 +174,19 @@ more than 3 hours ago, the glance and week view show a small "not updated since 
 
 ### Weeks
 
-- **Current week** (`week` key, for the glance): week start, low total, high total, unknown count,
-  today's start, today's steps at the last update, today's best session low and high, the step
-  tiers, the time of the last update. The glance adds today's live steps to it, as the spike's
+- **Current week** (`week` key, for the glance): week start, low total of the days before today,
+  high total, unknown count, today's start, today's steps at the last update, today's best
+  session low and high, the step tiers, the time of the last update. That is all the glance's
+  three bar segments need. The glance adds today's live steps to it, as the spike's
   glance does, so it loads no rule code.
 - **Day detail** (`days` key, for the app only): per day, the steps, the step points, which
   sessions and manual entries fall on it (by end time, D-008), and which one counted.
 - **Past weeks** (`weeks` key): the last 12, newest first, each `[week start, goal, low total,
   high total, 7 day lows, 7 "what counted" codes, manual points]`. A week is written at the first
-  wake after it ends, and rewritten while a rebuild of one of its activities is still pending
-  (at most 8 days). After that it never changes. About 1.5 KB for all 12.
+  wake after it ends, and rewritten if one of its sessions changes (a rebuild finishing, or a
+  #029 confirmation) until **5 days after it ends** (Wednesday 00:00). After that it never
+  changes: a later change to one of its sessions is journalled but leaves the week alone.
+  About 1.5 KB for all 12.
 - **Migration**, once, on the first v1 run: the spike's `results` rows become session rows. The
   activity history still holds each activity's distance and sport, and the row holds its average
   HR, so a known session is re-scored with its range and no HR history read. An unknown one is
@@ -220,16 +226,31 @@ tentative also has a `?`.
 
 **Glance** (`(:glance)`, reads only the `week` key and the live step count):
 
+The spike's layout, which the user liked (text in the upper half, the bar below), with a
+thicker bar that says where the week's points came from:
+
 ```text
- WEEK
- 450 / 600   +100?
- ███████████████▒▒▒▒░░░░░░░
+ 450 / 600 pts  +100?
+ ████████████████████▓▓▓▓▓▓▒▒▒▒▒▒░░░░░░░░░░
+ └ days before today ┘└today┘└pending┘
 ```
 
-The title line is small. The total and goal use `FONT_GLANCE_NUMBER` if it fits the glance's
-height in the simulator, otherwise `FONT_GLANCE`. The bar's solid part is the low total, the dim
-part runs up to the high total, and the whole bar turns green at the goal. `+?` replaces `+100?`
-when a session is unknown. The "not updated" line replaces the title when stale.
+- **Text:** `total / goal pts`, in `FONT_GLANCE`, as the spike. The total is the low figure.
+  `+100?` follows it in amber when points are pending, `+?` when a session's heart rate is
+  unknown, or `+100?` then `?` when both.
+- **Bar:** about twice the spike's 6 px (the final height is set in the simulator at the VA5's
+  glance size), rounded ends, full width = the goal. Three segments, left to right:
+  1. **The days before today:** their low figures, in the bar colour (blue).
+  2. **Today:** today's low figure, live steps included, in a lighter shade of the same colour,
+     so today's progress is visible at a glance.
+  3. **Pending:** the points that would be added if every tentative session confirmed high
+     (high total − low total), in dim amber. These are the points a #029 confirmation can
+     settle. An unknown session has no segment, only the `+?`.
+  The rest of the bar is the dark track. When the low total reaches the goal, the first two
+  segments turn green. A segment past the goal is cut off at the bar's end; the text still
+  gives the full numbers.
+- **Stale:** a small "not updated since 14:20" replaces the `pts` suffix when the last
+  background wake was more than 3 hours ago.
 
 **Week view** (the app's first screen):
 
@@ -264,9 +285,9 @@ use shown as the sublabel), plus "Write log".
 
 ### Naming
 
-- **App name: "PointTally"**, the working product name, in `strings.xml`. The field keeps its own
-  name until #033, which should rename it ("PointTally Live" by default) so the two don't share
-  a name in the watch's lists.
+- **App name: "PointTally"** for now (agreed 1 Oct), in `strings.xml`. The store name is settled
+  at #021. The field keeps its name too; whether it gets a distinct one, so the two don't share a
+  name in the watch's lists, is #033's call.
 - **PRG name: `Tally.prg`**, not `PointTally…`. `check_sessions.py` and `pull_watch.ps1` glob
   `POINTTALLY*` for the field's log, so a `PointTallyApp.prg` would log to `POINTTALLYAPP.TXT`
   and its lines would be read as the field's.
@@ -304,27 +325,21 @@ activity history to rebuild.
 6. UI: glance, week view, day list, day detail, settings; demo mode.
 7. Deploy over the spike, wear a week through a Saturday rollover, pull, fill in Verification.
 
-## Open questions
+## Answered (1 Oct 2026)
 
-Each has the default I'll build if no answer comes.
-
-1. **The name.** Is "PointTally" the product name for the store, with the field renamed in #033?
-   *Default: yes, PRG `Tally.prg`.*
-2. **A sparse window's low figure.** D-033 says a window under 80% coverage is tentative whatever
-   its average; it doesn't say how wide. *Default: the low end is the score with no HR (speed
-   only), which can be wide (`0–200?`) but is never above the truth.*
-3. **Paused sessions.** The history gives timer time, so a paused session is scored as shorter
-   than it was (a 32-minute walk at 65% of max HR with a 3-minute pause scores as 29 minutes: 0
-   instead of 100).
-   Is that acceptable for v1, with #029's confirmation and #032's report as the backstop?
-   *Default: yes. Under-scoring is the safe direction, and a day like that is checkable against
-   the FIT file.*
-4. **The week total on the glance** uses the low figure, as agreed. Should the high figure show
-   at all (`+100?`), or only a `?`? *Default: show `+100?`. It says how much is in doubt.*
-5. **How long a past week can change.** *Default: until its last pending rebuild finishes, at
-   most 8 days after it ends.*
-6. **The ring past the goal.** *Default: a second, lighter lap, because the total is never
-   capped.*
+1. **The name.** Keep "PointTally" for now; PRG `Tally.prg` ([Naming](#naming)).
+2. **A sparse window's low figure.** The user noted that a session needs 30 minutes to score.
+   That holds at 60–69%, but the 2026 table also pays 100 for **15–29 minutes at 70%+**
+   (`reference/fitness_points_2026_18-64.csv`), so a sparse short session can still matter. Kept
+   as drafted: the low end is the score with no heart rate (speed only), never above the truth.
+   A 30+ minute session has 30+ expected samples, so in practice sparse windows should be rare;
+   #032's report will say how rare.
+3. **Paused sessions.** Under-scoring a paused session (the history gives timer time) is
+   acceptable for v1.
+4. **The glance.** Like the spike, with a thicker bar split into the days before today, today,
+   and pending points ([UI](#ui)).
+5. **How long a past week can change.** 5 days after it ends.
+6. **The ring past the goal.** A second, lighter lap.
 
 ## Risks and rollback
 
