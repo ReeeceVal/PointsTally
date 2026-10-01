@@ -308,6 +308,74 @@ module Classifier {
         return stepPoints > bestSession ? stepPoints : bestSession;
     }
 
+    //! The ± bpm band around a rebuilt average HR, for a session of this many minutes (D-036).
+    function rebuiltBand(minutes as Number) as Number {
+        var from = PointsConfig.REBUILT_BAND_FROM_MINUTES;
+        var bands = PointsConfig.REBUILT_BAND_BPM;
+        for (var i = 0; i < from.size(); i++) {
+            if (minutes >= from[i]) {
+                return bands[i];
+            }
+        }
+        return bands[bands.size() - 1];
+    }
+
+    //! [low, high]: the fewest and the most points the session earns at any whole-bpm average
+    //! within ±band of its own (D-033). Found by asking classify at each one, so nothing here
+    //! assumes how the tiers are laid out. With no average HR or no max HR, low is what the
+    //! session earns without heart rate (speed only), and high the most its duration allows at
+    //! any heart rate, so even an unknown session has a finite, honest range.
+    function hrRange(session as SessionSummary, maxHr as Number, band as Number, schema as Schema) as Array<Number> {
+        var avgHr = session.avgHr;
+        var low = 0;
+        var high = 0;
+        if (avgHr == null || avgHr <= 0 || maxHr <= 0) {
+            session.avgHr = null;
+            low = classify(session, maxHr, schema).points;
+            session.avgHr = 1;
+            high = classify(session, 1, schema).points;  // 100% of max HR
+        } else {
+            low = -1;
+            for (var bpm = avgHr - band; bpm <= avgHr + band; bpm++) {
+                session.avgHr = bpm;
+                var points = classify(session, maxHr, schema).points;
+                if (low < 0 || points < low) {
+                    low = points;
+                }
+                if (points > high) {
+                    high = points;
+                }
+            }
+        }
+        session.avgHr = avgHr;
+        return [low, high] as Array<Number>;
+    }
+
+    //! A day's [low, high] (D-027, D-034): the single best of its step points, its sessions and
+    //! its manual entries, never their sum, taken separately for each end of the sessions'
+    //! ranges. A tentative session that can't beat the day's low end leaves the day firm.
+    function dayRange(stepPoints as Number, sessionLows as Array<Number>, sessionHighs as Array<Number>,
+                      manualPoints as Array<Number>) as Array<Number> {
+        var low = stepPoints;
+        for (var i = 0; i < manualPoints.size(); i++) {
+            if (manualPoints[i] > low) {
+                low = manualPoints[i];
+            }
+        }
+        for (var i = 0; i < sessionLows.size(); i++) {
+            if (sessionLows[i] > low) {
+                low = sessionLows[i];
+            }
+        }
+        var high = low;
+        for (var i = 0; i < sessionHighs.size(); i++) {
+            if (sessionHighs[i] > high) {
+                high = sessionHighs[i];
+            }
+        }
+        return [low, high] as Array<Number>;
+    }
+
     //! What a session adds to the week. With best-session-per-day only the part above
     //! the day's best logged session counts.
     function weeklyGain(sessionPoints as Number, todayBest as Number, bestSessionPerDay as Boolean) as Number {

@@ -6,15 +6,16 @@ import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
-//! The spike needs the same birth date and max HR override as the field, because Properties are
-//! per app ID (D-026) and a sideloaded app gets no phone settings. Same shape as the field's
-//! SettingsMenu, using the shared NumberRange, including the weekly goal the glance's bar fills towards.
+//! The app's settings: the weekly goal the glance's bar fills towards, and the birth date and
+//! max HR override the shared MaxHr needs. The same keys as the field's, but Properties are per
+//! app ID (D-026) and a sideloaded app gets no phone settings, so they're set here, on the watch.
+//! Same shape as the field's SettingsMenu, using the shared NumberRange.
 //!
 //! Keep these ranges in step with the field's settingRange().
-const SPIKE_SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
-const SPIKE_SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
+const SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
+const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
 
-function spikeSettingRange(key as String) as NumberRange {
+function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
         var year = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
         return new NumberRange(1920, year, 1, "Garmin profile");
@@ -32,17 +33,17 @@ function spikeSettingRange(key as String) as NumberRange {
 }
 
 //! The max HR item shows what the rules would use, which is the number that decides every score.
-function spikeSublabel(key as String) as String {
+function settingSublabel(key as String) as String {
     var value = Properties.getValue(key) as Number;
     if (key.equals("maxHrOverride") && value <= 0) {
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
         return maxHr > 0 ? "Off (" + maxHr.format("%d") + " from age)" : "Off (no birth year)";
     }
-    return spikeSettingRange(key).label(value);
+    return settingRange(key).label(value);
 }
 
-function openSpikePicker(key as String, label as String, menu as ReconMenu) as Void {
-    var range = spikeSettingRange(key);
+function openSettingPicker(key as String, label as String, menu as SettingsMenu) as Void {
+    var range = settingRange(key);
     var value = Properties.getValue(key) as Number;
     if (key.equals("birthYear") && value <= 0) {
         var profileYear = UserProfile.getProfile().birthYear;
@@ -59,13 +60,13 @@ function openSpikePicker(key as String, label as String, menu as ReconMenu) as V
     });
     var picker = new WatchUi.Picker({
         :title => title,
-        :pattern => [new SpikeNumberFactory(range)],
+        :pattern => [new SettingNumberFactory(range)],
         :defaults => [range.indexOf(value)]
     });
-    WatchUi.pushView(picker, new SpikePickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
+    WatchUi.pushView(picker, new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
 }
 
-class SpikeNumberFactory extends WatchUi.PickerFactory {
+class SettingNumberFactory extends WatchUi.PickerFactory {
 
     private var _range as NumberRange;
 
@@ -95,12 +96,12 @@ class SpikeNumberFactory extends WatchUi.PickerFactory {
     }
 }
 
-class SpikePickerDelegate extends WatchUi.PickerDelegate {
+class SettingPickerDelegate extends WatchUi.PickerDelegate {
 
     private var _key as String;
-    private var _menu as ReconMenu;
+    private var _menu as SettingsMenu;
 
-    public function initialize(key as String, menu as ReconMenu) {
+    public function initialize(key as String, menu as SettingsMenu) {
         PickerDelegate.initialize();
         _key = key;
         _menu = menu;
@@ -108,12 +109,8 @@ class SpikePickerDelegate extends WatchUi.PickerDelegate {
 
     public function onAccept(values as Array) as Boolean {
         Properties.setValue(_key, values[0] as Number);
-        // The background scores with whatever the foreground last resolved if it can't read
-        // Properties itself, so keep that fallback in step with the change just made.
-        var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-        if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
-            System.println("STOREFAIL," + Time.now().value() + ",maxhr");
-        }
+        // Keep the background's max HR fallback in step with the change just made.
+        storeMaxHr();
         _menu.refresh();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
@@ -122,5 +119,53 @@ class SpikePickerDelegate extends WatchUi.PickerDelegate {
     public function onCancel() as Boolean {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
+    }
+}
+
+//! The settings, plus "Write log", which reprints the whole journal to the log file for a pull.
+class SettingsMenu extends WatchUi.Menu2 {
+
+    public function initialize() {
+        Menu2.initialize({:title => "Settings"});
+        for (var i = 0; i < SETTING_KEYS.size(); i++) {
+            addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
+        }
+        addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
+    }
+
+    public function refresh() as Void {
+        for (var i = 0; i < SETTING_KEYS.size(); i++) {
+            var index = findItemById(SETTING_KEYS[i]);
+            var item = index >= 0 ? getItem(index) : null;
+            if (item != null) {
+                item.setSubLabel(settingSublabel(SETTING_KEYS[i]));
+            }
+        }
+        WatchUi.requestUpdate();
+    }
+}
+
+class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
+
+    private var _menu as SettingsMenu;
+
+    public function initialize(menu as SettingsMenu) {
+        Menu2InputDelegate.initialize();
+        _menu = menu;
+    }
+
+    public function onSelect(item as MenuItem) as Void {
+        var id = item.getId() as String;
+        if (id.equals("log")) {
+            try {
+                Journal.printAll();
+                item.setSubLabel("Written");
+            } catch (e) {
+                item.setSubLabel("Failed");
+            }
+            WatchUi.requestUpdate();
+            return;
+        }
+        openSettingPicker(id, item.getLabel(), _menu);
     }
 }

@@ -221,6 +221,28 @@ average. The answer becomes the session's heart-rate input, marked *confirmed*, 
 `Classifier` like any other. The line itself comes from probing `Classifier`, as the spike does,
 never from tier arithmetic in the UI.
 
+### D-036 — The tentative band narrows as sessions get longer
+
+**Status:** assumed, chosen by the user on 2026-10-01 and measured the same day. Amends D-033,
+whose band was a single ±4 bpm.
+
+The principle, from the user: fewer minutes means fewer samples and a broader band; more minutes,
+a tighter one. The FIT files on hand bear it out, though not smoothly. Each of the 16 sessions of
+10+ minutes was resampled every 60 s at 12 offsets, and the largest error per length was:
+
+| Length | Sessions | Max \|error\| | Band |
+|---|---|---|---|
+| under 30 min | 2 (18 min) | 4.44 bpm | ±5 |
+| 30–89 min | 10 | 3.16 bpm (a 63-minute session) | ±4 |
+| 90+ min | 2 | 1.12 bpm | ±3 |
+
+The 18-minute session alone was outside D-033's ±4, which is why short sessions need the wider
+band. A formula such as k/√minutes was tried and rejected: any k wide enough for the 18-minute
+session is too narrow for the 63-minute one. So the bands are a step table,
+`REBUILT_BAND_FROM_MINUTES` / `REBUILT_BAND_BPM` in `PointsConfig`, looked up by
+`Classifier.rebuiltBand`. Two sessions per end is thin evidence: #032's report recalibrates the
+table per length as rebuilt sessions accumulate. Everything else in D-033 stands.
+
 ### D-034 — Manual sessions compete for the day like any other session
 
 **Status:** confirmed by the user, 2026-10-01. Extends D-007 and D-027.

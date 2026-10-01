@@ -11,10 +11,11 @@
     build  Only builds the app's bin\<name>.prg (used by deploy_watch.ps1). The simulator is left alone.
 
     -Project picks the app: field (default, apps\field) or glance (apps\glance, the device
-    app with the glance). For the glance, open/build/test all apply but -Demo does not, and its
-    build first regenerates the annotated copies of the shared rule files
-    (tools\gen_shared.py); see that script for why they exist. -Project spike is the old name
-    for glance, kept for now.
+    app with the glance). The glance's build first regenerates the annotated copies of the
+    shared rule files (tools\gen_shared.py); see that script for why they exist. For the glance,
+    -Demo seeds its Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
+    simulator has no activity history to rebuild. -Project spike is the old name for glance,
+    kept for now.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
@@ -29,6 +30,7 @@
     ./Sim.cmd test
     ./Sim.cmd test -Project glance
     ./Sim.cmd open -Project glance
+    ./Sim.cmd open -Project glance -Demo
 #>
 param(
     [ValidateSet('open', 'close', 'test', 'build')]
@@ -64,10 +66,10 @@ if ($Project -eq 'spike') {
 $IsGlance = $Project -eq 'glance'
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = if ($IsGlance) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
 $Prg = Join-Path $ProjectDir "bin\$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$PrgName"
-$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\RECONSPIKE-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
+$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\TALLY-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',
@@ -174,6 +176,37 @@ function Invoke-DemoBuild {
     return "$app\bin\PointTally.prg"
 }
 
+#! Builds a copy of the glance app in %TEMP% that seeds its Storage with a demo week when it
+#! starts. The repo is untouched. It shares the real app's ID, so the simulator's stored week is
+#! replaced by the demo's (only in the simulator, never on the watch).
+function Invoke-GlanceDemoBuild {
+    $dir = Join-Path $env:TEMP 'PointTally-glance-demo'
+    if (Test-Path $dir) {
+        Remove-Item $dir -Recurse -Force
+    }
+    Update-GeneratedShared
+    # The glance's jungle reaches ../../shared/test and the field's drawables, so the copy keeps
+    # the repo's layout.
+    New-Item -ItemType Directory "$dir\apps\field" | Out-Null
+    Copy-Item apps\glance -Destination "$dir\apps" -Recurse
+    Copy-Item apps\field\resources -Destination "$dir\apps\field" -Recurse
+    Copy-Item shared -Destination $dir -Recurse
+    $app = "$dir\apps\glance"
+    Copy-Item tools\glance_demo\GlanceDemo.mc "$app\source\"
+    New-Item -ItemType Directory -Force "$app\bin" | Out-Null
+
+    $source = "$app\source\TallyApp.mc"
+    $anchor = '    public function onStart(state as Dictionary?) as Void {'
+    $text = [IO.File]::ReadAllText($source)
+    if (-not $text.Contains($anchor)) {
+        throw 'Demo: the line to patch in TallyApp.onStart() has changed; update tools\sim.ps1.'
+    }
+    [IO.File]::WriteAllText($source, $text.Replace($anchor, "$anchor`n        GlanceDemo.seed(); // DEMO: seeded week"))
+
+    Invoke-Compiler "$app\monkey.jungle" "$app\bin\$PrgName"
+    return "$app\bin\$PrgName"
+}
+
 try {
     switch ($Action) {
         'close' {
@@ -200,9 +233,8 @@ try {
         'open' {
             Close-Simulator
             if ($Demo -and $IsGlance) {
-                throw '-Demo fakes a live activity for the data field; it does not apply to the glance app.'
-            }
-            if ($Demo) {
+                $prg = Invoke-GlanceDemoBuild
+            } elseif ($Demo) {
                 $prg = Invoke-DemoBuild
             } else {
                 if (-not $NoBuild) {
@@ -217,7 +249,9 @@ try {
             }
             Open-Simulator
             Invoke-MonkeyDo $prg $extra
-            if ($Demo) {
+            if ($Demo -and $IsGlance) {
+                Write-Host 'Simulator open with the DEMO week seeded into the glance app.'
+            } elseif ($Demo) {
                 $speed = if ($DemoKmh -gt 0) { " at $DemoKmh km/h (sport $DemoSport)" } else { '' }
                 Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min$speed (max HR 190)."
             } elseif ($IsGlance) {

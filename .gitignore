@@ -15,6 +15,7 @@ watch_data/
 *.FIT
 POINTTALLY*.TXT
 RECONSPIKE*.TXT
+TALLY*.TXT
 
 # Python
 __pycache__/

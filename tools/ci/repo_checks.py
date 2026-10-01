@@ -31,7 +31,8 @@ PRIVATE_PATTERNS = [
     "*.der", "*.pem", "*.p12", "*.pfx", "*.key",   # signing keys
     "*.prg", "*.iq", "*.prg.debug.xml",            # build output
     "*.fit", "*.set", "*.dat",                     # copied off the watch (matched case-insensitively)
-    "pointtally*.txt", "reconspike*.txt",          # on-watch logs (the field's and the spike's)
+    "pointtally*.txt", "tally*.txt",               # on-watch logs: the field's, the glance app's,
+    "reconspike*.txt",                             # and the glance app's from when it was the spike
     "ciq_log.*",
     "bin/*", "gen/*", "*/gen/*",                   # build output, including the spike's generated
     "watch_data/*", ".claude/worktrees/*",         # copies of the shared rule files
@@ -48,7 +49,8 @@ CONFIG_REL = "shared/source/PointsConfig.mc"
 CRLF_FILES = ("*.cmd", "*.bat")
 LF_FILES = ("*.sh", ".githooks/*")
 DEVICE = "vivoactive5"
-DEMO_MARKER = "DEMO: fake live session"  # written by tools/sim.ps1 -Demo into a %TEMP% copy only
+# Written by tools/sim.ps1 -Demo into a %TEMP% copy only: the field's and the glance app's.
+DEMO_MARKERS = ("DEMO: fake live session", "DEMO: seeded week")
 
 
 def git(*args):
@@ -166,7 +168,8 @@ def check_rules():
 
 def check_demo(files, texts):
     return [f"{p}: contains the simulator demo patch; build the demo with Sim.cmd open -Demo, don't commit it"
-            for p in files if p.startswith("apps/field/source/") and DEMO_MARKER in (texts[p] or "")]
+            for p in files if p.startswith("apps/") and "/source/" in p
+            and any(marker in (texts[p] or "") for marker in DEMO_MARKERS)]
 
 
 def main():
