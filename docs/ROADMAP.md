@@ -32,7 +32,7 @@ is smaller than that, it is part of another item, not a row.
 | # | Status | Area | Item |
 |---|---|---|---|
 | 029 | planned | capture | **Manual sessions and HR confirmation.** Two ways for the user to supply what the watch can't see. (1) Add a manual session: a date, a points amount and an optional label (for example 100 for a gym check-in), which competes for the day like any other session (D-034) and is marked as manual everywhere. (2) Confirm a tentative session: "~112 bpm; 116+ earns 200; was it 116 or more?" (yes, no, or the exact average), asked only when the answer changes the day's points (D-033). Needs #016. |
-| 010 | planned | rules | **Profile-coverage check.** Less critical since D-032: the glance app rebuilds activities from every profile. Still useful: tell the user which profiles lack the field, so the live view is there when they want it. |
+| 010 | planned | rules | **Profile-coverage check.** Less critical since D-032: the glance app rebuilds activities from every profile. Still useful: tell the user which profiles lack the field, so the live view is there when they want it. **Some profiles can't take a Connect IQ field at all** (Soccer on the VA5, found 1 Oct), so: list which ones, never tell the user to add the field where it's impossible, and fix `check_sessions.py`'s MISSING advice, which currently says to add it to the soccer profile. |
 | 011 | planned | rules | **Multisport legs.** Currently scored as one session. Confirm what the programme does and match it. |
 | 012 | planned | rules | **Age groups beyond 18–64.** The HR tables differ by band; today every user is assumed 18–64. |
 | 013 | planned | ci/cd | **Monkey C tests in CI.** `Sim.cmd test` runs locally only; CI builds but does not run the unit tests. |

@@ -42,6 +42,10 @@ A data field only runs if the user added it to that profile's data screens. If t
 Cycling, every ride silently scores zero. Accepted as the cost of D-001, but it is the single
 largest threat to the product's one goal, so it earns product-level handling rather than a line in
 onboarding. See ROADMAP #010.
+**Amended 2026-10-01:** for some profiles there is nothing to forget. The VA5's Soccer profile
+can't take a Connect IQ data field at all (`docs/PLATFORM.md`), so those sessions are out of the
+field's reach whatever the user does. That is one of the reasons for D-032: the glance app
+rebuilds activities from every profile.
 
 ### D-003 — Anything outside the capturing app needs an explicit bridge
 
