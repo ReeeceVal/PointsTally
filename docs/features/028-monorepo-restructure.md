@@ -1,6 +1,6 @@
 # 028 — Monorepo restructure
 
-**Status:** built (2026-10-01); the on-watch deploy check is pending
+**Status:** built (2026-10-01)
 **Roadmap:** ROADMAP.md #028 · **Area:** tooling
 **Branch:** `refactor-monorepo-restructure`
 
@@ -71,9 +71,9 @@ Jungles:
       draw in the simulator. The field's settings file is still passed with `-a`.
       *Edit Application.Properties* wasn't clicked through: the PRG name and app ID it depends on
       are unchanged.
-- [ ] `./Deploy-Watch.cmd` and `./Deploy-Watch.cmd -Project glance` build and copy the right
+- [x] `./Deploy-Watch.cmd` and `./Deploy-Watch.cmd -Project glance` build and copy the right
       `.prg`. Checked on the watch: one deploy of each. Settings and the stored week survive,
-      because the app IDs are unchanged. **Pending: the watch wasn't plugged in.**
+      because the app IDs are unchanged.
 - [x] `./Check-Repo.cmd -MonkeyC` builds and tests **both** apps. CI builds and tests both apps.
       The required check names stay the same, so the `main` ruleset needs no edit.
 - [x] `Check-Watch.cmd` and `py tools/spike_reconstruct.py` still run on an existing
@@ -193,4 +193,7 @@ prints the deprecation line and builds the glance.
 **PC tools.** `check_sessions.py` (63 lines) and `spike_reconstruct.py` (77 lines), run from
 `main` and from this branch on the same `watch_data\`, gave identical output.
 
-**Not yet done:** the on-watch deploy of both apps. The watch was unplugged.
+**On the watch (1 Oct, 20:45).** `Deploy-Watch.cmd` built `apps\field\bin\PointTally.prg` and
+`-Project glance` built `apps\glance\bin\ReconSpike.prg`. Both were copied to `GARMIN\Apps`
+and read back, and the hashes matched the builds. Same app IDs, so settings and the glance's
+stored week carry over when they install.
