@@ -6,287 +6,267 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.UserProfile;
 
-//! The spike itself: rebuild a finished activity from the watch's activity history and
-//! heart-rate history, score it with the field's own Classifier, and log the result so
-//! tools/spike_reconstruct.py can put it next to the field's SESSION line and the FIT file.
+//! Rebuilds each finished activity from the watch's activity history and heart-rate history,
+//! scores it with the shared Classifier, and keeps the result as a session row (ROADMAP #016,
+//! D-032). Every wake does the same thing, whatever woke it: carry on with the current job or
+//! start one, refresh the week, and reschedule.
 //!
-//! Every estimator is computed for every session, so which one to trust is decided by the data
-//! and not here (ROADMAP #027's tuning/holdout split).
-//!
-//! **Rewritten 27 Sep 2026 after the first wear week, which recorded nothing usable:**
-//! - The history iterator returns **oldest first**, and the old code stopped after 25 entries,
-//!   so it only ever saw May–Jul 2025 and reported the gate as failed. The history does move:
-//!   each new activity pushed the oldest entry off the front. Now every entry is walked and only
-//!   the newest few are kept.
-//! - During an activity the HR history holds about one sample a second, and walking thousands
-//!   of samples in one wake trips the watchdog, which kills the wake and everything it logged.
-//!   A session is now rebuilt as a **job**: at most HrHistory.CHUNK_SAMPLES per wake, its state
-//!   saved in Storage, with the temporal event brought forward to 5 minutes until it is done.
-//!   A chunk that crashes is retried at half the size, then abandoned as unknown, so one bad
-//!   session can never stall the spike.
+//! A session is rebuilt as a **job**: at most HrHistory.CHUNK_SAMPLES per wake, its state in
+//! Storage, the temporal event at 5 minutes while one is pending. A chunk that dies is retried
+//! at half the size, then abandoned as unknown, so one bad session can never stall the queue.
+//! Each step is safe to be killed after: an activity counts as done only once its row exists,
+//! and a job whose row already exists is simply dropped.
 (:background)
 module Rebuild {
 
-    //! HR source and averaging. The ids match the spec's table and the PC tool's --estimator.
-    const ESTIMATORS = ["SH-M", "SH-T", "AM-M", "AM-T"] as Array<String>;
-    //! Which estimator's points the glance and the week total use. A display choice only: the
-    //! verdict is taken on the PC from all four (and must not be read off the watch).
-    const DISPLAY_ESTIMATOR = "SH-T";
-    //! Sources in the order a job reads them. SensorHistory first, because the display
-    //! estimator comes from it and the glance shouldn't wait for the second source.
-    const SOURCES = ["sh", "am"] as Array<String>;
-
-    //! Read history from a little before the session, so a sample that was already holding when
-    //! the session started can be clipped into the window (HrWindow.timeWeighted).
+    //! The estimator, named as in #027's tables: SensorHistory, plain mean. D-033's band was
+    //! measured on exactly this (minute samples, averaged).
+    const ESTIMATOR = "SH-M";
+    //! Read history from a little before the session, as the spike did.
     const PRE_WINDOW_SEC = 300;
-    //! How far back the periodic probe asks for samples, to measure retention (Q3).
-    const PROBE_SEC = 24 * 3600;
-    //! The newest history entries kept per read. The watch keeps many more (all of them are
-    //! walked, and UAHN logs how many), but only recent ones can still be rebuilt.
+    //! Unrebuilt history entries kept per read, newest first.
     const KEEP_NEWEST = 5;
     //! A bound on the history walk, so an unexpectedly long history can't trip the watchdog.
-    //! UAHN's last column says when it was reached.
     const MAX_HISTORY_WALK = 400;
-    //! Older activities can't have HR history left and aren't in this week anyway.
-    const MAX_AGE_SEC = 7 * 86400;
+    //! Older activities can't have HR history left, and their week has frozen.
+    const MAX_AGE_SEC = 8 * 86400;
     //! A chunk that fails this many times in a row is abandoned.
     const MAX_TRIES = 2;
-    //! Minutes between wakes: normally, and while a job is part done.
+    //! Spike rows migrated per wake, so the first wake stays well inside the watchdog.
+    const MIGRATE_PER_WAKE = 4;
+    //! Minutes between wakes: normally, and while a rebuild is pending.
     const TEMPORAL_MINUTES = 60;
     const JOB_MINUTES = 5;
+    //! How far either side of the average the tier-boundary probe looks.
+    const BOUNDARY_SEARCH_BPM = 40;
 
-    const TRIGGER_COMPLETED = "completed";
-    const TRIGGER_CATCHUP = "catchup";
+    //! Tests only: history entries to use instead of the watch's activity history.
+    var historyForTest as Array<Array<Number>>? = null;
 
-    const KEY_JOB = "job";
+    enum {
+        TRIGGER_COMPLETED,
+        TRIGGER_TEMPORAL,
+        TRIGGER_OPENED
+    }
 
-    //! Q1: does this fire for every saved activity, and does it fire for a discarded one? The
-    //! sport and sub-sport it carries are logged to compare with the FIT file.
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
-        Journal.line("COMPLETED," + Time.now().value() + ","
-            + (sport != null ? sport : -1) + "," + (subSport != null ? subSport : -1));
-        wake(TRIGGER_COMPLETED, false);
+        Journal.diag("COMPLETED," + Time.now().value() + "," + (sport != null ? sport : -1) + ","
+            + (subSport != null ? subSport : -1));
+        wake(TRIGGER_COMPLETED);
     }
 
-    //! The periodic wake: carry on with a job or catch up on anything the trigger missed (Q7),
-    //! then, when nothing is pending, measure the HR history (Q3) and log the day's steps (Q8).
-    function onTemporalEvent() as Void {
-        wake(TRIGGER_CATCHUP, true);
+    function wake(trigger as Number) as Void {
+        wakeWith(trigger, new SensorSource());
     }
 
-    //! Everything a wake does, **most important first**, with the log flushed before anything
-    //! that walks the HR history for measurement only: a watchdog kill there must not take the
-    //! findings with it.
-    function wake(trigger as String, periodic as Boolean) as Void {
-        var pending = hasJob();
-        if (!pending) {
-            pending = startNextJob(trigger);
+    //! One wake, most important first. Returns whether a rebuild is still pending.
+    function wakeWith(trigger as Number, source as HrSource) as Boolean {
+        var startedMs = System.getTimer();
+        Health.set(Health.H_LAST_WAKE, Time.now().value());
+        Health.set(Health.H_TRIGGER, trigger);
+        Health.bump(Health.H_WAKES);
+
+        migrate();
+        if (Store.get(Store.KEY_JOB) == null) {
+            startNextJob();
         }
-        if (pending) {
-            pending = workOnJob();
+        var pending = workOnJob(source);
+        if (!pending) {
+            pending = startNextJob();
         }
         Week.update();
-        if (periodic) {
-            Steps.logDaily();
+
+        if (trigger != TRIGGER_OPENED) {
+            Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
+            Health.atLeast(Health.H_BG_MS, System.getTimer() - startedMs);
         }
+        Health.save();
         Journal.flush();
         scheduleNext(pending);
-        if (periodic && !pending) {
-            HrHistory.logProbe(nextProbeSource(), PROBE_SEC);
-            Journal.flush();
-        }
+        return pending;
     }
 
-    function hasJob() as Boolean {
-        return Store.get(KEY_JOB) != null;
-    }
-
-    //! Starts a job for the newest activity not yet processed. Returns whether one started.
-    function startNextJob(trigger as String) as Boolean {
-        var entries = readHistory(trigger.equals(TRIGGER_COMPLETED));
-        var now = Time.now().value();
-        for (var i = 0; i < entries.size(); i++) {
-            var entry = entries[i];
-            var start = entry[0];
-            if (start <= 0 || Store.isDone(start)) {
-                continue;
-            }
-            if (start + entry[1] < now - MAX_AGE_SEC) {
-                continue;
-            }
-            storeDone(start);
-            if (entry[1] <= 0) {
-                Journal.line("SKIP," + start + ",no_duration");
-                continue;
-            }
-            if (trigger.equals(TRIGGER_CATCHUP)) {
-                Journal.line("CATCHUP," + now + "," + start);
-            }
-            var job = {"e" => entry, "s" => 0, "try" => 0, "n" => 0, "c" => 0};
-            if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-                Journal.line("STOREFAIL," + now + ",job");
-                return false;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    //! One chunk of the pending job. Returns whether the job still has work left.
-    function workOnJob() as Boolean {
-        var job = Store.get(KEY_JOB) as Dictionary<String, Storage.ValueType>;
-        var entry = job["e"] as Array<Number>;
-        var start = entry[0];
-        var end = start + entry[1];
-        var sourceIndex = job["s"] as Number;
-        var source = SOURCES[sourceIndex];
-        var tries = job["try"] as Number;
-
-        if (tries >= MAX_TRIES) {
-            // The last attempts never came back: the watchdog, most likely. Give up on this
-            // source rather than crash on it every wake.
-            Journal.line("ABANDON," + start + "," + source + "," + (job["n"] as Number));
-            if (sourceIndex == 0) {
-                storeResult([start, -1, -1, 0, DISPLAY_ESTIMATOR, Time.now().value(), entry[1]]
-                    as Store.Result);
-            }
-            return nextSource(job, sourceIndex);
-        }
-        // Counted before the work, so a crash inside it is visible to the next wake.
-        job["try"] = tries + 1;
-        Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>);
-
-        var startedMs = System.getTimer();
-        var state = job["a"];
-        var acc = state != null
-            ? HrAccumulator.fromArray(state as Array<Number or Float>)
-            : new HrAccumulator(start, end);
-        var from = acc.lastAt >= 0 ? acc.lastAt : start - PRE_WINDOW_SEC;
-        var limit = HrHistory.CHUNK_SAMPLES / (1 + tries);
-        var status = HrHistory.stream(source, from, acc, limit);
-        job["n"] = (job["n"] as Number) + HrHistory.streamed;
-        job["c"] = (job["c"] as Number) + 1;
-        Journal.line("CHUNK," + start + "," + source + "," + HrHistory.streamed + ","
-            + (status == HrHistory.STREAM_MORE ? 1 : 0) + "," + usedBytes() + ","
-            + (System.getTimer() - startedMs));
-
-        if (status == HrHistory.STREAM_MORE) {
-            job["a"] = acc.toArray();
-            job["try"] = 0;
-            if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-                Journal.line("STOREFAIL," + Time.now().value() + ",job");
-            }
-            return true;
-        }
-
-        acc.finish();
-        var maxHr = resolveMaxHr();
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var prefix = sourceIndex == 0 ? "SH" : "AM";
-        emitRecon(prefix + "-M", entry, acc.mean(), acc.count, maxHr, schema);
-        var display = emitRecon(prefix + "-T", entry, acc.timeWeighted(), acc.count, maxHr, schema);
-        // Mean seconds between samples inside the window: whether the watch samples faster
-        // during an activity than at rest, which sets the ceiling on accuracy (Q3, Q4).
-        Journal.line("WINDOW," + start + "," + source + "," + acc.count + "," + entry[1] + ","
-            + (job["c"] as Number));
-        Journal.line("BUDGET," + start + "," + usedBytes() + "," + usedBytes() + ","
-            + (System.getTimer() - startedMs));
-        if (sourceIndex == 0) {
-            storeResult(display);
-        }
-        return nextSource(job, sourceIndex);
-    }
-
-    //! Moves the job on to the next source, or ends it. Returns whether work is left.
-    function nextSource(job as Dictionary<String, Storage.ValueType>, sourceIndex as Number) as Boolean {
-        if (sourceIndex + 1 >= SOURCES.size()) {
-            Store.remove(KEY_JOB);
+    //! Starts a job for the newest activity that has no row yet. Returns whether one started.
+    function startNextJob() as Boolean {
+        var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST);
+        if (entries.size() == 0) {
             return false;
         }
-        job["s"] = sourceIndex + 1;
-        job["try"] = 0;
-        job["n"] = 0;
-        job["c"] = 0;
-        job.remove("a");
-        if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-            Journal.line("STOREFAIL," + Time.now().value() + ",job");
-            Store.remove(KEY_JOB);
+        var entry = entries[0];
+        Journal.diag("UAH," + Time.now().value() + "," + entry[0] + "," + entry[1] + "," + entry[2]
+            + "," + entry[3]);
+        if (entry[1] <= 0) {
+            // Nothing to rebuild and nothing to score, but it is done.
+            writeRow(scoreRow(entry, null, 0, 0));
+            return false;
+        }
+        var job = {"e" => entry, "try" => 0, "n" => 0, "c" => 0};
+        if (!Store.put(Store.KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+            storeFail("job");
             return false;
         }
         return true;
     }
 
-    //! Wake every 5 minutes while a job is part done, hourly otherwise. Registration is only
-    //! touched when the mode changes, because re-registering restarts the interval.
-    function scheduleNext(pending as Boolean) as Void {
-        var minutes = pending ? JOB_MINUTES : TEMPORAL_MINUTES;
-        var current = Store.get("tmin");
-        if (current != null && (current as Number) == minutes) {
-            return;
+    //! One chunk of the pending job. Returns whether the job still has work left.
+    function workOnJob(source as HrSource) as Boolean {
+        var stored = Store.get(Store.KEY_JOB);
+        if (stored == null) {
+            return false;
         }
-        try {
-            Background.registerForTemporalEvent(new Time.Duration(minutes * 60));
-            Store.put("tmin", minutes);
-            Journal.line("REGISTER," + Time.now().value() + "," + minutes);
-        } catch (e) {
-            Journal.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+        var job = stored as Dictionary<String, Storage.ValueType>;
+        var entry = job["e"] as Array<Number>;
+        var start = entry[0];
+        if (Store.sessionAt(Store.sessions(), start) != null) {
+            // Finished by a wake that was killed before it could drop the job.
+            Store.remove(Store.KEY_JOB);
+            return false;
         }
+        var tries = job["try"] as Number;
+        if (tries >= MAX_TRIES) {
+            // The last attempts never came back: the watchdog, most likely. Unknown, not lost.
+            Journal.problem("ABANDON," + start + ",sh," + (job["n"] as Number));
+            Health.bump(Health.H_ABANDONS);
+            if (writeRow(scoreRow(entry, null, 0, Store.FLAG_ABANDONED))) {
+                Store.remove(Store.KEY_JOB);
+            }
+            return false;
+        }
+        // Counted before the work, so a kill inside it is visible to the next wake.
+        job["try"] = tries + 1;
+        if (!Store.put(Store.KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+            storeFail("job");
+        }
+
+        var startedMs = System.getTimer();
+        var state = job["a"];
+        var acc = state != null
+            ? HrAccumulator.fromArray(state as Array<Number or Float>)
+            : new HrAccumulator(start, start + entry[1]);
+        var from = acc.lastAt >= 0 ? acc.lastAt : start - PRE_WINDOW_SEC;
+        var status = source.stream(from, acc, HrHistory.CHUNK_SAMPLES / (1 + tries));
+        Health.bump(Health.H_CHUNKS);
+        job["n"] = (job["n"] as Number) + source.streamed;
+        job["c"] = (job["c"] as Number) + 1;
+        Journal.diag("CHUNK," + start + ",sh," + source.streamed + ","
+            + (status == HrHistory.STREAM_MORE ? 1 : 0) + "," + System.getSystemStats().usedMemory + ","
+            + (System.getTimer() - startedMs));
+
+        if (status == HrHistory.STREAM_MORE) {
+            job["a"] = acc.toArray();
+            job["try"] = 0;
+            if (!Store.put(Store.KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+                storeFail("job");
+            }
+            return true;
+        }
+
+        acc.finish();
+        if (!writeRow(scoreRow(entry, acc.mean(), acc.count, 0))) {
+            return true;  // the job stays, and the next wake reads the last chunk again
+        }
+        Store.remove(Store.KEY_JOB);
+        return false;
     }
 
-    //! The two sources were identical in every probe so far, so the probe alternates between
-    //! them instead of walking both in one wake.
-    function nextProbeSource() as String {
-        var last = Store.get("probe");
-        var source = (last != null && (last as String).equals(HrHistory.SOURCE_SENSOR))
-            ? HrHistory.SOURCE_MONITOR : HrHistory.SOURCE_SENSOR;
-        Store.put("probe", source);
-        return source;
+    //! The session row for a history entry ([start, duration s, distance m, sport]) and a
+    //! rebuilt average HR (null when unknown), with its range (D-033, D-036), and its RECON line.
+    function scoreRow(entry as Array<Number>, avgHr as Float?, samples as Number, flags as Number) as Array<Number> {
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var maxHr = resolveMaxHr();
+        var start = entry[0];
+        var duration = entry[1] > 0 ? entry[1] : 0;
+        var distance = entry[2] >= 0 ? entry[2].toFloat() : null;
+        var sport = entry[3] >= 0 ? entry[3] : null;
+        // Rounded to the nearest bpm, the shape of the number the FIT file records. The log
+        // keeps the unrounded value.
+        var avgBpm = avgHr != null ? (avgHr + 0.5).toNumber() : null;
+
+        // The history gives one duration, which is the timer time (measured 1 Oct 2026). Used
+        // as both timer and elapsed time, so a paused session can be under-scored, never over.
+        var session = new SessionSummary(start, duration, duration, avgBpm, distance, sport);
+        var result = Classifier.classify(session, maxHr, schema);
+        var minutes = duration / 60;
+        var range = Classifier.hrRange(session, maxHr, Classifier.rebuiltBand(minutes), schema);
+        var low = range[0];
+        var known = avgBpm != null && maxHr > 0;
+        if (known && samples * 100 * 60 < PointsConfig.REBUILT_MIN_COVERAGE_PCT * duration) {
+            // Too few samples to trust the average at all (D-033): the low end is the score
+            // without heart rate.
+            flags |= Store.FLAG_SPARSE;
+            session.avgHr = null;
+            low = Classifier.classify(session, maxHr, schema).points;
+            session.avgHr = avgBpm;
+        }
+        var high = range[1];
+        if (high > low) {
+            flags |= Store.FLAG_TENTATIVE;
+        }
+        var est = known ? result.points : low;
+        var avgX10 = avgHr != null ? (avgHr * 10).toNumber() : -1;
+
+        Journal.result("RECON," + start + "," + ESTIMATOR + "," + samples + "," + avgX10 + ","
+            + duration + "," + (distance != null ? distance.toNumber() : -1) + ","
+            + (sport != null ? sport : -1) + "," + maxHr + "," + est + "," + result.reason + ","
+            + boundaryBpmX10(session, maxHr, schema, false) + ","
+            + boundaryBpmX10(session, maxHr, schema, true) + "," + low + "," + high + "," + flags);
+        return [start, duration, distance != null ? distance.toNumber() : -1, sport != null ? sport : -1,
+                avgX10, samples, low, est, high, known ? Store.HR_REBUILT : Store.HR_NONE, flags,
+                Time.now().value()] as Array<Number>;
     }
 
-    //! The newest KEEP_NEWEST history entries as [start epoch, duration s, distance m, sport],
-    //! **newest first**, with -1 for anything the watch didn't give. Every entry is walked,
-    //! because the iterator is oldest first (measured on the VA5), and a UAHN line records how
-    //! many there were. The kept rows are logged as UAH lines only when the newest entry has
-    //! changed since the last read, or when asked: the Q11 evidence without an hourly flood.
-    function readHistory(logRows as Boolean) as Array<Array<Number>> {
+    function writeRow(row as Array<Number>) as Boolean {
+        if (Store.upsertSession(row)) {
+            return true;
+        }
+        storeFail("sessions");
+        return false;
+    }
+
+    //! The newest `keep` history entries that started at most `maxAge` ago and have no row in
+    //! `rows`, as [start epoch, duration s, distance m, sport], newest first, with -1 for
+    //! anything the watch didn't give. The iterator is oldest first (measured on the VA5), so
+    //! every entry is walked, up to MAX_HISTORY_WALK.
+    function readHistory(rows as Array<Array<Number>>?, maxAge as Number, keep as Number) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
+        var cutoff = Time.now().value() - maxAge;
+        var fake = historyForTest;
+        if (fake != null) {
+            for (var i = 0; i < fake.size(); i++) {
+                if (fake[i][0] >= cutoff && (rows == null || Store.sessionAt(rows, fake[i][0]) == null)) {
+                    keepNewest(kept, fake[i], keep);
+                }
+            }
+            return kept;
+        }
         if (!(UserProfile has :getUserActivityHistory)) {
-            Journal.line("UAHN," + Time.now().value() + ",-1,0");
             return kept;
         }
         var iterator = UserProfile.getUserActivityHistory();
         if (iterator == null) {  // documented as non-null, but reported otherwise on the forum
-            Journal.line("UAHN," + Time.now().value() + ",-1,0");
             return kept;
         }
-        var total = 0;
+        var walked = 0;
         var activity = iterator.next();
-        while (activity != null && total < MAX_HISTORY_WALK) {
+        while (activity != null && walked < MAX_HISTORY_WALK) {
+            walked++;
             var startTime = activity.startTime;
-            var duration = activity.duration;
-            var distance = activity.distance;
-            var type = activity.type;
-            keepNewest(kept, [
-                startTime != null ? startTime.value() : -1,
-                duration != null ? duration.value() : -1,
-                distance != null ? distance : -1,
-                type != null ? type : -1
-            ] as Array<Number>, KEEP_NEWEST);
-            total++;
-            activity = iterator.next();
-        }
-
-        var now = Time.now().value();
-        var newest = kept.size() > 0 ? kept[0][0] : -1;
-        var lastNewest = Store.get("uahNewest");
-        if (logRows || lastNewest == null || (lastNewest as Number) != newest) {
-            for (var i = 0; i < kept.size(); i++) {
-                var row = kept[i];
-                Journal.line("UAH," + now + "," + i + "," + row[0] + "," + row[1] + "," + row[2]
-                    + "," + row[3]);
+            var start = startTime != null ? startTime.value() : -1;
+            if (start > 0) {
+                Health.atLeast(Health.H_NEWEST, start);
             }
-            Journal.line("UAHN," + now + "," + total + "," + (activity != null ? 1 : 0));
-            Store.put("uahNewest", newest);
+            if (start >= cutoff && (rows == null || Store.sessionAt(rows, start) == null)) {
+                var duration = activity.duration;
+                var distance = activity.distance;
+                var type = activity.type;
+                keepNewest(kept, [
+                    start,
+                    duration != null ? duration.value() : -1,
+                    distance != null ? distance : -1,
+                    type != null ? type : -1
+                ] as Array<Number>, keep);
+            }
+            activity = iterator.next();
         }
         return kept;
     }
@@ -301,7 +281,7 @@ module Rebuild {
             return;
         }
         if (kept.size() >= limit) {
-            kept.remove(kept[kept.size() - 1]);  // the oldest kept row
+            kept.remove(kept[kept.size() - 1]);
         }
         kept.add(row);
         for (var i = kept.size() - 1; i > at; i--) {
@@ -310,50 +290,18 @@ module Rebuild {
         kept[at] = row;
     }
 
-    //! One RECON line, and the Result row the glance and week total use. The reconstructed
-    //! average is rounded to the nearest bpm before scoring, because that is the shape of the
-    //! number the FIT file records; the unrounded value is logged so the PC tool can see it.
-    function emitRecon(estimator as String, entry as Array<Number>, avgHr as Float?, samples as Number,
-                       maxHr as Number, schema as Schema) as Store.Result {
-        var start = entry[0];
-        var durationSec = entry[1];
-        var distanceM = entry[2] >= 0 ? entry[2].toFloat() : null;
-        var sport = entry[3] >= 0 ? entry[3] : null;
-        var avgBpm = avgHr != null ? (avgHr + 0.5).toNumber() : null;
-        var avgHrX10 = avgHr != null ? (avgHr * 10).toNumber() : -1;
-
-        // Duration counts as both timer and elapsed time: the history gives one number, and
-        // which one it is is Q2. The HR tiers use elapsed and the speed tiers timer, so a
-        // paused session can only be under-scored here, never over-scored.
-        var session = new SessionSummary(start, durationSec, durationSec, avgBpm, distanceM, sport);
-        var result = Classifier.classify(session, maxHr, schema);
-        Journal.line("RECON," + start + "," + estimator + "," + samples + "," + avgHrX10 + ","
-            + durationSec + "," + (distanceM != null ? distanceM.toNumber() : -1) + ","
-            + (sport != null ? sport : -1) + "," + maxHr + "," + result.points + ","
-            + result.reason + "," + boundaryBpmX10(session, maxHr, schema, false) + ","
-            + boundaryBpmX10(session, maxHr, schema, true));
-        // No heart rate or no max HR is an unknown score, not a zero one — unless the session
-        // scored on speed anyway, which needs neither.
-        var unknown = result.points == 0
-            && (result.reason.equals("no_hr") || result.reason.equals("no_max_hr"));
-        return [start, unknown ? -1 : result.points, avgHrX10, samples, estimator,
-                Time.now().value(), durationSec] as Store.Result;
-    }
-
-    //! The average HR (x10) at which this session would move up or down a tier, found by asking
-    //! Classifier with every other input held. The PC tool therefore never works out tiers
-    //! itself (D-015), and the report can say how close to a boundary a session was. -1 when
-    //! there is no tier in that direction, or when there is no heart rate to move.
-    function boundaryBpmX10(session as SessionSummary, maxHr as Number, schema as Schema,
-                            up as Boolean) as Number {
+    //! The average HR (x10) at which the session would move down or up a tier, found by asking
+    //! Classifier with every other input held, for #032's distance-to-boundary report. -1 when
+    //! there's no such tier within BOUNDARY_SEARCH_BPM, or no heart rate.
+    function boundaryBpmX10(session as SessionSummary, maxHr as Number, schema as Schema, up as Boolean) as Number {
         var avgHr = session.avgHr;
         if (avgHr == null || maxHr <= 0) {
             return -1;
         }
         var basePoints = Classifier.classify(session, maxHr, schema).points;
         var found = -1;
-        // One session object, mutated, so the probe allocates nothing in a 64 KB process.
-        for (var bpm = up ? avgHr + 1 : avgHr - 1; bpm >= 30 && bpm <= 250; bpm += up ? 1 : -1) {
+        var step = up ? 1 : -1;
+        for (var bpm = avgHr + step; bpm > 0 && (bpm - avgHr) * step <= BOUNDARY_SEARCH_BPM; bpm += step) {
             session.avgHr = bpm;
             var points = Classifier.classify(session, maxHr, schema).points;
             if (up ? points > basePoints : points < basePoints) {
@@ -365,40 +313,88 @@ module Rebuild {
         return found;
     }
 
-    //! The field's max HR rule, in the background, with the foreground's last resolved value as
-    //! the fallback. The source is logged either way.
+    //! The field's max HR rule, with the foreground's last resolved value as the fallback in
+    //! case the background can't read Properties.
     function resolveMaxHr() as Number {
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         var maxHr = 0;
-        var source = "live";
         try {
-            maxHr = MaxHr.current(schema);
+            maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
         } catch (e) {
             maxHr = 0;
         }
-        if (maxHr <= 0) {
-            maxHr = Store.storedMaxHr();
-            source = maxHr > 0 ? "stored" : "none";
+        if (maxHr > 0) {
+            return maxHr;
         }
-        Journal.line("MAXHR," + Time.now().value() + "," + maxHr + "," + source);
+        maxHr = Store.number(Store.KEY_MAX_HR, 0);
+        Journal.diag("MAXHR," + Time.now().value() + "," + maxHr + "," + (maxHr > 0 ? "stored" : "none"));
         return maxHr;
     }
 
-    function storeResult(result as Store.Result) as Void {
-        if (!Store.addResult(result)) {
-            Journal.line("STOREFAIL," + Time.now().value() + ",results");
+    //! Every 5 minutes while a rebuild is pending, hourly otherwise. Checked against the
+    //! registration itself, not a stored copy: the spike's copy went stale when a registration
+    //! was lost, and then a pending job waited an hour.
+    function scheduleNext(pending as Boolean) as Void {
+        var seconds = (pending ? JOB_MINUTES : TEMPORAL_MINUTES) * 60;
+        try {
+            var registered = Background.getTemporalEventRegisteredTime();
+            if (registered instanceof Time.Duration && registered.value() == seconds) {
+                return;
+            }
+            Background.registerForTemporalEvent(new Time.Duration(seconds));
+        } catch (e) {
+            Journal.problem("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.flush();
         }
     }
 
-    //! A failed markDone means the activity is started again next wake, which shows up as a
-    //! duplicate rather than as silence.
-    function storeDone(start as Number) as Void {
-        if (!Store.markDone(start)) {
-            Journal.line("STOREFAIL," + Time.now().value() + ",done");
-        }
+    function storeFail(what as String) as Void {
+        Journal.problem("STOREFAIL," + Time.now().value() + "," + what);
+        Health.bump(Health.H_STORE_FAILS);
     }
 
-    function usedBytes() as Number {
-        return System.getSystemStats().usedMemory;
+    //! Once, over the first wakes after v1 replaces the spike: the spike's result rows become
+    //! session rows, re-scored with their range from the average HR they hold and the distance
+    //! and sport the history still lists, so the current week carries over without reading the
+    //! HR history again. Unknown rows are left for an ordinary rebuild. Then the spike's keys go.
+    function migrate() as Void {
+        if (Store.get(Store.KEY_VERSION) != null) {
+            return;
+        }
+        var old = Store.get("results") as Array<Array<Number or String>>?;
+        if (old != null) {
+            var rows = Store.sessions();
+            var entries = readHistory(null, Store.KEEP_SEC, 20);
+            var written = 0;
+            for (var i = 0; i < old.size(); i++) {
+                var start = old[i][0] as Number;
+                var avgX10 = old[i][2] as Number;
+                var samples = old[i][3] as Number;
+                if (avgX10 < 0 || Store.sessionAt(rows, start) != null) {
+                    continue;
+                }
+                var entry = null as Array<Number>?;
+                for (var j = 0; j < entries.size(); j++) {
+                    if (entries[j][0] == start) {
+                        entry = entries[j];
+                    }
+                }
+                if (entry == null) {
+                    continue;
+                }
+                if (written >= MIGRATE_PER_WAKE) {
+                    return;  // the rest on the next wake
+                }
+                writeRow(scoreRow(entry, avgX10 / 10.0, samples, 0));
+                written++;
+            }
+        }
+        var spikeKeys = ["results", "done", "buf", "dropped", "week", "weekDays", "tmin", "probe",
+                         "stepsDay", "uahNewest", "steps"] as Array<String>;
+        for (var i = 0; i < spikeKeys.size(); i++) {
+            Store.remove(spikeKeys[i]);
+        }
+        Store.put(Store.KEY_INSTALLED, Time.now().value());
+        Store.put(Store.KEY_VERSION, Store.VERSION);
+        Journal.diag("MIGRATE," + Time.now().value() + "," + (old != null ? old.size() : 0));
     }
 }

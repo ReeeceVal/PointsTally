@@ -5,15 +5,14 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-//! Throwaway spike app (ROADMAP #027). It records nothing and shows almost nothing: its job is
-//! to rebuild each finished activity from the watch's own history, score it with the field's
-//! Classifier, and log both next to the field's SESSION line for comparison on the PC.
+//! PointTally, the device app with the glance (ROADMAP #016, D-032): it rebuilds every finished
+//! activity from the watch's own history, from any activity profile, and shows the week.
 //!
-//! The class is (:background) because the service delegate is reached through it, which means
-//! the type checker treats every method as reachable from the foreground, the background service
-//! *and* the glance. The methods that only ever run in one of those carry the documented
-//! typecheck escapes rather than dragging views into a 64 KB scope: see "Application Scope Type
-//! Checking" in the SDK's Monkey Types guide.
+//! The class is (:background) because the service delegate is reached through it, so the type
+//! checker treats every method as reachable from the foreground, the background service *and*
+//! the glance. Methods that only ever run in one of those carry the documented typecheck escapes
+//! rather than dragging views into a 64 KB scope ("Application Scope Type Checking" in the SDK's
+//! Monkey Types guide).
 (:background)
 class TallyApp extends Application.AppBase {
 
@@ -24,31 +23,43 @@ class TallyApp extends Application.AppBase {
     //! Registering is idempotent and cheap, and has to happen from the foreground.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onStart(state as Dictionary?) as Void {
-        registerEvents();
-    }
-
-    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
-    private function registerEvents() as Void {
         try {
             Background.registerForActivityCompletedEvent();
             if (Background.getTemporalEventRegisteredTime() == null) {
-                // The background moves it to 5 minutes while a session is half rebuilt.
                 Background.registerForTemporalEvent(new Time.Duration(Rebuild.TEMPORAL_MINUTES * 60));
-                Journal.line("REGISTER," + Time.now().value() + "," + Rebuild.TEMPORAL_MINUTES);
             }
         } catch (e) {
-            // Worth knowing about rather than crashing: without registration the spike is blind.
-            Journal.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            // Without registration the app is blind, so it's worth recording, not crashing on.
+            Journal.problem("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.flush();
         }
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new TallyMenu();
-        return [view, new TallyMenuDelegate(view)];
+        opened();
+        var view = new WeekView(0);
+        return [view, new WeekDelegate(view)];
     }
 
-    //! Q9: the glance draws only what Storage already holds, so no rule code loads here.
+    //! Opening the app rebuilds at once (one bounded chunk) instead of waiting for the next
+    //! wake, keeps the background's max HR fallback current, and prints the new journal lines.
+    //! Nothing here may throw: the spike crashed at launch on 19 Sep 2026 inside a Storage write.
+    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
+    private function opened() as Void {
+        try {
+            Rebuild.wake(Rebuild.TRIGGER_OPENED);
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",opened");
+        }
+        storeMaxHr();
+        try {
+            Journal.printNew();
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",print");
+        }
+    }
+
     (:typecheck(disableBackgroundCheck))
     public function getGlanceView() as [WatchUi.GlanceView] or [WatchUi.GlanceView, WatchUi.GlanceViewDelegate] or Null {
         return [new TallyGlance()];
@@ -59,9 +70,22 @@ class TallyApp extends Application.AppBase {
         return [new TallyService()];
     }
 
-    //! The background service wrote something; nothing to redraw unless the app is open.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onBackgroundData(data as Application.PersistableType) as Void {
         WatchUi.requestUpdate();
+    }
+}
+
+//! The background scores with whatever max HR the foreground resolved last, if it can't read
+//! Properties itself.
+(:typecheck([disableBackgroundCheck, disableGlanceCheck]))
+function storeMaxHr() as Void {
+    try {
+        var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+        if (maxHr > 0) {
+            Store.put(Store.KEY_MAX_HR, maxHr);
+        }
+    } catch (e) {
+        System.println("STOREFAIL," + Time.now().value() + ",maxhr");
     }
 }

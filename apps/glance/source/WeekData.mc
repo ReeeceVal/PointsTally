@@ -1,0 +1,157 @@
+import Toybox.ActivityMonitor;
+import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+
+//! One week as the views show it: the current week from the session rows and live steps, or a
+//! past week from its stored final tally (D-035). Foreground only.
+class WeekData {
+
+    //! 0 for this week, 1 for last week, and so on.
+    var age as Number;
+    var start as Number = 0;
+    //! Per day: Week's day model for the current week; [low, low, unknown, code] for a past
+    //! week, whose per-day high ends aren't kept. Null for days still to come.
+    var days as Array<Array<Number>?> = [null, null, null, null, null, null, null] as Array<Array<Number>?>;
+    var low as Number = 0;
+    var high as Number = 0;
+    var unknown as Boolean = false;
+    var goal as Number = Week.DEFAULT_GOAL;
+    //! Index of today, or -1 for a past week.
+    var today as Number = -1;
+    //! False when there is no such week stored.
+    var exists as Boolean = true;
+
+    public function initialize(age as Number) {
+        self.age = age;
+        if (age == 0) {
+            loadCurrent();
+        } else {
+            loadPast(age);
+        }
+    }
+
+    private function loadCurrent() as Void {
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var todayStart = Time.today().value();
+        start = Week.weekStart(todayStart, schema);
+        goal = Week.currentGoal();
+        var rows = Store.sessions();
+        var manual = Store.manual();
+        var stored = Store.get(Store.KEY_STEPS);
+        var steps = stored != null ? stored as Array<Number> : [] as Array<Number>;
+        var live = ActivityMonitor.getInfo().steps;
+        today = (todayStart - start) / Week.DAY;
+        for (var i = 0; i <= today && i < 7; i++) {
+            var dayStart = start + i * Week.DAY;
+            var count = i == today && live != null ? live : Week.stepsOn(steps, dayStart);
+            var model = Week.day(dayStart, rows, count, manual, schema);
+            days[i] = model;
+            low += model[Week.D_LOW];
+            high += model[Week.D_HIGH];
+            unknown = unknown || model[Week.D_UNKNOWN] == 1;
+        }
+    }
+
+    private function loadPast(age as Number) as Void {
+        var weeks = Store.weeks();
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        start = Week.weekStart(Time.today().value(), schema) - age * 7 * Week.DAY;
+        var record = null as Array<Number>?;
+        for (var i = 0; i < weeks.size(); i++) {
+            if (weeks[i][Store.P_WEEK_START] == start) {
+                record = weeks[i];
+            }
+        }
+        if (record == null) {
+            exists = false;
+            return;
+        }
+        goal = record[Store.P_GOAL];
+        low = record[Store.P_LOW];
+        high = record[Store.P_HIGH];
+        unknown = record[Store.P_UNKNOWN_DAYS] > 0;
+        for (var i = 0; i < 7; i++) {
+            var dayLow = record[Store.P_DAYS + i];
+            var code = record[Store.P_DAYS + 7 + i];
+            days[i] = [dayLow, dayLow, (code & Week.F_UNKNOWN) != 0 ? 1 : 0, code] as Array<Number>;
+        }
+    }
+
+    //! How many past weeks are stored, for paging.
+    static function pastCount() as Number {
+        return Store.weeks().size();
+    }
+}
+
+//! "100", "100-200?" (a range, D-033), "50+?" (an unknown session could add to it).
+function pointsText(low as Number, high as Number, unknown as Boolean) as String {
+    var text = low.format("%d");
+    if (high > low) {
+        text += "-" + high.format("%d") + (unknown ? "+?" : "?");
+    } else if (unknown) {
+        text += "+?";
+    }
+    return text;
+}
+
+//! "Sat", "Sun", ...
+function dayName(dayStart as Number) as String {
+    return Gregorian.info(new Time.Moment(dayStart + Week.DAY / 2), Time.FORMAT_MEDIUM).day_of_week as String;
+}
+
+//! "27 Sep".
+function dayDate(dayStart as Number) as String {
+    var info = Gregorian.info(new Time.Moment(dayStart + Week.DAY / 2), Time.FORMAT_MEDIUM);
+    return info.day.format("%d") + " " + info.month;
+}
+
+//! 41230 -> "41,230".
+function thousands(n as Number) as String {
+    if (n < 1000) {
+        return n.format("%d");
+    }
+    return thousands(n / 1000) + "," + (n % 1000).format("%03d");
+}
+
+//! The activity's sport by name, from Activity.SPORT_*.
+function sportName(sport as Number) as String {
+    var names = ["Activity", "Run", "Ride", "Transition", "Cardio", "Swim", "Basketball", "Soccer",
+                 "Tennis", "Football", "Training", "Walk", "XC ski", "Ski", "Snowboard", "Rowing",
+                 "Mountaineering", "Hike", "Multisport", "Paddle"] as Array<String>;
+    return sport >= 0 && sport < names.size() ? names[sport] : "Activity";
+}
+
+//! What earned a day its points, in a few words.
+function countedText(model as Array<Number>, rows as Array<Array<Number>>?, dayStart as Number) as String {
+    var what = model[Week.D_CODE] & 3;
+    if (what == Week.C_SESSION && rows != null) {
+        var row = countedSession(model, rows, dayStart);
+        if (row != null) {
+            return sportName(row[Store.S_SPORT]) + " " + (row[Store.S_DURATION] / 60).format("%d") + " min";
+        }
+        return "Workout";
+    }
+    if (what == Week.C_SESSION) {
+        return "Workout";
+    }
+    if (what == Week.C_MANUAL) {
+        return "Manual";
+    }
+    if (what == Week.C_STEPS) {
+        return model.size() > Week.D_STEPS ? thousands(model[Week.D_STEPS]) + " steps" : "Steps";
+    }
+    return "No points";
+}
+
+//! The session that earned the day its low end (the first, if several tie).
+function countedSession(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as Array<Number>? {
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    for (var i = 0; i < rows.size(); i++) {
+        var at = Week.sessionDay(rows[i], schema);
+        if (at >= dayStart && at < dayStart + Week.DAY && rows[i][Store.S_LOW] == model[Week.D_LOW]) {
+            return rows[i];
+        }
+    }
+    return null;
+}

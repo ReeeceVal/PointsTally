@@ -3,166 +3,234 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
 
-//! Every spike record is one CSV line, written with System.println so it lands in
-//! GARMIN/Apps/LOGS/RECONSPIKE.TXT (that file must already exist on the watch, as for the
-//! field's log). tools/spike_reconstruct.py parses these lines.
+//! The app's record of what it did, kept in Storage and copied to the text log a little at a
+//! time (ROADMAP #016, the log half of #032).
 //!
-//! It is unknown whether println from a *background* process reaches the log file at all, so
-//! every line is also kept in a capped Storage buffer that the foreground dumps when opened,
-//! prefixed "BUF,". If the direct lines are there, the dump is harmless duplication; if they
-//! are not, the buffer is the only record. Day one on the watch decides which (ROADMAP #027).
+//! Why not just println: measured on the VA5 (#027), println from a background process never
+//! reaches the log file, and the file keeps only about 5 KB plus one .BAK. The spike buffered
+//! every line in Storage and dumped the whole buffer, plus a GLANCE line, every time the glance
+//! was shown; 64 GLANCE lines took most of a pull's log, and days of findings rotated away.
 //!
-//! Lines are gathered in memory during a wake and written to Storage once, because a background
-//! process has 64 KB and 30 s, and a Storage write per line would spend both.
+//! So: every line goes into one Storage value with a byte budget, tagged with a tier. Over
+//! budget, diagnostics go first (oldest first), then problems, and results last. Each line has
+//! a sequence number, and the foreground and the glance print only the lines added since the
+//! last print, so in normal use each line reaches the text log exactly once and nothing is
+//! printed when nothing happened. "Write log" in the settings reprints the whole journal.
 //!
-//! **What overflows matters.** The buffer used to drop its oldest lines, and a reconstruction
-//! logs its raw HR samples before its results: one real session would have pushed out the UAH
-//! row and both SensorHistory estimators — including SH-T, the one the glance shows — and left
-//! the ActivityMonitor tail behind. So the raw HRS samples are dropped first, oldest first, and
-//! only then anything else. The samples are a nice-to-have that says where an error came from;
-//! the RECON, BUDGET and UAH lines are the spike's findings (Q12).
-//!
-//! Measured on the VA5, 20–27 Sep 2026: println from the background **never** reaches the log
-//! file, so the buffer is the only record, and the watch keeps only about 5 KB per log file
-//! (plus one .BAK). The glance now dumps the buffer whenever it is shown, so the log is
-//! recovered without opening the app, and the dump's summary line comes last so it is the last
-//! thing to rotate away.
+//! Stored entry: "<tier><seq>|<line>". The line itself is what reaches the log file, so the PC
+//! tools parse the same RECON lines as before.
 (:background, :glance)
 module Journal {
 
-    const KEY_BUFFER = "buf";
-    //! Storage allows 8 KB per value. 150 lines of about 60 characters stays well inside it.
-    const MAX_BUFFER_LINES = 150;
-    const MAX_BUFFER_CHARS = 6000;
+    const KEY = "jnl";
+    const KEY_SEQ = "jseq";
+    const KEY_PRINTED = "jprinted";
+    const KEY_EVICTED = "jevicted";
+    //! Storage allows 8 KB per value.
+    const BUDGET_CHARS = 6000;
 
-    var _pending as Array<String> = [] as Array<String>;
-
-    function line(text as String) as Void {
-        System.println(text);
-        _pending.add(text);
+    enum {
+        T_RESULT = 1,   // RECON, WEEK, STEPS: what the app concluded
+        T_PROBLEM = 2,  // ABANDON, STOREFAIL, REGISTER_FAIL: what went wrong
+        T_DIAG = 3      // COMPLETED, UAH, CHUNK, MAXHR, MIGRATE: how it got there
     }
 
-    //! Appends this wake's lines to the Storage buffer. Called once before the task exits.
+    //! This process's new lines, written to Storage once by flush().
+    var _pending as Array<String> = [] as Array<String>;
+
+    function result(line as String) as Void {
+        _pending.add(T_RESULT.toString() + line);
+    }
+
+    function problem(line as String) as Void {
+        _pending.add(T_PROBLEM.toString() + line);
+    }
+
+    function diag(line as String) as Void {
+        _pending.add(T_DIAG.toString() + line);
+    }
+
+    //! Adds this process's lines to the stored journal, numbered, and trims it to budget.
     function flush() as Void {
         if (_pending.size() == 0) {
             return;
         }
-        var buffer = load();
+        var entries = load();
+        var seq = Store.number(KEY_SEQ, 0);
         for (var i = 0; i < _pending.size(); i++) {
-            buffer.add(_pending[i]);
+            var text = _pending[i];
+            seq++;
+            entries.add(part(text, 0, 1) + seq + "|" + part(text, 1, text.length()));
         }
         _pending = [] as Array<String>;
-        var dropped = trim(buffer);
-        buffer = _trimmed;
-        _trimmed = [] as Array<String>;
-        // Each wake is a fresh process, so the running count lives in Storage, not in a
-        // module variable (which restarted at 0 every wake and under-reported every gap).
-        var before = Storage.getValue("dropped");
-        dropped += before != null ? before as Number : 0;
-        // A write that throws would end the wake and lose everything in it, so the failure is
-        // printed instead: if this line is in the log file, the direct print works anyway.
+        var kept = trim(entries, BUDGET_CHARS);
+        var evicted = entries.size() - kept.size();
         try {
-            Storage.setValue(KEY_BUFFER, buffer as Array<Storage.ValueType>);
-            if (dropped > 0) {
-                Storage.setValue("dropped", dropped);
+            Storage.setValue(KEY, kept as Array<Storage.ValueType>);
+            Storage.setValue(KEY_SEQ, seq);
+            if (evicted > 0) {
+                Storage.setValue(KEY_EVICTED, Store.number(KEY_EVICTED, 0) + evicted);
             }
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",buf");
+            // Printed in case this is the foreground, where println reaches the file.
+            System.println("STOREFAIL," + Time.now().value() + ",journal");
         }
     }
 
-    //! Cuts the buffer down to its limits and returns how many lines went, leaving the kept
-    //! lines in _trimmed (Monkey C has no tuple return, and a wrapper object in a 64 KB process
-    //! is not worth the bytes). HRS sample lines go first, oldest first, because they are
-    //! evidence about an error rather than a finding.
-    var _trimmed as Array<String> = [] as Array<String>;
-
-    function trim(buffer as Array<String>) as Number {
-        var lines = buffer.size();
-        var chars = charCount(buffer);
-        if (lines <= MAX_BUFFER_LINES && chars <= MAX_BUFFER_CHARS) {
-            _trimmed = buffer;
-            return 0;
+    //! The entries that fit `budget` characters: diagnostics are dropped first, oldest first,
+    //! then problems, then results.
+    function trim(entries as Array<String>, budget as Number) as Array<String> {
+        var chars = 0;
+        for (var i = 0; i < entries.size(); i++) {
+            chars += entries[i].length();
         }
-        var drop = new [lines] as Array<Boolean>;
-        for (var i = 0; i < lines; i++) {
-            drop[i] = false;
+        if (chars <= budget) {
+            return entries;
         }
-        var dropped = 0;
-        // The expendable lines first, oldest first ...
-        for (var i = 0; i < lines && over(lines - dropped, chars); i++) {
-            if (isKind(buffer[i], "HRS,")) {
-                drop[i] = true;
-                dropped++;
-                chars -= buffer[i].length();
-            }
-        }
-        // ... and only then the findings, if that still was not enough.
-        for (var i = 0; i < lines && over(lines - dropped, chars); i++) {
-            if (!drop[i]) {
-                drop[i] = true;
-                dropped++;
-                chars -= buffer[i].length();
+        var drop = new [entries.size()] as Array<Boolean>;
+        for (var tier = T_DIAG; tier >= T_RESULT && chars > budget; tier--) {
+            var tag = tier.toString();
+            for (var i = 0; i < entries.size() && chars > budget; i++) {
+                if (drop[i] != true && part(entries[i], 0, 1).equals(tag)) {
+                    drop[i] = true;
+                    chars -= entries[i].length();
+                }
             }
         }
         var kept = [] as Array<String>;
-        for (var i = 0; i < lines; i++) {
-            if (!drop[i]) {
-                kept.add(buffer[i]);
+        for (var i = 0; i < entries.size(); i++) {
+            if (drop[i] != true) {
+                kept.add(entries[i]);
             }
         }
-        _trimmed = kept;
-        return dropped;
+        return kept;
     }
 
-    function over(lines as Number, chars as Number) as Boolean {
-        return lines > MAX_BUFFER_LINES || chars > MAX_BUFFER_CHARS;
+    //! Prints the lines added since the last print, then a HEALTH and a JOURNAL line. Nothing
+    //! at all when there is nothing new. Only the foreground and the glance call this.
+    function printNew() as Void {
+        print(false);
     }
 
-    function isKind(text as String, prefix as String) as Boolean {
-        if (text.length() < prefix.length()) {
-            return false;
+    //! Prints the whole journal, for "Write log" just before a pull.
+    function printAll() as Void {
+        print(true);
+    }
+
+    function print(all as Boolean) as Void {
+        var printed = Store.number(KEY_PRINTED, 0);
+        var entries = load();
+        var first = -1;
+        var last = printed;
+        for (var i = 0; i < entries.size(); i++) {
+            var entry = entries[i];
+            var bar = entry.find("|");
+            if (bar == null) {
+                continue;
+            }
+            var seq = part(entry, 1, bar).toNumber();
+            if (seq == null || (!all && seq <= printed)) {
+                continue;
+            }
+            System.println(part(entry, bar + 1, entry.length()));
+            if (first < 0) {
+                first = seq;
+            }
+            if (seq > last) {
+                last = seq;
+            }
         }
-        // substring is typed as returning null, so the head is bound before it is compared.
-        var head = text.substring(0, prefix.length());
-        return head != null && head.equals(prefix);
+        if (first < 0 && !all) {
+            return;
+        }
+        System.println(Health.line());
+        System.println("JOURNAL," + Time.now().value() + "," + first + "," + last + ","
+            + Store.number(KEY_EVICTED, 0));
+        if (last != printed) {
+            Store.put(KEY_PRINTED, last);
+        }
+    }
+
+    //! substring, which is typed as nullable, as a String.
+    function part(text as String, from as Number, to as Number) as String {
+        var piece = text.substring(from, to);
+        return piece != null ? piece : "";
     }
 
     function load() as Array<String> {
-        var value = Storage.getValue(KEY_BUFFER);
-        if (value == null) {
-            return [] as Array<String>;
-        }
-        return value as Array<String>;
+        var value = Storage.getValue(KEY);
+        return value != null ? value as Array<String> : [] as Array<String>;
+    }
+}
+
+//! Counters that say whether the app is keeping up, kept apart from the journal so they are
+//! never evicted. Printed as a HEALTH line with every journal print; ROADMAP #032's health
+//! screen reads them. One Storage write per process, in save().
+(:background, :glance)
+module Health {
+
+    const KEY = "health";
+
+    enum {
+        H_LAST_WAKE,      // epoch of the last rebuild wake
+        H_TRIGGER,        // what woke it: Rebuild.TRIGGER_*
+        H_WAKES,
+        H_CHUNKS,         // HR history chunks read
+        H_ABANDONS,       // rebuilds given up as unknown
+        H_STORE_FAILS,
+        H_NEWEST,         // start epoch of the newest activity seen in the history
+        H_GLANCE_PEAK,    // bytes
+        H_BG_PEAK,        // bytes, background wakes only
+        H_BG_MS,          // the longest background wake
+        H_SIZE
     }
 
-    function charCount(buffer as Array<String>) as Number {
-        var n = 0;
-        for (var i = 0; i < buffer.size(); i++) {
-            n += buffer[i].length();
+    var _values as Array<Number>? = null;
+
+    function values() as Array<Number> {
+        var values = _values;
+        if (values == null) {
+            var stored = Storage.getValue(KEY);
+            values = stored != null ? stored as Array<Number> : [] as Array<Number>;
+            while (values.size() < H_SIZE) {
+                values.add(0);
+            }
+            _values = values;
         }
-        return n;
+        return values;
     }
 
-    //! Prints the buffered lines with a "BUF," prefix and clears it. The foreground calls this,
-    //! where println is known to reach the log file.
-    function dump() as Number {
-        var buffer = load();
-        if (buffer.size() == 0) {
-            return 0;
+    function set(index as Number, value as Number) as Void {
+        values()[index] = value;
+    }
+
+    function bump(index as Number) as Void {
+        values()[index] += 1;
+    }
+
+    //! Raises the counter to `value`; returns whether it rose.
+    function atLeast(index as Number, value as Number) as Boolean {
+        var values = values();
+        if (value <= values[index]) {
+            return false;
         }
-        var dropped = Storage.getValue("dropped");
-        for (var i = 0; i < buffer.size(); i++) {
-            System.println("BUF," + buffer[i]);
+        values[index] = value;
+        return true;
+    }
+
+    function save() as Void {
+        var values = _values;
+        if (values != null) {
+            Store.put(KEY, values as Array<Storage.ValueType>);
         }
-        System.println("DUMP," + Time.now().value() + "," + buffer.size() + ","
-            + (dropped != null ? dropped : 0));
-        try {
-            Storage.deleteValue(KEY_BUFFER);
-            Storage.deleteValue("dropped");
-        } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",buf_clear");
+    }
+
+    function line() as String {
+        var values = values();
+        var text = "HEALTH," + Time.now().value();
+        for (var i = 0; i < values.size(); i++) {
+            text += "," + values[i];
         }
-        return buffer.size();
+        return text;
     }
 }

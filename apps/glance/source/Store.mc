@@ -1,128 +1,108 @@
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Time;
 
-//! The spike's Storage: which activities have been processed, the last few results (for the
-//! foreground list and the glance), and the max HR the foreground last resolved.
+//! Everything the app keeps in Storage, and the one place it writes there (apart from the
+//! journal and the health counters, which have their own budgets). ROADMAP #016.
 //!
-//! Storage can't hold class instances, so everything here is a flat array, as the field's
-//! SessionLog does.
+//! Storage can't hold class instances, so every record is a flat array indexed by the enums
+//! below, as the field's SessionLog does. Every write can throw (the spike crashed on 19 Sep
+//! 2026 inside Storage.setValue), so put() catches and returns false, and callers record it.
 //!
-//! Every write can throw: the watch crashed once on 19 Sep 2026 inside setMaxHr, from the menu
-//! opening, with an unhandled exception out of Storage.setValue. A spike that dies while
-//! recording its own findings costs wear days, so each mutator catches, returns false and lets
-//! its caller log a STOREFAIL line (Q12). The logging is not done here because this module is
-//! also in glance scope, where the log module is not.
+//! **An activity is done when its session row exists.** There is no separate done list: the
+//! spike marked activities done before rebuilding them, so one failed write lost a session for
+//! good. Rows are upserted by start epoch, so writing one twice replaces it.
 (:background, :glance)
 module Store {
 
-    const KEY_DONE = "done";
-    const KEY_RESULTS = "results";
-    const KEY_STEPS = "steps";
+    const KEY_VERSION = "v";
+    const KEY_INSTALLED = "installed";
+    const KEY_SESSIONS = "sessions";
+    const KEY_JOB = "job";
+    //! Not the spike's "week", whose layout differs: the glance may run before the first v1 wake.
+    const KEY_WEEK = "thisweek";
+    const KEY_WEEKS = "weeks";
+    const KEY_STEPS = "daysteps";
+    const KEY_MANUAL = "manual";
     const KEY_MAX_HR = "maxhr";
 
-    //! Enough to notice a repeat; the activity history itself only holds a few entries.
-    const MAX_DONE = 24;
-    //! What the foreground lists and the week total is summed from: a busy week's sessions.
-    const MAX_RESULTS = 20;
+    const VERSION = 1;
+    //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).
+    const KEEP_SEC = 16 * 86400;
 
-    //! One processed activity: [start epoch, points, avg HR x10, samples, estimator, when,
-    //! duration s]. Points are -1 when the session happened but its heart rate couldn't be
-    //! rebuilt: unknown, never 0 (VISION principle 5). Rows stored before 27 Sep 2026 have no
-    //! duration; they count as 0 s long.
-    //! Storage can't hold objects, so it is a flat array, as the field's SessionLog.Entry is.
-    typedef Result as Array<Number or String>;
-
+    //! One rebuilt (or, with #029, confirmed) activity.
     enum {
-        R_START,
-        R_POINTS,
-        R_AVG_HR_X10,
-        R_SAMPLES,
-        R_ESTIMATOR,
-        R_WHEN,
-        R_DURATION
+        S_START,       // start epoch, the row's key
+        S_DURATION,    // seconds, from the activity history (timer time, measured 1 Oct 2026)
+        S_DISTANCE,    // metres, or -1
+        S_SPORT,       // Activity.SPORT_*, or -1
+        S_AVG_X10,     // rebuilt (or confirmed) average HR x10, or -1 when unknown
+        S_SAMPLES,     // HR samples inside the window
+        S_LOW,         // the fewest points within the band (D-033): what the week counts
+        S_EST,         // the points at the average itself
+        S_HIGH,        // the most points within the band
+        S_HR_SOURCE,   // HR_*
+        S_FLAGS,       // FLAG_*
+        S_AT,          // when the row was written
+        S_SIZE
     }
 
-    //! The week summary the glance draws (Week writes it): [week start epoch, points
-    //! through today, steps before today, today's start epoch, today's best session, today's
-    //! steps, unknown sessions, when, step tier thresholds and points flattened...].
+    enum {
+        HR_NONE,       // no heart rate: unknown, shown as "+?", never 0
+        HR_REBUILT,    // from the watch's minute samples
+        HR_CONFIRMED   // entered or confirmed by the user (ROADMAP #029)
+    }
+
+    const FLAG_TENTATIVE = 1;
+    const FLAG_SPARSE = 2;
+    const FLAG_ABANDONED = 4;
+
+    //! The glance's summary of the current week, so the glance loads no rule code.
     enum {
         W_WEEK_START,
-        W_TOTAL,
-        W_PREV_STEPS,
+        W_PREV_LOW,       // the days before today, low ends summed
+        W_PREV_HIGH,      // ... and high ends
+        W_PREV_UNKNOWN,   // days before today with an unknown session that could raise them
         W_TODAY_START,
-        W_TODAY_BEST,
-        W_TODAY_STEPS,
-        W_UNKNOWN,
-        W_WHEN,
-        W_STEP_TIERS
+        W_TODAY_STEPS,    // today's steps at the update; the glance uses the live count
+        W_TODAY_LOW,      // today's best session or manual entry, without steps
+        W_TODAY_HIGH,
+        W_TODAY_UNKNOWN,
+        W_WHEN,           // when the rebuild last ran: older than 3 hours is shown as stale
+        W_STEP_TIERS      // then [min steps, points] pairs from PointsConfig
     }
 
-    function isDone(startEpoch as Number) as Boolean {
-        var done = doneList();
-        for (var i = 0; i < done.size(); i++) {
-            if (done[i] == startEpoch) {
-                return true;
-            }
-        }
-        return false;
+    //! One finished week (D-035), newest first in KEY_WEEKS.
+    enum {
+        P_WEEK_START,
+        P_GOAL,
+        P_LOW,
+        P_HIGH,
+        P_UNKNOWN_DAYS,
+        P_MANUAL,       // points that came from manual entries
+        P_DAYS          // then 7 day lows, then 7 day codes (Week.C_* | Week.F_*)
     }
 
-    //! False if the write threw: the activity is then reconstructed again on the next wake,
-    //! which the PC tool sees as a duplicate rather than as silence.
-    function markDone(startEpoch as Number) as Boolean {
-        var done = doneList();
-        done.add(startEpoch);
-        if (done.size() > MAX_DONE) {
-            done = done.slice(done.size() - MAX_DONE, null);
-        }
-        return put(KEY_DONE, done as Array<Storage.ValueType>);
-    }
+    //! Tests only: the number of writes to allow before the next one throws, as if the
+    //! watchdog had killed the process there. -1 (always, outside tests) means never.
+    var killAfter as Number = -1;
 
-    function doneList() as Array<Number> {
-        var value = Storage.getValue(KEY_DONE);
-        if (value == null) {
-            return [] as Array<Number>;
-        }
-        return value as Array<Number>;
-    }
-
-    //! Newest last. The glance and the foreground list read these.
-    function addResult(result as Result) as Boolean {
-        var results = resultList();
-        results.add(result);
-        if (results.size() > MAX_RESULTS) {
-            results = results.slice(results.size() - MAX_RESULTS, null);
-        }
-        return put(KEY_RESULTS, results as Array<Storage.ValueType>);
-    }
-
-    function resultList() as Array<Result> {
-        var value = Storage.getValue(KEY_RESULTS);
-        if (value == null) {
-            return [] as Array<Result>;
-        }
-        return value as Array<Result>;
-    }
-
-    //! [steps, step goal, when], so the glance shows today's steps without reading sensors.
-    function setSteps(steps as Number, goal as Number, when as Number) as Boolean {
-        return put(KEY_STEPS, [steps, goal, when] as Array<Storage.ValueType>);
-    }
-
-    function steps() as Array<Number>? {
-        var value = Storage.getValue(KEY_STEPS);
-        if (value == null) {
-            return null;
-        }
-        return value as Array<Number>;
-    }
-
-    //! Any other small value: the pending job, the week summary, bookkeeping.
     function get(key as String) as Storage.ValueType? {
         return Storage.getValue(key);
     }
 
+    function put(key as String, value as Storage.ValueType) as Boolean {
+        checkKill();
+        try {
+            Storage.setValue(key, value);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function remove(key as String) as Boolean {
+        checkKill();
         try {
             Storage.deleteValue(key);
             return true;
@@ -131,33 +111,81 @@ module Store {
         }
     }
 
+    function checkKill() as Void {
+        if (killAfter < 0) {
+            return;
+        }
+        if (killAfter == 0) {
+            throw new KilledForTest();
+        }
+        killAfter--;
+    }
+
+    function number(key as String, fallback as Number) as Number {
+        var value = Storage.getValue(key);
+        return value instanceof Number ? value : fallback;
+    }
+
+    //! Oldest first.
+    function sessions() as Array<Array<Number>> {
+        var value = Storage.getValue(KEY_SESSIONS);
+        return value != null ? value as Array<Array<Number>> : [] as Array<Array<Number>>;
+    }
+
+    function sessionAt(rows as Array<Array<Number>>, start as Number) as Array<Number>? {
+        for (var i = 0; i < rows.size(); i++) {
+            if (rows[i][S_START] == start) {
+                return rows[i];
+            }
+        }
+        return null;
+    }
+
+    //! Inserts the row in start order, replacing one with the same start, and drops rows that
+    //! started more than KEEP_SEC ago.
+    function upsertSession(row as Array<Number>) as Boolean {
+        var rows = sessions();
+        var cutoff = Time.now().value() - KEEP_SEC;
+        var kept = [] as Array<Array<Number>>;
+        var placed = false;
+        for (var i = 0; i < rows.size(); i++) {
+            var start = rows[i][S_START];
+            if (start < cutoff || start == row[S_START]) {
+                continue;
+            }
+            if (!placed && start > row[S_START]) {
+                kept.add(row);
+                placed = true;
+            }
+            kept.add(rows[i]);
+        }
+        if (!placed) {
+            kept.add(row);
+        }
+        return put(KEY_SESSIONS, kept as Array<Storage.ValueType>);
+    }
+
+    //! [day start, points, label id] per manual entry. Always empty until ROADMAP #029.
+    function manual() as Array<Array<Number>> {
+        var value = Storage.getValue(KEY_MANUAL);
+        return value != null ? value as Array<Array<Number>> : [] as Array<Array<Number>>;
+    }
+
     function week() as Array<Number>? {
-        var value = Storage.getValue("week");
-        if (value == null) {
-            return null;
-        }
-        return value as Array<Number>;
+        var value = Storage.getValue(KEY_WEEK);
+        return value != null ? value as Array<Number> : null;
     }
 
-    //! The fallback for scoring if Properties or UserProfile turn out to be unreadable in the
-    //! background: whatever the foreground resolved last time it ran.
-    function setMaxHr(maxHr as Number) as Boolean {
-        return put(KEY_MAX_HR, maxHr);
+    function weeks() as Array<Array<Number>> {
+        var value = Storage.getValue(KEY_WEEKS);
+        return value != null ? value as Array<Array<Number>> : [] as Array<Array<Number>>;
     }
+}
 
-    function storedMaxHr() as Number {
-        var value = Storage.getValue(KEY_MAX_HR);
-        return value != null ? value as Number : 0;
-    }
-
-    //! The one place this module writes. A full or unhappy data store throws rather than
-    //! returning anything, and a throw from a background wake loses the whole wake.
-    function put(key as String, value as Storage.ValueType) as Boolean {
-        try {
-            Storage.setValue(key, value);
-            return true;
-        } catch (e) {
-            return false;
-        }
+//! Thrown by Store.checkKill in tests: a stand-in for the watchdog killing a wake mid-write.
+(:background, :glance)
+class KilledForTest extends Lang.Exception {
+    public function initialize() {
+        Exception.initialize();
     }
 }

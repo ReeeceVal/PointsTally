@@ -4,30 +4,34 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! The glance: this week's points against the weekly goal, as a bar that turns green once the
-//! goal is reached. Redesigned 27 Sep 2026 at the user's
-//! request, so the spike is worth wearing while it measures.
+//! The glance: this week's points against the goal, and a thick bar in three parts (agreed
+//! 1 Oct 2026): the days before today, today, and the points still pending a confirmation
+//! (D-033). The total counts only the low end of every range.
 //!
-//! It draws the summary Week stored and brings today up to date with the live step count,
-//! so it loads no rule code (Q9): today's step points apply the tier thresholds Week
-//! stored from PointsConfig, never numbers of its own. A session whose heart rate couldn't be
-//! rebuilt shows as "+?", not as 0.
+//! It draws the summary Week.update stored and brings today up to date with the live step
+//! count, so it loads no rule code (glance memory is 64 KB): today's step points use the tier
+//! thresholds stored from PointsConfig, never numbers of its own.
 //!
-//! Being shown is also when the log buffer is dumped to the log file, so the spike's findings
-//! are recovered without the app ever being opened.
+//! Being shown is also when new journal lines reach the log file. Nothing is printed when
+//! nothing is new: the spike's GLANCE line per view filled the log.
 (:glance)
 class TallyGlance extends WatchUi.GlanceView {
 
-    const COLOR_BAR_BG = 0x333333;
-    const COLOR_BAR = 0x00AAFF;
-    const COLOR_DONE = 0x00CC44;
-    const DEFAULT_GOAL = 600;
-    const SECONDS_PER_DAY = 86400;
+    const COLOR_TRACK = 0x2A2A2A;
+    const COLOR_WEEK = 0x0077CC;
+    const COLOR_TODAY = 0x55BBFF;
+    const COLOR_PENDING = 0x8A6400;
+    const COLOR_GOAL = 0x00AA44;
+    const COLOR_GOAL_TODAY = 0x55DD88;
+    const COLOR_AMBER = 0xFFAA00;
+    const COLOR_DIM = 0x999999;
+    const STALE_SEC = 3 * 3600;
+    const BAR_HEIGHT = 12;
 
-    //! One GLANCE line and one dump per launch; onUpdate runs on every redraw.
-    private var _logged as Boolean = false;
+    private var _printed as Boolean = false;
 
     public function initialize() {
         GlanceView.initialize();
@@ -38,74 +42,125 @@ class TallyGlance extends WatchUi.GlanceView {
         dc.clear();
 
         var goal = weeklyGoal();
-        var tally = currentTally();
-        var total = tally[0];
-        var unknown = tally[2];
-        var reached = goal > 0 && total >= goal;
+        var t = tally();
+        var low = t[0];
+        var today = t[1];
+        var pending = t[2];
+        var unknown = t[3] > 0;
+        var reached = goal > 0 && low >= goal;
 
-        // Just the total and the bar (27 Sep 2026: with the steps beside it the glance was too
-        // cramped; a proper layout is #016's). The text sits in the upper half, the bar below.
         var width = dc.getWidth();
         var height = dc.getHeight();
-        var font = Graphics.FONT_GLANCE;
-        var barHeight = 6;
-        var barY = (height * 7) / 10 - barHeight / 2;
         var textY = height * 3 / 10;
+        var barY = height * 7 / 10 - BAR_HEIGHT / 2;
+        var font = Graphics.FONT_GLANCE;
+        var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
-        var points = total.format("%d") + (unknown > 0 ? "+?" : "") + " / " + goal.format("%d") + " pts";
-        dc.setColor(reached ? COLOR_DONE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(0, textY, font, points, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var main = low.format("%d") + " / " + goal.format("%d");
+        dc.setColor(reached ? COLOR_GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(0, textY, font, main, left);
+        var x = dc.getTextWidthInPixels(main, font);
+        var extra = "";
+        if (pending > 0) {
+            extra += " +" + pending.format("%d") + "?";
+        }
+        if (unknown) {
+            extra += pending > 0 ? " ?" : " +?";
+        }
+        if (extra.length() > 0) {
+            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, textY, font, extra, left);
+            x += dc.getTextWidthInPixels(extra, font);
+        }
+        var stale = staleSince();
+        dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, textY, Graphics.FONT_GLANCE, stale != null ? "  " + stale : " pts", left);
 
-        dc.setColor(COLOR_BAR_BG, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(0, barY, width, barHeight, barHeight / 2);
-        var filled = goal > 0 ? (width * (total < goal ? total : goal)) / goal : 0;
-        if (filled > 0) {
-            dc.setColor(reached ? COLOR_DONE : COLOR_BAR, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(0, barY, filled < barHeight ? barHeight : filled, barHeight, barHeight / 2);
+        // The bar: full width is the goal. Earlier days, then today, then pending.
+        dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(0, barY, width, BAR_HEIGHT, BAR_HEIGHT / 2);
+        if (goal > 0) {
+            var before = low - today;
+            var x1 = scale(before, goal, width);
+            var x2 = scale(low, goal, width);
+            var x3 = scale(low + pending, goal, width);
+            segment(dc, x2, x3, barY, COLOR_PENDING);
+            segment(dc, x1, x2, barY, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
+            segment(dc, 0, x1, barY, reached ? COLOR_GOAL : COLOR_WEEK);
         }
 
-        if (!_logged) {
-            _logged = true;
-            try {
-                Journal.dump();
-            } catch (e) {
-                System.println("STOREFAIL," + Time.now().value() + ",glance_dump");
-            }
-            // Peak glance memory, the number Q9 asks for.
-            System.println("GLANCE," + Time.now().value() + "," + System.getSystemStats().usedMemory);
+        if (!_printed) {
+            _printed = true;
+            recordAndPrint();
         }
     }
 
-    //! [points this week, steps this week, sessions of unknown score], brought up to date with
-    //! today's live step count. Before the first background run there's nothing stored, and the
-    //! week shows today's steps only.
-    function currentTally() as Array<Number> {
-        var info = ActivityMonitor.getInfo();
-        var liveSteps = info.steps != null ? info.steps as Number : 0;
+    //! Pixels for `points` of `goal`, capped at the bar's end.
+    function scale(points as Number, goal as Number, width as Number) as Number {
+        if (points <= 0) {
+            return 0;
+        }
+        return points >= goal ? width : width * points / goal;
+    }
+
+    //! A rounded segment from x1 to x2, drawn from the left edge so that each part covers the
+    //! rounded end of the one after it (drawn first).
+    function segment(dc as Graphics.Dc, x1 as Number, x2 as Number, y as Number, color as Number) as Void {
+        if (x2 <= x1) {
+            return;
+        }
+        var w = x2 < BAR_HEIGHT ? BAR_HEIGHT : x2;
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(0, y, w, BAR_HEIGHT, BAR_HEIGHT / 2);
+    }
+
+    //! [low total, today's low, pending points, unknown days], with today brought up to date
+    //! with the live step count. Before the first rebuild there's nothing stored, and a week
+    //! that began after the last update is just today's steps so far.
+    function tally() as Array<Number> {
+        var live = ActivityMonitor.getInfo().steps;
+        var steps = live != null ? live as Number : 0;
+        var week = Store.week();
+        var todayStart = Time.today().value();
+        if (week == null || todayStart - week[Store.W_WEEK_START] >= 7 * 86400 || todayStart < week[Store.W_WEEK_START]) {
+            var points = week != null ? stepPoints(steps, week) : 0;
+            return [points, points, 0, 0] as Array<Number>;
+        }
+        var stepPts = stepPoints(steps, week);
+        var prevLow = week[Store.W_PREV_LOW];
+        var prevHigh = week[Store.W_PREV_HIGH];
+        var unknown = week[Store.W_PREV_UNKNOWN];
+        var todayLow = max(stepPts, week[Store.W_TODAY_LOW]);
+        var todayHigh = max(stepPts, week[Store.W_TODAY_HIGH]);
+        if (week[Store.W_TODAY_START] == todayStart) {
+            unknown += week[Store.W_TODAY_UNKNOWN];
+        } else {
+            // A new day since the last update: the stored "today" is now a day before today.
+            var stored = stepPoints(week[Store.W_TODAY_STEPS], week);
+            prevLow += max(stored, week[Store.W_TODAY_LOW]);
+            prevHigh += max(stored, week[Store.W_TODAY_HIGH]);
+            unknown += week[Store.W_TODAY_UNKNOWN];
+            todayLow = stepPts;
+            todayHigh = stepPts;
+        }
+        return [prevLow + todayLow, todayLow, prevHigh + todayHigh - prevLow - todayLow, unknown] as Array<Number>;
+    }
+
+    //! "since 14:20" when the rebuild hasn't run for STALE_SEC, so a stalled app says so rather
+    //! than showing an old total as current (VISION principle 3).
+    function staleSince() as String? {
         var week = Store.week();
         if (week == null) {
-            return [0, liveSteps, 0] as Array<Number>;
+            return null;
         }
-        var today = Time.today().value();
-        var weekStart = week[Store.W_WEEK_START];
-        if (today < weekStart || today - weekStart >= 7 * SECONDS_PER_DAY) {
-            // A new week began after the last update: so far it is just today.
-            return [stepPoints(liveSteps, week), liveSteps, 0] as Array<Number>;
+        var when = week[Store.W_WHEN];
+        if (Time.now().value() - when < STALE_SEC) {
+            return null;
         }
-        var todayBest = week[Store.W_TODAY_BEST];
-        var liveToday = max(stepPoints(liveSteps, week), todayBest);
-        if (week[Store.W_TODAY_START] == today) {
-            var storedToday = max(stepPoints(week[Store.W_TODAY_STEPS], week), todayBest);
-            return [week[Store.W_TOTAL] - storedToday + liveToday,
-                    week[Store.W_PREV_STEPS] + liveSteps, week[Store.W_UNKNOWN]] as Array<Number>;
-        }
-        // A new day since the last update: the stored total covers the days before it.
-        return [week[Store.W_TOTAL] + stepPoints(liveSteps, week),
-                week[Store.W_PREV_STEPS] + week[Store.W_TODAY_STEPS] + liveSteps,
-                week[Store.W_UNKNOWN]] as Array<Number>;
+        var info = Gregorian.info(new Time.Moment(when), Time.FORMAT_SHORT);
+        return "since " + info.hour.format("%02d") + ":" + info.min.format("%02d");
     }
 
-    //! The step tier a day's total reaches, from the thresholds Week stored.
     function stepPoints(steps as Number, week as Array<Number>) as Number {
         var best = 0;
         for (var i = Store.W_STEP_TIERS; i + 1 < week.size(); i += 2) {
@@ -123,11 +178,23 @@ class TallyGlance extends WatchUi.GlanceView {
     function weeklyGoal() as Number {
         try {
             var value = Properties.getValue("weeklyGoal");
-            if (value != null && (value as Number) > 0) {
-                return value as Number;
+            if (value instanceof Number && value > 0) {
+                return value;
             }
         } catch (e) {
         }
-        return DEFAULT_GOAL;
+        return 600;
+    }
+
+    //! The glance's peak memory for the health counters, and the new journal lines to the log.
+    function recordAndPrint() as Void {
+        try {
+            if (Health.atLeast(Health.H_GLANCE_PEAK, System.getSystemStats().usedMemory)) {
+                Health.save();
+            }
+            Journal.printNew();
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",glance");
+        }
     }
 }
