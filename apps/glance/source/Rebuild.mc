@@ -25,7 +25,7 @@ import Toybox.UserProfile;
 //!   A chunk that crashes is retried at half the size, then abandoned as unknown, so one bad
 //!   session can never stall the spike.
 (:background)
-module Reconstruct {
+module Rebuild {
 
     //! HR source and averaging. The ids match the spec's table and the PC tool's --estimator.
     const ESTIMATORS = ["SH-M", "SH-T", "AM-M", "AM-T"] as Array<String>;
@@ -63,7 +63,7 @@ module Reconstruct {
     //! Q1: does this fire for every saved activity, and does it fire for a discarded one? The
     //! sport and sub-sport it carries are logged to compare with the FIT file.
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
-        SpikeLog.line("COMPLETED," + Time.now().value() + ","
+        Journal.line("COMPLETED," + Time.now().value() + ","
             + (sport != null ? sport : -1) + "," + (subSport != null ? subSport : -1));
         wake(TRIGGER_COMPLETED, false);
     }
@@ -85,20 +85,20 @@ module Reconstruct {
         if (pending) {
             pending = workOnJob();
         }
-        WeekTally.update();
+        Week.update();
         if (periodic) {
             Steps.logDaily();
         }
-        SpikeLog.flush();
+        Journal.flush();
         scheduleNext(pending);
         if (periodic && !pending) {
             HrHistory.logProbe(nextProbeSource(), PROBE_SEC);
-            SpikeLog.flush();
+            Journal.flush();
         }
     }
 
     function hasJob() as Boolean {
-        return SpikeStore.get(KEY_JOB) != null;
+        return Store.get(KEY_JOB) != null;
     }
 
     //! Starts a job for the newest activity not yet processed. Returns whether one started.
@@ -108,7 +108,7 @@ module Reconstruct {
         for (var i = 0; i < entries.size(); i++) {
             var entry = entries[i];
             var start = entry[0];
-            if (start <= 0 || SpikeStore.isDone(start)) {
+            if (start <= 0 || Store.isDone(start)) {
                 continue;
             }
             if (start + entry[1] < now - MAX_AGE_SEC) {
@@ -116,15 +116,15 @@ module Reconstruct {
             }
             storeDone(start);
             if (entry[1] <= 0) {
-                SpikeLog.line("SKIP," + start + ",no_duration");
+                Journal.line("SKIP," + start + ",no_duration");
                 continue;
             }
             if (trigger.equals(TRIGGER_CATCHUP)) {
-                SpikeLog.line("CATCHUP," + now + "," + start);
+                Journal.line("CATCHUP," + now + "," + start);
             }
             var job = {"e" => entry, "s" => 0, "try" => 0, "n" => 0, "c" => 0};
-            if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-                SpikeLog.line("STOREFAIL," + now + ",job");
+            if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+                Journal.line("STOREFAIL," + now + ",job");
                 return false;
             }
             return true;
@@ -134,7 +134,7 @@ module Reconstruct {
 
     //! One chunk of the pending job. Returns whether the job still has work left.
     function workOnJob() as Boolean {
-        var job = SpikeStore.get(KEY_JOB) as Dictionary<String, Storage.ValueType>;
+        var job = Store.get(KEY_JOB) as Dictionary<String, Storage.ValueType>;
         var entry = job["e"] as Array<Number>;
         var start = entry[0];
         var end = start + entry[1];
@@ -145,16 +145,16 @@ module Reconstruct {
         if (tries >= MAX_TRIES) {
             // The last attempts never came back: the watchdog, most likely. Give up on this
             // source rather than crash on it every wake.
-            SpikeLog.line("ABANDON," + start + "," + source + "," + (job["n"] as Number));
+            Journal.line("ABANDON," + start + "," + source + "," + (job["n"] as Number));
             if (sourceIndex == 0) {
                 storeResult([start, -1, -1, 0, DISPLAY_ESTIMATOR, Time.now().value(), entry[1]]
-                    as SpikeStore.Result);
+                    as Store.Result);
             }
             return nextSource(job, sourceIndex);
         }
         // Counted before the work, so a crash inside it is visible to the next wake.
         job["try"] = tries + 1;
-        SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>);
+        Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>);
 
         var startedMs = System.getTimer();
         var state = job["a"];
@@ -166,15 +166,15 @@ module Reconstruct {
         var status = HrHistory.stream(source, from, acc, limit);
         job["n"] = (job["n"] as Number) + HrHistory.streamed;
         job["c"] = (job["c"] as Number) + 1;
-        SpikeLog.line("CHUNK," + start + "," + source + "," + HrHistory.streamed + ","
+        Journal.line("CHUNK," + start + "," + source + "," + HrHistory.streamed + ","
             + (status == HrHistory.STREAM_MORE ? 1 : 0) + "," + usedBytes() + ","
             + (System.getTimer() - startedMs));
 
         if (status == HrHistory.STREAM_MORE) {
             job["a"] = acc.toArray();
             job["try"] = 0;
-            if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-                SpikeLog.line("STOREFAIL," + Time.now().value() + ",job");
+            if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+                Journal.line("STOREFAIL," + Time.now().value() + ",job");
             }
             return true;
         }
@@ -187,9 +187,9 @@ module Reconstruct {
         var display = emitRecon(prefix + "-T", entry, acc.timeWeighted(), acc.count, maxHr, schema);
         // Mean seconds between samples inside the window: whether the watch samples faster
         // during an activity than at rest, which sets the ceiling on accuracy (Q3, Q4).
-        SpikeLog.line("WINDOW," + start + "," + source + "," + acc.count + "," + entry[1] + ","
+        Journal.line("WINDOW," + start + "," + source + "," + acc.count + "," + entry[1] + ","
             + (job["c"] as Number));
-        SpikeLog.line("BUDGET," + start + "," + usedBytes() + "," + usedBytes() + ","
+        Journal.line("BUDGET," + start + "," + usedBytes() + "," + usedBytes() + ","
             + (System.getTimer() - startedMs));
         if (sourceIndex == 0) {
             storeResult(display);
@@ -200,7 +200,7 @@ module Reconstruct {
     //! Moves the job on to the next source, or ends it. Returns whether work is left.
     function nextSource(job as Dictionary<String, Storage.ValueType>, sourceIndex as Number) as Boolean {
         if (sourceIndex + 1 >= SOURCES.size()) {
-            SpikeStore.remove(KEY_JOB);
+            Store.remove(KEY_JOB);
             return false;
         }
         job["s"] = sourceIndex + 1;
@@ -208,9 +208,9 @@ module Reconstruct {
         job["n"] = 0;
         job["c"] = 0;
         job.remove("a");
-        if (!SpikeStore.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
-            SpikeLog.line("STOREFAIL," + Time.now().value() + ",job");
-            SpikeStore.remove(KEY_JOB);
+        if (!Store.put(KEY_JOB, job as Dictionary<Storage.KeyType, Storage.ValueType>)) {
+            Journal.line("STOREFAIL," + Time.now().value() + ",job");
+            Store.remove(KEY_JOB);
             return false;
         }
         return true;
@@ -220,26 +220,26 @@ module Reconstruct {
     //! touched when the mode changes, because re-registering restarts the interval.
     function scheduleNext(pending as Boolean) as Void {
         var minutes = pending ? JOB_MINUTES : TEMPORAL_MINUTES;
-        var current = SpikeStore.get("tmin");
+        var current = Store.get("tmin");
         if (current != null && (current as Number) == minutes) {
             return;
         }
         try {
             Background.registerForTemporalEvent(new Time.Duration(minutes * 60));
-            SpikeStore.put("tmin", minutes);
-            SpikeLog.line("REGISTER," + Time.now().value() + "," + minutes);
+            Store.put("tmin", minutes);
+            Journal.line("REGISTER," + Time.now().value() + "," + minutes);
         } catch (e) {
-            SpikeLog.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
         }
     }
 
     //! The two sources were identical in every probe so far, so the probe alternates between
     //! them instead of walking both in one wake.
     function nextProbeSource() as String {
-        var last = SpikeStore.get("probe");
+        var last = Store.get("probe");
         var source = (last != null && (last as String).equals(HrHistory.SOURCE_SENSOR))
             ? HrHistory.SOURCE_MONITOR : HrHistory.SOURCE_SENSOR;
-        SpikeStore.put("probe", source);
+        Store.put("probe", source);
         return source;
     }
 
@@ -251,12 +251,12 @@ module Reconstruct {
     function readHistory(logRows as Boolean) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
         if (!(UserProfile has :getUserActivityHistory)) {
-            SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
+            Journal.line("UAHN," + Time.now().value() + ",-1,0");
             return kept;
         }
         var iterator = UserProfile.getUserActivityHistory();
         if (iterator == null) {  // documented as non-null, but reported otherwise on the forum
-            SpikeLog.line("UAHN," + Time.now().value() + ",-1,0");
+            Journal.line("UAHN," + Time.now().value() + ",-1,0");
             return kept;
         }
         var total = 0;
@@ -278,15 +278,15 @@ module Reconstruct {
 
         var now = Time.now().value();
         var newest = kept.size() > 0 ? kept[0][0] : -1;
-        var lastNewest = SpikeStore.get("uahNewest");
+        var lastNewest = Store.get("uahNewest");
         if (logRows || lastNewest == null || (lastNewest as Number) != newest) {
             for (var i = 0; i < kept.size(); i++) {
                 var row = kept[i];
-                SpikeLog.line("UAH," + now + "," + i + "," + row[0] + "," + row[1] + "," + row[2]
+                Journal.line("UAH," + now + "," + i + "," + row[0] + "," + row[1] + "," + row[2]
                     + "," + row[3]);
             }
-            SpikeLog.line("UAHN," + now + "," + total + "," + (activity != null ? 1 : 0));
-            SpikeStore.put("uahNewest", newest);
+            Journal.line("UAHN," + now + "," + total + "," + (activity != null ? 1 : 0));
+            Store.put("uahNewest", newest);
         }
         return kept;
     }
@@ -314,7 +314,7 @@ module Reconstruct {
     //! average is rounded to the nearest bpm before scoring, because that is the shape of the
     //! number the FIT file records; the unrounded value is logged so the PC tool can see it.
     function emitRecon(estimator as String, entry as Array<Number>, avgHr as Float?, samples as Number,
-                       maxHr as Number, schema as Schema) as SpikeStore.Result {
+                       maxHr as Number, schema as Schema) as Store.Result {
         var start = entry[0];
         var durationSec = entry[1];
         var distanceM = entry[2] >= 0 ? entry[2].toFloat() : null;
@@ -327,7 +327,7 @@ module Reconstruct {
         // paused session can only be under-scored here, never over-scored.
         var session = new SessionSummary(start, durationSec, durationSec, avgBpm, distanceM, sport);
         var result = Classifier.classify(session, maxHr, schema);
-        SpikeLog.line("RECON," + start + "," + estimator + "," + samples + "," + avgHrX10 + ","
+        Journal.line("RECON," + start + "," + estimator + "," + samples + "," + avgHrX10 + ","
             + durationSec + "," + (distanceM != null ? distanceM.toNumber() : -1) + ","
             + (sport != null ? sport : -1) + "," + maxHr + "," + result.points + ","
             + result.reason + "," + boundaryBpmX10(session, maxHr, schema, false) + ","
@@ -337,7 +337,7 @@ module Reconstruct {
         var unknown = result.points == 0
             && (result.reason.equals("no_hr") || result.reason.equals("no_max_hr"));
         return [start, unknown ? -1 : result.points, avgHrX10, samples, estimator,
-                Time.now().value(), durationSec] as SpikeStore.Result;
+                Time.now().value(), durationSec] as Store.Result;
     }
 
     //! The average HR (x10) at which this session would move up or down a tier, found by asking
@@ -377,24 +377,24 @@ module Reconstruct {
             maxHr = 0;
         }
         if (maxHr <= 0) {
-            maxHr = SpikeStore.storedMaxHr();
+            maxHr = Store.storedMaxHr();
             source = maxHr > 0 ? "stored" : "none";
         }
-        SpikeLog.line("MAXHR," + Time.now().value() + "," + maxHr + "," + source);
+        Journal.line("MAXHR," + Time.now().value() + "," + maxHr + "," + source);
         return maxHr;
     }
 
-    function storeResult(result as SpikeStore.Result) as Void {
-        if (!SpikeStore.addResult(result)) {
-            SpikeLog.line("STOREFAIL," + Time.now().value() + ",results");
+    function storeResult(result as Store.Result) as Void {
+        if (!Store.addResult(result)) {
+            Journal.line("STOREFAIL," + Time.now().value() + ",results");
         }
     }
 
     //! A failed markDone means the activity is started again next wake, which shows up as a
     //! duplicate rather than as silence.
     function storeDone(start as Number) as Void {
-        if (!SpikeStore.markDone(start)) {
-            SpikeLog.line("STOREFAIL," + Time.now().value() + ",done");
+        if (!Store.markDone(start)) {
+            Journal.line("STOREFAIL," + Time.now().value() + ",done");
         }
     }
 

@@ -13,7 +13,7 @@ import Toybox.Lang;
 //! its caller log a STOREFAIL line (Q12). The logging is not done here because this module is
 //! also in glance scope, where the log module is not.
 (:background, :glance)
-module SpikeStore {
+module Store {
 
     const KEY_DONE = "done";
     const KEY_RESULTS = "results";
@@ -42,7 +42,7 @@ module SpikeStore {
         R_DURATION
     }
 
-    //! The week summary the glance draws (WeekTally writes it): [week start epoch, points
+    //! The week summary the glance draws (Week writes it): [week start epoch, points
     //! through today, steps before today, today's start epoch, today's best session, today's
     //! steps, unknown sessions, when, step tier thresholds and points flattened...].
     enum {

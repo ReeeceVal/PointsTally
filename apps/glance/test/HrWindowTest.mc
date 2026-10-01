@@ -168,7 +168,7 @@ function recon_keepsNewestHistoryEntries(logger as Logger) as Boolean {
     var kept = [] as Array<Array<Number>>;
     var starts = [100, 500, 200, 400, 300, 600, 50] as Array<Number>;
     for (var i = 0; i < starts.size(); i++) {
-        Reconstruct.keepNewest(kept, [starts[i], 60, 0, 1] as Array<Number>, 3);
+        Rebuild.keepNewest(kept, [starts[i], 60, 0, 1] as Array<Number>, 3);
     }
     Test.assertEqual(kept.size(), 3);
     Test.assertEqual(kept[0][0], 600);
@@ -207,12 +207,12 @@ function weekTally_dayTakesBetterOfStepsAndSession(logger as Logger) as Boolean 
     // 4,999 steps: nothing. 5,000 and a 0 session: 50.
     var steps = [12000, 7000, 4999, 5000, 0, 0, 0] as Array<Number>;
     var best = [0, 200, 0, 0, 0, 0, 0] as Array<Number>;
-    Test.assertEqual(WeekTally.sumWeek(steps, best, 4, schema), 350);
+    Test.assertEqual(Week.sumWeek(steps, best, 4, schema), 350);
     // Only the days so far count.
-    Test.assertEqual(WeekTally.sumWeek(steps, best, 1, schema), 100);
-    Test.assertEqual(WeekTally.dayIndex(1000, 1000), 0);
-    Test.assertEqual(WeekTally.dayIndex(1000 + 86400 * 2 + 5, 1000), 2);
-    Test.assertEqual(WeekTally.dayIndex(999, 1000), -1);
+    Test.assertEqual(Week.sumWeek(steps, best, 1, schema), 100);
+    Test.assertEqual(Week.dayIndex(1000, 1000), 0);
+    Test.assertEqual(Week.dayIndex(1000 + 86400 * 2 + 5, 1000), 2);
+    Test.assertEqual(Week.dayIndex(999, 1000), -1);
     return true;
 }
 
@@ -222,26 +222,26 @@ function weekTally_dayTakesBetterOfStepsAndSession(logger as Logger) as Boolean 
 (:test)
 function spikeLog_dropsSamplesBeforeFindings(logger as Logger) as Boolean {
     var buffer = [] as Array<String>;
-    for (var i = 0; i < SpikeLog.MAX_BUFFER_LINES; i++) {
+    for (var i = 0; i < Journal.MAX_BUFFER_LINES; i++) {
         buffer.add("HRS,100,sh," + i + ",120");
     }
     buffer.add("RECON,100,SH-T,30,1200,1800,-1,1,190,300,ok,-1,-1");
     buffer.add("BUDGET,100,20000,21000,900");
 
-    var dropped = SpikeLog.trim(buffer);
-    var kept = SpikeLog._trimmed;
+    var dropped = Journal.trim(buffer);
+    var kept = Journal._trimmed;
     Test.assertEqual(dropped, 2);
-    Test.assertEqual(kept.size(), SpikeLog.MAX_BUFFER_LINES);
-    Test.assert(SpikeLog.isKind(kept[kept.size() - 2], "RECON,"));
-    Test.assert(SpikeLog.isKind(kept[kept.size() - 1], "BUDGET,"));
+    Test.assertEqual(kept.size(), Journal.MAX_BUFFER_LINES);
+    Test.assert(Journal.isKind(kept[kept.size() - 2], "RECON,"));
+    Test.assert(Journal.isKind(kept[kept.size() - 1], "BUDGET,"));
     // The oldest samples are the ones that went, not the newest.
-    Test.assert(SpikeLog.isKind(kept[0], "HRS,"));
+    Test.assert(Journal.isKind(kept[0], "HRS,"));
     Test.assertEqual(kept[0], "HRS,100,sh,2,120");
 
     // A buffer inside its limits is left exactly as it is.
     var small = ["RECON,1,SH-T,1,1200,60,-1,1,190,0,below_tiers,-1,-1"] as Array<String>;
-    Test.assertEqual(SpikeLog.trim(small), 0);
-    Test.assertEqual(SpikeLog._trimmed.size(), 1);
+    Test.assertEqual(Journal.trim(small), 0);
+    Test.assertEqual(Journal._trimmed.size(), 1);
     return true;
 }
 
@@ -255,8 +255,8 @@ function recon_boundaryColumnsFindTheTierEdges(logger as Logger) as Boolean {
     // The 12 Sep session: 91 min at 116 bpm of max 196 scores 300, the best there is. One bpm
     // lower is 59% after rounding (D-024) and scores nothing, and nothing pays more than 300.
     var walk = new SessionSummary(0, 5474, 5474, 116, null, null);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(walk, 196, schema, false), 1150);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(walk, 196, schema, true), -1);
+    Test.assertEqual(Rebuild.boundaryBpmX10(walk, 196, schema, false), 1150);
+    Test.assertEqual(Rebuild.boundaryBpmX10(walk, 196, schema, true), -1);
     // The probe mutates one session object to avoid allocating, so it must put it back.
     Test.assertMessage(walk.avgHr != null && walk.avgHr == 116, "the probe changed the session");
 
@@ -264,13 +264,13 @@ function recon_boundaryColumnsFindTheTierEdges(logger as Logger) as Boolean {
     // percentage (D-024), not the exact one: at 131 bpm (68.9%, rounded to 69%) it drops to the
     // 60% tier's 100, and at 151 bpm (79.5%, rounded to 80%) the 80% tier already pays 300.
     var session = new SessionSummary(0, 1800, 1800, 133, null, null);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(session, SPIKE_MAX_HR, schema, false), 1310);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(session, SPIKE_MAX_HR, schema, true), 1510);
+    Test.assertEqual(Rebuild.boundaryBpmX10(session, SPIKE_MAX_HR, schema, false), 1310);
+    Test.assertEqual(Rebuild.boundaryBpmX10(session, SPIKE_MAX_HR, schema, true), 1510);
 
     // No heart rate and no max HR mean there is no boundary to report, not a boundary of 0.
     var noHr = new SessionSummary(0, 1800, 1800, null, null, null);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(noHr, 190, schema, true), -1);
-    Test.assertEqual(Reconstruct.boundaryBpmX10(session, 0, schema, true), -1);
+    Test.assertEqual(Rebuild.boundaryBpmX10(noHr, 190, schema, true), -1);
+    Test.assertEqual(Rebuild.boundaryBpmX10(session, 0, schema, true), -1);
     return true;
 }
 
@@ -291,20 +291,20 @@ function recon_runsAgainstTheSimulatorsHistory(logger as Logger) as Boolean {
     Test.assertEqual(HrHistory.stream(HrHistory.SOURCE_MONITOR, now, empty, 10), HrHistory.STREAM_DONE);
     Test.assert(empty.mean() == null && empty.timeWeighted() == null);
 
-    Test.assert(Reconstruct.readHistory(true) != null);
+    Test.assert(Rebuild.readHistory(true) != null);
     // Whole wakes, including jobs, scoring, the week total and logging, must not throw.
-    Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, true);
-    Reconstruct.wake(Reconstruct.TRIGGER_COMPLETED, false);
-    WeekTally.update();
-    Test.assert(SpikeStore.week() != null);
+    Rebuild.wake(Rebuild.TRIGGER_CATCHUP, true);
+    Rebuild.wake(Rebuild.TRIGGER_COMPLETED, false);
+    Week.update();
+    Test.assert(Store.week() != null);
     Steps.log();
 
     // Either a plausible max HR or an honest 0, never a nonsense number (0 scores as no_max_hr).
-    var maxHr = Reconstruct.resolveMaxHr();
+    var maxHr = Rebuild.resolveMaxHr();
     Test.assertMessage(maxHr == 0 || (maxHr >= 100 && maxHr <= 240), "max HR " + maxHr);
 
-    SpikeLog.flush();
-    Test.assert(SpikeLog.dump() >= 0);
+    Journal.flush();
+    Test.assert(Journal.dump() >= 0);
     return true;
 }
 

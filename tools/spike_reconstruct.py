@@ -272,12 +272,14 @@ def parse_crash_log(lines, app="Recon Spike"):
 
 
 def spike_log_files(logs):
-    """RECONSPIKE log files, a rotated .BAK before the live .TXT (as check_sessions does)."""
+    """The glance app's log files: RECONSPIKE (its name as the spike) before TALLY (its name from
+    ROADMAP #016), and within each a rotated .BAK before the live .TXT (as check_sessions does)."""
     paths = []
     for p in logs:
         if os.path.isdir(p):
-            found = glob.glob(os.path.join(p, "RECONSPIKE*")) + glob.glob(os.path.join(p, "reconspike*"))
-            paths += sorted(set(found), key=lambda f: (not f.upper().endswith(".BAK"), f))
+            for name in ("RECONSPIKE", "TALLY"):
+                found = glob.glob(os.path.join(p, name + "*")) + glob.glob(os.path.join(p, name.lower() + "*"))
+                paths += sorted(set(found), key=lambda f: (not f.upper().endswith(".BAK"), f))
         elif os.path.exists(p):
             paths.append(p)
     return paths

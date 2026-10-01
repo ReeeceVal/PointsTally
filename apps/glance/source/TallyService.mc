@@ -10,7 +10,7 @@ import Toybox.System;
 //! Everything reachable from here is (:background), including the generated copies of the rule
 //! files in gen/shared (tools/gen_shared.py).
 (:background)
-class ReconService extends System.ServiceDelegate {
+class TallyService extends System.ServiceDelegate {
 
     public function initialize() {
         ServiceDelegate.initialize();
@@ -22,19 +22,19 @@ class ReconService extends System.ServiceDelegate {
             activity as { :sport as Activity.Sport, :subSport as Activity.SubSport }) as Void {
         var sport = activity[:sport];
         var subSport = activity[:subSport];
-        Reconstruct.onActivityCompleted(sport, subSport);
+        Rebuild.onActivityCompleted(sport, subSport);
         finish();
     }
 
     public function onTemporalEvent() as Void {
-        Reconstruct.onTemporalEvent();
+        Rebuild.onTemporalEvent();
         finish();
     }
 
     //! The buffered log lines are written once, at the end of the wake, and the task exits
     //! rather than waiting to be killed at 30 s.
     private function finish() as Void {
-        SpikeLog.flush();
+        Journal.flush();
         Background.exit(null);
     }
 }

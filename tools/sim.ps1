@@ -64,10 +64,10 @@ if ($Project -eq 'spike') {
 $IsGlance = $Project -eq 'glance'
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = if ($IsGlance) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
 $Prg = Join-Path $ProjectDir "bin\$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$PrgName"
-$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\RECONSPIKE-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
+$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\TALLY-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',

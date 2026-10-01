@@ -1,4 +1,4 @@
 <strings>
     <!-- Never name the rewards programme or its provider here; see CLAUDE.md (D-017). -->
-    <string id="AppName">Recon Spike</string>
+    <string id="AppName">PointTally</string>
 </strings>

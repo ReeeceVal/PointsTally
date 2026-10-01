@@ -28,7 +28,7 @@ import Toybox.Time;
 //! recovered without opening the app, and the dump's summary line comes last so it is the last
 //! thing to rotate away.
 (:background, :glance)
-module SpikeLog {
+module Journal {
 
     const KEY_BUFFER = "buf";
     //! Storage allows 8 KB per value. 150 lines of about 60 characters stays well inside it.

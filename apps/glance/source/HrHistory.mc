@@ -137,10 +137,10 @@ module HrHistory {
         }
 
         var now = Time.now().value();
-        SpikeLog.line("HRPROBE," + now + "," + source + "," + gaps.count + "," + gaps.oldest + ","
+        Journal.line("HRPROBE," + now + "," + source + "," + gaps.count + "," + gaps.oldest + ","
             + gaps.newest + "," + gaps.median() + "," + secondsBack + ","
             + (gaps.capped ? 1 : 0));
-        SpikeLog.line("HRGAPS," + now + "," + source + "," + gaps.bucketText());
+        Journal.line("HRGAPS," + now + "," + source + "," + gaps.bucketText());
     }
 
     function sensorIterator(secondsBack as Number, newestFirst as Boolean) as SensorHistory.SensorHistoryIterator? {

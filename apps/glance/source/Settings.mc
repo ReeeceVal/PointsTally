@@ -11,10 +11,10 @@ import Toybox.WatchUi;
 //! SettingsMenu, using the shared NumberRange, including the weekly goal the glance's bar fills towards.
 //!
 //! Keep these ranges in step with the field's settingRange().
-const SPIKE_SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
-const SPIKE_SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
+const SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
+const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
 
-function spikeSettingRange(key as String) as NumberRange {
+function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
         var year = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
         return new NumberRange(1920, year, 1, "Garmin profile");
@@ -32,17 +32,17 @@ function spikeSettingRange(key as String) as NumberRange {
 }
 
 //! The max HR item shows what the rules would use, which is the number that decides every score.
-function spikeSublabel(key as String) as String {
+function settingSublabel(key as String) as String {
     var value = Properties.getValue(key) as Number;
     if (key.equals("maxHrOverride") && value <= 0) {
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
         return maxHr > 0 ? "Off (" + maxHr.format("%d") + " from age)" : "Off (no birth year)";
     }
-    return spikeSettingRange(key).label(value);
+    return settingRange(key).label(value);
 }
 
-function openSpikePicker(key as String, label as String, menu as ReconMenu) as Void {
-    var range = spikeSettingRange(key);
+function openSettingPicker(key as String, label as String, menu as TallyMenu) as Void {
+    var range = settingRange(key);
     var value = Properties.getValue(key) as Number;
     if (key.equals("birthYear") && value <= 0) {
         var profileYear = UserProfile.getProfile().birthYear;
@@ -59,13 +59,13 @@ function openSpikePicker(key as String, label as String, menu as ReconMenu) as V
     });
     var picker = new WatchUi.Picker({
         :title => title,
-        :pattern => [new SpikeNumberFactory(range)],
+        :pattern => [new SettingNumberFactory(range)],
         :defaults => [range.indexOf(value)]
     });
-    WatchUi.pushView(picker, new SpikePickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
+    WatchUi.pushView(picker, new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
 }
 
-class SpikeNumberFactory extends WatchUi.PickerFactory {
+class SettingNumberFactory extends WatchUi.PickerFactory {
 
     private var _range as NumberRange;
 
@@ -95,12 +95,12 @@ class SpikeNumberFactory extends WatchUi.PickerFactory {
     }
 }
 
-class SpikePickerDelegate extends WatchUi.PickerDelegate {
+class SettingPickerDelegate extends WatchUi.PickerDelegate {
 
     private var _key as String;
-    private var _menu as ReconMenu;
+    private var _menu as TallyMenu;
 
-    public function initialize(key as String, menu as ReconMenu) {
+    public function initialize(key as String, menu as TallyMenu) {
         PickerDelegate.initialize();
         _key = key;
         _menu = menu;
@@ -111,7 +111,7 @@ class SpikePickerDelegate extends WatchUi.PickerDelegate {
         // The background scores with whatever the foreground last resolved if it can't read
         // Properties itself, so keep that fallback in step with the change just made.
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-        if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
+        if (maxHr > 0 && !Store.setMaxHr(maxHr)) {
             System.println("STOREFAIL," + Time.now().value() + ",maxhr");
         }
         _menu.refresh();

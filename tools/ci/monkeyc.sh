@@ -12,7 +12,7 @@ KEY=${KEY:-/key.der}
 # The same PRG names as Sim.cmd (CLAUDE.md explains why they never change).
 case $APP in
     field) PRG=PointTally.prg ;;
-    glance) PRG=ReconSpike.prg ;;
+    glance) PRG=Tally.prg ;;
     *) echo "::error::Unknown app '$APP' (field or glance)"; exit 1 ;;
 esac
 DIR=apps/$APP

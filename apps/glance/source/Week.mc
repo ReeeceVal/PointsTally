@@ -13,7 +13,7 @@ import Toybox.Time.Gregorian;
 //! The workout part is only as good as reconstruction, which is what #027 is deciding: a
 //! session whose heart rate couldn't be rebuilt is counted as **unknown**, never as 0.
 (:background)
-module WeekTally {
+module Week {
 
     const SECONDS_PER_DAY = 86400;
 
@@ -46,17 +46,17 @@ module WeekTally {
 
         var unknown = 0;
         var unknownDays = [0, 0, 0, 0, 0, 0, 0] as Array<Number>;
-        var results = SpikeStore.resultList();
+        var results = Store.resultList();
         for (var i = 0; i < results.size(); i++) {
             var row = results[i];
-            var duration = row.size() > SpikeStore.R_DURATION ? row[SpikeStore.R_DURATION] as Number : 0;
+            var duration = row.size() > Store.R_DURATION ? row[Store.R_DURATION] as Number : 0;
             // A session belongs to the day it ends in (Schema.sessionDayByEnd).
-            var at = (row[SpikeStore.R_START] as Number) + (schema.sessionDayByEnd ? duration : 0);
+            var at = (row[Store.R_START] as Number) + (schema.sessionDayByEnd ? duration : 0);
             var index = dayIndex(at, weekStart);
             if (index < 0 || index > todayIndex) {
                 continue;
             }
-            var points = row[SpikeStore.R_POINTS] as Number;
+            var points = row[Store.R_POINTS] as Number;
             if (points < 0) {
                 unknown++;
                 unknownDays[index]++;
@@ -75,15 +75,15 @@ module WeekTally {
             summary.add(schema.stepTiers[i].minSteps);
             summary.add(schema.stepTiers[i].points);
         }
-        if (!SpikeStore.put("week", summary as Array<Storage.ValueType>)) {
-            SpikeLog.line("STOREFAIL," + Time.now().value() + ",week");
+        if (!Store.put("week", summary as Array<Storage.ValueType>)) {
+            Journal.line("STOREFAIL," + Time.now().value() + ",week");
         }
         // Per day, for the app's week view: 7 step totals, 7 best sessions, 7 unknown counts.
         var days = [] as Array<Number>;
         days.addAll(steps);
         days.addAll(best);
         days.addAll(unknownDays);
-        SpikeStore.put("weekDays", days as Array<Storage.ValueType>);
+        Store.put("weekDays", days as Array<Storage.ValueType>);
     }
 
     //! Which day of the week (0 = the week's first day) an epoch falls in. Plain arithmetic on

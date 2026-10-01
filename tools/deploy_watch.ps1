@@ -26,10 +26,10 @@ if ($Project -eq 'spike') {
     $Project = 'glance'
 }
 $IsGlance = $Project -eq 'glance'
-$PrgName = if ($IsGlance) { 'ReconSpike.prg' } else { 'PointTally.prg' }
+$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
-$LogName = if ($IsGlance) { 'RECONSPIKE.TXT' } else { 'POINTTALLY.TXT' }
+$LogName = if ($IsGlance) { 'TALLY.TXT' } else { 'POINTTALLY.TXT' }
 $Prg = Join-Path $Root "apps\$Project\bin\$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'

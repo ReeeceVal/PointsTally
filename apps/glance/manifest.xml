@@ -3,7 +3,7 @@
          that rebuilds each finished session from the watch's own history. Its own app ID, so
          its Storage and Properties are sandboxed away from the field's (D-026). 3.3.0 is
          UserProfile.getUserActivityHistory. -->
-    <iq:application id="e6b284d17cc5419c80eb12c6145b42e8" type="watch-app" name="@Strings.AppName" entry="ReconApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+    <iq:application id="e6b284d17cc5419c80eb12c6145b42e8" type="watch-app" name="@Strings.AppName" entry="TallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
         <iq:products>
             <iq:product id="vivoactive5"/>
         </iq:products>

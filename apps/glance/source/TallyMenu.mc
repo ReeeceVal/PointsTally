@@ -14,13 +14,13 @@ import Toybox.WatchUi;
 //!
 //! Opening the app also catches up at once on any session not yet rebuilt, refreshes the week,
 //! dumps the background log buffer, and stores the resolved max HR as the background's fallback.
-class ReconMenu extends WatchUi.Menu2 {
+class TallyMenu extends WatchUi.Menu2 {
 
     public function initialize() {
-        Menu2.initialize({:title => "Recon Spike"});
+        Menu2.initialize({:title => "PointTally"});
         addItem(new WatchUi.MenuItem("This week", "", "week", null));
-        for (var i = 0; i < SPIKE_SETTING_KEYS.size(); i++) {
-            addItem(new WatchUi.MenuItem(SPIKE_SETTING_TITLES[i], "", SPIKE_SETTING_KEYS[i], null));
+        for (var i = 0; i < SETTING_KEYS.size(); i++) {
+            addItem(new WatchUi.MenuItem(SETTING_TITLES[i], "", SETTING_KEYS[i], null));
         }
         onOpened();
         refresh();
@@ -33,20 +33,20 @@ class ReconMenu extends WatchUi.Menu2 {
     //! is how a background-only log gets recovered at all, so losing it loses wear days (Q12).
     private function onOpened() as Void {
         try {
-            SpikeLog.dump();
+            Journal.dump();
         } catch (e) {
             System.println("STOREFAIL," + Time.now().value() + ",dump");
         }
         try {
             // The same path as a background wake, so a session is counted as soon as the app
             // opens instead of at the next hourly wake. At most one bounded chunk.
-            Reconstruct.wake(Reconstruct.TRIGGER_CATCHUP, false);
+            Rebuild.wake(Rebuild.TRIGGER_CATCHUP, false);
         } catch (e) {
             System.println("STOREFAIL," + Time.now().value() + ",catchup");
         }
         try {
             var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-            if (maxHr > 0 && !SpikeStore.setMaxHr(maxHr)) {
+            if (maxHr > 0 && !Store.setMaxHr(maxHr)) {
                 System.println("STOREFAIL," + Time.now().value() + ",maxhr");
             }
         } catch (e) {
@@ -56,8 +56,8 @@ class ReconMenu extends WatchUi.Menu2 {
 
     public function refresh() as Void {
         setSublabel("week", weekSublabel());
-        for (var i = 0; i < SPIKE_SETTING_KEYS.size(); i++) {
-            setSublabel(SPIKE_SETTING_KEYS[i], spikeSublabel(SPIKE_SETTING_KEYS[i]));
+        for (var i = 0; i < SETTING_KEYS.size(); i++) {
+            setSublabel(SETTING_KEYS[i], settingSublabel(SETTING_KEYS[i]));
         }
         WatchUi.requestUpdate();
     }
@@ -75,11 +75,11 @@ class ReconMenu extends WatchUi.Menu2 {
     }
 }
 
-class ReconMenuDelegate extends WatchUi.Menu2InputDelegate {
+class TallyMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    private var _menu as ReconMenu;
+    private var _menu as TallyMenu;
 
-    public function initialize(menu as ReconMenu) {
+    public function initialize(menu as TallyMenu) {
         Menu2InputDelegate.initialize();
         _menu = menu;
     }
@@ -87,17 +87,17 @@ class ReconMenuDelegate extends WatchUi.Menu2InputDelegate {
     public function onSelect(item as MenuItem) as Void {
         var id = item.getId() as String;
         if (id.equals("week")) {
-            WatchUi.pushView(new ReconWeekView(), new ReconWeekDelegate(), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new WeekView(), new WeekDelegate(), WatchUi.SLIDE_LEFT);
             return;
         }
-        openSpikePicker(id, item.getLabel(), _menu);
+        openSettingPicker(id, item.getLabel(), _menu);
     }
 }
 
 //! "150 / 600 pts" for the menu, from the same numbers the glance shows.
 function weekSublabel() as String {
-    var week = SpikeStore.week();
-    var total = week != null ? week[SpikeStore.W_TOTAL] : 0;
+    var week = Store.week();
+    var total = week != null ? week[Store.W_TOTAL] : 0;
     var goal = Properties.getValue("weeklyGoal") as Number?;
     return total.format("%d") + " / " + (goal != null ? goal : 600).format("%d") + " pts";
 }
@@ -105,7 +105,7 @@ function weekSublabel() as String {
 //! This week, one line per day so far: its points and what earned them — steps, or a rebuilt
 //! workout (D-027: the better of the two counts, never both). A workout whose heart rate
 //! couldn't be rebuilt shows "?", never 0.
-class ReconWeekView extends WatchUi.View {
+class WeekView extends WatchUi.View {
 
     public function initialize() {
         View.initialize();
@@ -120,8 +120,8 @@ class ReconWeekView extends WatchUi.View {
         var y = dc.getHeight() / 6;
         var justify = Graphics.TEXT_JUSTIFY_CENTER;
 
-        var week = SpikeStore.week();
-        var days = SpikeStore.get("weekDays") as Array<Number>?;
+        var week = Store.week();
+        var days = Store.get("weekDays") as Array<Number>?;
         if (week == null || days == null || days.size() < 21) {
             dc.drawText(x, dc.getHeight() / 2, font, "Nothing yet - check back
 in an hour",
@@ -132,7 +132,7 @@ in an hour",
         y += dc.getFontHeight(Graphics.FONT_SMALL) + 4;
 
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var weekStart = week[SpikeStore.W_WEEK_START];
+        var weekStart = week[Store.W_WEEK_START];
         var today = Time.today().value();
         for (var i = 0; i < 7; i++) {
             var dayStart = weekStart + i * 86400;
@@ -159,7 +159,7 @@ in an hour",
     }
 }
 
-class ReconWeekDelegate extends WatchUi.BehaviorDelegate {
+class WeekDelegate extends WatchUi.BehaviorDelegate {
 
     public function initialize() {
         BehaviorDelegate.initialize();

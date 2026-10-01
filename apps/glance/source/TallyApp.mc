@@ -15,7 +15,7 @@ import Toybox.WatchUi;
 //! typecheck escapes rather than dragging views into a 64 KB scope: see "Application Scope Type
 //! Checking" in the SDK's Monkey Types guide.
 (:background)
-class ReconApp extends Application.AppBase {
+class TallyApp extends Application.AppBase {
 
     public function initialize() {
         AppBase.initialize();
@@ -33,30 +33,30 @@ class ReconApp extends Application.AppBase {
             Background.registerForActivityCompletedEvent();
             if (Background.getTemporalEventRegisteredTime() == null) {
                 // The background moves it to 5 minutes while a session is half rebuilt.
-                Background.registerForTemporalEvent(new Time.Duration(Reconstruct.TEMPORAL_MINUTES * 60));
-                SpikeLog.line("REGISTER," + Time.now().value() + "," + Reconstruct.TEMPORAL_MINUTES);
+                Background.registerForTemporalEvent(new Time.Duration(Rebuild.TEMPORAL_MINUTES * 60));
+                Journal.line("REGISTER," + Time.now().value() + "," + Rebuild.TEMPORAL_MINUTES);
             }
         } catch (e) {
             // Worth knowing about rather than crashing: without registration the spike is blind.
-            SpikeLog.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.line("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
         }
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new ReconMenu();
-        return [view, new ReconMenuDelegate(view)];
+        var view = new TallyMenu();
+        return [view, new TallyMenuDelegate(view)];
     }
 
     //! Q9: the glance draws only what Storage already holds, so no rule code loads here.
     (:typecheck(disableBackgroundCheck))
     public function getGlanceView() as [WatchUi.GlanceView] or [WatchUi.GlanceView, WatchUi.GlanceViewDelegate] or Null {
-        return [new ReconGlance()];
+        return [new TallyGlance()];
     }
 
     (:typecheck(disableGlanceCheck))
     public function getServiceDelegate() as [System.ServiceDelegate] {
-        return [new ReconService()];
+        return [new TallyService()];
     }
 
     //! The background service wrote something; nothing to redraw unless the app is open.
