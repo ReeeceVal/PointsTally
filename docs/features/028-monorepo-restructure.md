@@ -1,6 +1,6 @@
 # 028 — Monorepo restructure
 
-**Status:** built (2026-10-01)
+**Status:** shipped (merged 2026-10-01, #11)
 **Roadmap:** ROADMAP.md #028 · **Area:** tooling
 **Branch:** `refactor-monorepo-restructure`
 
