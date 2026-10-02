@@ -48,8 +48,12 @@ figure, and the day list puts today first.
   (agreed 2 Oct); a day with 0 keeps today's thin baseline. Simulator.
 - [ ] Pending blocks (the gap between a day's low and high) are amber blocks above the earned
   ones, with the `?` above them as now. Colour by what earned the day is unchanged.
-- [ ] Blocks stay distinct in the shorter layout (with the "to check" / "manual" line), where a
-  column is about 10% of the screen height. On the VA5.
+- [ ] The "to check" / "incl. manual" line under the total is gone (agreed 2 Oct, after the
+  first wear). Manual days show by colour, and tentative days by amber blocks and `?`. The
+  day list still leads with "To check".
+- [ ] The columns fill the space from under the "of 600 pts" line down to the day letters. They
+  leave room for a `?` only when a full column needs one above it. Column width is unchanged.
+  On the VA5.
 
 ### Day list ("This week" menu)
 
@@ -75,8 +79,8 @@ figure, and the day list puts today first.
 - **`TallyGlance.mc`.** Split the bar into thick (`BAR_THICK`) and thin (`BAR_THIN`) heights.
   Draw the thin track, then the pending, today and earlier-day parts thick, then cut the gaps by
   drawing background-coloured 2 px strips at `scale(50k, goal, width)` for every k. Cutting
-  after drawing keeps `segment` simple and works for every part at once. Blocks are square;
-  only the bar's two outer ends stay rounded. Move `textY` and `barY` up; settle the numbers in
+  after drawing keeps `segment` simple and works for every part at once. All ends are square,
+  the bar's outer ends too (agreed 2 Oct, after the first wear). Move `textY` and `barY` up; settle the numbers in
   the simulator.
 - **`WeekView.drawColumns`.** Replace the continuous `columnHeight` with a block count
   (`points / 50`, capped at 6) and a block pitch of `full / 6`, each block `pitch - 2` px tall.
@@ -103,7 +107,8 @@ line in three parts) one step away. Managed in this worktree:
    alone. The glance commit touches `TallyGlance.mc` only and its subject ends `[glance trial]`,
    so `git log --grep "glance trial"` finds it.
 2. Before that commit, a local tag `glance-line-v1` marks the old glance (not pushed).
-3. To revert: `git revert --no-edit <trial commit>` in the worktree, then rebuild and deploy.
+3. To revert: `git revert --no-edit` every trial commit, newest first, in the worktree. Then
+   rebuild and deploy. Later glance tweaks are trial commits too.
    To compare: `git show glance-line-v1:apps/glance/source/TallyGlance.mc`.
 4. The PR is squash-merged (one commit on `main`), so the decision is made **before** merge:
    keep the commit, or revert it on the branch. Once merged, the old glance is still recoverable

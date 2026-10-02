@@ -63,12 +63,9 @@ class WeekView extends WatchUi.View {
         }
 
         var reached = data.goal > 0 && data.low >= data.goal;
-        // "2 to check" (ROADMAP #029) and "incl. 100 manual" (D-034) take a line under the total,
-        // so with either the number sits higher and the day columns are shorter.
-        var check = data.toCheck > 0 ? data.toCheck.format("%d") + " to check" : "";
-        var manual = data.manual > 0 ? "incl. " + data.manual.format("%d") + " manual" : "";
-        var extra = check.length() + manual.length() > 0;
-        var numberY = extra ? h * 31 / 100 : h * 35 / 100;
+        // No "to check" or "manual" line (ROADMAP #037): the columns' colours and "?" say it, and
+        // the day list leads with "To check". The columns get the room instead.
+        var numberY = h * 31 / 100;
         dc.setColor(reached ? COLOR_SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
         // "of 600 pts", then the doubt in amber on the same line: "+100?" pending, "+?" unknown.
@@ -89,23 +86,26 @@ class WeekView extends WatchUi.View {
         dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
 
-        if (check.length() > 0 && manual.length() > 0) {
-            check += "  ";
-            // Inside the ring: drop the "incl." before anything else.
-            if (dc.getTextWidthInPixels(check + manual, font) > w * 72 / 100) {
-                manual = data.manual.format("%d") + " manual";
+        // The columns fill everything from under that line down to the day letters, less room
+        // for a "?" only when a full column needs one over it.
+        var base = h * 79 / 100;
+        var top = y + dc.getFontHeight(font) / 2 + 4;
+        if (fullAndTentative()) {
+            top += dc.getFontHeight(font);
+        }
+        drawColumns(dc, cx, base, base - top);
+    }
+
+    //! Whether a day with a full column could still change, so its "?" goes above the column.
+    function fullAndTentative() as Boolean {
+        for (var i = 0; i < 7; i++) {
+            var model = data.days[i];
+            if (model != null && blocks(model[Week.D_HIGH]) == COLUMN_BLOCKS
+                    && (model[Week.D_CODE] & (Week.F_TENTATIVE | Week.F_UNKNOWN)) != 0) {
+                return true;
             }
         }
-        if (extra) {
-            y += dc.getFontHeight(font);
-            x = cx - (dc.getTextWidthInPixels(check, font) + dc.getTextWidthInPixels(manual, font)) / 2;
-            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, y, font, check, left);
-            dc.setColor(COLOR_MANUAL, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + dc.getTextWidthInPixels(check, font), y, font, manual, left);
-        }
-
-        drawColumns(dc, cx, h * 79 / 100, extra ? h * 10 / 100 : h * 13 / 100);
+        return false;
     }
 
     //! "This week", "Last week", "19 Sep", or "since 14:20" when the rebuild has stalled.
