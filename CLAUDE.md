@@ -11,7 +11,8 @@ for, `docs/DECISIONS.md` records the choices behind it and why. Read both before
 Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
 on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
 being cut down to the current workout only (#033). The repo restructure (#028) is done; glance
-app v1 (#016) is built and awaits its on-watch checks, then quality monitoring (#032). The
+app v1 (#016) is built and awaits its on-watch checks. Manual sessions and HR confirmation (#029)
+are built and checked in the simulator; on-watch checks next, then quality monitoring (#032). The
 backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
@@ -175,10 +176,19 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     60 s HR samples (`HrHistory.mc`, ≤ 500 per wake, plain mean). A killed chunk is retried at
     half size, then abandoned as unknown. **An activity is done only when its row exists**;
     there's no done list. Temporal wakes are every 5 min while a job is pending, else 60.
-  - Scoring: `Classifier.hrRange` probes every bpm within the band (D-033, by length D-036) for
-    the session's low and high points. The week counts low ends; unknown HR is `+?`, never 0.
+  - Scoring: `Classifier.hrRange` asks `classify` at the ends of the band (D-033, by length
+    D-036) for the session's low and high points; a higher average never scores less
+    (`range_higherHeartRateNeverScoresLess`). The week counts low ends; unknown HR is `+?`, never 0.
   - `Store.mc`: every Storage key and record layout (session rows, the glance's summary, the
-    last 12 weeks, steps for 16 days, manual entries for #029), plus the test-only `killAfter`.
+    last 12 weeks, steps for 16 days, manual entries, answers), plus the test-only `killAfter`.
+  - `Confirm.mc` (#029, foreground only): settles a tentative session with yes/no answers
+    ("was it 132 or more?"). A session has a **window** of possible averages (its band, or from
+    40 bpm when sparse or unknown); `hrLines` finds the lines in it by halving the window, never
+    walking every bpm (that tripped the watchdog). Asked only when the answer changes the day.
+    Answers live in `answers`, which **only the foreground writes**: the background rewrites
+    `sessions`, so `Confirm.reapply` (every app open) puts back any answer a row lost (`heal`).
+    `Manual.mc` (#029): manual entries, 50/100/200/300 points, labels append-only, editable only
+    in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
     D-034), the glance's summary, and past weeks, which freeze 5 days after they end.
   - `Journal.mc`: the log lives in Storage (6 KB, tiered eviction: diagnostics, then problems,
@@ -187,7 +197,10 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     all before a pull. `Health` keeps counters (wakes, abandons, store failures, peak memory).
     `RECON` keeps the spike's 13 columns plus low, high and flags, for `tools/spike_reconstruct.py`.
   - Views: `TallyGlance` (no rule code; draws the stored summary plus live steps), `WeekView`
-    (ring, total, day columns; swipe for past weeks), `DayMenu`, `DayView`, `Settings.mc`.
+    (ring, total, day columns; swipe for past weeks), `DayMenu`, `DayView`, `Settings.mc`, and
+    for #029 `QuestionView`, `CheckMenu` (the to-check list, a day's actions, an answered
+    session), `ManualMenu` and `Menus.mc` (`RefreshMenu` rebuilds open menus after a change).
+    Tests can fix the step counts with `Week.stepsForTest`.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls

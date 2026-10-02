@@ -321,8 +321,8 @@ module Classifier {
     }
 
     //! [low, high]: the fewest and the most points the session earns at any whole-bpm average
-    //! within ±band of its own (D-033). Found by asking classify at each one, so nothing here
-    //! assumes how the tiers are laid out. With no average HR or no max HR, low is what the
+    //! within ±band of its own (D-033). Found by asking classify at the band's ends (see
+    //! hrRangeIn), so nothing here assumes how the tiers are laid out. With no average HR or no max HR, low is what the
     //! session earns without heart rate (speed only), and high the most its duration allows at
     //! any heart rate, so even an unknown session has a finite, honest range.
     function hrRange(session as SessionSummary, maxHr as Number, band as Number, schema as Schema) as Array<Number> {
@@ -335,18 +335,25 @@ module Classifier {
             session.avgHr = 1;
             high = classify(session, 1, schema).points;  // 100% of max HR
         } else {
-            low = -1;
-            for (var bpm = avgHr - band; bpm <= avgHr + band; bpm++) {
-                session.avgHr = bpm;
-                var points = classify(session, maxHr, schema).points;
-                if (low < 0 || points < low) {
-                    low = points;
-                }
-                if (points > high) {
-                    high = points;
-                }
-            }
+            return hrRangeIn(session, maxHr, avgHr - band, avgHr + band, schema);
         }
+        session.avgHr = avgHr;
+        return [low, high] as Array<Number>;
+    }
+
+    //! [low, high]: the fewest and the most points at any whole-bpm average from fromBpm to
+    //! toBpm. A user's answer narrows a session to such a window (ROADMAP #029), and an unknown
+    //! session's window runs up to max HR, so classify is asked only at the two ends: a higher
+    //! average never earns fewer points (every tier is a minimum, and speed doesn't depend on
+    //! heart rate), which range_higherHeartRateNeverScoresLess holds the table to. The session
+    //! is left as it was found.
+    function hrRangeIn(session as SessionSummary, maxHr as Number, fromBpm as Number, toBpm as Number,
+                       schema as Schema) as Array<Number> {
+        var avgHr = session.avgHr;
+        session.avgHr = fromBpm;
+        var low = classify(session, maxHr, schema).points;
+        session.avgHr = toBpm;
+        var high = classify(session, maxHr, schema).points;
         session.avgHr = avgHr;
         return [low, high] as Array<Number>;
     }

@@ -13,21 +13,23 @@ import Toybox.Time.Gregorian;
 //! Storage directly and touches no rule code. The glance's summary is written from the table
 //! below; opening the app recomputes it from the seeded rows, and the two should agree.
 //!
-//! The week, by day (only the days so far are shown):
-//!   Sat  7,412 steps                         50 from steps
+//! The week, by day (only the days so far are shown). Max HR 190 unless the simulator's
+//! profile or settings say otherwise:
+//!   Sat  Walk 40 min ~130 bpm, answered 132+   200, confirmed (ROADMAP #029)
 //!   Sun  Soccer 81 min ~142 bpm              200, firm
 //!   Mon  Run 30 min, 10.4 km/h               100 on speed
-//!   Tue  Walk 45 min ~129 bpm (+/-4)         100-200, tentative
-//!   Wed  Training 40 min, no heart rate      50 from 6,100 steps, +?
-//!   Thu  Manual 100                          100
+//!   Tue  Walk 45 min ~129 bpm (+/-4)         100-200, one question (132)
+//!   Wed  Training 40 min, no heart rate      50 from 6,100 steps, +?, two questions
+//!   Thu  Manual: Gym 100, Class 50           100, only the best counts
 //!   Fri  12,300 steps                        100
+//! and last Monday a 100-200 walk, to check while last week is open (Saturday to Tuesday).
 (:glance, :background)
 module GlanceDemo {
 
     const DAY = 86400;
     //! Per day: [low, high, unknown, best session or manual low, ... high, steps].
     const DAYS = [
-        [50, 50, 0, 0, 0, 7412],
+        [200, 200, 0, 200, 200, 7412],
         [200, 200, 0, 200, 200, 3100],
         [100, 100, 0, 100, 100, 8800],
         [100, 200, 0, 100, 200, 4200],
@@ -42,7 +44,11 @@ module GlanceDemo {
         var index = (dayOfWeek - Gregorian.DAY_SATURDAY + 7) % 7;
         var start = today - index * DAY;
 
+        var answered = start + 10 * 3600;
         var rows = [
+            row(start - 5 * DAY + 18 * 3600, 45, 1290, 100, 200, Store.HR_REBUILT, Store.FLAG_TENTATIVE,
+                Activity.SPORT_WALKING),
+            row(answered, 40, 1300, 200, 200, Store.HR_CONFIRMED, 0, Activity.SPORT_WALKING),
             row(start + 1 * DAY + 15 * 3600, 81, 1420, 200, 200, Store.HR_REBUILT, 0, 7),
             row(start + 2 * DAY + 7 * 3600, 30, 1190, 100, 100, Store.HR_REBUILT, 0, Activity.SPORT_RUNNING),
             row(start + 3 * DAY + 18 * 3600, 45, 1290, 100, 200, Store.HR_REBUILT, Store.FLAG_TENTATIVE,
@@ -57,7 +63,22 @@ module GlanceDemo {
             steps.add(DAYS[i][5]);
         }
         Storage.setValue(Store.KEY_STEPS, steps as Array<Storage.ValueType>);
-        Storage.setValue(Store.KEY_MANUAL, [[start + 5 * DAY, 100, 0]] as Array<Storage.ValueType>);
+        // Thursday: Gym 100 and Class 50.
+        Storage.setValue(Store.KEY_MANUAL, [
+            [start + 5 * DAY, 100, 0, start + 5 * DAY + 19 * 3600],
+            [start + 5 * DAY, 50, 1, start + 5 * DAY + 20 * 3600]
+        ] as Array<Storage.ValueType>);
+        // Saturday's walk was 100-200 (126-134 bpm) until the user answered "132 or more".
+        Storage.setValue(Store.KEY_ANSWERS, [
+            [answered, 132, 134, 100, 100, 200, Store.FLAG_TENTATIVE, Store.HR_REBUILT, answered + 3 * 3600]
+        ] as Array<Storage.ValueType>);
+        // The rows were scored at max HR 190, so the questions need it too. Properties can't be
+        // written from the glance or the background, hence the catch.
+        Storage.setValue(Store.KEY_MAX_HR, 190);
+        try {
+            Properties.setValue("maxHrOverride", 190);
+        } catch (e) {
+        }
 
         var summary = [start, 0, 0, 0, today, DAYS[index][5], DAYS[index][3], DAYS[index][4], DAYS[index][2],
                        Time.now().value(), 5000, 50, 10000, 100] as Array<Number>;

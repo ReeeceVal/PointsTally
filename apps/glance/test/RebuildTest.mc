@@ -51,7 +51,7 @@ class FakeSource extends HrSource {
 }
 
 const TEST_KEYS = ["sessions", "job", "thisweek", "weeks", "daysteps", "manual", "health", "jnl", "jseq",
-                   "jprinted", "jevicted", "results", "done", "v", "installed"] as Array<String>;
+                   "jprinted", "jevicted", "results", "done", "v", "installed", "answers"] as Array<String>;
 
 //! A clean app with max HR 190, and one history entry: a walk that started 2 hours ago.
 function rebuildSetup(minutes as Number) as Array<Number> {
@@ -73,6 +73,7 @@ function rebuildSetup(minutes as Number) as Array<Number> {
 function rebuildTeardown() as Void {
     Store.killAfter = -1;
     Rebuild.historyForTest = null;
+    Week.stepsForTest = null;
     Properties.setValue("maxHrOverride", 0);
 }
 

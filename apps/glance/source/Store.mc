@@ -25,6 +25,10 @@ module Store {
     const KEY_STEPS = "daysteps";
     const KEY_MANUAL = "manual";
     const KEY_MAX_HR = "maxhr";
+    //! The user's heart-rate answers (ROADMAP #029). Written only by the foreground, like
+    //! KEY_MANUAL: the background rewrites KEY_SESSIONS, so a row can lose an answer, and
+    //! Confirm.reapply restores it from here.
+    const KEY_ANSWERS = "answers";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).
@@ -81,6 +85,30 @@ module Store {
         P_UNKNOWN_DAYS,
         P_MANUAL,       // points that came from manual entries
         P_DAYS          // then 7 day lows, then 7 day codes (Week.C_* | Week.F_*)
+    }
+
+    //! One answered session in KEY_ANSWERS: the window of average HRs its answers leave, and
+    //! the row as it was rebuilt, which Clear puts back.
+    enum {
+        A_START,
+        A_FROM,         // the lowest average HR (bpm) the answers allow
+        A_TO,           // ... and the highest
+        A_LOW,          // the rebuilt row's S_LOW, S_EST, S_HIGH, S_FLAGS and S_HR_SOURCE
+        A_EST,
+        A_HIGH,
+        A_FLAGS,
+        A_SOURCE,
+        A_AT,           // when the last answer was given
+        A_SIZE
+    }
+
+    //! One manual entry in KEY_MANUAL (D-034).
+    enum {
+        M_DAY,          // the local midnight of its day
+        M_POINTS,
+        M_LABEL,        // an index into Manual.LABELS
+        M_ID,           // when it was added: the id for edit and delete (ROADMAP #029)
+        M_SIZE
     }
 
     //! Tests only: the number of writes to allow before the next one throws, as if the
@@ -165,7 +193,7 @@ module Store {
         return put(KEY_SESSIONS, kept as Array<Storage.ValueType>);
     }
 
-    //! [day start, points, label id] per manual entry. Always empty until ROADMAP #029.
+    //! The manual entries, in the M_* layout, in the order they were added.
     function manual() as Array<Array<Number>> {
         var value = Storage.getValue(KEY_MANUAL);
         return value != null ? value as Array<Array<Number>> : [] as Array<Array<Number>>;

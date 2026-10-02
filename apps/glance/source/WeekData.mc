@@ -21,6 +21,10 @@ class WeekData {
     var today as Number = -1;
     //! False when there is no such week stored.
     var exists as Boolean = true;
+    //! Points that came from manual entries (D-034), and, for this week, the sessions waiting
+    //! for an answer in this week and last (ROADMAP #029).
+    var manual as Number = 0;
+    var toCheck as Number = 0;
 
     public function initialize(age as Number) {
         self.age = age;
@@ -37,19 +41,27 @@ class WeekData {
         start = Week.weekStart(todayStart, schema);
         goal = Week.currentGoal();
         var rows = Store.sessions();
-        var manual = Store.manual();
+        var entries = Store.manual();
         var stored = Store.get(Store.KEY_STEPS);
         var steps = stored != null ? stored as Array<Number> : [] as Array<Number>;
-        var live = ActivityMonitor.getInfo().steps;
+        var live = Week.liveSteps(todayStart);
         today = (todayStart - start) / Week.DAY;
         for (var i = 0; i <= today && i < 7; i++) {
             var dayStart = start + i * Week.DAY;
-            var count = i == today && live != null ? live : Week.stepsOn(steps, dayStart);
-            var model = Week.day(dayStart, rows, count, manual, schema);
+            var count = i == today ? live : Week.stepsOn(steps, dayStart);
+            var model = Week.day(dayStart, rows, count, entries, schema);
             days[i] = model;
             low += model[Week.D_LOW];
             high += model[Week.D_HIGH];
             unknown = unknown || model[Week.D_UNKNOWN] == 1;
+            if ((model[Week.D_CODE] & 3) == Week.C_MANUAL) {
+                manual += model[Week.D_LOW];
+            }
+        }
+        try {
+            toCheck = new Checks().pending().size();
+        } catch (e) {
+            toCheck = 0;
         }
     }
 
@@ -71,6 +83,8 @@ class WeekData {
         low = record[Store.P_LOW];
         high = record[Store.P_HIGH];
         unknown = record[Store.P_UNKNOWN_DAYS] > 0;
+        manual = record[Store.P_MANUAL];
+        manual = record[Store.P_MANUAL];
         for (var i = 0; i < 7; i++) {
             var dayLow = record[Store.P_DAYS + i];
             var code = record[Store.P_DAYS + 7 + i];
@@ -106,6 +120,11 @@ function dayDate(dayStart as Number) as String {
     return info.day.format("%d") + " " + info.month;
 }
 
+//! "27": the day of the month.
+function dayNumber(dayStart as Number) as String {
+    return Gregorian.info(new Time.Moment(dayStart + Week.DAY / 2), Time.FORMAT_SHORT).day.format("%d");
+}
+
 //! 41230 -> "41,230".
 function thousands(n as Number) as String {
     if (n < 1000) {
@@ -136,7 +155,8 @@ function countedText(model as Array<Number>, rows as Array<Array<Number>>?, dayS
         return "Workout";
     }
     if (what == Week.C_MANUAL) {
-        return "Manual";
+        var entry = Manual.counted(dayStart, model[Week.D_LOW]);
+        return entry != null ? "Manual: " + Manual.label(entry) : "Manual";
     }
     if (what == Week.C_STEPS) {
         return model.size() > Week.D_STEPS ? thousands(model[Week.D_STEPS]) + " steps" : "Steps";
