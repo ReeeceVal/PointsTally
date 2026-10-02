@@ -1,6 +1,6 @@
 # 037 — Glance UI: 50-point blocks and rule labels
 
-**Status:** agreed (2 Oct 2026)
+**Status:** shipped (2 Oct 2026; worn on the VA5, glance trial kept)
 **Roadmap:** ROADMAP.md #037 · **Area:** ui
 **Branch:** `feat-glance-ui-blocks`
 
@@ -142,5 +142,7 @@ label follows it).
 - `Check-Repo.cmd`: passed.
 - Glance trial: commit `feat(glance): cut the glance bar into 50-point blocks [glance trial]`,
   old glance tagged `glance-line-v1`.
-- Still to do: the simulator look (`Sim.cmd open -Project glance -Demo`), then on the VA5 the
-  glance positions, block legibility in the short column layout, and the user's trial verdict.
+- On the VA5 (2 Oct): the user wore the first build and asked for two tweaks. The count line
+  went, so the columns are taller, and the glance bar's ends became square. The second build
+  was accepted, so the glance trial is kept. The simulator look was skipped in favour of the
+  watch.
