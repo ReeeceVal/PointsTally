@@ -72,6 +72,47 @@ function range_speedAndHeartRateTogether(logger as Logger) as Boolean {
 }
 
 (:test)
+function range_higherHeartRateNeverScoresLess(logger as Logger) as Boolean {
+    // hrRangeIn and the glance app's line search rely on it: check every bpm, at every length
+    // that crosses a tier, for a walk and for a run fast enough to score on speed.
+    var schema = testSchema();
+    var minutes = [10, 15, 29, 30, 59, 60, 89, 90, 120] as Array<Number>;
+    for (var m = 0; m < minutes.size(); m++) {
+        var sec = minutes[m] * 60;
+        var sessions = [hrSession(minutes[m], null),
+                        speedSession(Activity.SPORT_RUNNING, sec, sec, sec * 2.0, null)] as Array<SessionSummary>;
+        for (var s = 0; s < sessions.size(); s++) {
+            var previous = 0;
+            for (var bpm = 30; bpm <= 230; bpm++) {
+                sessions[s].avgHr = bpm;
+                var points = Classifier.classify(sessions[s], TEST_MAX_HR, schema).points;
+                Test.assertMessage(points >= previous,
+                    minutes[m] + " min, session " + s + ": " + bpm + " bpm scores " + points + " after " + previous);
+                previous = points;
+            }
+        }
+    }
+    return true;
+}
+
+(:test)
+function range_withinAnAnsweredWindow(logger as Logger) as Boolean {
+    var schema = testSchema();
+    var walk = hrSession(45, 129);
+    // "Yes, 132 or more" leaves 132-133 of the band: 200 either way.
+    var r = Classifier.hrRangeIn(walk, TEST_MAX_HR, 132, 133, schema);
+    Test.assertMessage(r[0] == 200 && r[1] == 200, "132-133: " + r[0] + "-" + r[1]);
+    // "No, under 132" leaves 125-131: 100 either way.
+    r = Classifier.hrRangeIn(walk, TEST_MAX_HR, 125, 131, schema);
+    Test.assertMessage(r[0] == 100 && r[1] == 100, "125-131: " + r[0] + "-" + r[1]);
+    // An unknown session's whole window: nothing at 40 bpm, 300 at max HR.
+    r = Classifier.hrRangeIn(hrSession(45, null), TEST_MAX_HR, 40, TEST_MAX_HR, schema);
+    Test.assertMessage(r[0] == 0 && r[1] == 300, "40-190: " + r[0] + "-" + r[1]);
+    Test.assertMessage(walk.avgHr == 129, "avgHr changed to " + walk.avgHr);
+    return true;
+}
+
+(:test)
 function range_dayTakesTheBestOfEachEnd(logger as Logger) as Boolean {
     var none = [] as Array<Number>;
     var r = Classifier.dayRange(100, [0] as Array<Number>, [100] as Array<Number>, none);
