@@ -7,5 +7,5 @@ project.manifest = manifest.xml
 # shared/test runs the rules' own tests against those copies.
 base.sourcePath = gen/shared;source;test;../../shared/test
 
-# Its own strings and settings, plus the field's launcher icon (no second copy of the PNG).
-base.resourcePath = resources;../field/resources/drawables
+# Its own strings, settings and launcher icon (#037).
+base.resourcePath = resources
