@@ -185,7 +185,11 @@ def main(argv):
         with open(arg, encoding="utf-8") as f:
             return report("Commit message rejected", check_message(f.read()))
     if command == "pr-title":
-        return report("PR title rejected (it becomes the squash commit on main)", check_header(arg))
+        # GitHub adds " (#NN)" only when it merges, so a PR title never has it yet. Count every
+        # character: a title that ends in a roadmap number, like "(#038)", would otherwise lose
+        # that number from the count, and the commit on main would be too long.
+        problems = check_header(arg, allow_pr_number=False)
+        return report("PR title rejected (it becomes the squash commit on main)", problems)
     if command == "branch":
         return report("Branch name rejected", check_branch(arg))
     if command == "remote-branch":

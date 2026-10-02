@@ -47,6 +47,13 @@ class HeaderTest(unittest.TestCase):
     def test_pr_number_doesnt_count_towards_length(self):
         self.ok("docs: " + "x" * 66 + " (#123)")
 
+    def test_pr_title_counts_a_trailing_roadmap_number(self):
+        # PR #19: 74 characters with "(#038)". The PR check passed it, and main then failed.
+        title = "feat(glance): show points in 50-point blocks and label days by rule (#038)"
+        self.assertEqual(c.main(["pr-title", title]), 1)
+        self.assertEqual(c.check_message(title + " (#19)")[0], "the header is 74 characters; keep it to 72")
+        self.assertEqual(c.main(["pr-title", "feat(glance): label days by rule (#038)"]), 0)
+
 
 class MessageTest(unittest.TestCase):
     def test_body_and_comments(self):

@@ -71,7 +71,8 @@ pushes nothing.
 ```
 
 - **Subject:** imperative ("add", not "added" or "adds"), lower case (acronyms such as FIT are
-  fine), no full stop, and the whole header fits in 72 characters.
+  fine), no full stop, and the whole header fits in 72 characters. A roadmap number at the
+  end, such as `(#038)`, counts. GitHub's ` (#NN)` merge suffix doesn't.
 - **Scope:** optional, but when present it must come from the table below.
 - **Breaking change** (for example a Storage format the old build can't read): add `!`, as in
   `refactor(log)!: store sessions as one array`, and explain the migration in the body.
