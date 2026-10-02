@@ -52,6 +52,12 @@ class TallyApp extends Application.AppBase {
         } catch (e) {
             System.println("STOREFAIL," + Time.now().value() + ",opened");
         }
+        try {
+            // Answers a background wake wrote over, or a kill left half-written (ROADMAP #029).
+            Confirm.reapply();
+        } catch (e) {
+            System.println("STOREFAIL," + Time.now().value() + ",reapply");
+        }
         storeMaxHr();
         try {
             Journal.printNew();

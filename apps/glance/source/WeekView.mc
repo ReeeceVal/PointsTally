@@ -37,6 +37,13 @@ class WeekView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    //! Back from the menus: every one of them is off the stack, and an answer or a manual
+    //! entry may have changed the week.
+    public function onShow() as Void {
+        Refresh.reset();
+        data = new WeekData(data.age);
+    }
+
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
@@ -55,7 +62,12 @@ class WeekView extends WatchUi.View {
         }
 
         var reached = data.goal > 0 && data.low >= data.goal;
-        var numberY = h * 35 / 100;
+        // "2 to check" (ROADMAP #029) and "incl. 100 manual" (D-034) take a line under the total,
+        // so with either the number sits higher and the day columns are shorter.
+        var check = data.toCheck > 0 ? data.toCheck.format("%d") + " to check" : "";
+        var manual = data.manual > 0 ? "incl. " + data.manual.format("%d") + " manual" : "";
+        var extra = check.length() + manual.length() > 0;
+        var numberY = extra ? h * 31 / 100 : h * 35 / 100;
         dc.setColor(reached ? COLOR_SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
         // "of 600 pts", then the doubt in amber on the same line: "+100?" pending, "+?" unknown.
@@ -76,7 +88,23 @@ class WeekView extends WatchUi.View {
         dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
 
-        drawColumns(dc, cx, h * 79 / 100);
+        if (check.length() > 0 && manual.length() > 0) {
+            check += "  ";
+            // Inside the ring: drop the "incl." before anything else.
+            if (dc.getTextWidthInPixels(check + manual, font) > w * 72 / 100) {
+                manual = data.manual.format("%d") + " manual";
+            }
+        }
+        if (extra) {
+            y += dc.getFontHeight(font);
+            x = cx - (dc.getTextWidthInPixels(check, font) + dc.getTextWidthInPixels(manual, font)) / 2;
+            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, y, font, check, left);
+            dc.setColor(COLOR_MANUAL, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + dc.getTextWidthInPixels(check, font), y, font, manual, left);
+        }
+
+        drawColumns(dc, cx, h * 79 / 100, extra ? h * 10 / 100 : h * 13 / 100);
     }
 
     //! "This week", "Last week", "19 Sep", or "since 14:20" when the rebuild has stalled.
@@ -134,10 +162,9 @@ class WeekView extends WatchUi.View {
 
     //! One column per day, Saturday first, as tall as the day's points and coloured by what
     //! earned them; "?" over a day that could still change, today outlined.
-    function drawColumns(dc as Graphics.Dc, cx as Number, base as Number) as Void {
+    function drawColumns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
         var width = 22;
         var gap = 12;
-        var full = dc.getHeight() * 13 / 100;
         var x = cx - (7 * width + 6 * gap) / 2;
         var labelFont = Graphics.FONT_XTINY;
         for (var i = 0; i < 7; i++) {
@@ -237,14 +264,23 @@ class WeekDelegate extends WatchUi.BehaviorDelegate {
     }
 }
 
-//! This week's days so far, each with its points and what earned them, then the settings.
-class DayMenu extends WatchUi.Menu2 {
+//! This week's days so far, each with its points and what earned them, then the manual entries
+//! and the settings. "To check" comes first when a session is waiting for an answer.
+class DayMenu extends RefreshMenu {
 
     var data as WeekData;
 
     public function initialize(data as WeekData) {
-        Menu2.initialize({:title => "This week"});
+        RefreshMenu.initialize("This week");
         self.data = data;
+        build();
+    }
+
+    function build() as Void {
+        data = new WeekData(0);
+        if (data.toCheck > 0) {
+            addItem(new WatchUi.MenuItem("To check (" + data.toCheck.format("%d") + ")", "Settle a range", "check", null));
+        }
         var rows = Store.sessions();
         for (var i = 0; i <= data.today && i < 7; i++) {
             var model = data.days[i];
@@ -256,6 +292,8 @@ class DayMenu extends WatchUi.Menu2 {
                 + pointsText(model[Week.D_LOW], model[Week.D_HIGH], model[Week.D_UNKNOWN] == 1);
             addItem(new WatchUi.MenuItem(label, countedText(model, rows, dayStart), i, null));
         }
+        var manual = data.manual > 0 ? data.manual.format("%d") + " counted this week" : "Gym, class, event";
+        addItem(new WatchUi.MenuItem("Manual entries", manual, "manual", null));
         addItem(new WatchUi.MenuItem("Settings", null, "settings", null));
     }
 }
@@ -270,10 +308,21 @@ class DayMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     public function onSelect(item as MenuItem) as Void {
+        _menu.picked(item);
         var id = item.getId();
         if (id instanceof Number) {
             var view = new DayView(_menu.data, id);
             WatchUi.pushView(view, new DayDelegate(view), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        if ("check".equals(id)) {
+            var checks = new CheckMenu();
+            WatchUi.pushView(checks, new CheckMenuDelegate(checks), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        if ("manual".equals(id)) {
+            var manual = new ManualMenu();
+            WatchUi.pushView(manual, new ManualMenuDelegate(manual), WatchUi.SLIDE_LEFT);
             return;
         }
         var settings = new SettingsMenu();

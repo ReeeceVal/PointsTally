@@ -388,6 +388,43 @@ class InstrumentationTest(unittest.TestCase):
         self.assertEqual(spike.first_seen(), T0)
 
 
+class AnswersTest(unittest.TestCase):
+    """ROADMAP #029: CONFIRM and MANUAL lines."""
+
+    def confirm(self, kind="yes", start=T0, line=113, lo=113, hi=120, low=300, high=300):
+        return f"CONFIRM,{T0 + DAY},{start},{kind},{line},{lo},{hi},1160,0,300,{low},{high},196"
+
+    def test_the_last_answer_stands_and_a_clear_removes_it(self):
+        spike = sr.parse_spike_log([self.confirm("yes"), self.confirm("no", line=118, hi=117)])
+        self.assertEqual(spike.answer_for(T0).window(), "113-117 bpm")
+        spike = sr.parse_spike_log([self.confirm("yes"), self.confirm("clear", line=-1)])
+        self.assertIsNone(spike.answer_for(T0))
+        self.assertIsNone(sr.parse_spike_log([self.confirm(start=T0 + DAY)]).answer_for(T0))
+
+    def test_a_fit_average_outside_the_answer_is_flagged(self):
+        rows, _ = rows_for([({}, 300, {})], [self.confirm(lo=113, hi=120)])
+        self.assertFalse(rows[0].answer_contradicts_fit())  # FIT average 116
+        rows, spike = rows_for([({}, 300, {})], [self.confirm(lo=117, hi=120)])
+        self.assertTrue(rows[0].answer_contradicts_fit())
+        text = "\n".join(sr.answers_report(rows, spike))
+        self.assertIn("1 contradicted", text)
+        self.assertIn("FIT average 116", text)
+
+    def test_manual_entries_follow_their_edits_and_deletes(self):
+        spike = sr.parse_spike_log([
+            f"MANUAL,{T0},1,add,{T0},100,0",
+            f"MANUAL,{T0 + 1},2,add,{T0},50,1",
+            f"MANUAL,{T0 + 2},1,edit,{T0},200,0",
+            f"MANUAL,{T0 + 3},2,delete,{T0},50,1",
+        ])
+        entries = spike.manual_entries()
+        self.assertEqual([(m.id, m.points) for m in entries], [(1, 200)])
+        self.assertIn("200 points", "\n".join(sr.answers_report([], spike)))
+
+    def test_nothing_is_reported_without_answers(self):
+        self.assertEqual(sr.answers_report([], sr.parse_spike_log([recon_line()])), [])
+
+
 class ReportTest(unittest.TestCase):
     def render(self, specs, estimator=None, tuning_count=8):
         rows, spike = rows_for(specs)

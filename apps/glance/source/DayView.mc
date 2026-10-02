@@ -20,6 +20,15 @@ class DayView extends WatchUi.View {
         self.index = index;
     }
 
+    //! Back from the day's actions, an answer or a manual entry may have changed it.
+    public function onShow() as Void {
+        data = new WeekData(0);
+    }
+
+    function currentDay() as Number {
+        return data.start + index * Week.DAY;
+    }
+
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
@@ -44,15 +53,23 @@ class DayView extends WatchUi.View {
         // The number fonts have digits only, so a range or a "+?" uses a text font.
         dc.drawText(cx, h * 29 / 100, tentative ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MILD, big, center);
 
-        var items = items(dayStart, model);
+        var checks = new Checks();
+        var items = items(dayStart, model, checks);
         var left = w * 16 / 100;
         var right = w - left;
         var y = h * 42 / 100;
         var titleFont = Graphics.FONT_SMALL;
         var detailFont = Graphics.FONT_XTINY;
         var rowHeight = dc.getFontHeight(titleFont) + dc.getFontHeight(detailFont) + 6;
+        // "Tap to check" at the bottom when a session here is waiting for an answer (#029).
+        var hint = toCheck(dayStart, checks);
+        var bottom = hint ? h * 82 / 100 : h * 90 / 100;
+        if (hint) {
+            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 89 / 100, detailFont, "Tap to check", center);
+        }
         var counted = false;
-        for (var i = 0; i < items.size() && y + rowHeight <= h * 90 / 100; i++) {
+        for (var i = 0; i < items.size() && y + rowHeight <= bottom; i++) {
             var item = items[i] as Array;
             var points = item[2] as String;
             // The first item worth the day's low end is the one that counted.
@@ -71,24 +88,37 @@ class DayView extends WatchUi.View {
         }
     }
 
+    //! Whether a session on the day is waiting for an answer.
+    function toCheck(dayStart as Number, checks as Checks) as Boolean {
+        for (var i = 0; i < checks.rows.size(); i++) {
+            var row = checks.rows[i];
+            if (checks.dayOfRow(row) == dayStart && checks.editable(row) && checks.question(row, false) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     //! [title, detail, points text, low points, doubtful] per item: sessions in time order,
     //! then manual entries, then the steps.
-    function items(dayStart as Number, model as Array<Number>) as Array<Array> {
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var rows = Store.sessions();
+    function items(dayStart as Number, model as Array<Number>, checks as Checks) as Array<Array> {
+        var rows = checks.rows;
         var items = [] as Array<Array>;
         for (var i = 0; i < rows.size(); i++) {
             var row = rows[i];
-            var at = Week.sessionDay(row, schema);
-            if (at < dayStart || at >= dayStart + Week.DAY) {
+            if (checks.dayOfRow(row) != dayStart) {
                 continue;
             }
             var minutes = row[Store.S_DURATION] / 60;
             var title = sportName(row[Store.S_SPORT]);
             var unknown = row[Store.S_HR_SOURCE] == Store.HR_NONE;
             var flags = row[Store.S_FLAGS];
+            var answer = checks.answerFor(row[Store.S_START]);
             var detail;
-            if (unknown) {
+            if (answer != null) {
+                // The user's answer, not the watch's estimate (ROADMAP #029).
+                detail = minutes.format("%d") + " min, " + Confirm.answerText(row, answer, checks.maxHr, false) + " checked";
+            } else if (unknown) {
                 detail = minutes.format("%d") + " min, " + ((flags & Store.FLAG_ABANDONED) != 0 ? "HR unreadable" : "no heart rate");
             } else {
                 var bpm = (row[Store.S_AVG_X10] + 5) / 10;
@@ -104,11 +134,11 @@ class DayView extends WatchUi.View {
             var text = unknown ? pointsText(low, low, high > low) : pointsText(low, high, false);
             items.add([title, detail, text, low, unknown ? high > low : high > low]);
         }
-        var manual = Store.manual();
+        var manual = checks.manual;
         for (var i = 0; i < manual.size(); i++) {
-            if (manual[i][0] == dayStart) {
-                var points = manual[i][1];
-                items.add(["Manual", "entered on the watch", points.format("%d"), points, false]);
+            if (manual[i][Store.M_DAY] == dayStart) {
+                var points = manual[i][Store.M_POINTS];
+                items.add([Manual.label(manual[i]), "Manual entry", points.format("%d"), points, false]);
             }
         }
         var steps = model[Week.D_STEPS];
@@ -125,6 +155,17 @@ class DayDelegate extends WatchUi.BehaviorDelegate {
     public function initialize(view as DayView) {
         BehaviorDelegate.initialize();
         _view = view;
+    }
+
+    //! The day's actions: check a session, edit a manual entry, or add one (ROADMAP #029).
+    public function onSelect() as Boolean {
+        var menu = new DayActions(_view.currentDay());
+        WatchUi.pushView(menu, new DayActionsDelegate(menu), WatchUi.SLIDE_LEFT);
+        return true;
+    }
+
+    public function onTap(event as WatchUi.ClickEvent) as Boolean {
+        return onSelect();
     }
 
     public function onNextPage() as Boolean {

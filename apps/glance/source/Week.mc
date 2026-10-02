@@ -23,6 +23,9 @@ module Week {
     const KEEP_WEEKS = 12;
     const DEFAULT_GOAL = 600;
 
+    //! Tests only: [day start, steps, ...] to use instead of the watch's step counts.
+    var stepsForTest as Array<Number>? = null;
+
     //! What earned a day its points.
     enum {
         C_NONE,
@@ -231,6 +234,11 @@ module Week {
     //! The watch's figures overwrite stored ones; today is the live count. A past day's final
     //! count is journalled once, for the step checks (#018, spike Q8).
     function refreshSteps(today as Number) as Array<Number> {
+        var fake = stepsForTest;
+        if (fake != null) {
+            Store.put(Store.KEY_STEPS, fake as Array<Storage.ValueType>);
+            return fake;
+        }
         var stored = Store.get(Store.KEY_STEPS);
         var steps = stored != null ? stored as Array<Number> : [] as Array<Number>;
         var history = ActivityMonitor.getHistory();
@@ -267,6 +275,17 @@ module Week {
             }
         }
         return -1;
+    }
+
+    //! Today's step count so far.
+    function liveSteps(today as Number) as Number {
+        var fake = stepsForTest;
+        if (fake != null) {
+            var steps = stepsOn(fake, today);
+            return steps > 0 ? steps : 0;
+        }
+        var live = ActivityMonitor.getInfo().steps;
+        return live != null ? live : 0;
     }
 
     function setSteps(steps as Array<Number>, dayStart as Number, count as Number) as Void {

@@ -54,6 +54,38 @@ class Recon:
 
 
 @dataclass
+class Confirm:
+    """A CONFIRM line (ROADMAP #029): the user's yes/no answer about one rebuilt session, and the
+    window of average HRs it leaves. kind is yes, no, clear or heal."""
+    when: int
+    start: int
+    kind: str
+    line: "int | None"
+    from_bpm: int
+    to_bpm: int
+    rebuilt_x10: int
+    old_low: int
+    old_high: int
+    low: int
+    high: int
+    max_hr: int
+
+    def window(self):
+        return f"{self.from_bpm}-{self.to_bpm} bpm"
+
+
+@dataclass
+class Manual:
+    """A MANUAL line (ROADMAP #029, D-034): a manual entry added, edited or deleted."""
+    when: int
+    id: int
+    action: str
+    day: int
+    points: int
+    label: int
+
+
+@dataclass
 class Budget:
     start: int
     used_bytes: int
@@ -125,6 +157,8 @@ class SpikeLog:
     chunks: int = 0                                 # CHUNK lines: one per wake spent on a job
     whens: list = field(default_factory=list)       # the time of every line that carries one
     crashes: list = field(default_factory=list)     # (time text, error, function) from CIQ_LOG
+    confirms: list = field(default_factory=list)    # Confirm, in log order
+    manual: list = field(default_factory=list)      # Manual, in log order
     buffered: int = 0                               # lines recovered from the Storage buffer
     dropped: int = 0                                # lines the buffer had to drop
 
@@ -151,6 +185,25 @@ class SpikeLog:
         """The newest activity start the watch's activity history has ever offered."""
         starts = [u[2] for u in self.uah if u[2] and u[2] > 0]
         return max(starts) if starts else None
+
+    def answer_for(self, start):
+        """The answer standing for the session that started at `start`: its last CONFIRM line,
+        or None when there is none or the last one cleared it."""
+        last = None
+        for c in self.confirms:
+            if abs(c.start - start) <= START_TOLERANCE_S:
+                last = c
+        return None if last is None or last.kind == "clear" else last
+
+    def manual_entries(self):
+        """The manual entries as they stand after every add, edit and delete, by id."""
+        entries = {}
+        for m in self.manual:
+            if m.action == "delete":
+                entries.pop(m.id, None)
+            else:
+                entries[m.id] = m
+        return sorted(entries.values(), key=lambda m: (m.day, m.id))
 
     def estimators_seen(self):
         seen = [e for e in ESTIMATORS if any(r.estimator == e for r in self.recon)]
@@ -199,6 +252,13 @@ def parse_spike_log(lines):
                 points=numbers[8] or 0, reason=parts[10],
                 lower_bpm=None if not numbers[10] or numbers[10] < 0 else numbers[10] / 10,
                 upper_bpm=None if not numbers[11] or numbers[11] < 0 else numbers[11] / 10))
+        elif kind == "CONFIRM" and len(parts) >= 13 and None not in numbers[:2] + numbers[3:12]:
+            log.confirms.append(Confirm(
+                when=numbers[0], start=numbers[1], kind=parts[3], line=unknown_to_none(numbers[3]),
+                from_bpm=numbers[4], to_bpm=numbers[5], rebuilt_x10=numbers[6], old_low=numbers[7],
+                old_high=numbers[8], low=numbers[9], high=numbers[10], max_hr=numbers[11]))
+        elif kind == "MANUAL" and len(parts) >= 7 and None not in numbers[:2] + numbers[3:6]:
+            log.manual.append(Manual(numbers[0], numbers[1], parts[3], numbers[3], numbers[4], numbers[5]))
         elif kind == "COMPLETED" and len(parts) >= 4:
             log.completed.append((numbers[0], unknown_to_none(numbers[1]), unknown_to_none(numbers[2])))
         elif kind == "CATCHUP" and len(parts) >= 3:
@@ -248,7 +308,7 @@ def parse_spike_log(lines):
 # Line kinds whose first field is the time the line was written (the others carry a session's
 # start there), for the log-coverage check.
 TIMED_KINDS = {"COMPLETED", "CATCHUP", "UAH", "UAHN", "HRPROBE", "HRGAPS", "STEPS", "GLANCE",
-               "MAXHR", "REGISTER", "REGISTER_FAIL", "DUMP", "STOREFAIL"}
+               "MAXHR", "REGISTER", "REGISTER_FAIL", "DUMP", "STOREFAIL", "CONFIRM", "MANUAL"}
 # A healthy spike writes at least one line an hour (the probe), so a longer silence is lost log.
 SILENCE_S = 2 * 3600
 
@@ -319,10 +379,18 @@ class Row:
     trigger: str = "missed"        # completed | catchup | missed
     trigger_latency: "int | None" = None
     record_mean: "float | None" = None
+    confirm: "Confirm | None" = None  # the user's standing answer (ROADMAP #029)
 
     @property
     def start(self):
         return self.fit.start
+
+    def answer_contradicts_fit(self):
+        """True when the FIT file's average HR is outside the window the user's answers left: a
+        misread of the watch's history, or a band that failed. None when there's nothing to compare."""
+        if self.confirm is None or self.fit.avg_hr is None:
+            return None
+        return not self.confirm.from_bpm <= self.fit.avg_hr <= self.confirm.to_bpm
 
     def error(self, estimator):
         """Reconstructed average HR minus the FIT file's, in bpm. None if either is missing."""
@@ -363,6 +431,7 @@ def match(activities, spike, sessions, want_records=True):
             completed = [c[0] for c in spike.completed if fit.end <= c[0] <= fit.end + 3600]
             if completed:
                 row.trigger_latency = int(min(completed) - fit.end)
+        row.confirm = spike.answer_for(fit.start)
         if want_records:
             row.record_mean = record_mean_hr(fit.path, fit.start, fit.end)
         rows.append(row)
@@ -499,8 +568,33 @@ def session_block(row, estimators):
         out.append(f"      {estimator:<5} avg HR {fmt(recon.avg_hr)} (n={recon.samples}), "
                    f"error {fmt(error, 1, 'n/a'):>5} bpm, {recon.points} points [{recon.reason}] "
                    f"{match_text}, {fmt(distance)} bpm from a boundary")
+    if row.confirm is not None:
+        c = row.confirm
+        contradicts = row.answer_contradicts_fit()
+        out.append(f"      confirmed by the user: {c.window()} (rebuilt {fmt(c.rebuilt_x10 / 10)}), "
+                   f"{c.low}{'' if c.high == c.low else '-' + str(c.high)} points"
+                   + ("  FIT AVERAGE OUTSIDE THE ANSWER" if contradicts else ""))
     if row.budget is not None:
         out.append(f"      budget: {row.budget.peak_bytes} bytes peak, {row.budget.elapsed_ms} ms")
+    return out
+
+
+def answers_report(rows, spike):
+    """ROADMAP #029: what the user settled by hand, and whether the FIT files agree with it."""
+    entries = spike.manual_entries()
+    if not spike.confirms and not entries:
+        return []
+    out = ["", "== Answers and manual entries (ROADMAP #029) " + "=" * 31]
+    answered = [r for r in rows if r.confirm is not None]
+    contradicted = [r for r in answered if r.answer_contradicts_fit()]
+    heals = sum(1 for c in spike.confirms if c.kind == "heal")
+    out.append(f"  {len(answered)} activity(ies) with a standing answer, {len(contradicted)} contradicted "
+               f"by the FIT average; {heals} answer(s) re-applied after a lost write (heal)")
+    for row in contradicted:
+        out.append(f"    {local(row.start):%a %d %b %H:%M}: answered {row.confirm.window()}, "
+                   f"FIT average {fmt(row.fit.avg_hr)}")
+    for m in entries:
+        out.append(f"  manual: {local(m.day):%a %d %b}  {m.points} points (label {m.label})")
     return out
 
 
@@ -597,6 +691,7 @@ def report(rows, spike, args):
         out.append(f"  Skipped by the watch: {len(spike.skipped)} "
                    + ", ".join(f"{s[1]}" for s in spike.skipped[:5]))
 
+    out += answers_report(rows, spike)
     out += history_report(rows, spike)
     out += instrumentation_report(spike)
     out += step_report(spike)
