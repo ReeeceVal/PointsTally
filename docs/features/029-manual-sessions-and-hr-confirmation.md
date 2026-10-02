@@ -440,3 +440,11 @@ day view: Check → the question → Yes → the toast `Tue: 200` → the day's 
 buttons don't register), the glance after an answer, the longest sport name, and last week's
 to-check entry (today is Friday, so last week has frozen; the unit tests cover the cut-off).
 Everything under **On the watch** is next.
+
+### On the watch (2 Oct 2026)
+
+Sideloaded over v1 with `Deploy-Watch.cmd -Project glance`. The user tried the new screens on the
+VA5 (checking a session, manual entries, undo, buttons and swipes) and reported that everything
+works. Not yet done: a log pull to check the `CONFIRM` and `MANUAL` lines against the FIT files
+with `spike_reconstruct.py`, a last-week answer before a Wednesday freeze, and the peak memory
+from the health counters. Those carry over to the next pull.
