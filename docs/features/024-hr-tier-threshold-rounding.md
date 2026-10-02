@@ -1,6 +1,6 @@
 # 024 — HR tier threshold rounding
 
-**Status:** building
+**Status:** shipped (merged #7)
 **Roadmap:** ROADMAP.md #024 · **Area:** rules
 **Branch:** `fix-hr-tier-rounding`
 
