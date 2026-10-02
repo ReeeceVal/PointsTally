@@ -55,6 +55,18 @@ still say `spike` need the watch and are answered by that spike's wear days.
 | `System.println` from a **background** process never reached the log file on the VA5 (20–27 Sep 2026); only foreground and glance lines did. The log file keeps about **5 KB**, plus one `.BAK`. | measured (#027) | Background findings go through Storage and are printed later; pull often, or the log rotates away. |
 | `onActivityCompleted` fired 4 s after a soccer activity was saved, with the right sport (7). | measured (#027, one activity) | A good sign for Q1; more activities to confirm. |
 
+## Notifications
+
+Checked on 2026-10-02 for ROADMAP #038, against the SDK 9.2.0 docs and its `Notifications` sample.
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| `Notifications.showNotification(title, subTitle, options)` is API 5.1.0, needs the `Notifications` permission, and lists the vívoactive 5 as supported. Options: `:body`, `:icon` (the app icon by default), `:data`, `:actions`, and `:dismissPrevious`, which **defaults to true**. | docs | One notification at a time per app: a new one replaces the last. |
+| The SDK's own sample calls it from `ServiceDelegate.onTemporalEvent`, so the background may call it. Strings it loads from resources there need `scope="background"`. | docs (sample) | #038 builds its text in code and calls it after `Week.update()`. |
+| With no `:actions`, a notification has the default launch and dismiss actions; launching calls `onStart` with `:launchedFromNotification`. | docs | A tap opens the app; a swipe dismisses it. |
+| "The presentation will match the personality of the device, and is not guaranteed to display the same across different devices." | docs | We can't choose vibration or layout. |
+| Vibration and sound differ by device: none on an FR955, both on an Epix 2 Pro. In the simulator a background notification is shown and then dismissed at once. | forum | Only the watch can show whether it works and how it alerts. #038's on-watch check records the VA5. |
+
 ## Reading the past
 
 | Fact | Source | What it means for us |
@@ -83,6 +95,8 @@ still say `spike` need the watch and are answered by that spike's wear days.
   [History](https://developer.garmin.com/connect-iq/api-docs/Toybox/ActivityMonitor/History.html)
 - [Toybox.SensorHistory](https://developer.garmin.com/connect-iq/api-docs/Toybox/SensorHistory.html)
 - [Toybox.Background](https://developer.garmin.com/connect-iq/api-docs/Toybox/Background.html)
+- SDK 9.2.0: `Core_Topics/Notifications.html`, `Toybox/Notifications.html`, `samples/Notifications`.
+- Forum: [New notifications api](https://forums.garmin.com/developer/connect-iq/f/discussion/406092/new-notifications-api)
 - Forum: [Super apps and widgets in CIQ 4.0](https://forums.garmin.com/developer/connect-iq/f/discussion/245387/super-apps-and-widgets-in-ciq-4-0),
   [complications questions (VA5 super app publishing)](https://forums.garmin.com/developer/connect-iq/f/discussion/349460/stupid-complications-questions),
   [SensorHistory](https://forums.garmin.com/developer/connect-iq/f/discussion/5887/sensorhistory),

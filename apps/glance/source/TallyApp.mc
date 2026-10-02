@@ -43,10 +43,12 @@ class TallyApp extends Application.AppBase {
     }
 
     //! Opening the app rebuilds at once (one bounded chunk) instead of waiting for the next
-    //! wake, keeps the background's max HR fallback current, and prints the new journal lines.
+    //! wake, keeps the background's copies of the max HR and the Step alerts setting current,
+    //! and prints the new journal lines.
     //! Nothing here may throw: the spike crashed at launch on 19 Sep 2026 inside a Storage write.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     private function opened() as Void {
+        StepAlert.storeSetting();
         try {
             Rebuild.wake(Rebuild.TRIGGER_OPENED);
         } catch (e) {

@@ -122,7 +122,7 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 }
 
-//! The settings, plus "Write log", which reprints the whole journal to the log file for a pull.
+//! The settings, the Step alerts toggle (ROADMAP #038), and "Write log", which reprints the whole journal to the log file for a pull.
 class SettingsMenu extends WatchUi.Menu2 {
 
     public function initialize() {
@@ -130,6 +130,9 @@ class SettingsMenu extends WatchUi.Menu2 {
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
         }
+        var alerts = Properties.getValue("stepAlerts");
+        addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
+            "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
         addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
     }
 
@@ -164,6 +167,11 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
                 item.setSubLabel("Failed");
             }
             WatchUi.requestUpdate();
+            return;
+        }
+        if (id.equals("stepAlerts")) {
+            Properties.setValue("stepAlerts", (item as WatchUi.ToggleMenuItem).isEnabled());
+            StepAlert.storeSetting();
             return;
         }
         openSettingPicker(id, item.getLabel(), _menu);
