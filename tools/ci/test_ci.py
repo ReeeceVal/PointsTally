@@ -1,9 +1,10 @@
-"""Tests for conventions.py and repo_checks.py:  py tools/ci/test_ci.py"""
+"""Tests for conventions.py, repo_checks.py and changes.py:  py tools/ci/test_ci.py"""
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import changes as ch  # noqa: E402
 import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
 
@@ -110,6 +111,24 @@ class RepoChecksTest(unittest.TestCase):
         texts = {"apps/field/source/F.mc": f"x; // {field}", "apps/glance/source/G.mc": f"x; // {glance}",
                  "tools/sim.ps1": field + glance}
         self.assertEqual(len(r.check_demo(list(texts), texts)), 2)
+
+
+class ChangesTest(unittest.TestCase):
+    def test_docs_only(self):
+        self.assertTrue(ch.is_docs_only(["docs/ROADMAP.md", "docs/features/029-x.md", "CLAUDE.md"]))
+        self.assertTrue(ch.is_docs_only(["docs/img/flow.png", "apps/glance/README.md"]))
+        self.assertTrue(ch.is_docs_only(["docs\\DECISIONS.md"]))
+
+    def test_anything_else_runs_everything(self):
+        self.assertFalse(ch.is_docs_only(["docs/ROADMAP.md", "shared/source/PointsConfig.mc"]))
+        self.assertFalse(ch.is_docs_only(["reference/2026.csv"]))
+        self.assertFalse(ch.is_docs_only(["tools/sim.ps1"]))
+        self.assertFalse(ch.is_docs_only([".github/workflows/ci.yml"]))
+        self.assertFalse(ch.is_docs_only(["documentation.txt"]))
+
+    def test_no_paths_runs_everything(self):
+        self.assertFalse(ch.is_docs_only([]))
+        self.assertFalse(ch.is_docs_only([""]))
 
 
 if __name__ == "__main__":

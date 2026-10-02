@@ -69,6 +69,9 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
    bypass the hooks (`--no-verify`).
 3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
+   A **docs-only** PR (only `*.md` and `docs/`) gets CI's fast path: the simulator and
+   PowerShell jobs are skipped and it's green in under a minute (`tools/ci/changes.py`). So
+   a new idea or spec gets its own small `docs/<slug>` PR. Don't hold it back for the next one.
 4. Push under the real branch name, not the `worktree-...` one:
    `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).

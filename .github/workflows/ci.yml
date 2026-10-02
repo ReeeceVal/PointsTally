@@ -1,5 +1,7 @@
 # Checks every PR and every push to main. The ruleset on main requires "CI passed" and
 # "Conventions" (conventions.yml). Locally, Check-Repo.cmd runs the same checks.
+# A docs-only PR (tools/ci/changes.py) skips the simulator and PowerShell jobs; the repo checks
+# always run. Pushes to main always run everything.
 name: CI
 
 on:
@@ -22,6 +24,31 @@ env:
   RUFF_VERSION: "0.16.7"
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      docs-only: ${{ steps.diff.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Docs only?
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            result=$(python3 tools/ci/changes.py docs-only "$BASE" "$HEAD")
+          else
+            result=false
+          fi
+          echo "docs-only=$result" | tee -a "$GITHUB_OUTPUT"
+
   repo:
     name: Repo checks
     runs-on: ubuntu-latest
@@ -58,6 +85,8 @@ jobs:
 
   powershell:
     name: PowerShell lint
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -70,6 +99,8 @@ jobs:
 
   monkeyc:
     name: Build and unit tests (vivoactive5)
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -99,15 +130,22 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [repo, powershell, monkeyc]
+    needs: [changes, repo, powershell, monkeyc]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Every job succeeded
+      # A job may only be skipped on purpose: a docs-only change skips the simulator and
+      # PowerShell jobs. "changes" and "repo" must always succeed.
+      - name: Every job succeeded or was skipped for a docs-only change
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
+          CHANGES: ${{ needs.changes.result }}
+          REPO: ${{ needs.repo.result }}
+          SKIPPABLE: ${{ needs.powershell.result }} ${{ needs.monkeyc.result }}
         run: |
-          echo "Job results: $RESULTS"
-          for result in $RESULTS; do
+          echo "changes=$CHANGES repo=$REPO powershell/monkeyc=$SKIPPABLE docs-only=$DOCS_ONLY"
+          [ "$CHANGES" = success ] && [ "$REPO" = success ] || exit 1
+          for result in $SKIPPABLE; do
+            if [ "$result" = skipped ] && [ "$DOCS_ONLY" = true ]; then continue; fi
             [ "$result" = success ] || exit 1
           done

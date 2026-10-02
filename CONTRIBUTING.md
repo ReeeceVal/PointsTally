@@ -132,6 +132,12 @@ new area appears.
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
+**Docs fast path.** When every file a PR changes is Markdown or under `docs/`
+(`tools/ci/changes.py`), CI skips the simulator and PowerShell jobs, so the PR is green in
+well under a minute. The repo checks still run, because brand names are most likely to slip
+into docs. **CI passed** accepts the skipped jobs only for a docs-only PR. Pushes to `main`
+always run everything. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
+
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.
 
