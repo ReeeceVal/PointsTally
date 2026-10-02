@@ -109,15 +109,15 @@ class TallyGlance extends WatchUi.GlanceView {
         // The bar: full width is the goal. A thin track, then earlier days, today and pending
         // thick over it, then a gap cut at every block.
         dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN, BAR_THIN / 2);
+        dc.fillRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN);
         if (goal > 0) {
             var before = low - today;
             var x1 = scale(before, goal, width);
             var x2 = scale(low, goal, width);
             var x3 = scale(low + pending, goal, width);
-            segment(dc, 0, x1, barY, width, reached ? COLOR_GOAL : COLOR_WEEK);
-            segment(dc, x1, x2, barY, width, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
-            segment(dc, x2, x3, barY, width, COLOR_PENDING);
+            segment(dc, 0, x1, barY, reached ? COLOR_GOAL : COLOR_WEEK);
+            segment(dc, x1, x2, barY, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
+            segment(dc, x2, x3, barY, COLOR_PENDING);
             if (width * BLOCK / goal >= MIN_BLOCK_PX) {
                 dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
                 for (var p = BLOCK; p < goal; p += BLOCK) {
@@ -145,26 +145,13 @@ class TallyGlance extends WatchUi.GlanceView {
         return points >= goal ? width : width * points / goal;
     }
 
-    //! A thick part of the bar from x1 to x2. Square ends, except at the bar's own two ends,
-    //! which are rounded.
-    function segment(dc as Graphics.Dc, x1 as Number, x2 as Number, y as Number, width as Number,
-                     color as Number) as Void {
+    //! A thick part of the bar from x1 to x2, with square ends (agreed 2 Oct 2026).
+    function segment(dc as Graphics.Dc, x1 as Number, x2 as Number, y as Number, color as Number) as Void {
         if (x2 <= x1) {
             return;
         }
-        var r = BAR_THICK / 2;
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        if (x1 == 0) {
-            dc.fillRoundedRectangle(0, y, x2 < BAR_THICK ? BAR_THICK : x2, BAR_THICK, r);
-            x1 = r;
-        }
-        if (x2 >= width) {
-            dc.fillRoundedRectangle(width - BAR_THICK, y, BAR_THICK, BAR_THICK, r);
-            x2 = width - r;
-        }
-        if (x2 > x1) {
-            dc.fillRectangle(x1, y, x2 - x1, BAR_THICK);
-        }
+        dc.fillRectangle(x1, y, x2 - x1, BAR_THICK);
     }
 
     //! [low total, today's low, pending points, unknown days], with today brought up to date
