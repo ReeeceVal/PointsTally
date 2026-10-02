@@ -10,10 +10,10 @@ for, `docs/DECISIONS.md` records the choices behind it and why. Read both before
 
 Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
 on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
-being cut down to the current workout only (#033). The repo restructure (#028) is done; glance
-app v1 (#016) is built and awaits its on-watch checks. Manual sessions and HR confirmation (#029)
-are built and checked in the simulator; on-watch checks next, then quality monitoring (#032). The
-backlog is in `docs/ROADMAP.md`.
+being cut down to the current workout only (#033). The repo restructure (#028), glance app v1
+(#016) and manual sessions with HR confirmation (#029) are merged and in use on the watch; their
+remaining wear checks ride on the next log pull. Next: quality monitoring (#032) and the field
+cut-down (#033). The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 

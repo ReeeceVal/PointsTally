@@ -1,6 +1,6 @@
 # 029 — Manual sessions and HR confirmation
 
-**Status:** building (agreed 1 Oct 2026; built and checked in the simulator, on-watch checks next)
+**Status:** shipped (merged 2026-10-02, #13; tried on the VA5, log-pull checks carry over to the next pull)
 **Roadmap:** ROADMAP.md #029 · **Area:** capture
 **Branch:** `feat-manual-sessions`
 

@@ -1,6 +1,6 @@
 # 016 — Glance app v1
 
-**Status:** building (agreed 1 Oct 2026; built and checked in the simulator, on-watch checks next)
+**Status:** shipped (merged 2026-10-01, #12; on-watch wear checks carry over to the next pull)
 **Roadmap:** ROADMAP.md #016 · **Area:** platform
 **Branch:** `feat-glance-app-v1`
 
