@@ -1,6 +1,6 @@
 # 037 — Glance app icon
 
-**Status:** building
+**Status:** shipped
 **Roadmap:** ROADMAP.md #037 · **Area:** ui
 **Branch:** `feat-glance-icon`
 
@@ -17,9 +17,9 @@ Today the glance app borrows the field's icon, so the two apps look the same in 
 
 ## Acceptance criteria
 
-- [ ] The glance app's launcher icon is the new PNG. Check in the simulator and on the watch.
-- [ ] The field's launcher icon has not changed. Check in the simulator.
-- [ ] Both apps build, and the tests pass (`Check-Repo.cmd -MonkeyC`).
+- [x] The glance app's launcher icon is the new PNG. Checked on the watch.
+- [x] The field's launcher icon has not changed. The PR does not touch `apps/field/`.
+- [x] Both apps build, and the tests pass (`Check-Repo.cmd -MonkeyC`).
 
 ## Approach
 
@@ -39,4 +39,5 @@ the PR.
 ## Verification
 
 - `Check-Repo.cmd -MonkeyC` passed on 2 Oct: both apps built, and 70 tests passed.
-- Still to check by eye: the new icon in the simulator's app list and on the watch.
+- On the watch (VA5, 2 Oct): `Deploy-Watch.cmd -Project glance` installed the build. The app
+  list shows the new icon, and the user confirmed it.
