@@ -35,6 +35,29 @@ the GitHub website, from PowerShell and from Claude Code agents.
    (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
    (`git worktree remove .claude/worktrees/<dir>`).
 
+## Docs-only changes: Ship-Docs
+
+New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Edit the
+docs in any checkout (even `main`), then:
+
+```powershell
+./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"
+./Ship-Docs.cmd spec-033 "write the spec for the cut-down field" -Scope field
+```
+
+It takes the changed and new docs files (`*.md` and `docs/`), or exactly what's staged if
+something is, and refuses staged files that aren't docs. It then:
+
+1. makes `docs/<slug>` from the latest `origin/main` in a temporary worktree;
+2. applies the changes three-way, commits them as `docs: <subject>` and pushes, with both hooks running;
+3. opens the PR and removes the temporary worktree and branch;
+4. resets the shipped files in your checkout, so `git pull --ff-only` brings them back after
+   the merge (`-KeepLocal` skips this).
+
+Other changes stay where they are. CI takes the [docs fast path](#checks), so the PR is green in
+under a minute; **merge it yourself** as in step 5 above. `-DryRun` stops after the commit and
+pushes nothing.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/):

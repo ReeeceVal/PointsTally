@@ -69,13 +69,20 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
    bypass the hooks (`--no-verify`).
 3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
-   A **docs-only** PR (only `*.md` and `docs/`) gets CI's fast path: the simulator and
-   PowerShell jobs are skipped and it's green in under a minute (`tools/ci/changes.py`). So
-   a new idea or spec gets its own small `docs/<slug>` PR. Don't hold it back for the next one.
 4. Push under the real branch name, not the `worktree-...` one:
    `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).
 5. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
+
+**Docs-only changes take the Ship-Docs path** (ROADMAP rows, ideas, feature specs, DECISIONS,
+any `*.md` or `docs/` edit). Skip the worktree: edit the files in the current checkout, then run
+`powershell -NoProfile -File tools/ship_docs.ps1 <slug> "<subject>" [-Scope <scope>] [-Body "<why + trailers>"]`
+(`Ship-Docs.cmd` is the double-click wrapper; it pauses on failure, so agents call the script).
+It ships only the docs files, refuses staged non-docs, branches `docs/<slug>` from `origin/main`
+in a temporary worktree, commits, pushes, opens the PR, and resets the shipped files locally.
+CI's docs fast path (`tools/ci/changes.py`) skips the simulator, so the PR is green in under a
+minute. Give each idea or spec its own small PR rather than holding it for the next one, and
+still merge only when the user asks. `-DryRun` checks the commit without pushing.
 
 ## Why it's a data field
 
