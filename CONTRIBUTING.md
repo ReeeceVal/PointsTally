@@ -35,6 +35,29 @@ the GitHub website, from PowerShell and from Claude Code agents.
    (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
    (`git worktree remove .claude/worktrees/<dir>`).
 
+## Docs-only changes: Ship-Docs
+
+New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Edit the
+docs in any checkout (even `main`), then:
+
+```powershell
+./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"
+./Ship-Docs.cmd spec-033 "write the spec for the cut-down field" -Scope field
+```
+
+It takes the changed and new docs files (`*.md` and `docs/`), or exactly what's staged if
+something is, and refuses staged files that aren't docs. It then:
+
+1. makes `docs/<slug>` from the latest `origin/main` in a temporary worktree;
+2. applies the changes three-way, commits them as `docs: <subject>` and pushes, with both hooks running;
+3. opens the PR and removes the temporary worktree and branch;
+4. resets the shipped files in your checkout, so `git pull --ff-only` brings them back after
+   the merge (`-KeepLocal` skips this).
+
+Other changes stay where they are. CI takes the [docs fast path](#checks), so the PR is green in
+under a minute; **merge it yourself** as in step 5 above. `-DryRun` stops after the commit and
+pushes nothing.
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/):
@@ -131,6 +154,12 @@ new area appears.
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
+
+**Docs fast path.** When every file a PR changes is Markdown or under `docs/`
+(`tools/ci/changes.py`), CI skips the simulator and PowerShell jobs, so the PR is green in
+well under a minute. The repo checks still run, because brand names are most likely to slip
+into docs. **CI passed** accepts the skipped jobs only for a docs-only PR. Pushes to `main`
+always run everything. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.

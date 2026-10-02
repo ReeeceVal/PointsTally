@@ -24,6 +24,7 @@ files also work by double-click.
 | `./Check-Repo.cmd` | Run the CI checks locally (`-MonkeyC` adds both apps' simulator unit tests) |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
+| `./Ship-Docs.cmd <slug> "<subject>"` | Ship uncommitted doc changes as a `docs/<slug>` PR in one step (`-Scope`, `-Body`, `-DryRun`, `-KeepLocal`). Merge it when green |
 | `gh pr create --fill` | Open a PR for the pushed branch |
 | `gh pr merge --squash --delete-branch` | Merge it once CI is green |
 | `./tools/setup_github.ps1` | Apply the GitHub merge settings and the `main` ruleset |
