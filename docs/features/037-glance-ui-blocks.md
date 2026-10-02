@@ -131,4 +131,11 @@ label follows it).
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+- Unit tests (`Sim.cmd test -Project glance`, 75 passed): `dayList_stepsNameTheirTier`,
+  `dayList_hrSessionNamesItsTier`, `dayList_severalTiersNameTheLowestHr`,
+  `dayList_speedSessionSaysSpeed`, `dayList_tentativeSessionsAreMarked`.
+- `Check-Repo.cmd`: passed.
+- Glance trial: commit `feat(glance): cut the glance bar into 50-point blocks [glance trial]`,
+  old glance tagged `glance-line-v1`.
+- Still to do: the simulator look (`Sim.cmd open -Project glance -Demo`), then on the VA5 the
+  glance positions, block legibility in the short column layout, and the user's trial verdict.
