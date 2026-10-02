@@ -201,7 +201,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
     D-034), the glance's summary, and past weeks, which freeze 5 days after they end.
-  - `StepAlert.mc` (#038, background): after each wake's `Week.update()`, one notification
+  - `StepAlert.mc` (#040, background): after each wake's `Week.update()`, one notification
     (`+50 points`, `5,000 steps today`) when a step tier raises today's points. It adds no
     wakes, marks silently while the app is open or the Step alerts setting is off, and journals
     `NOTIFY` lines. Tests send to `StepAlert.sentForTest`; the simulator dismisses real ones.

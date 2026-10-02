@@ -57,15 +57,15 @@ still say `spike` need the watch and are answered by that spike's wear days.
 
 ## Notifications
 
-Checked on 2026-10-02 for ROADMAP #038, against the SDK 9.2.0 docs and its `Notifications` sample.
+Checked on 2026-10-02 for ROADMAP #040, against the SDK 9.2.0 docs and its `Notifications` sample.
 
 | Fact | Source | What it means for us |
 |---|---|---|
 | `Notifications.showNotification(title, subTitle, options)` is API 5.1.0, needs the `Notifications` permission, and lists the vívoactive 5 as supported. Options: `:body`, `:icon` (the app icon by default), `:data`, `:actions`, and `:dismissPrevious`, which **defaults to true**. | docs | One notification at a time per app: a new one replaces the last. |
-| The SDK's own sample calls it from `ServiceDelegate.onTemporalEvent`, so the background may call it. Strings it loads from resources there need `scope="background"`. | docs (sample) | #038 builds its text in code and calls it after `Week.update()`. |
+| The SDK's own sample calls it from `ServiceDelegate.onTemporalEvent`, so the background may call it. Strings it loads from resources there need `scope="background"`. | docs (sample) | #040 builds its text in code and calls it after `Week.update()`. |
 | With no `:actions`, a notification has the default launch and dismiss actions; launching calls `onStart` with `:launchedFromNotification`. | docs | A tap opens the app; a swipe dismisses it. |
 | "The presentation will match the personality of the device, and is not guaranteed to display the same across different devices." | docs | We can't choose vibration or layout. |
-| Vibration and sound differ by device: none on an FR955, both on an Epix 2 Pro. In the simulator a background notification is shown and then dismissed at once. | forum | Only the watch can show whether it works and how it alerts. #038's on-watch check records the VA5. |
+| Vibration and sound differ by device: none on an FR955, both on an Epix 2 Pro. In the simulator a background notification is shown and then dismissed at once. | forum | Only the watch can show whether it works and how it alerts. #040's on-watch check records the VA5. |
 
 ## Reading the past
 

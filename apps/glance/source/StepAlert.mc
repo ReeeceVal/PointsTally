@@ -3,7 +3,7 @@ import Toybox.Lang;
 import Toybox.Notifications;
 import Toybox.Time;
 
-//! One quiet notification when today's steps raise the day's points (ROADMAP #038, the first
+//! One quiet notification when today's steps raise the day's points (ROADMAP #040, the first
 //! slice of #020): "+50 points", "5,000 steps today".
 //!
 //! It runs at the end of every wake, after Week.update(), so it adds no wakes of its own: an

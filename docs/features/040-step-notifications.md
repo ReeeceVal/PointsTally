@@ -1,7 +1,7 @@
-# 038 — Step notifications
+# 040 — Step notifications
 
 **Status:** building
-**Roadmap:** ROADMAP.md #038 (the first slice of #020) · **Area:** ui
+**Roadmap:** ROADMAP.md #040 (the first slice of #020) · **Area:** ui
 **Branch:** `feat-step-notifications`
 
 ## Goal

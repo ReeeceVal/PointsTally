@@ -3,7 +3,7 @@ import Toybox.Lang;
 import Toybox.Test;
 import Toybox.Time;
 
-// Step notifications (ROADMAP #038). Notifications go to StepAlert.sentForTest instead of the
+// Step notifications (ROADMAP #040). Notifications go to StepAlert.sentForTest instead of the
 // screen: the simulator dismisses real ones at once, so only the watch can show them.
 
 //! A clean alert state, and the list the notifications land in as [title, subtitle, ...].
