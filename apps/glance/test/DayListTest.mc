@@ -1,0 +1,70 @@
+import Toybox.Activity;
+import Toybox.Lang;
+import Toybox.Test;
+
+// The day list's rule labels (ROADMAP #038): the rule a day's points came from, never the
+// measured figure, and always a rule the session actually meets.
+
+//! A session row as Rebuild.scoreRow stores it.
+function dayListRow(minutes as Number, distance as Number, sport as Number, low as Number, high as Number,
+                    source as Number) as Array<Number> {
+    return [0, minutes * 60, distance, sport, 1300, minutes, low, low, high, source,
+            high > low ? Store.FLAG_TENTATIVE : 0, 0] as Array<Number>;
+}
+
+function dayListSchema() as Schema {
+    return PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+}
+
+(:test)
+function dayList_stepsNameTheirTier(logger as Logger) as Boolean {
+    var schema = dayListSchema();
+    Test.assertEqual(stepRule(50, schema), "5k+ steps");
+    Test.assertEqual(stepRule(100, schema), "10k+ steps");
+    return true;
+}
+
+(:test)
+function dayList_hrSessionNamesItsTier(logger as Logger) as Boolean {
+    var schema = dayListSchema();
+    var walk = dayListRow(45, -1, Activity.SPORT_WALKING, 100, 100, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(walk, schema), "30min+, 60% HR");
+    // 15 minutes can only have scored 100 at 70%.
+    var short = dayListRow(20, -1, Activity.SPORT_WALKING, 100, 100, Store.HR_CONFIRMED);
+    Test.assertEqual(sessionRule(short, schema), "15min+, 70% HR");
+    return true;
+}
+
+(:test)
+function dayList_severalTiersNameTheLowestHr(logger as Logger) as Boolean {
+    var schema = dayListSchema();
+    // 300 at 95 minutes: 90min/60%, 60min/70% and 30min/80% all pay it; 60% is always true.
+    var long = dayListRow(95, -1, Activity.SPORT_WALKING, 300, 300, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(long, schema), "90min+, 60% HR");
+    // At 35 minutes only 80% pays 300.
+    var hard = dayListRow(35, -1, Activity.SPORT_TRAINING, 300, 300, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(hard, schema), "30min+, 80% HR");
+    return true;
+}
+
+(:test)
+function dayList_speedSessionSaysSpeed(logger as Logger) as Boolean {
+    var schema = dayListSchema();
+    // 35 min, 4,083 m: 7 km/h, a speed run.
+    var run = dayListRow(35, 4083, Activity.SPORT_RUNNING, 100, 100, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(run, schema), "Speed");
+    // The same pace walking isn't a speed sport.
+    var walk = dayListRow(35, 4083, Activity.SPORT_WALKING, 100, 100, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(walk, schema), "30min+, 60% HR");
+    return true;
+}
+
+(:test)
+function dayList_tentativeSessionsAreMarked(logger as Logger) as Boolean {
+    var schema = dayListSchema();
+    var range = dayListRow(45, -1, Activity.SPORT_WALKING, 100, 200, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(range, schema), "30min+, 60% HR?");
+    var zero = dayListRow(45, -1, Activity.SPORT_WALKING, 0, 100, Store.HR_REBUILT);
+    Test.assertEqual(sessionRule(zero, schema), "30min+, HR?");
+    return true;
+}

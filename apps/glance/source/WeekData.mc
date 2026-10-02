@@ -164,6 +164,70 @@ function countedText(model as Array<Number>, rows as Array<Array<Number>>?, dayS
     return "No points";
 }
 
+//! The rule that earned a day its points, for the day list (ROADMAP #038): "10k+ steps",
+//! "30min+, 60% HR", "Speed", "Gym". DayView keeps countedText's measured figures.
+function ruleText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
+    var what = model[Week.D_CODE] & 3;
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    if (what == Week.C_SESSION) {
+        var row = countedSession(model, rows, dayStart);
+        return row != null ? sessionRule(row, schema) : "Workout";
+    }
+    if (what == Week.C_MANUAL) {
+        var entry = Manual.counted(dayStart, model[Week.D_LOW]);
+        return entry != null ? Manual.label(entry) : "Manual";
+    }
+    if (what == Week.C_STEPS) {
+        return stepRule(model[Week.D_LOW], schema);
+    }
+    return "No points";
+}
+
+//! "10k+ steps": the step tier worth `points`.
+function stepRule(points as Number, schema as Schema) as String {
+    for (var i = 0; i < schema.stepTiers.size(); i++) {
+        var tier = schema.stepTiers[i];
+        if (tier.points == points) {
+            var k = tier.minSteps / 1000;
+            return (k * 1000 == tier.minSteps ? k.format("%d") + "k" : thousands(tier.minSteps)) + "+ steps";
+        }
+    }
+    return "Steps";
+}
+
+//! The rule a session's low end meets, with "?" while it's a range (D-033). Speed when the
+//! speed tier pays the low end. Otherwise the HR tier worth the low end, among those whose
+//! minutes the session meets, with the lowest HR %: whichever tier scored it needed at least
+//! that HR %, so the label is true without knowing the heart rate. A low end of 0 names the
+//! minutes of the tier its high end could reach: "30min+, HR?".
+function sessionRule(row as Array<Number>, schema as Schema) as String {
+    var low = row[Store.S_LOW];
+    var high = row[Store.S_HIGH];
+    var doubt = high > low || row[Store.S_HR_SOURCE] == Store.HR_NONE ? "?" : "";
+    if (low > 0 && Classifier.speedPoints(Confirm.session(row), schema) == low) {
+        return "Speed" + doubt;
+    }
+    var minutes = row[Store.S_DURATION] / 60;
+    var tier = hrRule(low > 0 ? low : high, minutes, schema);
+    if (tier == null) {
+        return "Workout" + doubt;
+    }
+    var text = tier.minMinutes.format("%d") + "min+, ";
+    return low > 0 ? text + tier.minHrPct.format("%d") + "% HR" + doubt : text + "HR?";
+}
+
+//! The HR tier worth exactly `points` that `minutes` meets, with the lowest HR %, or null.
+function hrRule(points as Number, minutes as Number, schema as Schema) as Tier? {
+    var best = null as Tier?;
+    for (var i = 0; i < schema.tiers.size(); i++) {
+        var tier = schema.tiers[i];
+        if (tier.points == points && minutes >= tier.minMinutes && (best == null || tier.minHrPct < best.minHrPct)) {
+            best = tier;
+        }
+    }
+    return best;
+}
+
 //! The session that earned the day its low end (the first, if several tie).
 function countedSession(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as Array<Number>? {
     var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);

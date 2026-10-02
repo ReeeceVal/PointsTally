@@ -22,8 +22,9 @@ class WeekView extends WatchUi.View {
     const COLOR_AMBER = 0xFFAA00;
     const COLOR_DIM = 0x888888;
     const RING_PEN = 14;
-    //! The tallest day column stands for this many points.
-    const COLUMN_FULL = 300;
+    //! Day columns are stacks of 50-point blocks, 6 to a full column (300, the most a day earns).
+    const BLOCK = 50;
+    const COLUMN_BLOCKS = 6;
 
     var data as WeekData;
 
@@ -62,12 +63,9 @@ class WeekView extends WatchUi.View {
         }
 
         var reached = data.goal > 0 && data.low >= data.goal;
-        // "2 to check" (ROADMAP #029) and "incl. 100 manual" (D-034) take a line under the total,
-        // so with either the number sits higher and the day columns are shorter.
-        var check = data.toCheck > 0 ? data.toCheck.format("%d") + " to check" : "";
-        var manual = data.manual > 0 ? "incl. " + data.manual.format("%d") + " manual" : "";
-        var extra = check.length() + manual.length() > 0;
-        var numberY = extra ? h * 31 / 100 : h * 35 / 100;
+        // No "to check" or "manual" line (ROADMAP #038): the columns' colours and "?" say it, and
+        // the day list leads with "To check". The columns get the room instead.
+        var numberY = h * 31 / 100;
         dc.setColor(reached ? COLOR_SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
         // "of 600 pts", then the doubt in amber on the same line: "+100?" pending, "+?" unknown.
@@ -88,23 +86,26 @@ class WeekView extends WatchUi.View {
         dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
 
-        if (check.length() > 0 && manual.length() > 0) {
-            check += "  ";
-            // Inside the ring: drop the "incl." before anything else.
-            if (dc.getTextWidthInPixels(check + manual, font) > w * 72 / 100) {
-                manual = data.manual.format("%d") + " manual";
+        // The columns fill everything from under that line down to the day letters, less room
+        // for a "?" only when a full column needs one over it.
+        var base = h * 79 / 100;
+        var top = y + dc.getFontHeight(font) / 2 + 4;
+        if (fullAndTentative()) {
+            top += dc.getFontHeight(font);
+        }
+        drawColumns(dc, cx, base, base - top);
+    }
+
+    //! Whether a day with a full column could still change, so its "?" goes above the column.
+    function fullAndTentative() as Boolean {
+        for (var i = 0; i < 7; i++) {
+            var model = data.days[i];
+            if (model != null && blocks(model[Week.D_HIGH]) == COLUMN_BLOCKS
+                    && (model[Week.D_CODE] & (Week.F_TENTATIVE | Week.F_UNKNOWN)) != 0) {
+                return true;
             }
         }
-        if (extra) {
-            y += dc.getFontHeight(font);
-            x = cx - (dc.getTextWidthInPixels(check, font) + dc.getTextWidthInPixels(manual, font)) / 2;
-            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, y, font, check, left);
-            dc.setColor(COLOR_MANUAL, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + dc.getTextWidthInPixels(check, font), y, font, manual, left);
-        }
-
-        drawColumns(dc, cx, h * 79 / 100, extra ? h * 10 / 100 : h * 13 / 100);
+        return false;
     }
 
     //! "This week", "Last week", "19 Sep", or "since 14:20" when the rebuild has stalled.
@@ -160,9 +161,11 @@ class WeekView extends WatchUi.View {
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, start, end);
     }
 
-    //! One column per day, Saturday first, as tall as the day's points and coloured by what
-    //! earned them; "?" over a day that could still change, today outlined.
+    //! One column per day, Saturday first, a block per 50 points coloured by what earned them,
+    //! pending blocks in amber above; "?" over a day that could still change, today outlined.
     function drawColumns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
+        var pitch = full / COLUMN_BLOCKS;
+        full = pitch * COLUMN_BLOCKS;
         var width = 22;
         var gap = 12;
         var x = cx - (7 * width + 6 * gap) / 2;
@@ -173,21 +176,16 @@ class WeekView extends WatchUi.View {
             dc.setColor(i == data.today ? Graphics.COLOR_WHITE : COLOR_DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x + width / 2, base + 2, labelFont, name, Graphics.TEXT_JUSTIFY_CENTER);
             if (model != null) {
-                var low = model[Week.D_LOW];
-                var high = model[Week.D_HIGH];
-                var lowH = columnHeight(low, full);
-                var highH = columnHeight(high, full);
-                if (highH > lowH) {
-                    dc.setColor(COLOR_PENDING, Graphics.COLOR_TRANSPARENT);
-                    dc.fillRectangle(x, base - highH, width, highH - lowH);
-                }
-                if (lowH > 0) {
-                    dc.setColor(columnColor(model[Week.D_CODE] & 3), Graphics.COLOR_TRANSPARENT);
-                    dc.fillRectangle(x, base - lowH, width, lowH);
+                var lowBlocks = blocks(model[Week.D_LOW]);
+                var highBlocks = blocks(model[Week.D_HIGH]);
+                var highH = highBlocks * pitch;
+                if (lowBlocks > 0) {
+                    drawBlocks(dc, x, base, width, pitch, 0, lowBlocks, columnColor(model[Week.D_CODE] & 3));
                 } else {
                     dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
                     dc.fillRectangle(x, base - 3, width, 3);
                 }
+                drawBlocks(dc, x, base, width, pitch, lowBlocks, highBlocks, COLOR_PENDING);
                 var code = model[Week.D_CODE];
                 if ((code & (Week.F_TENTATIVE | Week.F_UNKNOWN)) != 0) {
                     dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
@@ -203,12 +201,24 @@ class WeekView extends WatchUi.View {
         }
     }
 
-    function columnHeight(points as Number, full as Number) as Number {
+    //! Blocks of BLOCK points (ROADMAP #038), capped at a full column. A part block, which the
+    //! rules never give, shows as a whole one rather than vanish.
+    function blocks(points as Number) as Number {
         if (points <= 0) {
             return 0;
         }
-        var h = points >= COLUMN_FULL ? full : full * points / COLUMN_FULL;
-        return h < 4 ? 4 : h;
+        var n = (points + BLOCK - 1) / BLOCK;
+        return n > COLUMN_BLOCKS ? COLUMN_BLOCKS : n;
+    }
+
+    //! Blocks `from` to `to` (counted from the base), each a pitch high less a gap.
+    function drawBlocks(dc as Graphics.Dc, x as Number, base as Number, width as Number, pitch as Number,
+                        from as Number, to as Number, color as Number) as Void {
+        var gap = pitch > 5 ? 2 : 1;
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        for (var b = from; b < to; b++) {
+            dc.fillRectangle(x, base - (b + 1) * pitch + gap, width, pitch - gap);
+        }
     }
 
     function columnColor(what as Number) as Number {
@@ -264,8 +274,8 @@ class WeekDelegate extends WatchUi.BehaviorDelegate {
     }
 }
 
-//! This week's days so far, each with its points and what earned them, then the manual entries
-//! and the settings. "To check" comes first when a session is waiting for an answer.
+//! This week's days so far, today first, each with its points and the rule that earned them,
+//! then the manual entries and the settings. "To check" comes first when a session is waiting for an answer.
 class DayMenu extends RefreshMenu {
 
     var data as WeekData;
@@ -282,7 +292,8 @@ class DayMenu extends RefreshMenu {
             addItem(new WatchUi.MenuItem("To check (" + data.toCheck.format("%d") + ")", "Settle a range", "check", null));
         }
         var rows = Store.sessions();
-        for (var i = 0; i <= data.today && i < 7; i++) {
+        // Today first (ROADMAP #038).
+        for (var i = data.today < 6 ? data.today : 6; i >= 0; i--) {
             var model = data.days[i];
             if (model == null) {
                 continue;
@@ -290,7 +301,7 @@ class DayMenu extends RefreshMenu {
             var dayStart = data.start + i * Week.DAY;
             var label = dayName(dayStart) + " " + dayDate(dayStart).substring(0, 2) + "   "
                 + pointsText(model[Week.D_LOW], model[Week.D_HIGH], model[Week.D_UNKNOWN] == 1);
-            addItem(new WatchUi.MenuItem(label, countedText(model, rows, dayStart), i, null));
+            addItem(new WatchUi.MenuItem(label, ruleText(model, rows, dayStart), i, null));
         }
         var manual = data.manual > 0 ? data.manual.format("%d") + " counted this week" : "Gym, class, event";
         addItem(new WatchUi.MenuItem("Manual entries", manual, "manual", null));

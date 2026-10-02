@@ -7,9 +7,11 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! The glance: this week's points against the goal, and a thick bar in three parts (agreed
-//! 1 Oct 2026): the days before today, today, and the points still pending a confirmation
-//! (D-033). The total counts only the low end of every range.
+//! The glance: this week's points against the goal, and a bar in three parts (agreed 1 Oct
+//! 2026): the days before today, today, and the points still pending a confirmation (D-033).
+//! The total counts only the low end of every range. Since #038 the bar is cut into blocks of
+//! 50 points, the step every points figure moves in, and the earned part is thick over a thin
+//! track for what's still to go.
 //!
 //! It draws the summary Week.update stored and brings today up to date with the live step
 //! count, so it loads no rule code (glance memory is 64 KB): today's step points use the tier
@@ -29,7 +31,11 @@ class TallyGlance extends WatchUi.GlanceView {
     const COLOR_AMBER = 0xFFAA00;
     const COLOR_DIM = 0x999999;
     const STALE_SEC = 3 * 3600;
-    const BAR_HEIGHT = 12;
+    const BAR_THICK = 14;
+    const BAR_THIN = 4;
+    const BLOCK = 50;
+    //! Narrower blocks than this lose their gaps (a goal far above the default).
+    const MIN_BLOCK_PX = 6;
 
     private var _printed as Boolean = false;
 
@@ -51,12 +57,13 @@ class TallyGlance extends WatchUi.GlanceView {
 
         var width = dc.getWidth();
         var height = dc.getHeight();
-        var textY = height * 45 / 100;
-        var barY = height * 80 / 100 - BAR_HEIGHT / 2;
+        var textY = height * 35 / 100;
+        var barMid = height * 68 / 100;
+        var barY = barMid - BAR_THICK / 2;
         var font = Graphics.FONT_GLANCE;
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
-        // "450 / 600 +100? pts", shortened until it fits the glance's width: first the unit
+        // "450 / 600 +100? points", shortened until it fits the glance's width: first the unit
         // goes, then the spaces, then the doubt shrinks to a smaller font. The doubt itself
         // never goes, since a number that might be wrong must say so (D-033).
         var main = low.format("%d") + " / " + goal.format("%d");
@@ -71,7 +78,7 @@ class TallyGlance extends WatchUi.GlanceView {
         // the simulator (glance 260 px wide), about 85% of the width is visible there.
         var room = width * 85 / 100;
         var stale = staleSince();
-        var suffix = stale != null ? " " + stale : " pts";
+        var suffix = stale != null ? " " + stale : " points";
         var doubtFont = font;
         if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
             suffix = stale != null ? " !" : "";
@@ -99,17 +106,24 @@ class TallyGlance extends WatchUi.GlanceView {
         dc.setColor(stale != null ? COLOR_AMBER : COLOR_DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, textY, font, suffix, left);
 
-        // The bar: full width is the goal. Earlier days, then today, then pending.
+        // The bar: full width is the goal. A thin track, then earlier days, today and pending
+        // thick over it, then a gap cut at every block.
         dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(0, barY, width, BAR_HEIGHT, BAR_HEIGHT / 2);
+        dc.fillRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN);
         if (goal > 0) {
             var before = low - today;
             var x1 = scale(before, goal, width);
             var x2 = scale(low, goal, width);
             var x3 = scale(low + pending, goal, width);
-            segment(dc, x2, x3, barY, COLOR_PENDING);
-            segment(dc, x1, x2, barY, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
             segment(dc, 0, x1, barY, reached ? COLOR_GOAL : COLOR_WEEK);
+            segment(dc, x1, x2, barY, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
+            segment(dc, x2, x3, barY, COLOR_PENDING);
+            if (width * BLOCK / goal >= MIN_BLOCK_PX) {
+                dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+                for (var p = BLOCK; p < goal; p += BLOCK) {
+                    dc.fillRectangle(scale(p, goal, width) - 1, barY, 2, BAR_THICK);
+                }
+            }
         }
 
         if (!_printed) {
@@ -131,15 +145,13 @@ class TallyGlance extends WatchUi.GlanceView {
         return points >= goal ? width : width * points / goal;
     }
 
-    //! A rounded segment from x1 to x2, drawn from the left edge so that each part covers the
-    //! rounded end of the one after it (drawn first).
+    //! A thick part of the bar from x1 to x2, with square ends (agreed 2 Oct 2026).
     function segment(dc as Graphics.Dc, x1 as Number, x2 as Number, y as Number, color as Number) as Void {
         if (x2 <= x1) {
             return;
         }
-        var w = x2 < BAR_HEIGHT ? BAR_HEIGHT : x2;
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(0, y, w, BAR_HEIGHT, BAR_HEIGHT / 2);
+        dc.fillRectangle(x1, y, x2 - x1, BAR_THICK);
     }
 
     //! [low total, today's low, pending points, unknown days], with today brought up to date
