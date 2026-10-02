@@ -63,7 +63,7 @@ class WeekView extends WatchUi.View {
         }
 
         var reached = data.goal > 0 && data.low >= data.goal;
-        // No "to check" or "manual" line (ROADMAP #037): the columns' colours and "?" say it, and
+        // No "to check" or "manual" line (ROADMAP #038): the columns' colours and "?" say it, and
         // the day list leads with "To check". The columns get the room instead.
         var numberY = h * 31 / 100;
         dc.setColor(reached ? COLOR_SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -201,7 +201,7 @@ class WeekView extends WatchUi.View {
         }
     }
 
-    //! Blocks of BLOCK points (ROADMAP #037), capped at a full column. A part block, which the
+    //! Blocks of BLOCK points (ROADMAP #038), capped at a full column. A part block, which the
     //! rules never give, shows as a whole one rather than vanish.
     function blocks(points as Number) as Number {
         if (points <= 0) {
@@ -292,7 +292,7 @@ class DayMenu extends RefreshMenu {
             addItem(new WatchUi.MenuItem("To check (" + data.toCheck.format("%d") + ")", "Settle a range", "check", null));
         }
         var rows = Store.sessions();
-        // Today first (ROADMAP #037).
+        // Today first (ROADMAP #038).
         for (var i = data.today < 6 ? data.today : 6; i >= 0; i--) {
             var model = data.days[i];
             if (model == null) {

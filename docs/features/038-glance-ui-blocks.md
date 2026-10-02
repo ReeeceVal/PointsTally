@@ -1,7 +1,7 @@
-# 037 — Glance UI: 50-point blocks and rule labels
+# 038 — Glance UI: 50-point blocks and rule labels
 
 **Status:** shipped (2 Oct 2026; worn on the VA5, glance trial kept)
-**Roadmap:** ROADMAP.md #037 · **Area:** ui
+**Roadmap:** ROADMAP.md #038 · **Area:** ui
 **Branch:** `feat-glance-ui-blocks`
 
 ## Goal

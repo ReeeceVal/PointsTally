@@ -2,7 +2,7 @@ import Toybox.Activity;
 import Toybox.Lang;
 import Toybox.Test;
 
-// The day list's rule labels (ROADMAP #037): the rule a day's points came from, never the
+// The day list's rule labels (ROADMAP #038): the rule a day's points came from, never the
 // measured figure, and always a rule the session actually meets.
 
 //! A session row as Rebuild.scoreRow stores it.

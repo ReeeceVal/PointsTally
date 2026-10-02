@@ -164,7 +164,7 @@ function countedText(model as Array<Number>, rows as Array<Array<Number>>?, dayS
     return "No points";
 }
 
-//! The rule that earned a day its points, for the day list (ROADMAP #037): "10k+ steps",
+//! The rule that earned a day its points, for the day list (ROADMAP #038): "10k+ steps",
 //! "30min+, 60% HR", "Speed", "Gym". DayView keeps countedText's measured figures.
 function ruleText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
     var what = model[Week.D_CODE] & 3;

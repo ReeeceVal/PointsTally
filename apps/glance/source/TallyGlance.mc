@@ -9,7 +9,7 @@ import Toybox.WatchUi;
 
 //! The glance: this week's points against the goal, and a bar in three parts (agreed 1 Oct
 //! 2026): the days before today, today, and the points still pending a confirmation (D-033).
-//! The total counts only the low end of every range. Since #037 the bar is cut into blocks of
+//! The total counts only the low end of every range. Since #038 the bar is cut into blocks of
 //! 50 points, the step every points figure moves in, and the earned part is thick over a thin
 //! track for what's still to go.
 //!
