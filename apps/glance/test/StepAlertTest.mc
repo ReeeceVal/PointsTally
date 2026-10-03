@@ -168,6 +168,67 @@ function stepAlert_staleSummaryIsIgnored(logger as Logger) as Boolean {
     return ok;
 }
 
+(:test)
+function stepAlert_stepsEventWakesOnlyForANewTier(logger as Logger) as Boolean {
+    stepAlertSetup();
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    // [steps, already announced, expected]
+    var cases = [
+        [1000, 0, 0], [4999, 0, 0], [5000, 0, 1], [6000, 50, 0], [10000, 50, 1], [11000, 100, 0]
+    ] as Array<Array<Number>>;
+    var ok = true;
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i];
+        if (StepAlert.due(c[0], c[1], schema) != (c[2] == 1)) {
+            logger.debug("case " + c);
+            ok = false;
+        }
+    }
+    // With the alerts off, no steps event is worth a wake.
+    Storage.setValue("stepalertson", false);
+    ok = ok && !StepAlert.due(5000, 0, schema);
+    stepAlertTeardown();
+    return ok;
+}
+
+//! A tier that adds nothing is still marked, so the steps events after it stay cheap.
+(:test)
+function stepAlert_aTierThatAddsNothingIsStillMarked(logger as Logger) as Boolean {
+    var sent = stepAlertSetup();
+    var today = Time.today().value();
+    stepAlertWeek(today, 5000, 100);
+    StepAlert.check(false);
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    var ok = sent.size() == 0 && StepAlert.announcedOn(today) == 50
+        && !StepAlert.due(6000, StepAlert.announcedOn(today), schema);
+    stepAlertTeardown();
+    return ok;
+}
+
+//! End to end through the steps event: the 5,000 event shows it, the 6,000 one stops at once.
+(:test)
+function stepAlert_stepsEventAnnouncesAtTheTier(logger as Logger) as Boolean {
+    rebuildSetup(30);
+    var sent = stepAlertSetup();
+    var today = Time.today().value();
+
+    Week.stepsForTest = [today, 4000] as Array<Number>;
+    StepAlert.onSteps();
+    var quiet = sent.size() == 0 && Storage.getValue("thisweek") == null;
+
+    Week.stepsForTest = [today, 5000] as Array<Number>;
+    StepAlert.onSteps();
+    var shown = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
+
+    Week.stepsForTest = [today, 6000] as Array<Number>;
+    StepAlert.onSteps();
+    var ok = quiet && shown && sent.size() == 2
+        && Health.values()[Health.H_TRIGGER] == Rebuild.TRIGGER_STEPS;
+    stepAlertTeardown();
+    rebuildTeardown();
+    return ok;
+}
+
 //! End to end through a wake: the temporal wake shows it, after the app opened marks nothing.
 (:test)
 function stepAlert_wakesAnnounceButOpeningDoesNot(logger as Logger) as Boolean {

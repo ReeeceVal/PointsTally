@@ -28,6 +28,10 @@ class TallyApp extends Application.AppBase {
             if (Background.getTemporalEventRegisteredTime() == null) {
                 Background.registerForTemporalEvent(new Time.Duration(Rebuild.TEMPORAL_MINUTES * 60));
             }
+            // Every 1,000 steps, so a step notification comes as the tier is reached (#040).
+            if ((Background has :registerForStepsEvent) && !Background.getStepsEventRegistered()) {
+                Background.registerForStepsEvent();
+            }
         } catch (e) {
             // Without registration the app is blind, so it's worth recording, not crashing on.
             Journal.problem("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());

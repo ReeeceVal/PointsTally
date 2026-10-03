@@ -46,7 +46,8 @@ module Rebuild {
     enum {
         TRIGGER_COMPLETED,
         TRIGGER_TEMPORAL,
-        TRIGGER_OPENED
+        TRIGGER_OPENED,
+        TRIGGER_STEPS     // a steps event at a new step tier (ROADMAP #040)
     }
 
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
