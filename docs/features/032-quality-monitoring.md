@@ -1,6 +1,6 @@
 # 032 — Quality monitoring
 
-**Status:** agreed (11 Oct 2026)
+**Status:** building: part A done, part B next
 **Roadmap:** ROADMAP.md #032 · **Area:** tooling
 **Branch:** `chore-quality-report` (part A, PC), then `feat-health-screen` (part B, watch)
 
@@ -32,32 +32,32 @@ report gets wrong.
 
 **Part A: PC quality report** (`chore-quality-report`)
 
-- [ ] `py tools/quality_report.py` replaces `spike_reconstruct.py`, with the spike-only parts
+- [x] `py tools/quality_report.py` replaces `spike_reconstruct.py`, with the spike-only parts
       removed: estimators, tuning set, holdout and verdict, the HR probes (Q3), the history gate
       (Q11) and `GLANCE` lines. Git history keeps them. Unit test: the old fixtures still parse.
-- [ ] **Ledger.** Each run upserts one row per rebuilt session, keyed by start, into
+- [x] **Ledger.** Each run upserts one row per rebuilt session, keyed by start, into
       `watch_data/quality/sessions.csv` (gitignored). It holds sport, minutes, samples, the
       rebuilt average, the FIT average and per-second mean, the field's average if any, low, high
       and points, any answered window, and when it was first and last seen. A session that has
       rotated out of the log keeps its row. Unit test: two pulls with overlapping lines give one
       row per session.
-- [ ] **Per session:** the rebuilt average against the FIT average (error in bpm), the band it
+- [x] **Per session:** the rebuilt average against the FIT average (error in bpm), the band it
       had, whether the FIT average was inside it, and whether the points match the points the FIT
       average would earn (from the logged boundary columns, D-015). An answered window is checked
       against the FIT average, as now.
-- [ ] **Calibration table** over the whole ledger, per D-036 length bucket (under 30, 30–89,
+- [x] **Calibration table** over the whole ledger, per D-036 length bucket (under 30, 30–89,
       90+ minutes): n, mean error (the bias), worst |error|, how many sessions the current band
       covered, and the narrowest whole-bpm band that would have covered them all. Once a bucket
       reaches the evidence bar, the report says so ("enough to revisit D-036"). Unit test on a
       synthetic ledger.
-- [ ] **Log continuity, not time gaps.** "Lost log" means a break in the `JOURNAL` sequence
+- [x] **Log continuity, not time gaps.** "Lost log" means a break in the `JOURNAL` sequence
       numbers between consecutive prints (the next `first` isn't the last `last + 1`), or a rise
-      in the evicted count. It never comes from quiet hours. A `Write log` reprint (first = 1)
-      isn't a break. Unit test: the 11 Oct pull's log reports no loss.
-- [ ] **Health:** the latest `HEALTH` line decoded by name (last wake and what woke it, wakes,
+      in the evicted count. It never comes from quiet hours. A `Write log` reprint (it starts at or
+      before what was already printed) isn't a break. Unit test: the 11 Oct pull's log reports no loss.
+- [x] **Health:** the latest `HEALTH` line decoded by name (last wake and what woke it, wakes,
       abandons, Storage failures, glance and background peaks, longest wake), with each peak
       against its limit. Plus any `CIQ_LOG` crash from this app.
-- [ ] `Check-Watch.cmd` runs the quality report after `check_sessions.py`, and saves it to
+- [x] `Check-Watch.cmd` runs the quality report after `check_sessions.py`, and saves it to
       `watch_data\quality_report.txt`.
 - [ ] `Deploy-Watch -Project glance` creates `TALLY.TXT` only when there's no `ReconSpike.TXT`
       in `LOGS`, because a watch that had the spike logs to that name.
@@ -117,7 +117,7 @@ report's false alarm before the next pull. B needs a sideload and a wear check.
 - *Keeping the spike report and adding to it.* Its holdout and verdict framework answered #027's
   question, and every pull now prints a "No verdict" section that means nothing.
 - *Calibrating from resampled FIT files only* (the D-033 method). It measures sampling error but
-  missed the steady −1.7 bpm bias that real rebuilds showed on 11 Oct, so real rebuilds are the
+  missed the steady −1.8 bpm bias that real rebuilds showed on 11 Oct, so real rebuilds are the
   evidence. Resampling can come back if a bucket stays empty.
 - *Health in the glance itself.* Glance memory is the tightest budget, and only the stale line
   earns a place there.
@@ -129,7 +129,7 @@ report's false alarm before the next pull. B needs a sideload and a wear check.
 - **Evidence bar for revisiting D-036:** 10 sessions in a length bucket. The report then
   recommends the narrowest band that covered every one, plus 1 bpm. Today, by timer minutes: 0
   under 30, 8 in 30–89 and 1 at 90+.
-- **The bias is measured, not corrected.** All 9 rebuilds read low (mean −1.7 bpm). Reading low
+- **The bias is measured, not corrected.** All 9 rebuilds read low (mean −1.8 bpm, worst −4.4: a 30-minute row outside its ±4 band). Reading low
   is the safe side: the week counts low ends, and a low rebuild under-scores. Correcting it would
   make more sessions tentative, which means more questions. Revisit it alongside the bands, in a
   `rules` PR.
@@ -148,3 +148,22 @@ report's false alarm before the next pull. B needs a sideload and a wear check.
 - Rollback: revert either PR. The appended counters are ignored by older code.
 
 ## Verification
+
+**Part A (11 Oct).** `py tools/test_quality_report.py`: 43 tests pass. They cover the production
+and spike `RECON` lines, every production line kind, part B's appended `HEALTH` columns, crashes
+matched by file name, the bands read from `PointsConfig.mc`, the ledger (two overlapping pulls,
+no blank overwrite, a CSV round trip), the calibration table and the evidence bar, capture against
+the ledger, journal breaks (within a pull and between pulls through `state.txt`, reprints, quiet
+days), and `main()` end to end. `Check-Repo.cmd` passes.
+
+Run on the 11 Oct pull: 9 sessions went into the ledger, and every activity since the log begins
+was rebuilt, 2–6 s after it ended. The journal has 0 breaks, so the old `LOST LOG` alarm is gone.
+The only crash is the spike's 1 Oct watchdog. The calibration table shows the 30–89 min bucket
+at 8 sessions with a bias of −1.9 and a worst of −4.4. **One session is outside its band**: the
+8 Oct row, 147.6 against the watch's 152, outside ±4, so the report says to review D-036 now.
+Its points still matched (200), because 152 is 3 bpm below the next tier line. The earlier
+figures (mean −1.7, worst −4.0, all inside their bands) were measured against the per-second
+mean instead of the watch's own average. They are corrected in the roadmap and the #016 spec.
+
+Not yet checked: `Deploy-Watch -Project glance` with an existing `ReconSpike.TXT` (it parses;
+it runs on the next glance deploy).

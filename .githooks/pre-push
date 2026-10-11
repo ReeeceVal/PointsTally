@@ -34,7 +34,7 @@ done
 
 if [ -n "$pushed_branch" ] && [ $status -eq 0 ]; then
     $PYTHON "$ROOT/tools/ci/repo_checks.py" >/dev/null || { $PYTHON "$ROOT/tools/ci/repo_checks.py"; status=1; }
-    for tests in "$ROOT/tools/test_check_sessions.py" "$ROOT/tools/test_spike_reconstruct.py" \
+    for tests in "$ROOT/tools/test_check_sessions.py" "$ROOT/tools/test_quality_report.py" \
                  "$ROOT/tools/ci/test_ci.py"; do
         $PYTHON "$tests" >/dev/null 2>&1 || { $PYTHON "$tests"; status=1; }
     done

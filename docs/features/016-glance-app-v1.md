@@ -427,8 +427,11 @@ are still to be checked by hand, along with the settings pickers. Everything und
 - Every activity was rebuilt by its activity-completed wake, 2–6 s after it ended, and none were
   missed. A 30-minute row on 8 Oct (a profile without the field) scored 200, the same as the FIT
   file's 151.6 bpm average. No soccer game was played after v1, so the row stands in for one.
-- The rebuilt average was low on every session compared with the FIT file: mean −1.7 bpm, worst
-  −4.0 (the row), each inside its D-036 band. No session's points changed. Recalibration is #032.
+- The rebuilt average was low on every session compared with the FIT file's average: mean
+  −1.8 bpm, worst −4.4 (the row: 147.6 against 152). That one is **outside** its ±4 band (D-036),
+  the first session to fall outside; its points still matched, because it was 3 bpm from a tier
+  line. No session's points changed. Recalibration is #032. (Corrected 11 Oct: first recorded as
+  −1.7 and −4.0, measured against the per-second mean instead of the watch's own average.)
 - `CIQ_LOG` holds one crash, the spike's `bucketFor` watchdog on 1 Oct, from before v1. Nothing
   since.
 - Health counters: glance peak 31.8 KB, background peak 30.2 KB, longest wake 1.4 s, 0 abandons,
