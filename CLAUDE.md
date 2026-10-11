@@ -11,8 +11,9 @@ for, `docs/DECISIONS.md` records the choices behind it and why. Read both before
 Status: Milestone 1 (the field) built and verified on the Vivoactive 5. **Direction changed
 on 2026-10-01 (D-032):** the glance app, grown from the #027 spike, is the product; the field is
 being cut down to the current workout only (#033). The repo restructure (#028), glance app v1
-(#016) and manual sessions with HR confirmation (#029) are merged and in use on the watch; their
-remaining wear checks ride on the next log pull. Next: quality monitoring (#032) and the field
+(#016) and manual sessions with HR confirmation (#029) are merged and in use on the watch. The
+11 Oct log pull covered most of their wear checks, and the glance app matched the official tally
+exactly for the first two weeks compared (#008). Next: quality monitoring (#032), then the field
 cut-down (#033). The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
@@ -177,8 +178,10 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
 - `apps/glance/`: **PointTally**, the glance app and the product (D-032, #016), built as
-  `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log), so its
-  on-watch log is `GARMIN\Apps\LOGS\TALLY.TXT`. Same app ID as the #027 spike it grew from.
+  `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
+  ID as the #027 spike it grew from, and the watch keeps the file name an app was first
+  installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
+  `TALLY.TXT` stays empty (found 11 Oct; `spike_reconstruct.py` reads both).
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
   - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened) continues or
     starts a **job** that rebuilds the newest history entry with no session row, from

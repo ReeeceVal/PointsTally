@@ -80,19 +80,19 @@ Unit tests run with `./Sim.cmd test -Project glance` (the shared ones in both ap
 - [ ] **Carry-over.** After sideloading v1 over the spike, the settings are the same, and the
       current week shows the same days and points as the spike did, except where a session is now
       shown as a range (D-033 can lower the total; the range says why).
-- [ ] A new activity from a profile the field can't take (Soccer) appears on the glance within
+- [x] A new activity from a profile the field can't take (Soccer) appears on the glance within
       5 minutes of saving, with points that match a hand score from its FIT file, or a range that
       includes them.
-- [ ] A week of wear with no `Code Executed Too Long` in `CIQ_LOG` from this app.
+- [x] A week of wear with no `Code Executed Too Long` in `CIQ_LOG` from this app.
 - [ ] A pull after at least 3 days without opening the app still has a `RECON` line for every
       activity rebuilt in those days, and no `GLANCE` lines.
 - [ ] The first wake after Saturday 00:00 adds last week to the past weeks with the total the
       glance showed on its last day, its days and its goal. It still changes if a rebuild of
       one of its activities finishes within 5 days of the week's end, and never after that.
-- [ ] Peak memory recorded in the health counters: glance ≤ 40 KB (limit 64), background
+- [x] Peak memory recorded in the health counters: glance ≤ 40 KB (limit 64), background
       ≤ 48 KB (limit 64), background wake ≤ 5 s (limit 30). The spike measured 26 KB, 29 KB and
       0.7 s.
-- [ ] Renaming checked on the watch: which file name the watch actually logs to after the
+- [x] Renaming checked on the watch: which file name the watch actually logs to after the
       rename, and that `Check-Watch.cmd` and `spike_reconstruct.py` find it (see [Naming](#naming)).
 
 **Repo**
@@ -418,3 +418,25 @@ opens the app in glance mode, and the scripted clicks didn't reach it. Each view
 directly in a patched `%TEMP%` copy instead. The delegates (tap / Start, swipe up / down, Back)
 are still to be checked by hand, along with the settings pickers. Everything under
 **On the watch** is next.
+
+### Log pull (11 Oct 2026)
+
+`Check-Watch.cmd` and `spike_reconstruct.py` over 1–11 Oct, with the #040 build on the watch from
+2 Oct (it adds step alerts and changes nothing in the rebuild).
+
+- Every activity was rebuilt by its activity-completed wake, 2–6 s after it ended, and none were
+  missed. A 30-minute row on 8 Oct (a profile without the field) scored 200, the same as the FIT
+  file's 151.6 bpm average. No soccer game was played after v1, so the row stands in for one.
+- The rebuilt average was low on every session compared with the FIT file: mean −1.7 bpm, worst
+  −4.0 (the row), each inside its D-036 band. No session's points changed. Recalibration is #032.
+- `CIQ_LOG` holds one crash, the spike's `bucketFor` watchdog on 1 Oct, from before v1. Nothing
+  since.
+- Health counters: glance peak 31.8 KB, background peak 30.2 KB, longest wake 1.4 s, 0 abandons,
+  0 Storage failures.
+- The Saturday wake stored each past week: `WEEK` lines on Sat 3 Oct 05:03 and Sat 10 Oct 08:55,
+  both 650 of 650, which matched the official tally (#008). The 5-day rebuild window wasn't
+  exercised.
+- **Renaming:** the watch kept the spike's file name, so the log is `LOGS\ReconSpike.TXT`, and
+  the `TALLY.TXT` that `Deploy-Watch` created stays empty. `Check-Watch.cmd` copies all of
+  `LOGS`, and `spike_reconstruct.py` reads both names, so nothing was lost.
+- Still open: the carry-over check, and a pull after 3 days without opening the app.
