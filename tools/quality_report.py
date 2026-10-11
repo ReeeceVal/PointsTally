@@ -306,10 +306,12 @@ def glance_log_files(logs):
     paths = []
     for p in logs:
         if os.path.isdir(p):
+            # The watch writes mixed case (ReconSpike.TXT), so match without regard to case: a
+            # glob would miss it on a case-sensitive file system.
+            entries = sorted(os.listdir(p))
             for name in GLANCE_FILE_NAMES:
-                found = glob.glob(os.path.join(p, name + "*")) + glob.glob(os.path.join(p, name.lower() + "*"))
-                found = [f for f in found if os.path.basename(f).upper().startswith(name)]
-                paths += sorted(set(found), key=lambda f: (not f.upper().endswith(".BAK"), f))
+                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)]
+                paths += sorted(found, key=lambda f: (not f.upper().endswith(".BAK"), f))
         elif os.path.exists(p):
             paths.append(p)
     return paths
