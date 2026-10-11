@@ -33,7 +33,7 @@ is smaller than that, it is part of another item, not a row.
 | 013 | planned | ci/cd | **Monkey C tests in CI.** `Sim.cmd test` runs locally only; CI builds but does not run the unit tests. |
 | 014 | planned | docs | **Annual rule-refresh procedure.** A written, repeatable path from a new published table to a new CSV in `reference/` plus `PointsConfig` and boundary tests. |
 | 021 | planned | platform | **Store publication.** The point of the product, not an afterthought: `.iq` bundle, screenshots, review. Expect branding, permissions and device-support scrutiny. Two listings (D-032): the glance app, and the current-workout field. |
-| 022 | planned | platform | **Device breadth.** A store app on one watch model has almost no audience. The Vivoactive 5 is the proving ground; each further target costs layout and memory work. |
+| 022 | planned | platform | **Device breadth.** A store app on one watch model has almost no audience. The Vivoactive 5 is the proving ground; each further target costs layout and memory work. Researched 11 Oct in [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md): every API 5+ watch builds today; API 3 watches need a 9-argument fix, a `widget` manifest and a 32 KB diet. |
 | 023 | planned | docs | **Public-repo readiness.** Licence, an unaffiliated / no-warranty disclaimer, a README written for strangers, and a history scan for anything predating the brand-word hook. Gates 021. |
 
 ## Later
