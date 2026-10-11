@@ -103,12 +103,12 @@ this build sideloaded over v1.
 
 **On the watch**
 
-- [ ] A real tentative session is confirmed from the watch's own history (Activities → the
+- [x] A real tentative session is confirmed from the watch's own history (Activities → the
       activity → Avg HR). The day, the week and the glance change to match, and a pull has the
       `CONFIRM` line.
-- [ ] `spike_reconstruct.py` lists that session as confirmed, with its answered window beside the
+- [x] `spike_reconstruct.py` lists that session as confirmed, with its answered window beside the
       FIT file's average and the rebuilt one, and flags it if the FIT average is outside the window.
-- [ ] A manual gym entry (100) shows as the label everywhere it appears, purple in the week view,
+- [x] A manual gym entry (100) shows as the label everywhere it appears, purple in the week view,
       and in the week's `incl. … manual`. It's in the pull as a `MANUAL` line.
 - [ ] Clearing an answer and deleting a manual entry put the day back as it was.
 - [ ] An answer in last week, given before Wednesday 00:00, changes last week's stored tally (a new
@@ -448,3 +448,19 @@ VA5 (checking a session, manual entries, undo, buttons and swipes) and reported 
 works. Not yet done: a log pull to check the `CONFIRM` and `MANUAL` lines against the FIT files
 with `spike_reconstruct.py`, a last-week answer before a Wednesday freeze, and the peak memory
 from the health counters. Those carry over to the next pull.
+
+### Log pull (11 Oct 2026)
+
+- Two tentative sessions were answered from the watch's own history. A soccer game on 27 Sep
+  (0–200) got "yes" to 116 bpm and scored 200; the FIT average was 121. A 2 h 25 min walk on
+  4 Oct (0–300) got "no" to 116 bpm and scored 0; the FIT average was 114.1. Both `CONFIRM` lines
+  are in the pull, and the report lists the walk as confirmed (window 110–115, rebuilt 112.9, FIT
+  inside it). Both weeks' `WEEK` lines and the official tally agree (#008): the walk's 0 is
+  official.
+- Three manual gym entries (100 each: 29 Sep, 2 Oct, 6 Oct) are in the pull as `MANUAL` lines and
+  in the weeks' manual totals (200, then 100).
+- No answer was cleared and no entry deleted, so that check is still open. Both answers were given
+  in the session's own week, so the last-week answer before the freeze is still open too.
+- App peak memory: the health counters cover only the glance (31.8 KB) and the background
+  (30.2 KB), both within v1's limits. The app's own peak needs `System.getSystemStats` on the
+  screens, which #032's health screen can show.

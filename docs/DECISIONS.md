@@ -267,6 +267,19 @@ weekly goal moves up or down with recent performance, between published caps (D-
 isn't known, so the goal stays a user setting until it is. Storing the past weeks now means the
 rule can be applied as soon as it is known, with no wait to collect history.
 
+### D-037 — The app never suggests cutting a workout short
+
+**Status:** confirmed by the user, 2026-10-11.
+
+The programme scores a session on its average heart rate over the whole session, and a pause
+doesn't split it (D-004), so a longer workout at an easier pace can score less than its first
+part would have. On the 4 Oct walk, the
+first 80 minutes averaged 120 bpm (200 points at the pause), but the full 2 h 25 min averaged
+114 bpm and scored 0, which the official tally confirmed. A "stop now to keep 200" cue was
+considered and rejected: the product never tells anyone to stop, shorten or ease off a workout.
+The field may show what the session is worth now and the time to the next tier (#033), but no
+display, alert or notification frames continuing as a loss.
+
 ## Rule semantics
 
 The values are in `PointsConfig`. These entries record which semantics were chosen, and how sure
