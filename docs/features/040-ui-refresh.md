@@ -1,6 +1,6 @@
 # 040 — UI refresh
 
-**Status:** draft
+**Status:** agreed (12 Oct 2026)
 **Roadmap:** ROADMAP.md #040 · **Area:** ui
 **Branch:** `feat-ui-refresh`
 
