@@ -46,6 +46,33 @@ same zip, on 12 Oct.
 - [ ] Each model's `.prg` is signed with the same developer key as the author's builds, so
   updates keep a friend's data.
 
+### Supported watches
+
+Set on 12 Oct: the **Vivoactive 5**, the **Forerunner 165** and a **recent fenix** are needed for
+the first kit. Each is a product in the glance app's manifest and a folder in the zip; nothing
+else is added. Facts from [DEVICE_SUPPORT.md](../DEVICE_SUPPORT.md), appendix A; all three are
+tier A and already build.
+
+| Watch | Product IDs | Screen | Glance area | HR history | What it needs beyond the VA5 |
+|---|---|---|---|---|---|
+| Vivoactive 5 | `vivoactive5` | round 390, AMOLED | 260×141 | 60 s, 48 h | Nothing: the reference. |
+| Forerunner 165 (and Music) | `fr165`, `fr165m` | round 390, AMOLED | 261×124 | 60 s, **6 h** | A glance 17 px shorter; five buttons alongside touch; 6 h of HR history. |
+| fenix, model to confirm | `fenix7` / `7s` / `7x` (+ Pro), `fenix843mm` / `847mm`, `fenix8solar47mm` / `51mm`, `fenixe`, … | 240–280 MIP (fenix 7, 8 Solar) or 416–454 AMOLED (fenix 8, E) | 151×63 to 349×130 | 60 s, **6 h** | Depends on the model: on a fenix 7 the glance is **63 px** high, under half the VA5's, on a MIP screen with its smaller palette. Buttons are the main input. |
+
+- [ ] Each product is built, launched in the simulator, and every screen looked at (glance, week,
+  day, question, menus), with #041's screenshots where they exist. The glance fits its area
+  without clipping.
+- [ ] Every screen can be reached and used with **buttons only** in the simulator (Up, Down,
+  Start, Back), since the fenix is driven by buttons. Any `onTap` path without a button twin is
+  fixed.
+- [ ] On MIP screens, every colour is checked against the MIP palette and stays readable.
+- [ ] Model detection tells sizes apart: each fenix size is its own product ID and needs its own
+  `.prg`, so the installer reads the part number, not just the name.
+- [ ] The 6 h HR history is stated: a session caught up more than 6 h late (a missed wake, or a
+  restart) becomes unknown (`+?`), not wrong. Checked by a friend's first log or #032's report.
+- [ ] After the first week, each friend's week is compared with their official tally, as #008
+  did for the VA5. A divergence gets its own roadmap row.
+
 ### Installing (friend's Windows PC)
 
 - [ ] Works on Windows 10 and 11 with only what ships with Windows (PowerShell 5.1 and its
@@ -123,7 +150,10 @@ tables, which this spec adopts.
 
 ## Open questions
 
-- **Which models?** The user asks the friends first. Assumed until then: **Vivoactive 5 only**.
+- **Which fenix, and which size?** The friend reads it from the watch (Settings → System →
+  About). Each size is a different build. If it's a fenix 7 (MIP, 63 px glance), the glance
+  layout is the biggest piece of work in this item; a fenix 8 AMOLED is close to the VA5.
+  Assumed until then: build the fenix 7 and fenix 8 families' common sizes, and look at each.
 - **Does the VA5 expose `GARMIN\GarminDevice.xml` over MTP, and what does it hold?** Check on
   the first build. If not, the MTP name is the only source, and `models.json` lists its spellings.
 - **Which warning does Windows show for a downloaded `.cmd`?** SmartScreen's "Windows protected
@@ -136,6 +166,9 @@ tables, which this spec adopts.
 
 ## Risks and rollback
 
+- **Fewer HR samples to rebuild from on the FR165 and fenix.** Their 6 h HR history (48 h on the
+  VA5) means more `+?` sessions to confirm by hand when a wake is late. Not wrong, but more
+  work for the friend. Keeping catch-up wakes frequent while a job is pending is the mitigation.
 - **A wrong model's `.prg` installs and silently doesn't run.** Prevented by matching the model
   before copying (problem 4). The manual route can still get it wrong; how-to item A covers it.
 - **An update that loses a friend's week.** Only if the app ID or developer key changes. The
