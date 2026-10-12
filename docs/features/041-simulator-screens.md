@@ -141,7 +141,9 @@ Split from the screenshots into a PR of its own (agreed 12 Oct), so the faster C
 - Local, in a cloud session: field 23 s to 12 s, glance app 30 s to 17 s, from `docker run` to
   the result. Failing test: `FAILED (passed=43, failed=1, errors=0)` and exit 1.
 - CI, on the PR (end to end, to "CI passed"): 1:54 (matrix only), 1:47 (app jobs started at
-  once), 1:33 (`simrun.py`, with a 62 s pull).
+  once), 1:33 (`simrun.py`, with a 62 s pull), 1:22 (the key made during the pull). The
+  pull, 43 to 65 s, now decides most of the run; one run under 1.5 min so far, of the three
+  the criterion asks for.
 
 ### Screenshots (PR 2, `ci/simulator-screens`, 12 Oct)
 
@@ -174,6 +176,7 @@ Split from the screenshots into a PR of its own (agreed 12 Oct), so the faster C
   watch, #016). The app views peak at 67.5 KB; they have no budget, so it's only reported.
 - **Time.** In a cloud session the screens add about 19 s to the glance job: the capture 10 s,
   the comparison 0.1 s, and about 7 s more for the builds, three side by side on 4 cores
-  instead of two.
+  instead of two. On GitHub's runners (#34's first run) the glance job's build-and-test step
+  took 43 s with the screens, against 29 to 32 s without: about 14 s more.
 - **Faults found on the way.** `monkeydo`'s slow push (PR 1 fixed it, and the screens use the
   same launcher), and the simulator segfaulting when Xvfb's `-fbdir` folder is missing.
