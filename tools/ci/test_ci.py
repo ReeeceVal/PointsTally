@@ -1,4 +1,6 @@
 """Tests for conventions.py, repo_checks.py and changes.py:  py tools/ci/test_ci.py"""
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -136,6 +138,36 @@ class ChangesTest(unittest.TestCase):
     def test_no_paths_runs_everything(self):
         self.assertFalse(ch.is_docs_only([]))
         self.assertFalse(ch.is_docs_only([""]))
+
+    def test_affected_one_app(self):
+        self.assertEqual(ch.affected_apps(["apps/field/source/FieldDisplay.mc"]), ["field"])
+        self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["apps\\field\\manifest.xml"]), ["field"])
+
+    def test_affected_both(self):
+        both = ["field", "glance"]
+        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), both)
+        self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), both)
+        self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), both)
+        self.assertEqual(ch.affected_apps(["tools/ci/monkeyc.sh"]), both)
+        self.assertEqual(ch.affected_apps([".github/workflows/ci.yml"]), both)
+        self.assertEqual(ch.affected_apps(["reference/2027.csv"]), both)
+        self.assertEqual(ch.affected_apps(["something/new.txt"]), both)
+
+    def test_affected_docs_only_runs_neither(self):
+        self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
+
+    def test_affected_no_paths_runs_both(self):
+        self.assertEqual(ch.affected_apps([]), ["field", "glance"])
+        self.assertEqual(ch.affected_apps([""]), ["field", "glance"])
+
+    def test_affected_command_prints_json(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ch.main(["affected", "--paths", "apps/glance/x.mc"]), 0)
+        self.assertEqual(out.getvalue().strip(), '["glance"]')
 
 
 if __name__ == "__main__":

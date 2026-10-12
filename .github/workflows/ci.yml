@@ -1,7 +1,9 @@
 # Checks every PR and every push to main. The ruleset on main requires "CI passed" and
 # "Conventions" (conventions.yml). Locally, Check-Repo.cmd runs the same checks.
-# A docs-only PR (tools/ci/changes.py) skips the simulator and PowerShell jobs; the repo checks
-# always run. Pushes to main always run everything.
+# tools/ci/changes.py decides what a change needs, for a PR (base...head) and for a push to main
+# (before...after) alike: a docs-only change skips the simulator and PowerShell jobs, and the
+# simulator job runs only for the apps a change touches, the two side by side. The repo checks
+# always run.
 name: CI
 
 on:
@@ -30,24 +32,36 @@ jobs:
     timeout-minutes: 2
     outputs:
       docs-only: ${{ steps.diff.outputs.docs-only }}
+      apps: ${{ steps.diff.outputs.apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Docs only?
+      - name: Docs only? Which apps?
         id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            result=$(python3 tools/ci/changes.py docs-only "$BASE" "$HEAD")
+          # A manual run, or a push with no earlier commit to compare (a new branch, where before
+          # is all zeros, or one rewritten away), runs everything.
+          case $GITHUB_EVENT_NAME in
+            pull_request) range="$PR_BASE $PR_HEAD" ;;
+            push) git cat-file -e "$BEFORE^{commit}" 2>/dev/null && range="$BEFORE $AFTER" ;;
+          esac
+          if [ -n "${range:-}" ]; then
+            # $range is two commits, split on purpose.
+            docs_only=$(python3 tools/ci/changes.py docs-only $range)
+            apps=$(python3 tools/ci/changes.py affected $range)
           else
-            result=false
+            docs_only=false
+            apps='["field","glance"]'
           fi
-          echo "docs-only=$result" | tee -a "$GITHUB_OUTPUT"
+          echo "docs-only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+          echo "apps=$apps" | tee -a "$GITHUB_OUTPUT"
 
   repo:
     name: Repo checks
@@ -97,16 +111,24 @@ jobs:
         shell: pwsh
         run: ./tools/ci/lint_powershell.ps1 -InstallAnalyzer
 
-  monkeyc:
-    name: Build and unit tests (vivoactive5)
+  simulator:
+    name: Build and unit tests (${{ matrix.app }})
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.apps != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Its own step, so the pull's time shows in the run (it was most of the field's 90 s).
+      - name: Pull the simulator image
+        run: docker pull --quiet "$TESTER_IMAGE"
 
       - name: Make a throwaway signing key
         run: |
@@ -114,18 +136,34 @@ jobs:
           openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
 
       - name: Generate the glance app's annotated copies of the rules
+        if: matrix.app == 'glance'
         run: python3 tools/gen_shared.py
 
-      # Both apps in one job, so the required check names stay the same.
-      - name: Field - build, then run the unit tests in the simulator
+      - name: Build, then run the unit tests in the simulator
+        env:
+          APP: ${{ matrix.app }}
         run: >-
           docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
-          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh field
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh "$APP"
 
-      - name: Glance - build, then run the unit tests in the simulator
-        run: >-
-          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
-          --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance
+  # The check name from before the split (CONTRIBUTING.md lists it): it fails if either app's
+  # job failed, and passes when the change needed neither.
+  monkeyc:
+    name: Build and unit tests (vivoactive5)
+    if: always()
+    needs: [changes, simulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Each app the change touched built and passed its tests
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APPS: ${{ needs.changes.outputs.apps }}
+          SIMULATOR: ${{ needs.simulator.result }}
+        run: |
+          echo "changes=$CHANGES apps=$APPS simulator=$SIMULATOR"
+          [ "$CHANGES" = success ] || exit 1
+          [ "$SIMULATOR" = success ] || { [ "$SIMULATOR" = skipped ] && [ "$APPS" = '[]' ]; }
 
   ci-passed:
     name: CI passed
@@ -134,17 +172,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # A job may only be skipped on purpose: a docs-only change skips the simulator and
-      # PowerShell jobs. "changes" and "repo" must always succeed.
+      # A job may only be skipped on purpose: a docs-only change skips the PowerShell job.
+      # "monkeyc" checks the simulator jobs itself, so it must succeed, like "changes" and "repo".
       - name: Every job succeeded or was skipped for a docs-only change
         env:
           DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
           CHANGES: ${{ needs.changes.result }}
           REPO: ${{ needs.repo.result }}
-          SKIPPABLE: ${{ needs.powershell.result }} ${{ needs.monkeyc.result }}
+          MONKEYC: ${{ needs.monkeyc.result }}
+          SKIPPABLE: ${{ needs.powershell.result }}
         run: |
-          echo "changes=$CHANGES repo=$REPO powershell/monkeyc=$SKIPPABLE docs-only=$DOCS_ONLY"
-          [ "$CHANGES" = success ] && [ "$REPO" = success ] || exit 1
+          echo "changes=$CHANGES repo=$REPO monkeyc=$MONKEYC powershell=$SKIPPABLE docs-only=$DOCS_ONLY"
+          [ "$CHANGES" = success ] && [ "$REPO" = success ] && [ "$MONKEYC" = success ] || exit 1
           for result in $SKIPPABLE; do
             if [ "$result" = skipped ] && [ "$DOCS_ONLY" = true ]; then continue; fi
             [ "$result" = success ] || exit 1

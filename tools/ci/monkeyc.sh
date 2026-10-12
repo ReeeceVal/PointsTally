@@ -16,28 +16,46 @@ case $APP in
     *) echo "::error::Unknown app '$APP' (field or glance)"; exit 1 ;;
 esac
 DIR=apps/$APP
+LOGS=$(mktemp -d)
 
-echo "::group::Release build: $APP ($DEVICE)"
-# Same flags as Sim.cmd build: strict type checking (-l 3).
-monkeyc -f "$DIR/monkey.jungle" -d "$DEVICE" -y "$KEY" -l 3 -o "$DIR/bin/$PRG" || exit 1
-echo "::endgroup::"
-
-echo "::group::Test build: $APP"
-monkeyc -f "$DIR/monkey.jungle" -d "$DEVICE" -y "$KEY" -l 3 --unit-test -o "$DIR/bin/test/$PRG" || exit 1
-echo "::endgroup::"
-
-echo "::group::Start the simulator"
+# The simulator starts while the apps build: it's ready long before they are.
 export DISPLAY=:1
 Xvfb "$DISPLAY" -screen 0 1280x1024x24 >/dev/null 2>&1 &
 simulator >/dev/null 2>&1 &
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
-sleep 8
-echo "::endgroup::"
+
+# The release and test builds run side by side (about 3 s faster per app on a 4-core runner),
+# each into its own log, printed in order afterwards. Same flags as Sim.cmd: strict type
+# checking (-l 3).
+monkeyc -f "$DIR/monkey.jungle" -d "$DEVICE" -y "$KEY" -l 3 -o "$DIR/bin/$PRG" >"$LOGS/release" 2>&1 &
+release=$!
+monkeyc -f "$DIR/monkey.jungle" -d "$DEVICE" -y "$KEY" -l 3 --unit-test -o "$DIR/bin/test/$PRG" >"$LOGS/test" 2>&1 &
+test=$!
+wait $release; release_status=$?
+wait $test; test_status=$?
+for build in release test; do
+    echo "::group::${build^} build: $APP ($DEVICE)"
+    cat "$LOGS/$build"
+    echo "::endgroup::"
+done
+(( release_status == 0 )) || { echo "::error title=Release build failed ($APP)::see the release build log"; exit 1; }
+(( test_status == 0 )) || { echo "::error title=Test build failed ($APP)::see the test build log"; exit 1; }
+
+# Wait for the simulator to listen on its port, not a fixed time (it was an 8 s sleep before
+# #041). Capped, so a simulator that never starts fails here instead of inside monkeydo.
+started=$SECONDS
+until (exec 3<>/dev/tcp/127.0.0.1/1234) 2>/dev/null; do
+    if (( SECONDS - started >= 30 )); then
+        echo "::error title=Simulator didn't start ($APP)::nothing on port 1234 after 30 s"
+        exit 1
+    fi
+    sleep 0.2
+done
 
 # monkeydo exits non-zero even when every test passes, so read its output instead: the last
 # line is PASSED or FAILED, with the counts.
-monkeydo "$DIR/bin/test/$PRG" "$DEVICE" -t | tee /tmp/results.txt
-last=$(grep -v '^[[:space:]]*$' /tmp/results.txt | tail -1)
+monkeydo "$DIR/bin/test/$PRG" "$DEVICE" -t | tee "$LOGS/results"
+last=$(grep -v '^[[:space:]]*$' "$LOGS/results" | tail -1)
 if [[ $last == PASSED* ]]; then
     exit 0
 fi
