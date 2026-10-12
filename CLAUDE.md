@@ -217,6 +217,16 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     for #029 `QuestionView`, `CheckMenu` (the to-check list, a day's actions, an answered
     session), `ManualMenu` and `Menus.mc` (`RefreshMenu` rebuilds open menus after a change).
     Tests can fix the step counts with `Week.stepsForTest`.
+  - `Clock.mc`: every "now" and "today" in the app goes through `Clock`, so the screenshots
+    build can fix the date. Use `Clock.now()` / `Clock.today()`, never `Time.now()` /
+    `Time.today()`, in the glance app.
+- `tools/screens/` (#041): the screenshots. A screens build of the glance app (`screens.jungle`:
+  the release sources, a fixed `Clock`, and `ScreenTour.mc` as the entry) seeds five states
+  from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,
+  `compare.py` checks the crops against `approved/` and the glance's memory, `approve.py`
+  accepts them. The simulator wipes Storage when it restarts, which it must do to switch
+  between app and glance, so the glance's summaries are a table in `ScreenTour.mc` that the
+  app run checks against the real `Week.update`.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls

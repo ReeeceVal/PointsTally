@@ -129,13 +129,27 @@ jobs:
         if: steps.need.outputs.run == 'true' && matrix.app == 'glance'
         run: python3 tools/gen_shared.py
 
+      # The glance job also captures the glance app's screens and compares them with
+      # tools/screens/approved/ (ROADMAP #041), in the same simulator after the tests.
       - name: Build, then run the unit tests in the simulator
         if: steps.need.outputs.run == 'true'
         env:
           APP: ${{ matrix.app }}
+          SCREENS: ${{ matrix.app == 'glance' && '1' || '0' }}
         run: >-
-          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          docker run --rm -e SCREENS -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
           --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh "$APP"
+
+      # On a failure, the new screens, a side-by-side image of each changed one and a contact
+      # sheet of them all: tools/screens/approve.py takes them, after a look.
+      - name: Upload the screens
+        if: failure() && matrix.app == 'glance'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: tools/screens/bin/new/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The check name from before the split (CONTRIBUTING.md lists it): it fails if either app's
   # job failed. "CI passed" checks the app jobs itself, so it doesn't wait for this one.

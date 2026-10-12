@@ -145,6 +145,7 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), ["glance"])
         self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
         self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/screens/approved/goal-week.png"]), ["glance"])
         self.assertEqual(ch.affected_apps(["apps\\field\\manifest.xml"]), ["field"])
 
     def test_affected_both(self):

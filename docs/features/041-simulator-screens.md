@@ -1,6 +1,6 @@
 # 041 — Simulator screenshots, and faster CI
 
-**Status:** agreed (12 Oct 2026)
+**Status:** built (12 Oct 2026), two PRs in review
 **Roadmap:** ROADMAP.md #041 · **Area:** tooling
 **Branch:** `ci-simulator-screens`
 
@@ -142,3 +142,38 @@ Split from the screenshots into a PR of its own (agreed 12 Oct), so the faster C
   the result. Failing test: `FAILED (passed=43, failed=1, errors=0)` and exit 1.
 - CI, on the PR (end to end, to "CI passed"): 1:54 (matrix only), 1:47 (app jobs started at
   once), 1:33 (`simrun.py`, with a 62 s pull).
+
+### Screenshots (PR 2, `ci/simulator-screens`, 12 Oct)
+
+- **The fixed clock** (decided 12 Oct): `apps/glance/source/Clock.mc` is the app's only "now"
+  and "today", annotated `(:liveClock)`. The screens jungle leaves it out and compiles
+  `tools/screens/Clock.mc`, which the tour sets per state. Every `Time.now()` and
+  `Time.today()` in the glance app and `GlanceDemo` now goes through it; the release build
+  is unchanged otherwise.
+- **The entry.** The screens build's manifest is the app's with `ScreensApp` (a `TallyApp`
+  that registers nothing in the background) as its entry, written by `monkeyc.sh` into
+  `tools/screens/gen/`. Release code has no tour hooks.
+- **Glance and app views (open question).** The simulator reads its launch mode from
+  `Glance=` in `~/.Garmin/ConnectIQ/simulator.ini` at start (the key is undocumented; `0`
+  launches the app), so the capture runs the build twice, restarting the simulator between.
+  A restart wipes Storage, and so does an install, so the glance can't read what the app run
+  stored. Instead each state's glance summary is a table in `ScreenTour.mc`, and the app run
+  compares it with what the real `Week.update` stored, printing the corrected row on a
+  difference (which fails the check). A just-restarted simulator now and then leaves a launch
+  at `appLaunching` (2 of 6 runs); the launch is retried after 3 s on a fresh restart.
+- **States and screens.** 13 screens: the week view in all five states, the glance in all
+  five, and the day list, a day and the question in "to check". The app views come up with
+  `switchToView` on a 250 ms timer: shown on one tick, printed on the next, held one more.
+- **Capture.** The tour's first screen is magenta; `capture.py` finds it in the framebuffer
+  (the simulator window's own background is white) to place the 390 x 390 crop and the round
+  mask, then crops at each `SCREEN` line once two reads 40 ms apart agree. Approved images are
+  4 to 8 KB each, 108 KB for all 13.
+- **Tolerance.** Zero differing pixels. Eight runs in a cloud session agreed exactly.
+- **Memory.** The glance peaks at 34.3 KB of its 40 KB budget in the screens build, which
+  carries the tour's tables, so it's an upper bound for the release glance (31.8 KB on the
+  watch, #016). The app views peak at 67.5 KB; they have no budget, so it's only reported.
+- **Time.** In a cloud session the screens add about 19 s to the glance job: the capture 10 s,
+  the comparison 0.1 s, and about 7 s more for the builds, three side by side on 4 cores
+  instead of two.
+- **Faults found on the way.** `monkeydo`'s slow push (PR 1 fixed it, and the screens use the
+  same launcher), and the simulator segfaulting when Xvfb's `-fbdir` folder is missing.

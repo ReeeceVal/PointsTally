@@ -33,6 +33,11 @@ TRANSPORT = ["--transport=tcp", "--transport_args=127.0.0.1:1234"]
 # "[3][E6B2...][0]text\n": an app's println, with its newlines escaped.
 OUTPUT_RE = re.compile(r"^\[\d+\]\[[0-9A-Fa-f]{32}\]\[\d+\](?P<text>.*)$")
 TERMINATED_RE = re.compile(r"\[\d+\]\[\d+\]appTerminated [0-9A-Fa-f]{32}\s*$")
+STARTED_RE = re.compile(r"\[\d+\]\[\d+\]appStarted [0-9A-Fa-f]{32}")
+# Returned when the app never started: now and then a simulator that was just restarted
+# leaves a launch at "appLaunching" (seen in 2 of 6 restarts, 12 Oct). Restarting it again
+# and relaunching works.
+NOT_STARTED = 4
 
 
 def app_id(manifest_path):
@@ -64,7 +69,10 @@ def decode(line):
     return text[:-1] if text.endswith("\n") else text
 
 
-def run(prg, device, app, test, until, timeout):
+def run(prg, device, app, test=False, until=None, timeout=120, on_text=None, start_timeout=None):
+    """Runs the app and returns 0 when it ended (or printed `until`), 3 on a timeout, or
+    NOT_STARTED when it hadn't started after start_timeout seconds. Each line the app prints
+    goes to on_text, or to stdout without one; on_text returning True stops."""
     install(prg)
     command = "runAllTests" if test else "startApp"
     shell = subprocess.Popen(
@@ -75,13 +83,23 @@ def run(prg, device, app, test, until, timeout):
     shell.stdin.flush()
     timer = threading.Timer(timeout, shell.kill)
     timer.start()
+    started = threading.Event()
+    if start_timeout:
+        def check_started():
+            if not started.wait(start_timeout):
+                shell.kill()
+        threading.Thread(target=check_started, daemon=True).start()
     status = 3
     try:
         for line in shell.stdout:
+            if STARTED_RE.search(line):
+                started.set()
+            if os.environ.get("SIMRUN_DEBUG"):
+                print(f"simrun< {line.rstrip()}", file=sys.stderr)
             text = decode(line)
             if text is not None:
-                print(text, flush=True)
-                if until and until in text:
+                stop = on_text(text) if on_text else print(text, flush=True)
+                if stop or (until and until in text):
                     status = 0
                     break
             elif TERMINATED_RE.search(line):
@@ -92,6 +110,9 @@ def run(prg, device, app, test, until, timeout):
         if shell.poll() is None:
             shell.kill()
         shell.wait()
+    if status != 0 and start_timeout and not started.is_set():
+        print(f"simrun: the app hadn't started after {start_timeout} s", file=sys.stderr)
+        return NOT_STARTED
     if status != 0:
         print(f"simrun: no end after {timeout} s", file=sys.stderr)
     return status
