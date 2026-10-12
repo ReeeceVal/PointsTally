@@ -58,6 +58,15 @@ Each simulator start waits a fixed 8 s.
 - [ ] The screenshots run inside the glance job, after the unit tests, reusing the running
   simulator, and add **≤ 20 s**. They run only when the glance job runs.
 - [ ] Stdlib Python only for the crop, PNG writing and comparison, like the other CI scripts.
+- [ ] **Text first, images only when needed** (agreed 12 Oct, to keep agent costs down). The
+  harness ends with one text line per run (`SCREENS,12 checked,0 changed,glance peak 29.1 KB`)
+  and one line per failing screen; that is all an agent reads on a pass. An agent opens an image
+  only for a screen that changed, and then one side-by-side PNG (approved | new | diff) of that
+  screen, not the full simulator window. Crops are the watch face only (390 × 390), and a
+  review of every screen at once is a single contact sheet, not one image each.
+- [ ] People review images in the CI artifact or the PR, in the browser; nothing requires an
+  agent to look. Approved images stay small (crops, PNG-compressed, a few KB each) so the
+  repo's history doesn't grow much with each approval.
 
 ### Cloud sessions
 
