@@ -4,6 +4,7 @@
     py tools/ci/changes.py docs-only --paths a.md b   # the same, for a list of paths
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths
+    py tools/ci/changes.py ci [field|glance]          # both, as GitHub step outputs
 
 A change is docs-only when every changed path is Markdown or under docs/. CI then skips the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
@@ -12,10 +13,16 @@ simulator and PowerShell jobs; the repo checks (brand names, private files) alwa
 ["glance"], both, or [] for a docs-only change. A path under one app's folder runs that app;
 shared/, tools/ci/, the workflow and any path this list doesn't know run both.
 
+"ci" reads the GitHub event and prints "docs-only=..." and "apps=..." for $GITHUB_OUTPUT. A PR
+compares its base and head, a push to main its before and after commits. A manual run, or a
+push with no earlier commit to compare (a new branch, or one rewritten away), runs everything.
+Given an app, it adds "run=true" or "run=false" for that app's simulator job.
+
 Stdlib only, like the other CI scripts.
 """
 
 import json
+import os
 import subprocess
 import sys
 
@@ -79,7 +86,47 @@ def changed_paths(base, head):
     return out.splitlines()
 
 
+def commit_exists(sha):
+    return subprocess.run(
+        ["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True,
+    ).returncode == 0
+
+
+def event_range(event_name, event):
+    """The (base, head) a GitHub event changed, or None to run everything."""
+    if event_name == "pull_request":
+        pr = event["pull_request"]
+        return pr["base"]["sha"], pr["head"]["sha"]
+    if event_name == "push":
+        before, after = event.get("before", ""), event.get("after", "")
+        # A new branch has an all-zero "before", which no commit matches.
+        if before and after and commit_exists(before):
+            return before, after
+    return None
+
+
+def ci_outputs(event_name, event, app=None):
+    """The step outputs for one GitHub event, as "key=value" lines."""
+    commits = event_range(event_name, event)
+    if commits is None:
+        docs_only, apps = False, list(APPS)
+    else:
+        paths = changed_paths(*commits)
+        docs_only, apps = is_docs_only(paths), affected_apps(paths)
+    lines = [f"docs-only={'true' if docs_only else 'false'}",
+             f"apps={json.dumps(apps, separators=(',', ':'))}"]
+    if app is not None:
+        lines.append(f"run={'true' if app in apps else 'false'}")
+    return lines
+
+
 def main(argv):
+    if argv[:1] == ["ci"] and len(argv) <= 2 and set(argv[1:]) <= set(APPS):
+        with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+            event = json.load(f)
+        app = argv[1] if len(argv) == 2 else None
+        print("\n".join(ci_outputs(os.environ["GITHUB_EVENT_NAME"], event, app)))
+        return 0
     if len(argv) < 2 or argv[0] not in ("docs-only", "affected"):
         print(__doc__, file=sys.stderr)
         return 2

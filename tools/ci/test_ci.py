@@ -169,6 +169,19 @@ class ChangesTest(unittest.TestCase):
             self.assertEqual(ch.main(["affected", "--paths", "apps/glance/x.mc"]), 0)
         self.assertEqual(out.getvalue().strip(), '["glance"]')
 
+    def test_ci_event_ranges(self):
+        head = "HEAD"
+        pr = {"pull_request": {"base": {"sha": "abc"}, "head": {"sha": "def"}}}
+        self.assertEqual(ch.event_range("pull_request", pr), ("abc", "def"))
+        self.assertEqual(ch.event_range("push", {"before": head, "after": head}), (head, head))
+        self.assertIsNone(ch.event_range("push", {"before": "0" * 40, "after": head}))
+        self.assertIsNone(ch.event_range("workflow_dispatch", {}))
+
+    def test_ci_runs_everything_without_a_range(self):
+        self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
+                         ["docs-only=false", 'apps=["field","glance"]'])
+        self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
+
 
 if __name__ == "__main__":
     unittest.main()

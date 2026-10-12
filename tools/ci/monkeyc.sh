@@ -21,6 +21,8 @@ LOGS=$(mktemp -d)
 # The simulator starts while the apps build: it's ready long before they are.
 export DISPLAY=:1
 Xvfb "$DISPLAY" -screen 0 1280x1024x24 >/dev/null 2>&1 &
+# The simulator crashes if it starts before the display exists (seen while building #041).
+for _ in $(seq 50); do [ -e /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
 simulator >/dev/null 2>&1 &
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 
