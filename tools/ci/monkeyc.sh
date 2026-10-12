@@ -54,9 +54,10 @@ until (exec 3<>/dev/tcp/127.0.0.1/1234) 2>/dev/null; do
     sleep 0.2
 done
 
-# monkeydo exits non-zero even when every test passes, so read its output instead: the last
-# line is PASSED or FAILED, with the counts.
-monkeydo "$DIR/bin/test/$PRG" "$DEVICE" -t | tee "$LOGS/results"
+# simrun.py starts the tests as monkeydo -t does, in under a second instead of 11 (it explains
+# why), and prints the same output: the last line is PASSED or FAILED, with the counts.
+python3 tools/ci/simrun.py "$DIR/bin/test/$PRG" "$DEVICE" --manifest "$DIR/manifest.xml" --test --timeout 120 \
+    | tee "$LOGS/results"
 last=$(grep -v '^[[:space:]]*$' "$LOGS/results" | tail -1)
 if [[ $last == PASSED* ]]; then
     exit 0

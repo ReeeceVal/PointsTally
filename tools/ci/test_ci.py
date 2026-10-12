@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changes as ch  # noqa: E402
+import simrun as sr  # noqa: E402
 import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
 
@@ -181,6 +182,26 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
                          ["docs-only=false", 'apps=["field","glance"]'])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
+
+
+class SimrunTest(unittest.TestCase):
+    def test_decodes_app_output(self):
+        line = "[3][E6B284D17CC5419C80EB12C6145B42E8][0]SCREEN,midweek,week,64632\\n\n"
+        self.assertEqual(sr.decode(line), "SCREEN,midweek,week,64632")
+        many = "[4][E6B284D17CC5419C80EB12C6145B42E8][0]Ran 2 tests\\n\\nPASSED (passed=2)\\n"
+        self.assertEqual(sr.decode(many), "Ran 2 tests\n\nPASSED (passed=2)")
+
+    def test_ignores_the_shells_own_lines(self):
+        self.assertIsNone(sr.decode("Connecting to device..."))
+        self.assertIsNone(sr.decode("[2][0]appStarted E6B284D17CC5419C80EB12C6145B42E8"))
+        self.assertTrue(sr.TERMINATED_RE.search("[2][0]appTerminated E6B284D17CC5419C80EB12C6145B42E8\n"))
+        self.assertFalse(sr.TERMINATED_RE.search(
+            "[2][0]appTerminated E6B284D17CC5419C80EB12C6145B42E8 backgroundApp"))
+
+    def test_reads_the_app_id(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(sr.app_id(os.path.join(root, "apps", "glance", "manifest.xml")),
+                         "e6b284d17cc5419c80eb12c6145b42e8")
 
 
 if __name__ == "__main__":
