@@ -39,6 +39,9 @@ Each simulator start waits a fixed 8 s.
 - [ ] The simulator start waits until the simulator is ready, not a fixed 8 s.
 - [ ] Pulling the simulator image is timed; if caching it is faster than pulling, it's cached.
 - [ ] The docs fast path is unchanged: a docs-only PR still finishes in under a minute.
+- [ ] A docs-only **push to `main`** takes the same fast path (added 12 Oct). Today it runs the
+  full simulator job, about 2.5 min, after every docs merge: `changes.py` compares the push's
+  before and after commits as it compares a PR's base and head.
 
 ### Screenshots
 
@@ -72,6 +75,9 @@ Each simulator start waits a fixed 8 s.
 
 - [ ] A session-start hook starts Docker in a cloud session, so `tools/ci/monkeyc.sh` and the
   screenshots run there without manual steps. Documented in `COMMANDS.md`.
+- [ ] The same hook turns on the repo's Git hooks (`git config core.hooksPath .githooks`), so
+  commits made in a cloud session are checked as on the PC (added 12 Oct: without them, unwrapped
+  commit bodies went unnoticed).
 
 ## Approach
 
