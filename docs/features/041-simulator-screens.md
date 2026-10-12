@@ -1,6 +1,6 @@
 # 041 — Simulator screenshots, and faster CI
 
-**Status:** draft
+**Status:** agreed (12 Oct 2026)
 **Roadmap:** ROADMAP.md #041 · **Area:** tooling
 **Branch:** `ci-simulator-screens`
 
