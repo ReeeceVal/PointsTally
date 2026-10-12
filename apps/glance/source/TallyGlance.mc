@@ -161,7 +161,7 @@ class TallyGlance extends WatchUi.GlanceView {
         var live = ActivityMonitor.getInfo().steps;
         var steps = live != null ? live as Number : 0;
         var week = Store.week();
-        var todayStart = Time.today().value();
+        var todayStart = Clock.today().value();
         if (week == null || todayStart - week[Store.W_WEEK_START] >= 7 * 86400 || todayStart < week[Store.W_WEEK_START]) {
             var points = week != null ? stepPoints(steps, week) : 0;
             return [points, points, 0, 0] as Array<Number>;
@@ -194,7 +194,7 @@ class TallyGlance extends WatchUi.GlanceView {
             return null;
         }
         var when = week[Store.W_WHEN];
-        if (Time.now().value() - when < STALE_SEC) {
+        if (Clock.now().value() - when < STALE_SEC) {
             return null;
         }
         var info = Gregorian.info(new Time.Moment(when), Time.FORMAT_SHORT);
@@ -234,7 +234,7 @@ class TallyGlance extends WatchUi.GlanceView {
             }
             Journal.printNew();
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",glance");
+            System.println("STOREFAIL," + Clock.now().value() + ",glance");
         }
     }
 }

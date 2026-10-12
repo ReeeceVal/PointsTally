@@ -39,7 +39,7 @@ module GlanceDemo {
     ] as Array<Array<Number>>;
 
     function seed() as Void {
-        var today = Time.today().value();
+        var today = Clock.today().value();
         var dayOfWeek = Gregorian.info(new Time.Moment(today + DAY / 2), Time.FORMAT_SHORT).day_of_week as Number;
         var index = (dayOfWeek - Gregorian.DAY_SATURDAY + 7) % 7;
         var start = today - index * DAY;
@@ -81,7 +81,7 @@ module GlanceDemo {
         }
 
         var summary = [start, 0, 0, 0, today, DAYS[index][5], DAYS[index][3], DAYS[index][4], DAYS[index][2],
-                       Time.now().value(), 5000, 50, 10000, 100] as Array<Number>;
+                       Clock.now().value(), 5000, 50, 10000, 100] as Array<Number>;
         for (var i = 0; i < index; i++) {
             summary[Store.W_PREV_LOW] += DAYS[i][0];
             summary[Store.W_PREV_HIGH] += DAYS[i][1];

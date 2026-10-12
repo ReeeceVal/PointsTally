@@ -46,5 +46,7 @@ then runs as it does in CI, inside the pinned image (`TESTER_IMAGE` in `.github/
 | `docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance` | Build an app (`field` or `glance`) and run its unit tests in the simulator. `$KEY` is any DER key, such as a throwaway made the way `ci.yml` makes one |
 | `python3 -m ruff check tools` | Python lint, at CI's version |
 | `python3 tools/ci/changes.py affected --paths <files>` | Which apps' simulator jobs CI runs for a change |
+| `docker run --rm -e SCREENS=1 ... tools/ci/monkeyc.sh glance` | The same for the glance app, then capture its screens and compare them with `tools/screens/approved/` (the summary line says what changed; `tools/screens/bin/new/` has the images) |
+| `python3 tools/screens/approve.py` | Accept the captured screens: copy them over the approved ones, to commit with the UI change |
 
 `CONTRIBUTING.md` explains the branch, commit and PR conventions.

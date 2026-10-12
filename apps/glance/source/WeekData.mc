@@ -37,7 +37,7 @@ class WeekData {
 
     private function loadCurrent() as Void {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var todayStart = Time.today().value();
+        var todayStart = Clock.today().value();
         start = Week.weekStart(todayStart, schema);
         goal = Week.currentGoal();
         var rows = Store.sessions();
@@ -68,7 +68,7 @@ class WeekData {
     private function loadPast(age as Number) as Void {
         var weeks = Store.weeks();
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        start = Week.weekStart(Time.today().value(), schema) - age * 7 * Week.DAY;
+        start = Week.weekStart(Clock.today().value(), schema) - age * 7 * Week.DAY;
         var record = null as Array<Number>?;
         for (var i = 0; i < weeks.size(); i++) {
             if (weeks[i][Store.P_WEEK_START] == start) {

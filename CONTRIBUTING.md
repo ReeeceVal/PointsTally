@@ -164,9 +164,17 @@ is judged the same way, by what it changed since the commit before it, so mergin
 doesn't run the simulator either. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
 
 **Only the apps a change touches.** `changes.py affected` picks the simulator jobs: a change
-under `apps/field/` runs the field; one under `apps/glance/`, `tools/glance_demo/` or
-`tools/gen_shared.py` runs the glance app; `shared/`, `tools/ci/`, the workflow and any other
-path run both.
+under `apps/field/` runs the field; one under `apps/glance/`, `tools/glance_demo/`,
+`tools/screens/` or `tools/gen_shared.py` runs the glance app; `shared/`, `tools/ci/`, the
+workflow and any other path run both.
+
+**Screens.** The glance job also captures the glance app's screens in the simulator, in set
+states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
+(ROADMAP #041). It fails on any change, and on a glance over its 40 KB memory budget, and
+uploads a `screens` artifact: the new images, a side-by-side image of each changed one and a
+contact sheet. A UI change therefore comes with its new approved images: run the glance job
+with `SCREENS=1` (in a cloud session, `COMMANDS.md`), look at what changed, run
+`python3 tools/screens/approve.py` and commit `tools/screens/approved/`.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.

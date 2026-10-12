@@ -33,7 +33,7 @@ APPS = ("field", "glance")
 # folder) is assumed to reach both.
 APP_PATHS = {
     "field": ("apps/field/",),
-    "glance": ("apps/glance/", "tools/glance_demo/", "tools/gen_shared.py"),
+    "glance": ("apps/glance/", "tools/glance_demo/", "tools/screens/", "tools/gen_shared.py"),
 }
 
 

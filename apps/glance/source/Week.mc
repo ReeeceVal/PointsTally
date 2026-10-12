@@ -120,13 +120,13 @@ module Week {
     //! of this week, and writes last week to the past weeks until it freezes.
     function update() as Void {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var today = Time.today().value();
+        var today = Clock.today().value();
         var start = weekStart(today, schema);
         var rows = Store.sessions();
         var manual = Store.manual();
         var steps = refreshSteps(today);
 
-        var summary = [start, 0, 0, 0, today, 0, 0, 0, 0, Time.now().value()] as Array<Number>;
+        var summary = [start, 0, 0, 0, today, 0, 0, 0, 0, Clock.now().value()] as Array<Number>;
         for (var dayStart = start; dayStart < today; dayStart += DAY) {
             var model = day(dayStart, rows, stepsOn(steps, dayStart), manual, schema);
             summary[Store.W_PREV_LOW] += model[D_LOW];
@@ -164,7 +164,7 @@ module Week {
                 index = i;
             }
         }
-        if (index >= 0 && Time.now().value() >= end + FREEZE_SEC) {
+        if (index >= 0 && Clock.now().value() >= end + FREEZE_SEC) {
             return;
         }
         var goal = index >= 0 ? weeks[index][Store.P_GOAL] : currentGoal();
@@ -248,7 +248,7 @@ module Week {
                 var daySteps = history[i].steps;
                 if (startOfDay != null && daySteps != null && startOfDay.value() < today) {
                     if (stepsOn(steps, startOfDay.value()) < 0) {
-                        Journal.result("STEPS," + Time.now().value() + "," + startOfDay.value() + "," + daySteps);
+                        Journal.result("STEPS," + Clock.now().value() + "," + startOfDay.value() + "," + daySteps);
                     }
                     setSteps(steps, startOfDay.value(), daySteps);
                 }
