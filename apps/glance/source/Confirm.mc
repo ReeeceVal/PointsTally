@@ -91,7 +91,7 @@ module Confirm {
         } else {
             answer[Store.A_TO] = line - 1;
         }
-        answer[Store.A_AT] = Time.now().value();
+        answer[Store.A_AT] = Clock.now().value();
         return answer;
     }
 
@@ -171,13 +171,13 @@ module Confirm {
     //! sessions on them are asked about.
     function editableDays() as Array<Number> {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var today = Time.today().value();
+        var today = Clock.today().value();
         var start = Week.weekStart(today, schema);
         var days = [] as Array<Number>;
         for (var day = today; day >= start; day -= Week.DAY) {
             days.add(day);
         }
-        if (Time.now().value() < start + Week.FREEZE_SEC) {
+        if (Clock.now().value() < start + Week.FREEZE_SEC) {
             for (var day = start - Week.DAY; day >= start - 7 * Week.DAY; day -= Week.DAY) {
                 days.add(day);
             }
@@ -220,7 +220,7 @@ module Confirm {
             return false;
         }
         var restored = rebuiltRow(row, answer);
-        restored[Store.S_AT] = Time.now().value();
+        restored[Store.S_AT] = Clock.now().value();
         if (!Store.upsertSession(restored)) {
             Rebuild.storeFail("sessions");
             return false;
@@ -281,7 +281,7 @@ module Confirm {
     //! Stores `answer` in place of any earlier one for the session, dropping answers whose rows
     //! have aged out of Storage.
     function putAnswer(all as Array<Array<Number>>, answer as Array<Number>, start as Number) as Boolean {
-        var cutoff = Time.now().value() - Store.KEEP_SEC;
+        var cutoff = Clock.now().value() - Store.KEEP_SEC;
         var kept = [] as Array<Array<Number>>;
         for (var i = 0; i < all.size(); i++) {
             if (all[i][Store.A_START] != start && all[i][Store.A_START] >= cutoff) {
@@ -299,7 +299,7 @@ module Confirm {
     //! CONFIRM,<now>,<start>,<kind>,<line>,<from>,<to>,<rebuilt_x10>,<old_low>,<old_high>,<low>,<high>,<max_hr>
     function journal(kind as String, line as Number, answer as Array<Number>, before as Array<Number>,
                      after as Array<Number>, maxHr as Number) as Void {
-        Journal.result("CONFIRM," + Time.now().value() + "," + answer[Store.A_START] + "," + kind + "," + line
+        Journal.result("CONFIRM," + Clock.now().value() + "," + answer[Store.A_START] + "," + kind + "," + line
             + "," + answer[Store.A_FROM] + "," + answer[Store.A_TO] + "," + before[Store.S_AVG_X10] + ","
             + before[Store.S_LOW] + "," + before[Store.S_HIGH] + "," + after[Store.S_LOW] + ","
             + after[Store.S_HIGH] + "," + maxHr);
@@ -311,7 +311,7 @@ module Confirm {
             Journal.flush();
             Journal.printNew();
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",journal");
+            System.println("STOREFAIL," + Clock.now().value() + ",journal");
         }
     }
 
@@ -360,7 +360,7 @@ class Checks {
         if (maxHr <= 0) {
             maxHr = Store.number(Store.KEY_MAX_HR, 0);
         }
-        today = Time.today().value();
+        today = Clock.today().value();
         rows = Store.sessions();
         answers = Confirm.answers();
         manual = Store.manual();

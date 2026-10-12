@@ -50,7 +50,7 @@ module Rebuild {
     }
 
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
-        Journal.diag("COMPLETED," + Time.now().value() + "," + (sport != null ? sport : -1) + ","
+        Journal.diag("COMPLETED," + Clock.now().value() + "," + (sport != null ? sport : -1) + ","
             + (subSport != null ? subSport : -1));
         wake(TRIGGER_COMPLETED);
     }
@@ -62,7 +62,7 @@ module Rebuild {
     //! One wake, most important first. Returns whether a rebuild is still pending.
     function wakeWith(trigger as Number, source as HrSource) as Boolean {
         var startedMs = System.getTimer();
-        Health.set(Health.H_LAST_WAKE, Time.now().value());
+        Health.set(Health.H_LAST_WAKE, Clock.now().value());
         Health.set(Health.H_TRIGGER, trigger);
         Health.bump(Health.H_WAKES);
 
@@ -93,7 +93,7 @@ module Rebuild {
             return false;
         }
         var entry = entries[0];
-        Journal.diag("UAH," + Time.now().value() + "," + entry[0] + "," + entry[1] + "," + entry[2]
+        Journal.diag("UAH," + Clock.now().value() + "," + entry[0] + "," + entry[1] + "," + entry[2]
             + "," + entry[3]);
         if (entry[1] <= 0) {
             // Nothing to rebuild and nothing to score, but it is done.
@@ -212,7 +212,7 @@ module Rebuild {
             + boundaryBpmX10(session, maxHr, schema, true) + "," + low + "," + high + "," + flags);
         return [start, duration, distance != null ? distance.toNumber() : -1, sport != null ? sport : -1,
                 avgX10, samples, low, est, high, known ? Store.HR_REBUILT : Store.HR_NONE, flags,
-                Time.now().value()] as Array<Number>;
+                Clock.now().value()] as Array<Number>;
     }
 
     function writeRow(row as Array<Number>) as Boolean {
@@ -229,7 +229,7 @@ module Rebuild {
     //! every entry is walked, up to MAX_HISTORY_WALK.
     function readHistory(rows as Array<Array<Number>>?, maxAge as Number, keep as Number) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
-        var cutoff = Time.now().value() - maxAge;
+        var cutoff = Clock.now().value() - maxAge;
         var fake = historyForTest;
         if (fake != null) {
             for (var i = 0; i < fake.size(); i++) {
@@ -326,7 +326,7 @@ module Rebuild {
             return maxHr;
         }
         maxHr = Store.number(Store.KEY_MAX_HR, 0);
-        Journal.diag("MAXHR," + Time.now().value() + "," + maxHr + "," + (maxHr > 0 ? "stored" : "none"));
+        Journal.diag("MAXHR," + Clock.now().value() + "," + maxHr + "," + (maxHr > 0 ? "stored" : "none"));
         return maxHr;
     }
 
@@ -342,13 +342,13 @@ module Rebuild {
             }
             Background.registerForTemporalEvent(new Time.Duration(seconds));
         } catch (e) {
-            Journal.problem("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.problem("REGISTER_FAIL," + Clock.now().value() + "," + e.getErrorMessage());
             Journal.flush();
         }
     }
 
     function storeFail(what as String) as Void {
-        Journal.problem("STOREFAIL," + Time.now().value() + "," + what);
+        Journal.problem("STOREFAIL," + Clock.now().value() + "," + what);
         Health.bump(Health.H_STORE_FAILS);
     }
 
@@ -393,8 +393,8 @@ module Rebuild {
         for (var i = 0; i < spikeKeys.size(); i++) {
             Store.remove(spikeKeys[i]);
         }
-        Store.put(Store.KEY_INSTALLED, Time.now().value());
+        Store.put(Store.KEY_INSTALLED, Clock.now().value());
         Store.put(Store.KEY_VERSION, Store.VERSION);
-        Journal.diag("MIGRATE," + Time.now().value() + "," + (old != null ? old.size() : 0));
+        Journal.diag("MIGRATE," + Clock.now().value() + "," + (old != null ? old.size() : 0));
     }
 }
