@@ -111,16 +111,19 @@ jobs:
           APP: ${{ matrix.app }}
         run: python3 tools/ci/changes.py ci "$APP" | tee -a "$GITHUB_OUTPUT"
 
-      # Its own step, so the pull's time shows in the run (most of the job before #041).
-      - name: Pull the simulator image
-        if: steps.need.outputs.run == 'true'
-        run: docker pull --quiet "$TESTER_IMAGE"
-
-      - name: Make a throwaway signing key
+      # The pull is most of the job (43-62 s measured on #041's PR; restoring the image from
+      # actions/cache and loading it took 65 s, so it's pulled). The throwaway signing key is
+      # made meanwhile.
+      - name: Pull the simulator image, and make a throwaway signing key
         if: steps.need.outputs.run == 'true'
         run: |
-          openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
-          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          {
+            openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          } &
+          key=$!
+          docker pull --quiet "$TESTER_IMAGE"
+          wait $key
 
       - name: Generate the glance app's annotated copies of the rules
         if: steps.need.outputs.run == 'true' && matrix.app == 'glance'
@@ -149,34 +152,6 @@ jobs:
         run: |
           echo "simulator=$SIMULATOR"
           [ "$SIMULATOR" = success ]
-
-  # TEMPORARY (#041): times restoring the image from actions/cache against the pull above.
-  # Removed before merge, whichever wins.
-  image-cache-trial:
-    name: Image cache trial
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Restore the saved image
-        id: cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ${{ runner.temp }}/image.tar
-          key: tester-image-${{ env.TESTER_IMAGE }}
-      - name: Load it
-        if: steps.cache.outputs.cache-hit == 'true'
-        run: time docker load -q -i "$RUNNER_TEMP/image.tar"
-      - name: Pull and save it (cache miss)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          time docker pull --quiet "$TESTER_IMAGE"
-          time docker save -o "$RUNNER_TEMP/image.tar" "$TESTER_IMAGE"
-      - name: Save the cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ${{ runner.temp }}/image.tar
-          key: tester-image-${{ env.TESTER_IMAGE }}
 
   ci-passed:
     name: CI passed
