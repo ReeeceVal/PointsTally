@@ -258,7 +258,10 @@ classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when mem
 
 `Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test` for both apps, which
 fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
-`tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` in the pinned `ghcr.io/matco/connectiq-tester` image. When the SDK
+`tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` side by side in the pinned
+`ghcr.io/matco/connectiq-tester` image, each only when the change touches that app
+(`tools/ci/changes.py affected`). Cloud sessions run the same script: the session-start hook
+starts Docker and turns on the Git hooks (`COMMANDS.md`, Cloud sessions). When the SDK
 version changes, bump that image's tag and digest to match.
 
 CLI, for the field (from `apps/field`; the glance app is the same from `apps/glance`, as

@@ -113,4 +113,32 @@ Each simulator start waits a fixed 8 s.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+### Faster CI (PR 1, `ci/faster-ci`, 12 Oct)
+
+Split from the screenshots into a PR of its own (agreed 12 Oct), so the faster CI lands first.
+
+- **Where the time went.** Each app job is now mostly the image pull, 43 to 62 s on GitHub's
+  runners. Before #041 the simulator's own wait was fixed at 8 s, and `monkeydo` spent another
+  11 s on every launch: it pushes the PRG and its debug XML over the simulator's shell
+  transport at about 23 KB/s, holding each push of 100 KB or more for 5.5 s.
+- **`tools/ci/simrun.py`** copies both files into the simulator's file system instead, and
+  sends the three commands `monkeydo` sends after its pushes (`openDevice`, then
+  `runAllTests` or `startApp`). Tests start in under a second. This relies on the simulator's
+  undocumented shell protocol, which is pinned with the image; `monkeydo` still works when an
+  image update breaks it.
+- **The simulator is polled** on port 1234, not given a fixed 8 s, and it starts while the
+  apps build, which takes longer than the simulator does. The release and test builds run side
+  by side (3 s faster per app on 4 cores). The simulator crashes if it starts before Xvfb's
+  display exists, so the script waits for the display first.
+- **Image cache, measured, rejected.** Restoring a `docker save` of the image from
+  `actions/cache` took 20 s and `docker load` another 45 s, 65 s in all, against 43 to 62 s
+  for the pull. The image is 4.5 GB unpacked, two layers of 1.3 GB and 0.9 GB.
+- **The app jobs start at once.** The first version waited for "What changed" and had two
+  aggregate jobs after it: 1:54 end to end. Each app job now runs `changes.py ci <app>` itself
+  and finishes in seconds when its app isn't touched. "CI passed" reads the app jobs directly.
+- **Docs-only pushes to `main`** compare the push's before and after commits
+  (`changes.py ci`), so a docs merge takes the fast path.
+- Local, in a cloud session: field 23 s to 12 s, glance app 30 s to 17 s, from `docker run` to
+  the result. Failing test: `FAILED (passed=43, failed=1, errors=0)` and exit 1.
+- CI, on the PR (end to end, to "CI passed"): 1:54 (matrix only), 1:47 (app jobs started at
+  once), 1:33 (`simrun.py`, with a 62 s pull).
