@@ -90,11 +90,65 @@ public listing, so it must pass review anyway.
 
 ## Recommendation
 
-Build **B with A inside it**: one zip, an installer for Windows, the raw `.prg` folders for
-anyone else, and a one-page how-to. Start with the **watch models your friends actually own**,
-not all of tier A: ask them first, then build and look at only those (#022's per-device work,
-limited to that list). Keep #021 as the destination; the same per-model builds and how-to feed
-the store listing later.
+**Chosen 12 Oct: B first, with A inside it.** One zip: the Windows installer, the `.prg` folder
+per model for Mac and anyone else, and a one-page how-to. Every failure must be **friendly
+enough for a non-technical friend to describe** (next section). Start with the **watch models
+your friends actually own**, not all of tier A: ask them first, then build and look at only
+those (#022's per-device work, limited to that list). Keep #021 as the destination; the same
+per-model builds and how-to feed the store listing later.
+
+## Friendly failures
+
+The friend can't debug, but they can tell you what they saw. So every failure is designed to be
+**read out over WhatsApp**, and the fix is usually something they can try themselves first.
+
+**Every failure screen has the same four parts:**
+
+1. **A plain headline** saying what went wrong in the friend's terms ("I can't see your watch"),
+   never in ours (no "MTP", "device", "exception", "path").
+2. **One to three things to try**, in order, each one a physical action ("Unplug the watch and
+   plug it back in").
+3. **A problem number**, large: "Problem 2". Short enough to text, and it tells you which branch
+   failed without a screenshot.
+4. **"Still stuck? Send me a photo of this window"**, and a report saved to the Desktop as
+   `Tally install report.txt` that they can attach. The report holds the problem number, the
+   step, the Windows version, the device names Windows could see, the watch model read, the
+   kit version, and the raw error. Technical detail goes in the report only, never on screen.
+
+The window never closes by itself on a failure, never shows a PowerShell error, and offers
+**Try again** on every screen. Where waiting fixes it (no watch yet), it keeps looking and
+carries on by itself once the watch appears.
+
+### The failures it handles
+
+| # | What happened | Headline | What to try |
+|---|---|---|---|
+| 1 | Run from inside the zip, or files missing beside it | "The files weren't unzipped first" | Right-click the zip → Extract All, then open the new folder and double-click `Install-Tally` there. |
+| 2 | No Garmin watch among the PC's devices | "I can't see your watch" | Wake the watch by pressing a button. Plug it straight into the PC, not a hub or screen. Use the cable that came with the watch: some cables only charge. Close Garmin Express if it's open. Also lists what Windows *can* see ("I can see: iPhone"), which tells you if it's the cable. Keeps looking while shown. |
+| 3 | More than one Garmin device plugged in | "I can see more than one Garmin" | Unplug everything except the watch. |
+| 4 | Watch model not in the kit | "Your watch isn't supported yet" | Shows the model it read ("Forerunner 255"), so the friend can send you exactly that. Nothing is copied. |
+| 5 | Watch seen, but its storage or `GARMIN\Apps` can't be opened | "Your watch is plugged in, but I can't open it" | Unplug, wait 10 seconds, plug back in. Close Garmin Express. Restart the watch. |
+| 6 | An earlier, uninstalled copy can't be moved aside | "An older copy is stuck on the watch" | Unplug, let the watch install it, plug in and try again. |
+| 7 | The copy never arrives (unplugged mid-copy, watch full) | "The copy didn't finish" | Keep the watch plugged in until it says Done. If it happens again, the watch may be full: delete some music, then try again. |
+| 8 | The copy arrives but doesn't match | "The copy came out damaged" | Try again; if it repeats, try another cable or USB port. |
+| 9 | Windows won't run the installer (PowerShell blocked, often on work laptops) | Shown by `Install-Tally.cmd` itself, in plain text: "Windows won't let this run on this PC" | Use a home PC, or follow the manual steps (option A) in the how-to. |
+| 10 | Anything else | "Something unexpected happened" | Try again once, then send the photo and the report. |
+
+Each row is an acceptance test for the #042 spec: fake the condition, check the screen.
+
+### After the installer, and for the manual route
+
+Some failures happen on the watch or outside the installer, so the how-to ends with a short
+**"If something goes wrong"** list in the same style, each with a letter so it can't be
+confused with the installer's numbers:
+
+| | What the friend sees | What to try / what to send |
+|---|---|---|
+| A | Tally isn't on the watch a few minutes after unplugging | Restart the watch. Still missing: send the watch model, from its About screen in Settings. Usually the wrong model's file. |
+| B | Tally shows no sessions after a workout | Wait 5 minutes and open it again. Still nothing: send a photo of the Tally screen. |
+| C | (Manual route) The Mac doesn't show the watch | Install OpenMTP and open it with the watch plugged in; Finder can't see Garmin watches. |
+| D | (Manual route) There's no `GARMIN` or `Apps` folder | Open the watch's *Internal Storage* first; the folders are inside it. Send a screenshot if not. |
+| E | (Manual route) "A file with this name already exists" | Delete the `Tally.prg` already in `Apps`, then copy again. |
 
 ## Draft how-to (one page, with a screenshot per step)
 
@@ -106,8 +160,9 @@ the store listing later.
 > 2. **Plug your watch in** with its charging cable and wait about 10 seconds.
 > 3. **Double-click `Install-Tally`.** If Windows says "Windows protected your PC", click
 >    *More info*, then *Run anyway*.
-> 4. **Click Install.** Wait for "Done. Unplug the watch now." If it says your watch isn't
->    supported, reply to the message with your watch model.
+> 4. **Click Install.** Wait for "Done. Unplug the watch now." If anything goes wrong, the
+>    window says what to try and gives a **problem number**: send me that number, or a photo of
+>    the window.
 > 5. **Unplug the watch.** It installs the app by itself, which takes up to a minute.
 > 6. **Add it to your glances:** swipe up from the watch face, scroll to the end, *Edit* →
 >    add *Tally*.
@@ -120,6 +175,8 @@ the store listing later.
 > into `GARMIN/Apps`, then carry on from step 5.
 >
 > **Updating:** do the same again with the new zip. Your points so far are kept.
+>
+> **If something goes wrong:** the A–E list from the section above, one line each.
 
 Step 6 differs by model: the how-to needs one line per supported watch, checked in the
 simulator.
@@ -132,7 +189,7 @@ packaging and a few things a stranger hits that the author never does:
 
 | Gap | Why it matters for a friend | Where it goes |
 |---|---|---|
-| The installer, the per-model zip and the how-to | The whole point. | **#042** |
+| The installer, its friendly failures, the per-model zip and the how-to | The whole point. | **#042** |
 | Silent loss with no log | A friend has no PC check. VISION principle 3 says the app owes them a signal when it isn't watching or isn't sure. | **#032 part B** (the health screen) |
 | First-run setup | The goal defaults to 600 but each member's goal differs (#035), and the birth date falls back to the Garmin profile's birth year. The how-to covers it; a first-open prompt would be better. | #042 (the how-to), maybe a small first-run nudge |
 | Ages outside 18–64 | Wrong tiers, silently. | #012, or the how-to says 18–64 only for now |
