@@ -3,6 +3,7 @@
 What the platform allows, and where each fact came from. Recorded so the product-shape fork
 (ROADMAP #027, DECISIONS D-028) is decided on evidence rather than memory. These are facts, not
 decisions: the choices that rest on them live in [DECISIONS.md](DECISIONS.md).
+How these facts vary across other watches is in [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md).
 
 Checked on 2026-09-15 against Connect IQ SDK 9.2.0 and the SDK's Vivoactive 5 device definition
 (Connect IQ 5.2.0). Re-check a fact before building on it if the SDK or the target device changes.

@@ -173,7 +173,7 @@ module Store {
     //! started more than KEEP_SEC ago.
     function upsertSession(row as Array<Number>) as Boolean {
         var rows = sessions();
-        var cutoff = Time.now().value() - KEEP_SEC;
+        var cutoff = Clock.now().value() - KEEP_SEC;
         var kept = [] as Array<Array<Number>>;
         var placed = false;
         for (var i = 0; i < rows.size(); i++) {

@@ -17,7 +17,7 @@ const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day",
 
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        var year = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
+        var year = Gregorian.info(Clock.now(), Time.FORMAT_SHORT).year as Number;
         return new NumberRange(1920, year, 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {

@@ -37,7 +37,7 @@ class SensorSource extends HrSource {
     public function stream(from as Number, acc as HrAccumulator, limit as Number) as Number {
         streamed = 0;
         var to = acc.end;
-        var secondsBack = Time.now().value() - from + 1;
+        var secondsBack = Clock.now().value() - from + 1;
         if (to < from || secondsBack <= 0 || !(SensorHistory has :getHeartRateHistory)) {
             return HrHistory.STREAM_DONE;
         }

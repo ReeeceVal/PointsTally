@@ -112,7 +112,7 @@ class WeekView extends WatchUi.View {
     function title() as String {
         if (data.age == 0) {
             var week = Store.week();
-            if (week != null && Time.now().value() - week[Store.W_WHEN] > 3 * 3600) {
+            if (week != null && Clock.now().value() - week[Store.W_WHEN] > 3 * 3600) {
                 var info = Gregorian.info(new Time.Moment(week[Store.W_WHEN]), Time.FORMAT_SHORT);
                 return "Not updated since " + info.hour.format("%02d") + ":" + info.min.format("%02d");
             }

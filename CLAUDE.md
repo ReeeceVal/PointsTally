@@ -74,6 +74,9 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).
 5. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
+   Without `gh` (cloud sessions use the GitHub API): squash with the PR title as the commit title
+   and **no commit body**. `main`'s commit-message check runs only after the merge, so a body line
+   over 100 characters turns `main` red with nothing left to fix (#26, #28, #29 on 11–12 Oct).
 
 **Docs-only changes take the Ship-Docs path** (ROADMAP rows, ideas, feature specs, DECISIONS,
 any `*.md` or `docs/` edit). Skip the worktree: edit the files in the current checkout, then run
@@ -214,6 +217,16 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     for #029 `QuestionView`, `CheckMenu` (the to-check list, a day's actions, an answered
     session), `ManualMenu` and `Menus.mc` (`RefreshMenu` rebuilds open menus after a change).
     Tests can fix the step counts with `Week.stepsForTest`.
+  - `Clock.mc`: every "now" and "today" in the app goes through `Clock`, so the screenshots
+    build can fix the date. Use `Clock.now()` / `Clock.today()`, never `Time.now()` /
+    `Time.today()`, in the glance app.
+- `tools/screens/` (#041): the screenshots. A screens build of the glance app (`screens.jungle`:
+  the release sources, a fixed `Clock`, and `ScreenTour.mc` as the entry) seeds five states
+  from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,
+  `compare.py` checks the crops against `approved/` and the glance's memory, `approve.py`
+  accepts them. The simulator wipes Storage when it restarts, which it must do to switch
+  between app and glance, so the glance's summaries are a table in `ScreenTour.mc` that the
+  app run checks against the real `Week.update`.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
@@ -255,7 +268,10 @@ classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when mem
 
 `Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test` for both apps, which
 fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
-`tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` in the pinned `ghcr.io/matco/connectiq-tester` image. When the SDK
+`tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` side by side in the pinned
+`ghcr.io/matco/connectiq-tester` image, each only when the change touches that app
+(`tools/ci/changes.py affected`). Cloud sessions run the same script: the session-start hook
+starts Docker and turns on the Git hooks (`COMMANDS.md`, Cloud sessions). When the SDK
 version changes, bump that image's tag and digest to match.
 
 CLI, for the field (from `apps/field`; the glance app is the same from `apps/glance`, as
