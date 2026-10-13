@@ -3,7 +3,9 @@
 #   - main only changes through a PR (emergency override: ALLOW_MAIN_PUSH=1 git push ...)
 #   - the remote branch is named <type>/<slug>
 #   - every new commit follows the message convention
-#   - the fast repo checks and Python tests pass (the Monkey C tests run in CI)
+#   - the fast repo checks and Python tests pass
+#   - the Monkey C the new commits touch compiles, with no simulator (ROADMAP #045); the unit
+#     tests and screens run in CI. It builds the working tree, which is what's being pushed.
 # See CONTRIBUTING.md.
 . "$(dirname "$0")/_python.sh"
 ROOT=$(git rev-parse --show-toplevel)
@@ -12,6 +14,7 @@ ZERO=0000000000000000000000000000000000000000
 remote=$1
 status=0
 pushed_branch=
+new_commits=
 
 while read -r local_ref local_sha remote_ref remote_sha; do
     case "$remote_ref" in
@@ -30,6 +33,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Commits that no branch on the remote has yet.
     $PYTHON "$CONVENTIONS" commits "$local_sha" --not "--remotes=$remote" || status=1
     pushed_branch=1
+    new_commits="$new_commits $local_sha"
 done
 
 if [ -n "$pushed_branch" ] && [ $status -eq 0 ]; then
@@ -38,6 +42,10 @@ if [ -n "$pushed_branch" ] && [ $status -eq 0 ]; then
                  "$ROOT/tools/ci/test_ci.py"; do
         $PYTHON "$tests" >/dev/null 2>&1 || { $PYTHON "$tests"; status=1; }
     done
+fi
+if [ -n "$pushed_branch" ] && [ $status -eq 0 ]; then
+    # shellcheck disable=SC2086  # one argument per pushed commit
+    $PYTHON "$ROOT/tools/ci/compile_check.py" commits $new_commits --not "--remotes=$remote" || status=1
 fi
 
 [ $status -eq 0 ] || echo "pre-push: push blocked. Fix the above, or see CONTRIBUTING.md." >&2

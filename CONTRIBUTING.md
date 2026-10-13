@@ -17,8 +17,9 @@ pull request you agree that your contribution is licensed under the same terms.
    ```
 
 2. **Commit** using the [message convention](#commit-messages). The `commit-msg` hook checks it.
-3. **Check** locally: `./Check-Repo.cmd`. Add `-MonkeyC` when `apps/` or `shared/`
-   changed (it runs the unit tests in the simulator).
+3. **Check** locally: `./Check-Repo.cmd`. It compiles the Monkey C the branch touches, with no
+   simulator. Add `-MonkeyC` when `apps/` or `shared/` changed, to run the unit tests in the
+   simulator too.
 4. **Push and open a PR:**
 
    ```powershell
@@ -155,6 +156,7 @@ new area appears.
 | **Conventions** | PRs (`conventions.yml`) | PR title (required: it becomes the commit on `main`), branch name, commit messages (warnings only) |
 | **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/`, the README's hero image matches the approved screens, and every image the README shows exists |
 | **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_quality_report.py`, `tools/ci/test_ci.py`, `ruff` |
+| **Monkey C compile** | pre-push, `Check-Repo.cmd` | `tools/ci/compile_check.py`: the strict (`-l 3`) test build of each app the change touches, and the glance's screens build, side by side and with no simulator (about 20 s). Skipped with a warning where there's no SDK or key (cloud sessions) |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
@@ -175,9 +177,13 @@ workflow and any other path run both.
 states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
 (ROADMAP #041). It fails on any change, and on a glance over its 40 KB memory budget, and
 uploads a `screens` artifact: the new images, a side-by-side image of each changed one and a
-contact sheet. A UI change therefore comes with its new approved images: run the glance job
-with `SCREENS=1` (in a cloud session, `COMMANDS.md`), look at what changed, run
-`python3 tools/screens/approve.py` and commit `tools/screens/approved/`. Approving also rebuilds
+contact sheet. A UI change therefore comes with its new approved images. The capture only runs
+in CI's Linux container, so on Windows a UI branch expects one red run: build it locally, push
+it **once** when it's ready for a look (not after every small UI commit), and when CI has
+finished run `./Approve-Screens.cmd`. It downloads the run's artifact, lists what changed,
+opens the contact sheet and, after a yes, approves and commits; then push. In a cloud session,
+run the glance job with `SCREENS=1` (`COMMANDS.md`) and `python3 tools/screens/approve.py`, and
+commit `tools/screens/approved/`. Approving also rebuilds
 the README's hero strip, `docs/images/readme-hero.png` (`tools/screens/hero.py`, ROADMAP #023);
 commit it too, or the repo checks fail. The README's screenshot gallery links the approved
 images directly, so it updates with them.
@@ -191,8 +197,8 @@ Turn them on once per clone (every worktree shares them): `./Check-Repo.cmd -Ins
 which runs `git config core.hooksPath .githooks`.
 
 - `commit-msg` rejects messages that break the convention.
-- `pre-push` blocks pushes to `main`, checks the branch name and the new commits, and runs the
-  repo checks and Python tests.
+- `pre-push` blocks pushes to `main`, checks the branch name and the new commits, runs the
+  repo checks and Python tests, and compiles the Monkey C the new commits touch.
 
 In a real emergency a person can bypass them: `git push --no-verify`, or
 `ALLOW_MAIN_PUSH=1 git push` for `main`. Agents never do.

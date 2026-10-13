@@ -1,0 +1,159 @@
+"""Compile the Monkey C a change touches, without the simulator (ROADMAP #045).
+
+    py tools/ci/compile_check.py commits <rev-list args>   # what those commits touched
+    py tools/ci/compile_check.py local [base]              # the branch since base, uncommitted too
+    py tools/ci/compile_check.py paths a.mc b.xml          # what these paths touch
+    py tools/ci/compile_check.py all                       # both apps
+
+The pre-push hook and Check-Repo.cmd run it, so a type error fails in seconds on this PC rather
+than minutes later in CI (#40's DayListTest.mc reached CI that way). Each affected app gets its
+unit-test build, which compiles everything the release build does plus the tests, with the same
+strict type checking as CI (-l 3); the glance app also gets the screens build. They run side by
+side, into a temporary folder, so nothing the simulator remembers is touched.
+
+It finds the SDK the way Sim.cmd does (current-sdk.cfg on Windows), or monkeyc on PATH. Without
+an SDK or the developer key it warns and passes: cloud sessions build in Docker instead, and CI
+still runs every build.
+
+Stdlib only, like the other CI scripts. Exit code 0 means it built (or had nothing to build).
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+from changes import affected_apps
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEVICE = "vivoactive5"
+KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
+# Paths whose change can break a build. Python tools, docs and images under tools/ can't.
+BUILD_PREFIXES = ("apps/", "shared/", "tools/glance_demo/", "tools/gen_shared.py")
+SCREENS_BUILD = ("tools/screens/",)
+SCREENS_SUFFIXES = (".mc", ".jungle")
+# The same small JVM as Sim.cmd: monkeyc.bat's fixed 1 GB heap fails when memory is short.
+JVM = ["-Xms32m", "-Xmx384m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8"]
+
+
+def builds_needed(paths):
+    """The apps whose builds these changed paths could break, as a sorted list."""
+    relevant = []
+    for path in paths:
+        path = path.replace("\\", "/")
+        if path.startswith(BUILD_PREFIXES) or (
+            path.startswith(SCREENS_BUILD) and path.endswith(SCREENS_SUFFIXES)
+        ):
+            relevant.append(path)
+    return affected_apps(relevant) if relevant else []
+
+
+def changed_paths(rev_args):
+    out = subprocess.run(
+        ["git", "log", "--name-only", "--format=", *rev_args],
+        cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+    return sorted({line for line in out.splitlines() if line.strip()})
+
+
+def local_paths(base):
+    """Everything changed since the branch left base, committed or not, untracked files too."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True,
+                              encoding="utf-8").stdout.splitlines()
+    fork = git("merge-base", base, "HEAD")[0]
+    return sorted(set(git("diff", "--name-only", fork)) | set(git("ls-files", "--others", "--exclude-standard")))
+
+
+def compiler():
+    """The command that runs monkeyc, or None when there's no SDK here."""
+    cfg = os.path.join(os.environ.get("APPDATA", ""), "Garmin", "ConnectIQ", "current-sdk.cfg")
+    if os.path.isfile(cfg) and shutil.which("java"):
+        with open(cfg, encoding="utf-8") as f:
+            jar = os.path.join(f.read().strip(), "bin", "monkeybrains.jar")
+        if os.path.isfile(jar):
+            return ["java", *JVM, "-cp", jar, "com.garmin.monkeybrains.Monkeybrains"]
+    monkeyc = shutil.which("monkeyc")
+    return [monkeyc] if monkeyc else None
+
+
+def build_list(apps, out_dir):
+    """(name, jungle, output) for each build the apps need."""
+    builds = []
+    for app in apps:
+        prg = "Tally.prg" if app == "glance" else "PointTally.prg"
+        builds.append((f"{app} tests", f"apps/{app}/monkey.jungle", os.path.join(out_dir, app, prg), ["--unit-test"]))
+        if app == "glance":
+            builds.append(("glance screens", "tools/screens/screens.jungle", os.path.join(out_dir, "screens", prg), []))
+    return builds
+
+
+def prepare(apps):
+    """The generated sources the glance builds compile, as tools/ci/monkeyc.sh makes them."""
+    if "glance" not in apps:
+        return
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_shared.py")], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
+    with open(os.path.join(ROOT, "apps", "glance", "manifest.xml"), encoding="utf-8") as f:
+        manifest = f.read().replace('entry="TallyApp"', 'entry="ScreensApp"')
+    os.makedirs(os.path.join(ROOT, "tools", "screens", "gen"), exist_ok=True)
+    with open(os.path.join(ROOT, "tools", "screens", "gen", "manifest.xml"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(manifest)
+
+
+def run(apps):
+    if not apps:
+        return 0
+    command = compiler()
+    if command is None or not os.path.isfile(KEY):
+        missing = "the Connect IQ SDK" if command is None else KEY
+        print(f"compile check: skipped, {missing} not found here (CI still builds {', '.join(apps)}).", file=sys.stderr)
+        return 0
+    prepare(apps)
+    out_dir = tempfile.mkdtemp(prefix="pointtally_compile_")
+    started = time.monotonic()
+    running = []
+    for name, jungle, out, extra in build_list(apps, out_dir):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        log = open(os.path.join(out_dir, name.replace(" ", "_") + ".log"), "w+", encoding="utf-8")
+        proc = subprocess.Popen([*command, "-f", jungle, "-d", DEVICE, "-y", KEY, "-l", "3", *extra, "-o", out],
+                                cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        running.append((name, proc, log))
+    failed = []
+    for name, proc, log in running:
+        proc.wait()
+        log.seek(0)
+        text = log.read()
+        log.close()
+        if proc.returncode != 0:
+            failed.append(name)
+            errors = [line for line in text.splitlines() if line.startswith("ERROR")] or text.splitlines()[-15:]
+            print(f"compile check: the {name} build failed:", file=sys.stderr)
+            for line in errors:
+                print(f"  {line}", file=sys.stderr)
+    seconds = time.monotonic() - started
+    if failed:
+        print(f"compile check: {len(failed)} of {len(running)} builds failed ({seconds:.0f} s).", file=sys.stderr)
+        return 1
+    shutil.rmtree(out_dir, ignore_errors=True)
+    print(f"compile check: {', '.join(name for name, _, _ in running)} built ({seconds:.0f} s).")
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] not in {"commits", "local", "paths", "all"}:
+        print(__doc__, file=sys.stderr)
+        return 2
+    if argv[0] == "all":
+        return run(["field", "glance"])
+    if argv[0] == "local":
+        paths = local_paths(argv[1] if len(argv) > 1 else "origin/main")
+    else:
+        paths = changed_paths(argv[1:]) if argv[0] == "commits" else argv[1:]
+    return run(builds_needed(paths))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

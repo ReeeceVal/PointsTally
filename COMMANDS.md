@@ -21,7 +21,9 @@ files also work by double-click.
 | `py tools/gen_shared.py` | Regenerate the glance app's annotated copies of `shared/source/*.mc` (the builds do this) |
 | `py tools/quality_report.py` | Quality report (#032): rebuilt sessions against the FIT files, the calibration ledger (`watch_data\quality\sessions.csv`), capture and health (reads `RECONSPIKE*` and `TALLY*`) |
 | `py tools/test_quality_report.py` | Tests for the quality report and the generated shared files |
-| `./Check-Repo.cmd` | Run the CI checks locally (`-MonkeyC` adds both apps' simulator unit tests) |
+| `./Check-Repo.cmd` | Run the CI checks locally, with a compile of the Monkey C the branch touches (`-MonkeyC` runs both apps' simulator unit tests instead) |
+| `py tools/ci/compile_check.py local` | Just the compile: the strict test build of each app the branch touches, and the screens build, with no simulator (`all` for both apps) |
+| `./Approve-Screens.cmd` | After a red Screens run: download its screens, list the changes, open the contact sheet, approve and commit (`-Yes -NoOpen` for agents after a look, `-Run <id>`) |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
 | `./Ship-Docs.cmd <slug> "<subject>"` | Ship uncommitted doc changes as a `docs/<slug>` PR in one step (`-Scope`, `-Body`, `-DryRun`, `-KeepLocal`). Merge it when green |
