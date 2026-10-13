@@ -123,7 +123,9 @@ def check_message(message, merged=False):
         return ["the commit message is empty"]
     if GIT_GENERATED_RE.match(lines[0]):
         return []
-    problems = check_header(lines[0])
+    # Only a merged commit has GitHub's " (#NN)". Before that, every character counts, as in the
+    # PR title check: a subject ending "(#045)" passed here at 74 characters (ROADMAP #045).
+    problems = check_header(lines[0], allow_pr_number=merged)
     if len(lines) > 1 and lines[1].strip() and not merged:
         problems.append("leave a blank line between the header and the body")
     for n, line in enumerate(lines[2:], start=3):

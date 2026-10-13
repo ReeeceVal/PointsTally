@@ -159,6 +159,7 @@ new area appears.
 | **Monkey C compile** | pre-push, `Check-Repo.cmd` | `tools/ci/compile_check.py`: the strict (`-l 3`) test build of each app the change touches, and the glance's screens build, side by side and with no simulator (about 20 s). Skipped with a warning where there's no SDK or key (cloud sessions) |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
+| **Screens** | CI | the glance app's screens match `tools/screens/approved/` and the glance fits its memory budget (below). Red here with a green build means "look and approve", not "broken" |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
 **Docs fast path.** When every file a PR changes is Markdown or under `docs/`
@@ -175,9 +176,11 @@ workflow and any other path run both.
 
 **Screens.** The glance job also captures the glance app's screens in the simulator, in set
 states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
-(ROADMAP #041). It fails on any change, and on a glance over its 40 KB memory budget, and
-uploads a `screens` artifact: the new images, a side-by-side image of each changed one and a
-contact sheet. A UI change therefore comes with its new approved images. The capture only runs
+(ROADMAP #041). The result is its own **Screens** check, so the glance's build-and-tests job
+stays green when only the screens differ. Screens fails on any change, on a screen that was
+still changing when captured, and on a glance over its 40 KB memory budget; over 95% of it
+only warns. On a failure the run uploads a `screens` artifact: the new images, a side-by-side
+image of each changed one and a contact sheet. A UI change therefore comes with its new approved images. The capture only runs
 in CI's Linux container, so on Windows a UI branch expects one red run: build it locally, push
 it **once** when it's ready for a look (not after every small UI commit), and when CI has
 finished run `./Approve-Screens.cmd`. It downloads the run's artifact, lists what changed,

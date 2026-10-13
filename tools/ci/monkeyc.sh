@@ -4,7 +4,8 @@
 #   docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash <image> tools/ci/monkeyc.sh field
 # The glance app compiles generated copies of the rules: run "python3 tools/gen_shared.py" first.
 # SCREENS=1 (glance only) then captures its screens and compares them with the approved ones
-# (tools/screens/, ROADMAP #041).
+# (tools/screens/, ROADMAP #041). With SCREENS_RESULT=<file> (CI), the outcome goes to that file
+# and a screens change doesn't fail the script: the Screens job reports it (ROADMAP #045).
 # The signing key is a throwaway made by the workflow; the real one never leaves the dev PC.
 set -uo pipefail
 
@@ -91,7 +92,19 @@ capture_status=${PIPESTATUS[0]}
 echo "::endgroup::"
 python3 tools/screens/compare.py | tee "$LOGS/compare"
 compare_status=${PIPESTATUS[0]}
-if (( capture_status != 0 || compare_status != 0 )); then
+grep '^NEAR BUDGET,' "$LOGS/compare" | while IFS= read -r line; do
+    echo "::warning title=Memory near its budget ($APP)::$line"
+done
+screens_ok=1
+(( capture_status != 0 || compare_status != 0 )) && screens_ok=0
+# In CI the screens are their own check (ROADMAP #045): the result goes to $SCREENS_RESULT for
+# the Screens job, and this job stays green when only the screens differ. Run by hand, without
+# SCREENS_RESULT, a change still fails here.
+if [[ -n ${SCREENS_RESULT:-} ]]; then
+    { (( screens_ok )) && echo pass || echo fail; grep -h '' "$LOGS/capture" "$LOGS/compare"; } >"$SCREENS_RESULT"
+    exit 0
+fi
+if (( ! screens_ok )); then
     summary=$(tail -1 "$LOGS/compare")
     echo "::error title=Screens changed or failed ($APP)::${summary:-the capture failed}; the new images are in the screens artifact"
     exit 1

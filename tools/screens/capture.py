@@ -30,9 +30,11 @@ DEFAULT_OUT = os.path.join(REPO, "tools", "screens", "bin", "new")
 SIM_INI = os.path.expanduser("~/.Garmin/ConnectIQ/simulator.ini")
 # The calibration screen's colour (ScreenTour.mc), which nothing else on the window uses.
 CALIBRATION = (0xFF, 0x00, 0xFF)
-# How long a screen must stay the same before it's taken, and the longest to wait for that.
+# How long a screen must stay the same before it's taken, and the longest to wait for that. A
+# screen still changing after that is reported, not saved: a frame caught mid-draw would only
+# be a puzzling CHANGED, or worse, an approved image of half a screen (ROADMAP #045).
 SETTLE_S = 0.04
-SETTLE_MAX_S = 0.4
+SETTLE_MAX_S = 1.5
 
 
 def start_simulator(glance):
@@ -88,15 +90,18 @@ def find_face(fb):
     return x, y, size, mask
 
 
-def grab(fb, face):
-    """The face once it has stopped changing, with everything outside the screen black."""
+def grab(fb, face, settle_max_s=SETTLE_MAX_S):
+    """The face once it has stopped changing, with everything outside the screen black, or
+    None if it was still changing after settle_max_s."""
     x, y, size, mask = face
     previous = None
-    deadline = time.monotonic() + SETTLE_MAX_S
+    deadline = time.monotonic() + settle_max_s
     while True:
         pixels = fb.read(x, y, size, size)
-        if pixels == previous or time.monotonic() > deadline:
+        if pixels == previous:
             break
+        if time.monotonic() > deadline:
+            return None
         previous = pixels
         time.sleep(SETTLE_S)
     out = bytearray(pixels)
@@ -119,7 +124,11 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems):
                 problems.append(f"{state}-{screen}: no calibration before it")
                 return False
             name = f"{state}-{screen}"
-            png.write_png(os.path.join(out, name + ".png"), face[2], face[2], grab(fb, face))
+            pixels = grab(fb, face)
+            if pixels is None:
+                problems.append(f"{name}: still changing after {SETTLE_MAX_S} s, not captured")
+                return False
+            png.write_png(os.path.join(out, name + ".png"), face[2], face[2], pixels)
             rows.append([state, screen, used])
         elif text.startswith(("SUMMARY,", "MISMATCH")):
             problems.append(text)

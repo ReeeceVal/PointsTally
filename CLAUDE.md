@@ -71,7 +71,7 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    bypass the hooks (`--no-verify`).
 3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
    It and `pre-push` compile the Monkey C a change touches (`tools/ci/compile_check.py`, no
-   simulator). A UI change fails CI's Screens step once: push the branch once when ready, then
+   simulator). A UI change fails CI's Screens check once: push the branch once when ready, then
    `./Approve-Screens.cmd`, look at `tools/screens/bin/new/contact.png` and the `-diff.png`
    images, show the user, and approve (`-Yes -NoOpen`) only when they match the intent.
 4. **Before opening any PR (Ship-Docs included), read `README.md` against the change** and fix

@@ -15,6 +15,8 @@ import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
 import hero  # noqa: E402  (tools/screens, on the path through repo_checks)
 import png  # noqa: E402
+import compare as cmp  # noqa: E402  (tools/screens, like hero)
+import capture as cap  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -59,8 +61,17 @@ class HeaderTest(unittest.TestCase):
         # PR #19: 74 characters with "(#038)". The PR check passed it, and main then failed.
         title = "feat(glance): show points in 50-point blocks and label days by rule (#038)"
         self.assertEqual(c.main(["pr-title", title]), 1)
-        self.assertEqual(c.check_message(title + " (#19)")[0], "the header is 74 characters; keep it to 72")
+        self.assertEqual(c.check_message(title + " (#19)", merged=True)[0],
+                         "the header is 74 characters; keep it to 72")
         self.assertEqual(c.main(["pr-title", "feat(glance): label days by rule (#038)"]), 0)
+
+    def test_commit_header_counts_a_trailing_roadmap_number(self):
+        # 13 Oct: the commit-msg hook passed this 74-character subject, the PR title check didn't.
+        subject = "ci: compile Monkey C before pushing and approve screens in one step (#045)"
+        self.assertEqual(c.check_message(subject), ["the header is 74 characters; keep it to 72"])
+        self.assertEqual(c.check_message(subject + " (#43)", merged=True), [
+            "the header is 74 characters; keep it to 72"])
+        self.assertEqual(c.check_message("docs: " + "x" * 66 + " (#43)", merged=True), [])
 
 
 class MessageTest(unittest.TestCase):
@@ -252,6 +263,66 @@ class SimrunTest(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.assertEqual(sr.app_id(os.path.join(root, "apps", "glance", "manifest.xml")),
                          "e6b284d17cc5419c80eb12c6145b42e8")
+
+
+class ScreensCompareTest(unittest.TestCase):
+    """compare.py's memory budget lines (ROADMAP #041, #045)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def compare(self, used):
+        new, approved = os.path.join(self.tmp, "new"), os.path.join(self.tmp, "approved")
+        for folder in (new, approved):
+            os.makedirs(folder, exist_ok=True)
+            png.write_png(os.path.join(folder, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        with open(os.path.join(new, "screens.csv"), "w", encoding="utf-8") as f:
+            f.write(f"state,screen,used\ngoal,glance,{used}\n")
+        return cmp.compare(new, approved)
+
+    def test_a_glance_near_its_budget_warns_but_passes(self):
+        problems, warnings, _ = self.compare(int(39.2 * 1024))  # #40's peak on 13 Oct
+        self.assertEqual(problems, [])
+        self.assertEqual(warnings, ["NEAR BUDGET,glance,39.2 KB of 40 (98%)"])
+
+    def test_well_under_is_quiet_and_over_fails(self):
+        self.assertEqual(self.compare(36 * 1024)[:2], ([], []))
+        problems, warnings, _ = self.compare(41 * 1024)
+        self.assertEqual(warnings, [])
+        self.assertTrue(problems[0].startswith("OVER BUDGET,goal-glance"))
+
+
+class CaptureGrabTest(unittest.TestCase):
+    """capture.py takes a screen only once it has stopped changing (ROADMAP #045)."""
+
+    class Frames:
+        """A framebuffer that shows each frame in turn, then stays on the last."""
+
+        def __init__(self, *frames):
+            self.frames = list(frames)
+
+        def read(self, x, y, width, height):
+            return self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+
+    FACE = (0, 0, 1, b"\x01")
+
+    def test_waits_for_two_matching_frames(self):
+        frames = self.Frames(b"\x01\x01\x01", b"\x02\x02\x02", b"\x03\x03\x03")
+        self.assertEqual(cap.grab(frames, self.FACE), b"\x03\x03\x03")
+
+    def test_masks_outside_the_screen(self):
+        self.assertEqual(cap.grab(self.Frames(b"\x07\x07\x07"), (0, 0, 1, b"\x00")), b"\x00\x00\x00")
+
+    def test_a_screen_that_never_settles_isnt_taken(self):
+        class Changing:
+            n = 0
+
+            def read(self, x, y, width, height):
+                self.n += 1
+                return bytes([self.n % 256] * 3)
+
+        self.assertIsNone(cap.grab(Changing(), self.FACE, settle_max_s=0.1))
 
 
 class HeroTest(unittest.TestCase):

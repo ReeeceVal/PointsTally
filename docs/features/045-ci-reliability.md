@@ -58,11 +58,18 @@ addition is likely to fail the screens step on memory (7).
 5. **Case-sensitive tests.** Python tests that list or open files by name go through a small
    case-sensitive fake (`tools/testing.py`), so a case bug fails on Windows too. The #27 bug,
    put back, fails `test_quality_report.py` locally.
-6. **Stable capture.** `capture.py` keeps a screen only when two frames in a row match, with a
-   retry limit and a clear error. Test: `capture.py`'s unit test with a fake framebuffer that
-   settles late.
-7. **Memory early warning.** `compare.py` writes a `::warning` and a job-summary line when the
-   glance or app peak is over 95% of its budget. Over 100% still fails.
+6. **Stable capture.** `capture.py` keeps a screen only when two frames in a row match. That
+   check already existed. **Found while building:** it doesn't catch #36's race, because the
+   stale frame is itself stable; the tour printing after the draw (#36) fixed that. The real
+   hole was that a screen still changing at the 0.4 s limit was saved anyway. Now the limit is
+   1.5 s and an unsettled screen is a problem line, not an image. Test: `CaptureGrabTest`.
+7. **Memory early warning.** `compare.py` prints a `NEAR BUDGET` line, and CI a `::warning`
+   annotation, when a budgeted peak (the glance's) is over 95% of its budget. Over 100% still
+   fails. The app views have no budget yet, so nothing warns for them.
+8a. **Commit headers count every character** (found 13 Oct, building 2–4). The `commit-msg`
+   hook removed any trailing `(#NNN)` before measuring, as if GitHub had added it, so a
+   74-character subject ending `(#045)` passed locally and failed the PR title check. Only a
+   merged commit (`--merged`) gets that allowance now.
 8. **Cloud branch names.** The session-start hook (`COMMANDS.md`, Cloud sessions) prints the
    branch name to push as, and `conventions.py branch` suggests a name for `br/*` branches
    (`<type>/<slug>` from the PR title, when given one).
@@ -72,10 +79,15 @@ addition is likely to fail the screens step on memory (7).
 
 ## Approach
 
-- 1: split the screens step from `tools/ci/monkeyc.sh` into a `screens` job that `needs` the
-  glance build and reuses its `.prg` through an artifact. This is cleaner than posting a commit
-  status from inside the job. Rejected: a `screens-pending` label (an extra manual step), and
-  making Screens non-required (that lets unapproved UI reach `main`).
+- 1 (as built): the capture stays in the glance job, which already has the simulator running;
+  a second job would pull the image and start a simulator again (about a minute). With
+  `SCREENS_RESULT` set, `monkeyc.sh` writes the outcome to a file and doesn't fail on a
+  screens difference. The glance job uploads it as `screens-result`, and a small **Screens**
+  job reads it with `gh run download` and passes or fails. No result means the glance wasn't
+  needed (pass) or failed earlier (pass, with a notice: build-and-tests is already red).
+  Rejected: a commit status posted from the job (needs `statuses: write`), a matrix job output
+  (both legs write the same key), a `screens-pending` label (an extra manual step), and making
+  Screens non-required (that lets unapproved UI reach `main`).
 - 2: PowerShell, matching the other root `.cmd` shortcuts. `gh run list --branch <remote
   branch> --workflow CI` and `gh run download <id> -n screens -D tools/screens/bin/new`.
 - 4: the hook is POSIX sh. It calls `monkeyc` directly in the same way `tools/ci/monkeyc.sh`
@@ -117,3 +129,12 @@ three body failures from #26, #28 and #29; with `--merged` it passes.
   run for HEAD it says so and stops.
 - 3: CONTRIBUTING (Screens, Git hooks, Checks table), CLAUDE.md (Git workflow step 3) and
   COMMANDS.md describe pushing a UI branch once and approving with the command.
+
+**1, 6, 7, 8a** (second build PR, 13 Oct):
+- 8a: `test_commit_header_counts_a_trailing_roadmap_number`. Replayed over `main`, `--merged`
+  flags only #19 (before #21's fix).
+- 7: `ScreensCompareTest`: #40's 39.2 KB peak warns `NEAR BUDGET,glance,39.2 KB of 40 (98%)`
+  and passes; 36 KB is quiet; 41 KB fails.
+- 6: `CaptureGrabTest`, with fake framebuffers that settle late or never.
+- 1: in CI, first with one pixel of `stale-week.png` flipped in a temporary commit, then
+  without it (below).
