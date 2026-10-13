@@ -22,14 +22,6 @@ import Toybox.WatchUi;
 (:glance)
 class TallyGlance extends WatchUi.GlanceView {
 
-    const COLOR_TRACK = 0x2A2A2A;
-    const COLOR_WEEK = 0x0077CC;
-    const COLOR_TODAY = 0x55BBFF;
-    const COLOR_PENDING = 0x8A6400;
-    const COLOR_GOAL = 0x00AA44;
-    const COLOR_GOAL_TODAY = 0x55DD88;
-    const COLOR_AMBER = 0xFFAA00;
-    const COLOR_DIM = 0x999999;
     //! Temporal wakes are hourly and a long activity can hold them off, so 6 hours means a stalled
     //! background, not a busy one (#032, agreed 11 Oct).
     const STALE_SEC = 6 * 3600;
@@ -97,29 +89,29 @@ class TallyGlance extends WatchUi.GlanceView {
         if (textWidth(dc, main, gap + doubt, suffix, font, doubtFont) > room) {
             doubt = "?";
         }
-        dc.setColor(reached ? COLOR_GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(reached ? Palette.GOAL_PAST : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, textY, font, main, left);
         var x = dc.getTextWidthInPixels(main, font);
         if (doubt.length() > 0) {
-            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x, textY, doubtFont, gap + doubt, left);
             x += dc.getTextWidthInPixels(gap + doubt, doubtFont);
         }
-        dc.setColor(stale != null ? COLOR_AMBER : COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(stale != null ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, textY, font, suffix, left);
 
         // The bar: full width is the goal. A thin track, then earlier days, today and pending
         // thick over it, then a gap cut at every block.
-        dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN);
         if (goal > 0) {
             var before = low - today;
             var x1 = scale(before, goal, width);
             var x2 = scale(low, goal, width);
             var x3 = scale(low + pending, goal, width);
-            segment(dc, 0, x1, barY, reached ? COLOR_GOAL : COLOR_WEEK);
-            segment(dc, x1, x2, barY, reached ? COLOR_GOAL_TODAY : COLOR_TODAY);
-            segment(dc, x2, x3, barY, COLOR_PENDING);
+            segment(dc, 0, x1, barY, reached ? Palette.GOAL : Palette.STEPS);
+            segment(dc, x1, x2, barY, reached ? Palette.GOAL_PAST : Palette.STEPS_TODAY);
+            segment(dc, x2, x3, barY, Palette.PENDING);
             if (width * BLOCK / goal >= MIN_BLOCK_PX) {
                 dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
                 for (var p = BLOCK; p < goal; p += BLOCK) {

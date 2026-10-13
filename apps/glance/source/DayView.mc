@@ -7,10 +7,6 @@ import Toybox.WatchUi;
 //! counted. Swipe up and down for the next and previous day.
 class DayView extends WatchUi.View {
 
-    const COLOR_COUNTED = 0x00CC55;
-    const COLOR_AMBER = 0xFFAA00;
-    const COLOR_DIM = 0x999999;
-
     var data as WeekData;
     var index as Number;
 
@@ -42,14 +38,14 @@ class DayView extends WatchUi.View {
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var dayStart = data.start + index * Week.DAY;
 
-        dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 15 / 100, Graphics.FONT_XTINY, dayName(dayStart) + " " + dayDate(dayStart), center);
         var low = model[Week.D_LOW];
         var high = model[Week.D_HIGH];
         var unknown = model[Week.D_UNKNOWN] == 1;
         var big = pointsText(low, high, unknown);
         var tentative = high > low || unknown;
-        dc.setColor(tentative ? COLOR_AMBER : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(tentative ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         // The number fonts have digits only, so a range or a "+?" uses a text font.
         dc.drawText(cx, h * 29 / 100, tentative ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MILD, big, center);
 
@@ -65,7 +61,7 @@ class DayView extends WatchUi.View {
         var hint = toCheck(dayStart, checks);
         var bottom = hint ? h * 82 / 100 : h * 90 / 100;
         if (hint) {
-            dc.setColor(COLOR_AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 89 / 100, detailFont, "Tap to check", center);
         }
         var counted = false;
@@ -75,14 +71,14 @@ class DayView extends WatchUi.View {
             // The first item worth the day's low end is the one that counted.
             if (!counted && (item[3] as Number) == low && low > 0) {
                 counted = true;
-                dc.setColor(COLOR_COUNTED, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(Palette.GOAL, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(left - 12, y + dc.getFontHeight(titleFont) / 2, 5);
             }
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(left, y, titleFont, item[0] as String, Graphics.TEXT_JUSTIFY_LEFT);
-            dc.setColor((item[4] as Boolean) ? COLOR_AMBER : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor((item[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(right, y, titleFont, points, Graphics.TEXT_JUSTIFY_RIGHT);
-            dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(left, y + dc.getFontHeight(titleFont), detailFont, item[1] as String, Graphics.TEXT_JUSTIFY_LEFT);
             y += rowHeight;
         }

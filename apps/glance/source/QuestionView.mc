@@ -20,9 +20,6 @@ import Toybox.WatchUi;
 //! view asks it next ("One more"), so a session needing two answers is settled in one go.
 class QuestionView extends WatchUi.View {
 
-    const COLOR_AMBER = 0xFFAA00;
-    const COLOR_DIM = 0x999999;
-
     var start as Number;
     //! Ask from the session as rebuilt, ignoring earlier answers ("Answer again").
     var restart as Boolean;
@@ -61,7 +58,7 @@ class QuestionView extends WatchUi.View {
         }
         var minutes = current[Store.S_DURATION] / 60;
         var what = sportName(current[Store.S_SPORT]);
-        line(dc, h * 14 / 100, Graphics.FONT_XTINY, dayName(day) + " " + dayDate(day), COLOR_DIM);
+        line(dc, h * 14 / 100, Graphics.FONT_XTINY, dayName(day) + " " + dayDate(day), Palette.DIM);
         line(dc, h * 21 / 100, Graphics.FONT_XTINY,
             (followUp ? "One more: " : "") + what + " " + minutes.format("%d") + " min", Graphics.COLOR_WHITE);
 
@@ -80,18 +77,18 @@ class QuestionView extends WatchUi.View {
         var bpm = q[0].format("%d");
         if (current[Store.S_HR_SOURCE] == Store.HR_NONE || current[Store.S_AVG_X10] < 0) {
             line(dc, h * 32 / 100, Graphics.FONT_SMALL, "The watch kept no", Graphics.COLOR_WHITE);
-            line(dc, h * 42 / 100, Graphics.FONT_SMALL, "heart rate for it", COLOR_AMBER);
+            line(dc, h * 42 / 100, Graphics.FONT_SMALL, "heart rate for it", Palette.PENDING);
         } else {
             line(dc, h * 32 / 100, Graphics.FONT_SMALL, "Average heart rate looked like", Graphics.COLOR_WHITE);
             // A text font: the number fonts have no "~".
             line(dc, h * 42 / 100, Graphics.FONT_MEDIUM,
-                "~" + ((current[Store.S_AVG_X10] + 5) / 10).format("%d") + " bpm", COLOR_AMBER);
+                "~" + ((current[Store.S_AVG_X10] + 5) / 10).format("%d") + " bpm", Palette.PENDING);
         }
         line(dc, h * 53 / 100, Graphics.FONT_SMALL, bpm + " or more earns " + q[2].format("%d"), Graphics.COLOR_WHITE);
-        line(dc, h * 62 / 100, Graphics.FONT_XTINY, "Check it in the watch's", COLOR_DIM);
-        line(dc, h * 68 / 100, Graphics.FONT_XTINY, "activity history:", COLOR_DIM);
+        line(dc, h * 62 / 100, Graphics.FONT_XTINY, "Check it in the watch's", Palette.DIM);
+        line(dc, h * 68 / 100, Graphics.FONT_XTINY, "activity history:", Palette.DIM);
         line(dc, h * 76 / 100, Graphics.FONT_SMALL, "was it " + bpm + " or more?", Graphics.COLOR_WHITE);
-        line(dc, h * 87 / 100, Graphics.FONT_XTINY, "Tap to answer", COLOR_AMBER);
+        line(dc, h * 87 / 100, Graphics.FONT_XTINY, "Tap to answer", Palette.PENDING);
     }
 
     //! Centred text at `y`, dropped to the smallest font when it's wider than the round
