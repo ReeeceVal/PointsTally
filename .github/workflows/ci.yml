@@ -68,12 +68,14 @@ jobs:
           python -m pip install --quiet "ruff==$RUFF_VERSION"
           ruff check tools
 
+      # After the merge only the header and brand names are checked: a body can't be fixed
+      # once it's on main, and squash merges leave it blank (ROADMAP #045).
       - name: Commit messages pushed to main
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
-        run: python tools/ci/conventions.py commits "$BEFORE..$AFTER"
+        run: python tools/ci/conventions.py commits --merged "$BEFORE..$AFTER"
 
   powershell:
     name: PowerShell lint

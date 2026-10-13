@@ -36,11 +36,11 @@ function Invoke-Gh([string]$What, [string[]]$GhArgs, [switch]$Optional) {
 
 Write-Host "Configuring $repo"
 
-# Squash merge only: the PR title becomes the commit on main, and the branch's commit
-# messages become its body.
+# Squash merge only: the PR title becomes the commit on main, with no body. A body copied from
+# the commits or the PR description broke main's message check after merges (ROADMAP #045).
 Invoke-Gh 'Merge settings: squash only, PR title as the commit' @('-X', 'PATCH', "repos/$repo",
     '-F', 'allow_squash_merge=true', '-F', 'allow_merge_commit=false', '-F', 'allow_rebase_merge=false',
-    '-f', 'squash_merge_commit_title=PR_TITLE', '-f', 'squash_merge_commit_message=COMMIT_MESSAGES',
+    '-f', 'squash_merge_commit_title=PR_TITLE', '-f', 'squash_merge_commit_message=BLANK',
     '-F', 'delete_branch_on_merge=true', '-F', 'allow_update_branch=true') | Out-Null
 
 # Auto-merge ("merge when CI passes") is only offered on public repos and paid plans.

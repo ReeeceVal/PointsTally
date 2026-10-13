@@ -74,6 +74,14 @@ class MessageTest(unittest.TestCase):
         self.assertTrue(c.check_message("fix: a\n\n" + "y" * 101))
         self.assertEqual(c.check_message("fix: a\n\nhttps://example.com/" + "y" * 100), [])
 
+    def test_merged_skips_the_body_layout_but_not_brand_names(self):
+        # Squash merges #26, #28 and #29 turned main red with nothing left to fix (ROADMAP #045).
+        msg = "docs: a (#26)\n" + "y" * 396
+        self.assertTrue(c.check_message(msg))
+        self.assertEqual(c.check_message(msg, merged=True), [])
+        self.assertIn("header", c.check_message("docs: " + "y" * 70 + " (#26)", merged=True)[0])
+        self.assertIn("brand", c.check_message(f"fix: a\n\n{r.BRAND_WORDS[0]}", merged=True)[0])
+
     def test_git_generated_messages_pass(self):
         for msg in ["Merge branch 'main' into feat/x", 'Revert "fix: a"', "fixup! fix: a"]:
             self.assertEqual(c.check_message(msg), [], msg)

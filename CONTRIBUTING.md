@@ -202,8 +202,8 @@ In a real emergency a person can bypass them: `git push --no-verify`, or
 `tools/setup_github.ps1` applies them with `gh`. Run it once, and again after editing
 `.github/rulesets/main.json`:
 
-- squash merge only, with the PR title as the commit title and the branch's commit messages as
-  its body. Merged branches are deleted automatically.
+- squash merge only, with the PR title as the commit title and no body. Merged branches are
+  deleted automatically.
 - a read-only `GITHUB_TOKEN` for Actions
 - the `main` ruleset: PRs only, no approving review needed (it's a solo project), the
   **Conventions** and **CI passed** checks must pass, linear history, no force pushes or deletion

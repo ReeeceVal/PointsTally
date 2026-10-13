@@ -82,8 +82,8 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).
 6. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
    Without `gh` (cloud sessions use the GitHub API): squash with the PR title as the commit title
-   and **no commit body**. `main`'s commit-message check runs only after the merge, so a body line
-   over 100 characters turns `main` red with nothing left to fix (#26, #28, #29 on 11–12 Oct).
+   and **no commit body**. The repo's squash default is a blank body, so leave the message out
+   rather than passing one.
 
 **Docs-only changes take the Ship-Docs path** (ROADMAP rows, ideas, feature specs, DECISIONS,
 any `*.md` or `docs/` edit). Skip the worktree: edit the files in the current checkout, then run
