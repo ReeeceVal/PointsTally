@@ -28,6 +28,10 @@ class TallyApp extends Application.AppBase {
             if (Background.getTemporalEventRegisteredTime() == null) {
                 Background.registerForTemporalEvent(new Time.Duration(Rebuild.TEMPORAL_MINUTES * 60));
             }
+            // Every 1,000 steps, so a step notification comes as the tier is reached (#043).
+            if ((Background has :registerForStepsEvent) && !Background.getStepsEventRegistered()) {
+                Background.registerForStepsEvent();
+            }
         } catch (e) {
             // Without registration the app is blind, so it's worth recording, not crashing on.
             Journal.problem("REGISTER_FAIL," + Clock.now().value() + "," + e.getErrorMessage());
@@ -43,10 +47,12 @@ class TallyApp extends Application.AppBase {
     }
 
     //! Opening the app rebuilds at once (one bounded chunk) instead of waiting for the next
-    //! wake, keeps the background's max HR fallback current, and prints the new journal lines.
+    //! wake, keeps the background's copies of the max HR and the Step alerts setting current,
+    //! and prints the new journal lines.
     //! Nothing here may throw: the spike crashed at launch on 19 Sep 2026 inside a Storage write.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     private function opened() as Void {
+        StepAlert.storeSetting();
         try {
             Rebuild.wake(Rebuild.TRIGGER_OPENED);
         } catch (e) {

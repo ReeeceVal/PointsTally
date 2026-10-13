@@ -421,7 +421,7 @@ are still to be checked by hand, along with the settings pickers. Everything und
 
 ### Log pull (11 Oct 2026)
 
-`Check-Watch.cmd` and `spike_reconstruct.py` over 1–11 Oct, with the #040 build on the watch from
+`Check-Watch.cmd` and `spike_reconstruct.py` over 1–11 Oct, with the #043 build on the watch from
 2 Oct (it adds step alerts and changes nothing in the rebuild).
 
 - Every activity was rebuilt by its activity-completed wake, 2–6 s after it ended, and none were

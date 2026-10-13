@@ -51,10 +51,23 @@ still say `spike` need the watch and are answered by that spike's wear days.
 | `Background.registerForActivityCompletedEvent()` (API 3.0.10) wakes the service "whenever an activity is completed", calling `ServiceDelegate.onActivityCompleted({:sport, :subSport})`. Present on the VA5. | docs, device file | The app can react to every finished activity from any profile, with no field installed. Whether it fires on discard, and how quickly: spike. |
 | Temporal events run at most every **5 minutes**. | docs | Periodic catch-up is possible; tight polling isn't. |
 | Background services "are allowed to run at any time, including while the user is in an activity", are terminated if they don't exit within **30 s**, and can be killed to free memory. | docs | Work per wake must be small and resumable, with catch-up for a missed wake. |
+| `Background.registerForStepsEvent()` wakes the service "each time a multiple of 1000 steps is reached", calling `ServiceDelegate.onSteps()` (API 2.3.0). Present on the VA5. There's also `registerForGoalEvent(goalType)` with `onGoalReached`, for the watch's own goals. | docs, device file | The step tiers (5,000, 10,000) are multiples of 1,000, so #043 alerts at the tier, not at the next hourly wake. Whether it fires on time on the VA5: #043's wear test (`STEPSWAKE` lines). |
 | `Background.exit()` data is limited to about 8 KB. | docs | Pass results through Storage, not `exit()`. |
 | The watchdog ("Code Executed Too Long") killed a probe after about **700** samples of one HR history source plus part of the second, in the background and in the foreground alike; the crash takes every unflushed line and Storage write with it. | measured (#027, 27 Sep 2026) | Walk at most ~500 samples per call, save state, and resume. |
 | `System.println` from a **background** process never reached the log file on the VA5 (20–27 Sep 2026); only foreground and glance lines did. The log file keeps about **5 KB**, plus one `.BAK`. | measured (#027) | Background findings go through Storage and are printed later; pull often, or the log rotates away. |
 | `onActivityCompleted` fired 4 s after a soccer activity was saved, with the right sport (7). | measured (#027, one activity) | A good sign for Q1; more activities to confirm. |
+
+## Notifications
+
+Checked on 2026-10-02 for ROADMAP #043, against the SDK 9.2.0 docs and its `Notifications` sample.
+
+| Fact | Source | What it means for us |
+|---|---|---|
+| `Notifications.showNotification(title, subTitle, options)` is API 5.1.0, needs the `Notifications` permission, and lists the vívoactive 5 as supported. Options: `:body`, `:icon` (the app icon by default), `:data`, `:actions`, and `:dismissPrevious`, which **defaults to true**. | docs | One notification at a time per app: a new one replaces the last. |
+| The SDK's own sample calls it from `ServiceDelegate.onTemporalEvent`, so the background may call it. Strings it loads from resources there need `scope="background"`. | docs (sample) | #043 builds its text in code and calls it after `Week.update()`. |
+| With no `:actions`, a notification has the default launch and dismiss actions; launching calls `onStart` with `:launchedFromNotification`. | docs | A tap opens the app; a swipe dismisses it. |
+| "The presentation will match the personality of the device, and is not guaranteed to display the same across different devices." | docs | We can't choose vibration or layout. |
+| Vibration and sound differ by device: none on an FR955, both on an Epix 2 Pro. In the simulator a background notification is shown and then dismissed at once. | forum | Only the watch can show whether it works and how it alerts. #043's on-watch check records the VA5. |
 
 ## Reading the past
 
@@ -84,6 +97,8 @@ still say `spike` need the watch and are answered by that spike's wear days.
   [History](https://developer.garmin.com/connect-iq/api-docs/Toybox/ActivityMonitor/History.html)
 - [Toybox.SensorHistory](https://developer.garmin.com/connect-iq/api-docs/Toybox/SensorHistory.html)
 - [Toybox.Background](https://developer.garmin.com/connect-iq/api-docs/Toybox/Background.html)
+- SDK 9.2.0: `Core_Topics/Notifications.html`, `Toybox/Notifications.html`, `samples/Notifications`.
+- Forum: [New notifications api](https://forums.garmin.com/developer/connect-iq/f/discussion/406092/new-notifications-api)
 - Forum: [Super apps and widgets in CIQ 4.0](https://forums.garmin.com/developer/connect-iq/f/discussion/245387/super-apps-and-widgets-in-ciq-4-0),
   [complications questions (VA5 super app publishing)](https://forums.garmin.com/developer/connect-iq/f/discussion/349460/stupid-complications-questions),
   [SensorHistory](https://forums.garmin.com/developer/connect-iq/f/discussion/5887/sensorhistory),

@@ -186,8 +186,8 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
   `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both).
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
-  - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened) continues or
-    starts a **job** that rebuilds the newest history entry with no session row, from
+  - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened, a steps
+    event at a new step tier) continues or starts a **job** that rebuilds the newest history entry with no session row, from
     `UserProfile.getUserActivityHistory()` (timer duration, distance, sport) and SensorHistory's
     60 s HR samples (`HrHistory.mc`, ≤ 500 per wake, plain mean). A killed chunk is retried at
     half size, then abandoned as unknown. **An activity is done only when its row exists**;
@@ -207,6 +207,11 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
     D-034), the glance's summary, and past weeks, which freeze 5 days after they end.
+  - `StepAlert.mc` (#043, background): after each wake's `Week.update()`, one notification
+    (`+50 points`, `5,000 steps today`) when a step tier raises today's points. The watch's
+    steps event (every 1,000 steps) calls `StepAlert.onSteps`, which runs a full wake only at a
+    new tier (`STEPSWAKE`) and otherwise stops at once. It marks silently while the app is open
+    or the Step alerts setting is off, and journals `NOTIFY` lines. Tests send to `StepAlert.sentForTest`; the simulator dismisses real ones.
   - `Journal.mc`: the log lives in Storage (6 KB, tiered eviction: diagnostics, then problems,
     then results) because background `println` never reaches the file. The glance and the app
     print only new lines, then `HEALTH` and `JOURNAL` lines; Settings → Write log reprints it

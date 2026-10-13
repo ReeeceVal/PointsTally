@@ -46,7 +46,8 @@ module Rebuild {
     enum {
         TRIGGER_COMPLETED,
         TRIGGER_TEMPORAL,
-        TRIGGER_OPENED
+        TRIGGER_OPENED,
+        TRIGGER_STEPS     // a steps event at a new step tier (ROADMAP #043)
     }
 
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {
@@ -75,6 +76,7 @@ module Rebuild {
             pending = startNextJob();
         }
         Week.update();
+        StepAlert.check(trigger == TRIGGER_OPENED);
 
         if (trigger != TRIGGER_OPENED) {
             Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);

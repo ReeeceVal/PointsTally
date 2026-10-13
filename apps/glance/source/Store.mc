@@ -29,6 +29,10 @@ module Store {
     //! KEY_MANUAL: the background rewrites KEY_SESSIONS, so a row can lose an answer, and
     //! Confirm.reapply restores it from here.
     const KEY_ANSWERS = "answers";
+    //! Step notifications (ROADMAP #043): [day start, points announced] in StepAlert.A_*, and
+    //! the foreground's copy of the Step alerts setting.
+    const KEY_STEP_ALERT = "stepalert";
+    const KEY_STEP_ALERTS_ON = "stepalertson";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).
