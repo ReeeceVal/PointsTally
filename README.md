@@ -1,22 +1,155 @@
 # PointTally
 
-A Garmin Connect IQ **data field** for the **Vivoactive 5** that tallies weekly wellness rewards
-programme points on the watch.
+**Your wellness rewards programme points, tallied on your Garmin watch.** See where the week
+stands at a glance, and know what a workout is worth before the programme's own tally catches
+up a day or two later.
 
-Add the field to an activity profile. Each session is scored from its elapsed time and average
-heart rate (as a % of max HR) against the programme's points table, and the field shows
-`this week's total / weekly goal`. Only the best session per day counts, and the week starts on
-Saturday.
+[![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
+[![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
-Status: Milestone 1, verified on the watch. Next up is a 1-week wear test against the official tally.
+![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
-- `apps/field/`: the data field. `apps/glance/`: the device app with a glance, which is becoming
-  the product (D-032).
-- `shared/`: the rule code both apps compile (`shared/source/`, all rule values in
-  `PointsConfig.mc`) and its unit tests (`shared/test/`).
-- `reference/`: official points tables (CSV). `tools/`: simulator, deploy and FIT file helpers.
-  `tools/ci/`: the checks CI runs.
-- `docs/VISION.md`: what the product is for. `docs/ROADMAP.md`: the feature list.
-  `docs/DECISIONS.md`: the choices behind the design, and why. `CLAUDE.md`: build, test and
-  sideload commands. `PROJECT_BRIEF.md` is the frozen origination document.
-- `CONTRIBUTING.md`: branches, commit messages, pull requests and CI.
+## What it does
+
+- **Counts the week.** Steps, workouts and anything you log by hand (a gym class, an event) each
+  earn points. Only the best of them counts each day, just as the programme counts it.
+- **Shows it everywhere you look.** A glance in the watch's glance loop shows the week's total
+  against your goal. Open it for the week day by day, and for what earned each day's points.
+- **Scores your workouts for you.** Record a run, walk, ride, swim or anything else with the
+  watch's own activities, as usual. When it ends, PointTally works out its points from the time,
+  heart rate and speed, using the programme's published tables.
+- **Asks when it isn't sure.** A workout close to a points line is marked to check, and one
+  yes/no question settles it ("was your average heart rate 132 or more?").
+- **Taps you on the wrist** when today's steps earn points.
+
+The week runs from Saturday to Friday, and the goal is yours to set.
+
+## How it works
+
+PointTally is a watch app with a glance. After each workout it reads the watch's own activity
+history and heart-rate history, rebuilds the session, and scores it against the programme's
+rules. Nothing leaves the watch: no phone app, no account, no internet. A separate data field
+can show the workout in progress, if you add it to an activity.
+
+Because the watch keeps only a summary of each workout and a heart-rate sample a minute, a
+rebuilt score is an estimate. When the estimate sits close to a points line, PointTally says so
+and asks, instead of guessing.
+
+## Screenshots
+
+These are taken automatically from the watch simulator with demo data, and update whenever the
+app's screens change.
+
+<details>
+<summary>Every screen, in five situations</summary>
+
+| | Glance | Week |
+|---|---|---|
+| **Mid-week** | <img src="tools/screens/approved/midweek-glance.png" width="180" alt="Glance mid-week"> | <img src="tools/screens/approved/midweek-week.png" width="180" alt="Week mid-week"> |
+| **Goal reached** | <img src="tools/screens/approved/goal-glance.png" width="180" alt="Glance with the goal reached"> | <img src="tools/screens/approved/goal-week.png" width="180" alt="Week with the goal reached"> |
+| **Not updated lately** | <img src="tools/screens/approved/stale-glance.png" width="180" alt="Glance when it hasn't updated lately"> | <img src="tools/screens/approved/stale-week.png" width="180" alt="Week when it hasn't updated lately"> |
+| **A new week** | <img src="tools/screens/approved/newweek-glance.png" width="180" alt="Glance on the first day of a week"> | <img src="tools/screens/approved/newweek-week.png" width="180" alt="Week on its first day"> |
+
+**A workout to check**
+
+| Glance | Week | Days | A day | The question |
+|---|---|---|---|---|
+| <img src="tools/screens/approved/tocheck-glance.png" width="150" alt="Glance with a workout to check"> | <img src="tools/screens/approved/tocheck-week.png" width="150" alt="Week with a workout to check"> | <img src="tools/screens/approved/tocheck-days.png" width="150" alt="The list of days"> | <img src="tools/screens/approved/tocheck-day.png" width="150" alt="A day with a workout to check"> | <img src="tools/screens/approved/tocheck-question.png" width="150" alt="The check question"> |
+
+</details>
+
+## Install
+
+PointTally isn't in the Connect IQ store yet. For now it is installed by copying it onto the
+watch from a PC (sideloading), which needs the developer tools below. A simpler install for
+friends, and then a store listing, are on the [roadmap](docs/ROADMAP.md).
+
+It supports the **Garmin Vivoactive 5** for now.
+
+## Using it
+
+1. **Add the glance.** On the watch, scroll the glance loop, choose *Edit*, and add PointTally.
+2. **Set it up.** Open PointTally, tap the week, and choose *Settings*: your weekly goal and your
+   birth date (your maximum heart rate comes from your age). Without a birth date it uses the
+   birth year in your Garmin profile.
+3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
+   ends, it appears in the week.
+4. **Answer a check** when one appears: tap the week, then *To check*. The question says where to
+   look in the watch's activity history.
+5. **Log the rest.** *Manual entries* adds points for a gym class or an event.
+
+## Accuracy and limits
+
+- The programme's own tally is the authority. PointTally aims to match it exactly, and is checked
+  against it week by week, but it can't see what the programme sees.
+- A workout close to a points line shows a range (such as *100–200?*) until you answer its check.
+  The week counts the lower number until then.
+- The programme's tally lags a day or two, so PointTally usually knows first.
+- Only the Vivoactive 5 is supported so far, and everyone is assumed to be 18–64, the age group
+  the programme's main table covers.
+
+---
+
+## For developers
+
+PointTally is written in Monkey C for Garmin Connect IQ (SDK 9.2.0). The two apps share their
+scoring code, and that code is tested on its own, off the watch.
+
+### Layout
+
+| Path | What it holds |
+|---|---|
+| `apps/glance/` | The watch app and its glance: the product |
+| `apps/field/` | The data field for the workout in progress |
+| `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
+| `reference/` | The programme's official points tables, as CSV |
+| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots |
+| `docs/` | Vision, roadmap, decisions, platform notes and feature specs |
+
+### Build and test
+
+You need a JDK, the Connect IQ SDK with the Vivoactive 5 device, and a developer key
+(kept outside the repo). On Windows the `.cmd` shortcuts at the root do the common jobs:
+
+| Shortcut | What it does |
+|---|---|
+| `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week) |
+| `Sim.cmd test -Project glance` | Run the unit tests in the simulator |
+| `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally (`-MonkeyC` adds both apps' tests) |
+| `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
+
+On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
+[COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
+in depth.
+
+### Screenshots
+
+CI captures every screen of the app in the real simulator, compares each one pixel for pixel
+with `tools/screens/approved/`, and fails on any change until it is approved. Approving also
+rebuilds this README's hero image, so the pictures here always show the current app. See
+[CONTRIBUTING.md](CONTRIBUTING.md#checks).
+
+### Docs
+
+- [VISION.md](docs/VISION.md): what the product is for, and how to judge a design.
+- [ROADMAP.md](docs/ROADMAP.md): every feature, with its status.
+- [features/](docs/features/): the spec for each feature, agreed before it's built.
+- [DECISIONS.md](docs/DECISIONS.md): the choices behind the design, and why.
+- [PLATFORM.md](docs/PLATFORM.md): the Connect IQ facts those decisions rest on.
+- [CONTRIBUTING.md](CONTRIBUTING.md): branches, commit messages, pull requests and CI.
+
+## Disclaimer
+
+PointTally is an independent project. It is not affiliated with, endorsed by or connected to
+the wellness rewards programme, the company that runs it, or Garmin. The points it shows are an
+estimate; the programme's own tally is always the one that counts. It comes with no warranty
+(see sections 15 and 16 of the licence).
+
+Garmin, Connect IQ and vívoactive are trademarks of Garmin Ltd. or its subsidiaries.
+
+## Licence
+
+Copyright (C) 2026 Reece Valentine
+
+PointTally is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE) (GPL-3.0-only).

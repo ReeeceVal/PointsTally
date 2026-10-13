@@ -1,6 +1,6 @@
 # 023 — Public-repo readiness: README, licence, disclaimer
 
-**Status:** draft (13 Oct 2026)
+**Status:** building (spec agreed 13 Oct 2026; one PR)
 **Roadmap:** ROADMAP.md #023 (gates #021) · **Area:** docs
 **Branch:** `docs/public-repo-readiness`
 
@@ -24,15 +24,15 @@ the base for the friends' kit how-to (#042) and the store listing (#021).
 
 ### A. Licence and disclaimer
 
-- [ ] `LICENSE` at the root holds the unmodified GPL-3.0 text, and GitHub's sidebar detects it as
+- [x] `LICENSE` at the root holds the unmodified GPL-3.0 text, and GitHub's sidebar detects it as
   GPL-3.0. Chosen 13 Oct over PolyForm Noncommercial, CC BY-NC-SA and all rights reserved:
   real open source, and anyone who ships a modified version must publish their source.
   **GPL-3.0 does not forbid commercial use**; it makes closed commercial copies impossible,
   which is the protection accepted.
-- [ ] The README's Licence section names it (`GPL-3.0-only`, see Open questions) with
+- [x] The README's Licence section names it (`GPL-3.0-only`, agreed 13 Oct) with
   "Copyright (C) 2026 Reece Valentine", and a licence badge sits at the top.
-- [ ] `CONTRIBUTING.md` says contributions are accepted under the same licence (inbound = outbound).
-- [ ] A disclaimer, in the README and repeated in the friends' kit how-to (#042): PointTally is
+- [x] `CONTRIBUTING.md` says contributions are accepted under the same licence (inbound = outbound).
+- [x] A disclaimer, in the README and repeated in the friends' kit how-to (#042): PointTally is
   an independent project, not affiliated with, endorsed by or connected to the wellness rewards
   programme, its operator or Garmin; the points are an estimate and the programme's own tally is
   the authority; no warranty (pointing at GPL-3.0 sections 15–16). Garmin, Connect IQ and
@@ -40,7 +40,7 @@ the base for the friends' kit how-to (#042) and the store listing (#021).
 
 ### B. README
 
-- [ ] One page in this order (users first, then a rule, then developers):
+- [x] One page in this order (users first, then a rule, then developers):
   1. **Title, pitch, badges**: one line on what it does; CI and licence badges.
   2. **Hero strip**: the generated image (below), with alt text.
   3. **What it does**: steps, workouts and manual entries each earn points, and only the day's
@@ -60,47 +60,46 @@ the base for the friends' kit how-to (#042) and the store listing (#021).
      `reference`); build and test (`Sim.cmd`, `Check-Repo.cmd`, CI in Docker); the screenshots
      (#041); the docs map (VISION → ROADMAP → features, plus DECISIONS, PLATFORM, CONTRIBUTING).
   10. **Disclaimer** and **Licence**.
-- [ ] Nothing in it goes stale on its own: no dates, no "status: milestone N" line, no numbers that
+- [x] Nothing in it goes stale on its own: no dates, no "status: milestone N" line, no numbers that
   change with the rules. Progress lives in `ROADMAP.md`, which the README links to.
-- [ ] Readable by a non-developer down to "For developers": no file paths, decision numbers or
+- [x] Readable by a non-developer down to "For developers": no file paths, decision numbers or
   jargon above that line except in links.
-- [ ] Renders correctly on GitHub in light and dark themes (checked on the PR's rendered view).
+- [x] Renders correctly on GitHub in light and dark themes (checked on the PR's rendered view).
 
 ### C. Screenshots that update themselves
 
-- [ ] **Gallery**: the README links the images in `tools/screens/approved/` directly. CI already
+- [x] **Gallery**: the README links the images in `tools/screens/approved/` directly. CI already
   fails a UI change until they are re-approved (#041), so the gallery can't fall behind.
-- [ ] **Hero strip**: `tools/screens/hero.py` composes `docs/images/readme-hero.png` from
+- [x] **Hero strip**: `tools/screens/hero.py` composes `docs/images/readme-hero.png` from
   approved screens: the glance (cropped to its drawn band), the week, a day and the check
   question, side by side, all from the mid-week and to-check states. Stdlib only, through
   `tools/screens/png.py`. The corners outside each round face are transparent, so it looks right
   on both GitHub themes.
-- [ ] `approve.py` regenerates the hero after copying the screens, so approving a UI change
+- [x] `approve.py` regenerates the hero after copying the screens, so approving a UI change
   updates the README in the same commit with no extra step.
-- [ ] `repo_checks.py` rebuilds the hero in memory and fails if the committed file's pixels
+- [x] `repo_checks.py` rebuilds the hero in memory and fails if the committed file's pixels
   differ ("README hero is stale: run tools/screens/hero.py"). It needs no simulator, so it runs
   on the docs fast path too.
-- [ ] A screen the hero uses that is renamed or removed fails the check with its name, rather
+- [x] A screen the hero uses that is renamed or removed fails the check with its name, rather
   than producing a hero with a gap.
-- [ ] Tests for `hero.py` and the check in the style of the other `tools/` tests.
-- [ ] The hero stays small (target ≤ 60 KB) and shows demo data only (`GlanceDemo`).
+- [x] Every image the README shows is a tracked file (`repo_checks.py`, "readme images"), so a
+  renamed or removed screen breaks the check, not the gallery.
+- [x] Tests for `hero.py` and the checks in the style of the other `tools/` tests.
+- [x] The hero stays small (target ≤ 60 KB) and shows demo data only (`GlanceDemo`).
 
 ### D. History scan (before going public)
 
-- [ ] Every commit on every branch is scanned for the brand words, private file patterns and
+- [x] Every commit on every branch is scanned for the brand words, private file patterns and
   secrets, with the same rules as `repo_checks.py`, plus a manual look for personal data (names,
   dates of birth, watch logs) in commits that predate the hooks. Findings are reported to the
   user; any history rewrite is the user's decision, not part of this item.
 
 ## Approach
 
-Three PRs, in order:
-
-1. **This spec** (docs fast path).
-2. **Tooling** (`ci(hooks)`): `hero.py`, the `approve.py` hook, the `repo_checks.py` check,
-   tests, and the first `docs/images/readme-hero.png`.
-3. **README, `LICENSE`, `CONTRIBUTING.md`** (`docs`), and the ROADMAP row moved on. Part D is
-   run and reported in that PR's description.
+One PR (agreed 13 Oct, instead of the three first planned): this spec, `hero.py`, the
+`approve.py` hook, the `repo_checks.py` checks and their tests, the first
+`docs/images/readme-hero.png`, then the README, `LICENSE`, `CONTRIBUTING.md` and `COMMANDS.md`.
+Part D is run and reported in Verification.
 
 Rejected:
 - **A separate screenshots job or bot commit** that regenerates images on `main`. It would need
@@ -111,16 +110,15 @@ Rejected:
 - **Non-commercial licences** (PolyForm Noncommercial, CC BY-NC-SA). They would forbid commercial
   use but aren't open source, and CC advises against its licences for software. GPL-3.0 chosen.
 
-## Open questions
+## Decided
 
-- **`GPL-3.0-only` or `GPL-3.0-or-later`?** "Or later" lets anyone use a future GPL version the
-  FSF publishes. Assumed **`-only`**, which keeps that choice with the copyright holder.
-- **Relicensing later.** Under inbound = outbound, each contributor keeps the copyright in their
-  code, so relicensing (for example to sell a closed version) would need their consent. Assumed
-  fine: no contributor agreement. If that changes, it goes into `CONTRIBUTING.md` before the
-  first outside PR.
-- **Which screens make the hero.** Assumed the four above; #040's UI refresh will change how they
-  look, and the hero follows automatically.
+- **`GPL-3.0-only`** (13 Oct), not "or later": the choice of a future GPL version stays with the
+  copyright holder.
+- **No contributor agreement.** Contributions come in under the same licence (inbound =
+  outbound), so relicensing later would need each contributor's consent. If that changes, it
+  goes into `CONTRIBUTING.md` before the first outside PR.
+- **Hero screens:** the glance, the week, a day and the check question (13 Oct). #040's UI
+  refresh will change how they look, and the hero follows.
 
 ## Risks and rollback
 
@@ -135,4 +133,32 @@ Rejected:
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+- **Hero** (`python3 tools/screens/hero.py`): 1628 × 390 RGBA, 31 KB, built in about 0.5 s.
+  Composited on white and on GitHub's dark background (#0d1117) and looked at: the round faces
+  and the glance card have clean anti-aliased edges on both.
+- **Checks:** `repo_checks.py` passes with the new `readme hero` and `readme images` checks.
+  `tools/ci/test_ci.py` adds `HeroTest` (tile shapes and transparent corners, write then check,
+  stale after a screen changes, a missing screen named, the PNG alpha round trip, the committed
+  hero current) and `test_readme_images`; all 40 tests pass, and `ruff check tools` is clean.
+- **`LICENSE`:** the unmodified GPL-3.0 text (MD5 `1ebbd3e34237af26da5dc08a4e440464`, the
+  FSF's `gpl-3.0.txt`).
+- **README:** no brand words (repo checks); the rendered view is checked on the PR.
+
+### Part D: history scan (13 Oct, all 53 commits on all 7 branches)
+
+Scanned with `repo_checks.py`'s own patterns over every diff and commit message, every file name
+ever committed, and every blob's size.
+
+- **Private files:** none ever committed. **Secrets:** none. **Blobs over 512 KB:** none.
+- **Brand words: found.** The first commit (`e2106e7`, 11 Sep, "Scaffold PointTally milestone 1
+  data field") added the rule itself to `CLAUDE.md` and `README.md`, naming both brand words;
+  `2817181` (#2, the same day) removed them when the brand-word hook arrived. They stay readable
+  in those two commits' diffs.
+- **Personal data: one finding.** 10 commits from 11 Sep (`e2106e7` to `a0e6599`) carry a
+  university email address as author and committer. Every later commit uses the GitHub
+  no-reply address. No birth dates, settings, logs or watch data were found in any diff.
+- The docs quote real workouts (dates, durations, average heart rates) as test evidence. They
+  identify no one on their own; left as they are.
+
+Rewriting history to remove the two findings is the user's decision (Not in scope), taken
+before the repo goes public.
