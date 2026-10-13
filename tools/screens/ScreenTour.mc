@@ -239,8 +239,12 @@ class TourGlance extends TallyGlance {
 
     private var _timer as Timer.Timer?;
     private var _index as Number = -1;
-    private var _drawn as Boolean = true;
-    private var _hold as Boolean = false;
+    //! As the app tour: 0 to show the next state, 1 to print it, 2 to hold it. The SCREEN line
+    //! waits a tick after the draw, because the simulator can still show the previous frame
+    //! while onUpdate runs, and capture.py would take that frame (newweek as stale, 13 Oct).
+    private var _phase as Number = 0;
+    //! Whether the requested draw hasn't happened yet.
+    private var _pending as Boolean = false;
 
     public function initialize() {
         TallyGlance.initialize();
@@ -254,19 +258,20 @@ class TourGlance extends TallyGlance {
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         TallyGlance.onUpdate(dc);
-        if (!_drawn) {
-            _drawn = true;
-            _hold = true;
-            Screens.print(_index, "glance");
-        }
+        _pending = false;
     }
 
     function tick() as Void {
-        if (!_drawn) {
+        if (_pending) {
             return;
         }
-        if (_hold) {
-            _hold = false;
+        if (_phase == 1) {
+            Screens.print(_index, "glance");
+            _phase = 2;
+            return;
+        }
+        if (_phase == 2) {
+            _phase = 0;
             return;
         }
         _index++;
@@ -277,7 +282,8 @@ class TourGlance extends TallyGlance {
         }
         Screens.setClock(_index);
         Storage.setValue(Store.KEY_WEEK, Screens.summary(_index) as Array<Storage.ValueType>);
-        _drawn = false;
+        _pending = true;
+        _phase = 1;
         WatchUi.requestUpdate();
     }
 }
