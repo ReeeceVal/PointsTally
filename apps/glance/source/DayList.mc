@@ -113,7 +113,7 @@ class ListRow extends WatchUi.CustomMenuItem {
         var h = dc.getHeight();
         var left = w * 14 / 100;
         var right = w - left;
-        var vcenter = Graphics.TEXT_JUSTIFY_VCENTER;
+        var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         if (isFocused()) {
             dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(left - 8, 3, right - left + 16, h - 6, 12);
@@ -124,7 +124,7 @@ class ListRow extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(left - 4, h * 22 / 100, right - left + 8, h * 56 / 100, 10);
             dc.setPenWidth(1);
             dc.drawText(w / 2, h / 2, fit(dc, texts[0] as String, Graphics.FONT_SMALL, right - left - 8),
-                texts[0] as String, Graphics.TEXT_JUSTIFY_CENTER | vcenter);
+                texts[0] as String, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         if (kind == PLAIN) {
@@ -147,12 +147,12 @@ class ListRow extends WatchUi.CustomMenuItem {
         // The points first, so the title gets whatever room is left.
         var points = texts[2] as String;
         dc.setColor((texts[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(right, titleY, Graphics.FONT_SMALL, points, Graphics.TEXT_JUSTIFY_RIGHT | vcenter);
+        dc.drawText(right, titleY, Graphics.FONT_TINY, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         var x = left + 28;
-        var room = right - x - dc.getTextWidthInPixels(points, Graphics.FONT_SMALL) - 8;
+        var room = right - x - dc.getTextWidthInPixels(points, Graphics.FONT_TINY) - 8;
         var title = texts[0] as String;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_MEDIUM, room), title, vcenter);
+        dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
@@ -202,13 +202,13 @@ class ListRow extends WatchUi.CustomMenuItem {
     }
 }
 
-//! `font`, or the smallest font if the text is wider than `room` in it.
+//! The first of `font`, FONT_TINY and FONT_XTINY the text fits `room` in (else the smallest).
 function fit(dc as Graphics.Dc, text as String, font as Graphics.FontType, room as Number) as Graphics.FontType {
     if (dc.getTextWidthInPixels(text, font) <= room) {
         return font;
     }
-    if (font != Graphics.FONT_SMALL && dc.getTextWidthInPixels(text, Graphics.FONT_SMALL) <= room) {
-        return Graphics.FONT_SMALL;
+    if (font != Graphics.FONT_TINY && dc.getTextWidthInPixels(text, Graphics.FONT_TINY) <= room) {
+        return Graphics.FONT_TINY;
     }
     return Graphics.FONT_XTINY;
 }

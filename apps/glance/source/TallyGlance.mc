@@ -162,6 +162,8 @@ class TallyGlance extends WatchUi.GlanceView {
             of = "";
         }
         drawTotal(dc, x, height * 34 / 100, total, of, reached);
+        // The status sits lower, where the round screen is wider: about 94% is visible there.
+        room = width * 90 / 100;
         var font = Graphics.FONT_GLANCE;
         var st = status(true, false, goal, t);
         if (x + statusWidth(dc, font, st) > room) {

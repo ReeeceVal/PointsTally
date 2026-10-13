@@ -50,18 +50,17 @@ class DayView extends WatchUi.View {
         var unknown = model[Week.D_UNKNOWN] == 1;
         var big = low.format("%d");
         var rest = high > low ? "-" + high.format("%d") + (unknown ? "+?" : "?") : (unknown ? "+?" : "");
+        var numberFont = Graphics.FONT_NUMBER_MILD;
         var numberY = h * 24 / 100;
-        var x = cx - (dc.getTextWidthInPixels(big, Graphics.FONT_NUMBER_MEDIUM)
-            + dc.getTextWidthInPixels(rest, Graphics.FONT_MEDIUM)) / 2;
+        var x = cx - (dc.getTextWidthInPixels(big, numberFont) + dc.getTextWidthInPixels(rest, Graphics.FONT_SMALL)) / 2;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, numberY, Graphics.FONT_NUMBER_MEDIUM, big, vcenter);
-        x += dc.getTextWidthInPixels(big, Graphics.FONT_NUMBER_MEDIUM);
+        dc.drawText(x, numberY, numberFont, big, vcenter);
+        x += dc.getTextWidthInPixels(big, numberFont);
         dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, numberY, Graphics.FONT_MEDIUM, rest, vcenter);
-        var y = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2;
+        dc.drawText(x, numberY, Graphics.FONT_SMALL, rest, vcenter);
+        var y = numberY + dc.getFontHeight(numberFont) / 2;
         if (rest.length() > 0) {
-            var meaning = low.format("%d") + " counts now · "
-                + (high > low ? high.format("%d") + " if checked" : "could be more");
+            var meaning = low.format("%d") + " now · " + (high > low ? high.format("%d") + " if checked" : "could be more");
             dc.drawText(cx, y + dc.getFontHeight(Graphics.FONT_XTINY) / 2, Graphics.FONT_XTINY, meaning, center);
             y += dc.getFontHeight(Graphics.FONT_XTINY);
         }
@@ -71,46 +70,48 @@ class DayView extends WatchUi.View {
         var left = w * 16 / 100;
         var right = w - left;
         y += 8;
-        var titleFont = Graphics.FONT_SMALL;
+        var titleFont = Graphics.FONT_TINY;
         var detailFont = Graphics.FONT_XTINY;
         var titleH = dc.getFontHeight(titleFont);
-        var rowHeight = titleH + dc.getFontHeight(detailFont) + 8;
+        var rowHeight = titleH + dc.getFontHeight(detailFont) + 6;
         // "Check the run" at the bottom when a session here is waiting for an answer (#029).
         var check = toCheck(dayStart, checks);
-        var bottom = check != null ? h * 78 / 100 : h * 90 / 100;
+        var bottom = check != null ? h * 77 / 100 : h * 88 / 100;
         if (check != null) {
             var label = "Check the " + sportName(check[Store.S_SPORT]).toLower();
-            var bw = dc.getTextWidthInPixels(label, titleFont) + 32;
-            var bh = titleH + 10;
+            var bw = dc.getTextWidthInPixels(label, titleFont) + 28;
+            var bh = titleH + 8;
+            var by = h * 85 / 100;
             dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(cx - bw / 2, h * 87 / 100 - bh / 2, bw, bh, bh / 2);
+            dc.fillRoundedRectangle(cx - bw / 2, by - bh / 2, bw, bh, bh / 2);
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 87 / 100, titleFont, label, center);
+            dc.drawText(cx, by, titleFont, label, center);
         }
         var counted = false;
         for (var i = 0; i < items.size() && y + rowHeight <= bottom; i++) {
             var item = items[i] as Array;
             var points = item[2] as String;
+            var titleY = y + titleH / 2;
             dc.setColor(sourceColor(item[5] as Number), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(left - 12, y + 2, 4, rowHeight - 10);
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, y, titleFont, item[0] as String, Graphics.TEXT_JUSTIFY_LEFT);
+            dc.fillRectangle(left - 12, y + 2, 4, rowHeight - 8);
             dc.setColor((item[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(right, y, titleFont, points, Graphics.TEXT_JUSTIFY_RIGHT);
-            var detailY = y + titleH + dc.getFontHeight(detailFont) / 2;
-            var detailRight = right;
-            // The first item worth the day's low end is the one that counted, said in words.
+            dc.drawText(right, titleY, titleFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            var title = item[0] as String;
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(left, titleY, titleFont, title, vcenter);
+            // The first item worth the day's low end is the one that counted, said in words
+            // between the title and the points.
             if (!counted && (item[3] as Number) == low && low > 0) {
                 counted = true;
-                var word = "COUNTS";
                 var size = dc.getFontHeight(detailFont) * 2 / 5;
-                detailRight = right - dc.getTextWidthInPixels(word, detailFont) - size - 6;
-                Marks.tick(dc, detailRight + 2, detailY, size, Palette.GOAL);
-                dc.drawText(right, detailY, detailFont, word, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+                var cx2 = left + dc.getTextWidthInPixels(title, titleFont) + 10;
+                cx2 += Marks.tick(dc, cx2, titleY, size, Palette.GOAL) + 4;
+                dc.drawText(cx2, titleY, detailFont, "COUNTS", vcenter);
             }
             var detail = item[1] as String;
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, detailY, fit(dc, detail, detailFont, detailRight - left - 4), detail, vcenter);
+            dc.drawText(left, y + titleH + dc.getFontHeight(detailFont) / 2, fit(dc, detail, detailFont, right - left),
+                detail, vcenter);
             y += rowHeight;
         }
     }

@@ -63,7 +63,7 @@ class QuestionView extends WatchUi.View {
         }
         var minutes = current[Store.S_DURATION] / 60;
         var what = sportName(current[Store.S_SPORT]);
-        line(dc, h * 15 / 100, Graphics.FONT_XTINY, ((followUp ? "One more · " : "") + dayName(day) + " "
+        line(dc, h * 14 / 100, Graphics.FONT_XTINY, ((followUp ? "One more · " : "") + dayName(day) + " "
             + dayNumber(day) + " · " + what + " " + minutes.format("%d") + " min").toUpper(), Palette.DIM);
 
         var q = question;
@@ -79,16 +79,16 @@ class QuestionView extends WatchUi.View {
             return;
         }
         var bpm = q[0];
-        line(dc, h * 26 / 100, Graphics.FONT_SMALL, "Was your average", Graphics.COLOR_WHITE);
-        line(dc, h * 38 / 100, Graphics.FONT_LARGE, bpm.format("%d") + "+ bpm?", Palette.PENDING);
+        line(dc, h * 24 / 100, Graphics.FONT_TINY, "Was your average", Graphics.COLOR_WHITE);
+        line(dc, h * 34 / 100, Graphics.FONT_LARGE, bpm.format("%d") + "+ bpm?", Palette.PENDING);
         if (current[Store.S_HR_SOURCE] == Store.HR_NONE || current[Store.S_AVG_X10] < 0) {
-            line(dc, h * 54 / 100, Graphics.FONT_XTINY, "The watch kept no heart rate", Palette.DIM);
-            line(dc, h * 60 / 100, Graphics.FONT_XTINY, "for it: check another record", Palette.DIM);
+            line(dc, h * 50 / 100, Graphics.FONT_TINY, "The watch kept no", Graphics.COLOR_WHITE);
+            line(dc, h * 58 / 100, Graphics.FONT_TINY, "heart rate for it", Palette.PENDING);
         } else {
-            strip(dc, h * 57 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Classifier.rebuiltBand(minutes));
-            line(dc, h * 70 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
+            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Classifier.rebuiltBand(minutes));
+            line(dc, h * 67 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
         }
-        buttons(dc, h * 76 / 100, q);
+        buttons(dc, h * 72 / 100, q);
     }
 
     //! The line and the watch's estimate on one scale: the line a white mark labelled with its
@@ -127,7 +127,7 @@ class QuestionView extends WatchUi.View {
         var w = dc.getWidth();
         var cx = w / 2;
         var bw = w * 28 / 100;
-        var bh = dc.getHeight() * 14 / 100;
+        var bh = dc.getHeight() * 17 / 100;
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var labels = ["No", "Yes"] as Array<String>;
         var points = [q[1], q[2]] as Array<Number>;
@@ -138,9 +138,9 @@ class QuestionView extends WatchUi.View {
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawRoundedRectangle(x, top, bw, bh, 12);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + bw / 2, top + bh * 35 / 100, Graphics.FONT_SMALL, labels[i], center);
+            dc.drawText(x + bw / 2, top + bh * 33 / 100, Graphics.FONT_TINY, labels[i], center);
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + bw / 2, top + bh * 75 / 100, Graphics.FONT_XTINY, points[i].format("%d") + " pts", center);
+            dc.drawText(x + bw / 2, top + bh * 74 / 100, Graphics.FONT_XTINY, points[i].format("%d") + " pts", center);
         }
         buttonsTop = top;
     }

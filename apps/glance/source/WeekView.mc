@@ -136,6 +136,11 @@ class WeekView extends WatchUi.View {
             doubt = "  +" + pending.format("%d") + "?";
         }
         var tick = green ? dc.getFontHeight(font) * 2 / 5 + 6 : 0;
+        // Words shrink before the doubt goes (D-033).
+        if (green && data.low > data.goal
+                && tick + dc.getTextWidthInPixels(of + doubt, font) > w * 80 / 100) {
+            of = "+" + (data.low - data.goal).format("%d") + " on lap 2";
+        }
         var x = cx - (tick + dc.getTextWidthInPixels(of, font) + dc.getTextWidthInPixels(doubt, font)) / 2;
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         if (green) {
