@@ -9,6 +9,10 @@
 "commits --warn-only" reports but passes: CI uses it for a PR's own commits, because only the
 PR title reaches main (squash merge).
 
+"commits --merged" checks commits already on main: the header and brand names only. A body's
+layout can't be fixed once merged, so it isn't a gate there (squash merges leave the body blank,
+see tools/setup_github.ps1), and a red main with nothing to fix helps no one (ROADMAP #045).
+
 Stdlib only, so the same file runs in Git hooks, PowerShell and GitHub Actions.
 Exit code 0 means OK, 1 means a rule was broken (the reasons go to stderr).
 """
@@ -109,8 +113,9 @@ def check_header(header, allow_pr_number=True):
     return problems
 
 
-def check_message(message):
-    """Checks a whole commit message: header, blank line, body line lengths."""
+def check_message(message, merged=False):
+    """Checks a whole commit message: header, blank line, body line lengths. merged=True (a
+    commit already on main) keeps the header and brand checks and skips the body's layout."""
     lines = [line for line in message.splitlines() if not line.startswith("#")]
     while lines and not lines[-1].strip():
         lines.pop()
@@ -119,10 +124,10 @@ def check_message(message):
     if GIT_GENERATED_RE.match(lines[0]):
         return []
     problems = check_header(lines[0])
-    if len(lines) > 1 and lines[1].strip():
+    if len(lines) > 1 and lines[1].strip() and not merged:
         problems.append("leave a blank line between the header and the body")
     for n, line in enumerate(lines[2:], start=3):
-        if len(line) > MAX_BODY_LINE and "://" not in line:
+        if len(line) > MAX_BODY_LINE and "://" not in line and not merged:
             problems.append(f"body line {n} is {len(line)} characters; wrap at {MAX_BODY_LINE}")
         if BRAND_RE.search(line):
             problems.append(f"body line {n}: {BRAND_PROBLEM}")
@@ -153,14 +158,14 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
-def check_range(rev_args):
+def check_range(rev_args, merged=False):
     """Checks every non-merge commit git rev-list selects (e.g. ["main..HEAD"]).
     Returns [(sha, subject, problems)]."""
     shas = git("rev-list", "--no-merges", "--reverse", *rev_args).split()
     failures = []
     for sha in shas:
         message = git("log", "-1", "--format=%B", sha)
-        problems = check_message(message)
+        problems = check_message(message, merged)
         if problems:
             failures.append((sha[:7], message.splitlines()[0], problems))
     return failures
@@ -196,7 +201,8 @@ def main(argv):
         print(remote_branch_for(arg))
         return 0
     warn_only = "--warn-only" in argv
-    failures = check_range([a for a in argv[1:] if a != "--warn-only"])
+    merged = "--merged" in argv
+    failures = check_range([a for a in argv[1:] if a not in {"--warn-only", "--merged"}], merged)
     for sha, subject, problems in failures:
         if warn_only and "GITHUB_ACTIONS" in os.environ:
             print(f"::warning title=Commit {sha} breaks the message convention::{subject}: {'; '.join(problems)}")
