@@ -1,7 +1,7 @@
-# 040 — Step notifications
+# 043 — Step notifications
 
-**Status:** building
-**Roadmap:** ROADMAP.md #040 (the first slice of #020) · **Area:** ui
+**Status:** ready to merge (in use on the VA5 since 2 Oct)
+**Roadmap:** ROADMAP.md #043 (the first slice of #020) · **Area:** ui
 **Branch:** `feat-step-notifications`
 
 ## Goal
@@ -23,7 +23,7 @@ while there is still time to act on it", for steps.
 
 ## Acceptance criteria
 
-- [ ] When today's steps reach a tier **and** that tier raises the day's points, the background
+- [x] When today's steps reach a tier **and** that tier raises the day's points, the background
       shows one notification: title `+50 points`, subtitle `5,000 steps today` (or
       `10,000 steps today`). The title is the gain in the day's points, not the tier's value.
       Unit tests and on the watch.
@@ -45,7 +45,7 @@ while there is still time to act on it", for steps.
       and tiers passed while Off are marked as announced, so turning it On later doesn't fire
       old ones. Simulator and on the watch.
 - [ ] A tap on the notification opens the app. A swipe dismisses it. On the watch.
-- [ ] Each decision is journalled as a `NOTIFY` line, so a log pull shows what happened.
+- [x] Each decision is journalled as a `NOTIFY` line, so a log pull shows what happened.
       On the watch.
 - [x] Both apps build and all tests pass (`Check-Repo.cmd -MonkeyC`).
 
@@ -136,4 +136,10 @@ while there is still time to act on it", for steps.
 - 3 Oct: the steps event was added. `Check-Repo.cmd -MonkeyC` passed, with 89 glance tests,
   including `stepAlert_stepsEventWakesOnlyForANewTier`,
   `stepAlert_aTierThatAddsNothingIsStillMarked` and `stepAlert_stepsEventAnnouncesAtTheTier`.
-- On the watch: not yet checked.
+- 11 Oct: the log pull had `NOTIFY` lines (the #032 report's false `LOST LOG` alarm missed
+  them, ROADMAP #032).
+- 13 Oct: on the VA5 since 2 Oct, the notifications show and work well (user report). Not
+  reported one by one: the steps event's timing, the Step alerts toggle, tap to open, and
+  vibration. A later log pull's `STEPSWAKE` lines show the timing.
+- 13 Oct: renumbered #043, since #040 went to the UI refresh, and its "now" and "today"
+  moved to `Clock` (#041).

@@ -30,7 +30,7 @@ class TallyService extends System.ServiceDelegate {
     }
 
     //! Fired at every 1,000 steps. Usually stops at once; at a new step tier it runs a full wake,
-    //! which shows the step notification (ROADMAP #040).
+    //! which shows the step notification (ROADMAP #043).
     public function onSteps() as Void {
         StepAlert.onSteps();
         Background.exit(null);

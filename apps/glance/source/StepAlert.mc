@@ -3,7 +3,7 @@ import Toybox.Lang;
 import Toybox.Notifications;
 import Toybox.Time;
 
-//! One quiet notification when today's steps raise the day's points (ROADMAP #040, the first
+//! One quiet notification when today's steps raise the day's points (ROADMAP #043, the first
 //! slice of #020): "+50 points", "5,000 steps today".
 //!
 //! It runs at the end of every wake, after Week.update(), and reads only the glance's summary.
@@ -38,12 +38,12 @@ module StepAlert {
     //! the other events cost almost nothing. A tier passed while the alerts are off is marked by
     //! the next ordinary wake.
     function onSteps() as Void {
-        var today = Time.today().value();
+        var today = Clock.today().value();
         var steps = Week.liveSteps(today);
         if (!due(steps, announcedOn(today), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID))) {
             return;
         }
-        Journal.diag("STEPSWAKE," + Time.now().value() + "," + steps);
+        Journal.diag("STEPSWAKE," + Clock.now().value() + "," + steps);
         Rebuild.wake(Rebuild.TRIGGER_STEPS);
     }
 
@@ -68,7 +68,7 @@ module StepAlert {
     function check(foreground as Boolean) as Void {
         try {
             var summary = Store.week();
-            var today = Time.today().value();
+            var today = Clock.today().value();
             if (summary == null || summary[Store.W_TODAY_START] != today) {
                 return;
             }
@@ -92,7 +92,7 @@ module StepAlert {
             } else {
                 outcome = enabled() ? show("+" + gained + " points", thousands(tierSteps(points, schema)) + " steps today") : "off";
             }
-            var line = "NOTIFY," + Time.now().value() + "," + today + "," + steps + "," + points + "," + gained + "," + outcome;
+            var line = "NOTIFY," + Clock.now().value() + "," + today + "," + steps + "," + points + "," + gained + "," + outcome;
             if (outcome.equals("fail")) {
                 Journal.problem(line);
             } else if (outcome.equals("sent")) {
@@ -101,7 +101,7 @@ module StepAlert {
                 Journal.diag(line);
             }
         } catch (e) {
-            Journal.problem("NOTIFY_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.problem("NOTIFY_FAIL," + Clock.now().value() + "," + e.getErrorMessage());
         }
     }
 

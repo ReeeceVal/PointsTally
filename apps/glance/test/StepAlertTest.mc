@@ -3,7 +3,7 @@ import Toybox.Lang;
 import Toybox.Test;
 import Toybox.Time;
 
-// Step notifications (ROADMAP #040). Notifications go to StepAlert.sentForTest instead of the
+// Step notifications (ROADMAP #043). Notifications go to StepAlert.sentForTest instead of the
 // screen: the simulator dismisses real ones at once, so only the watch can show them.
 
 //! A clean alert state, and the list the notifications land in as [title, subtitle, ...].
@@ -26,7 +26,7 @@ function stepAlertTeardown() as Void {
 //! The glance's summary as Week.update() writes it, with today's steps and best session low.
 function stepAlertWeek(dayStart as Number, steps as Number, bestLow as Number) as Void {
     Storage.setValue("thisweek", [dayStart - 2 * 86400, 0, 0, 0, dayStart, steps, bestLow, bestLow, 0,
-        Time.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
+        Clock.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
 }
 
 function stepAlertExpect(logger as Logger, sent as Array<String>, expected as Array<String>) as Boolean {
@@ -66,7 +66,7 @@ function stepAlert_gainIsTheDaysIncrease(logger as Logger) as Boolean {
 (:test)
 function stepAlert_announcesATierOnce(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    stepAlertWeek(Time.today().value(), 5200, 0);
+    stepAlertWeek(Clock.today().value(), 5200, 0);
     StepAlert.check(false);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
@@ -77,7 +77,7 @@ function stepAlert_announcesATierOnce(logger as Logger) as Boolean {
 (:test)
 function stepAlert_tenThousandAfterFiveThousand(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
     stepAlertWeek(today, 5000, 0);
     StepAlert.check(false);
     stepAlertWeek(today, 10000, 0);
@@ -91,7 +91,7 @@ function stepAlert_tenThousandAfterFiveThousand(logger as Logger) as Boolean {
 (:test)
 function stepAlert_bothTiersInOneWakeSendOne(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    stepAlertWeek(Time.today().value(), 12345, 0);
+    stepAlertWeek(Clock.today().value(), 12345, 0);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, ["+100 points", "10,000 steps today"] as Array<String>);
     stepAlertTeardown();
@@ -101,7 +101,7 @@ function stepAlert_bothTiersInOneWakeSendOne(logger as Logger) as Boolean {
 (:test)
 function stepAlert_nothingWhenASessionAlreadyScoredMore(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    stepAlertWeek(Time.today().value(), 10000, 100);
+    stepAlertWeek(Clock.today().value(), 10000, 100);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, [] as Array<String>);
     stepAlertTeardown();
@@ -111,7 +111,7 @@ function stepAlert_nothingWhenASessionAlreadyScoredMore(logger as Logger) as Boo
 (:test)
 function stepAlert_partialGainAfterASession(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
     stepAlertWeek(today, 5000, 50);
     StepAlert.check(false);
     stepAlertWeek(today, 10000, 50);
@@ -124,7 +124,7 @@ function stepAlert_partialGainAfterASession(logger as Logger) as Boolean {
 (:test)
 function stepAlert_appOpenMarksWithoutShowing(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    stepAlertWeek(Time.today().value(), 6000, 0);
+    stepAlertWeek(Clock.today().value(), 6000, 0);
     StepAlert.check(true);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, [] as Array<String>);
@@ -136,7 +136,7 @@ function stepAlert_appOpenMarksWithoutShowing(logger as Logger) as Boolean {
 function stepAlert_offMarksWithoutShowing(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
     Storage.setValue("stepalertson", false);
-    stepAlertWeek(Time.today().value(), 6000, 0);
+    stepAlertWeek(Clock.today().value(), 6000, 0);
     StepAlert.check(false);
     // Turning it back on doesn't fire the tier passed while it was off.
     Storage.setValue("stepalertson", true);
@@ -149,7 +149,7 @@ function stepAlert_offMarksWithoutShowing(logger as Logger) as Boolean {
 (:test)
 function stepAlert_aNewDayStartsAgain(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
     Storage.setValue("stepalert", [today - 86400, 100] as Array<Storage.ValueType>);
     stepAlertWeek(today, 5000, 0);
     StepAlert.check(false);
@@ -161,7 +161,7 @@ function stepAlert_aNewDayStartsAgain(logger as Logger) as Boolean {
 (:test)
 function stepAlert_staleSummaryIsIgnored(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    stepAlertWeek(Time.today().value() - 86400, 10000, 0);
+    stepAlertWeek(Clock.today().value() - 86400, 10000, 0);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, [] as Array<String>);
     stepAlertTeardown();
@@ -195,7 +195,7 @@ function stepAlert_stepsEventWakesOnlyForANewTier(logger as Logger) as Boolean {
 (:test)
 function stepAlert_aTierThatAddsNothingIsStillMarked(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
     stepAlertWeek(today, 5000, 100);
     StepAlert.check(false);
     var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
@@ -210,7 +210,7 @@ function stepAlert_aTierThatAddsNothingIsStillMarked(logger as Logger) as Boolea
 function stepAlert_stepsEventAnnouncesAtTheTier(logger as Logger) as Boolean {
     rebuildSetup(30);
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
 
     Week.stepsForTest = [today, 4000] as Array<Number>;
     StepAlert.onSteps();
@@ -234,7 +234,7 @@ function stepAlert_stepsEventAnnouncesAtTheTier(logger as Logger) as Boolean {
 function stepAlert_wakesAnnounceButOpeningDoesNot(logger as Logger) as Boolean {
     var entry = rebuildSetup(30);
     var sent = stepAlertSetup();
-    var today = Time.today().value();
+    var today = Clock.today().value();
     var source = new FakeSource(entry[0], entry[0] + entry[1], 70);
 
     Week.stepsForTest = [today, 4000] as Array<Number>;

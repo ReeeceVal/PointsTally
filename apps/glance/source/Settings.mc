@@ -122,7 +122,7 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 }
 
-//! The settings, the Step alerts toggle (ROADMAP #040), and "Write log", which reprints the
+//! The settings, the Step alerts toggle (ROADMAP #043), and "Write log", which reprints the
 //! whole journal to the log file for a pull.
 class SettingsMenu extends WatchUi.Menu2 {
 

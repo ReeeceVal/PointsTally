@@ -47,7 +47,7 @@ module Rebuild {
         TRIGGER_COMPLETED,
         TRIGGER_TEMPORAL,
         TRIGGER_OPENED,
-        TRIGGER_STEPS     // a steps event at a new step tier (ROADMAP #040)
+        TRIGGER_STEPS     // a steps event at a new step tier (ROADMAP #043)
     }
 
     function onActivityCompleted(sport as Number?, subSport as Number?) as Void {

@@ -14,7 +14,7 @@
             <iq:uses-permission id="SensorHistory"/>
             <!-- Birth year fallback for the age-based max HR formula, as the field uses. -->
             <iq:uses-permission id="UserProfile"/>
-            <!-- Step notifications (ROADMAP #040). API 5.1; the code checks it is there. -->
+            <!-- Step notifications (ROADMAP #043). API 5.1; the code checks it is there. -->
             <iq:uses-permission id="Notifications"/>
         </iq:permissions>
         <iq:languages>
