@@ -8,7 +8,7 @@
 
 Make the glance app quicker to read and easier to act on, from the design rounds agreed on
 12 Oct 2026: a brighter palette where colour is never the only signal, a glance whose total
-leads (with a Ring style as a setting), a this-week list that says **what earned** each day's
+leads, a this-week list that says **what earned** each day's
 points, clearer day and question screens, and a short celebration when the weekly goal is
 reached. It serves VISION principle 4 (show the actionable number) and 5 (don't pretend to
 know): every tentative figure stays marked, now by shape as well as colour.
@@ -17,11 +17,15 @@ know): every tentative figure stays marked, now by shape as well as colour.
 
 - The launcher icon. It stays as it is (agreed 12 Oct).
 - The data field. Its screen is being cut down separately (#033).
-- Scoring, the background rebuild, or what is stored about sessions. This is drawing, labels,
-  one setting and one Storage flag.
+- Scoring, the background rebuild, or what is stored about sessions. This is drawing, labels
+  and one Storage flag.
 - The week view's layout: the ring, the total and the day columns stay where they are. Only
   their colours, the today marker and the goal-reached moment change.
-- Past weeks, manual entry editing, Settings other than the new row: unchanged apart from colours.
+- Past weeks, manual entry editing, Settings: unchanged apart from colours.
+- **A Ring glance style, and the Glance style setting to choose it** (dropped 13 Oct). Measured,
+  Ring was the largest new cost in the glance, the app's tightest memory budget: about 1.4 KB of
+  code, with the capture build's glance at 39.2 KB of the 40 KB #016 allows (35.0 KB before
+  #040). Bars, the default, is the only style. Ring is a roadmap idea, for when there's room.
 - Custom fonts or bitmaps. Everything is drawn with system fonts and primitives.
 - Watches other than the Vivoactive 5 (#022), but all new layout is in proportions of the
   screen, as now, not fixed pixels.
@@ -35,39 +39,28 @@ know): every tentative figure stays marked, now by shape as well as colour.
   `0xFFD12E`, goal `0x19E3A0` (past the goal `0x9BF5D6`), track `0x1E252E`, dim `0x8D99A8`.
   No other file defines a colour.
 - [ ] Pending (the gap between a low and a high, D-033) is drawn **outlined**, never filled,
-  everywhere: glance tiles, day columns, the ring's pending arc (dashed or thin). The `?` stays.
+  everywhere: glance tiles, day columns, the week ring's pending arc (thin). The `?` stays.
 - [ ] Today's day column is marked by a bar under its letter, not a box round the column.
 - [ ] The item that counted for a day is marked `✓ COUNTS` in words, not by a dot alone.
 
 ### Glance
 
-- [ ] **Bars** (the default, "Sharpened"): the total in a large bold font, `/600` small and dim
+- [ ] **Bars** ("Sharpened"): the total in a large bold font, `/600` small and dim
   beside it; at the right edge one of, in this order: `since 14:20` (stale, amber), `+100?`
   (pending, amber), `✓ +50` (past the goal, green), `today +50`, else `pts`. Below, one tile
   per 50 points up to the goal: earlier days in steps blue, today in the lighter blue, pending
   outlined, the rest a thin track. Past the goal every tile turns green. Simulator.
-- [ ] **Ring**: a small ring at the left (earlier days, today lighter, pending as a thin dashed
-  arc) with the tally mark inside; to its right the total and `/600`, and under them one of
-  `since 14:20`, `+100? to check`, `Goal ✓ +50`, or `150 to go`. Simulator.
-- [ ] Both styles draw only from the stored summary plus the live step count, as now: the glance
+- [ ] It draws only from the stored summary plus the live step count, as now: the glance
   still loads no rule code, and its peak memory stays ≤ 40 KB (`H_GLANCE_PEAK`, #016).
 - [ ] The doubt never disappears: when the line is too wide, words shrink before `?` goes (D-033).
 - [ ] **The watch's glance panel shows through, uncut** (added 13 Oct). The watch draws a
   rounded panel behind each glance that fades out to the right; ours stopped in a hard
   vertical line where our drawing area begins, because `onUpdate` cleared that area to black.
-  Neither style paints a background, and the 50-point tiles are drawn one by one with real gaps
+  The glance paints no background, and the 50-point tiles are drawn one by one with real gaps
   rather than a solid bar with black gaps painted over it. On the VA5, beside a Garmin glance.
 - [ ] **The panel is purple**: the app returns `GLANCE_THEME_PURPLE` from `getGlanceTheme()`
   (API 4.0), matching the launcher icon's ring. Connect IQ offers only eight preset themes, so
   the palette's exact colours can't be used here (chosen 13 Oct). On the VA5.
-
-### Glance style setting
-
-- [ ] A new property `glanceStyle` (0 = Bars, 1 = Ring), default **0**.
-- [ ] Settings shows `Glance style` under `Weekly goal`, with the current style as its subtitle.
-  Selecting it opens a two-choice picker (Bars, Ring); the glance uses the new style the next
-  time it's drawn. Simulator, then on the VA5.
-- [ ] An unknown value reads as Bars. Unit test.
 
 ### This-week list (the day menu)
 
@@ -131,15 +124,13 @@ know): every tentative figure stays marked, now by shape as well as colour.
 
 - **`Palette.mc`** (`(:glance)`, in `apps/glance/source/`): the colour constants above. Every
   view drops its own `COLOR_*` and uses it. The field keeps its colours (#033 owns that screen).
-- **`TallyGlance.mc`**: `onUpdate` reads `glanceStyle` and calls `drawBars` or `drawRing`; the
-  text-fitting cascade stays shared. The ring is `drawArc` with the pen width set, plus four
-  lines and a slash for the tally mark. Both live in the glance, so measure the peak memory.
-  No `dc.clear()` and no black fills: the watch's panel is the background.
+- **`TallyGlance.mc`**: Bars only, with its own two-line tick, so the glance loads no drawing
+  helpers beyond the palette. No `dc.clear()` and no black fills: the watch's panel is the
+  background.
+- **`Marks.mc`** (app only): the tick, the tally mark and the week ring's arcs, drawn from lines
+  and arcs, for the day view, the week view and the burst.
 - **`TallyApp.mc`**: `getGlanceTheme()` returns `GLANCE_THEME_PURPLE`, next to `getGlanceView`. It
   ships in the glance commit.
-- **`Settings.mc`**: add `glanceStyle` to the settings list with its own sublabel, opening the
-  existing `ChoiceMenu` (`Menus.mc`) rather than a number picker.
-  `properties.xml` gains the property.
 - **`DayMenu`** becomes a `WatchUi.CustomMenu` (API 3.0+; the app needs 3.3.0) with a
   `CustomMenuItem` per row that draws itself. Titles come from a new pure `achievementText`
   next to `ruleText` in `WeekData.mc`, which reuses `sportName`, `thousands` and `Manual.label`.
@@ -153,8 +144,9 @@ know): every tentative figure stays marked, now by shape as well as colour.
   stops. The flag is a new key in `Store.mc` (`KEY_CELEBRATED`, the week start), written only
   by the foreground, like `answers`.
 - **Order of commits**, so each reverts cleanly: spec; palette; glance (as a `[glance trial]`
-  commit, as in #038, with the old glance tagged `glance-blocks-v1`); the setting; day list;
-  day view; question; goal reached.
+  commit, as in #038, with the old glance tagged `glance-blocks-v1`); day list; day view;
+  question; goal reached. (The Ring style and its setting were built, measured and taken out
+  again in the same PR.)
 
 Rejected: a seven-day mini chart in the glance (needs 14 more stored numbers, and repeats the
 week view); bars in the day list (repeats the week view's columns, the user's objection);
@@ -172,9 +164,9 @@ font for the large numbers (costs glance memory).
 
 ## Risks and rollback
 
-- No scoring or session data changes, so nothing can be mis-scored. The new Storage key and
-  property are additive; an old install reads them as unset (Bars, never celebrated).
-- Glance memory: two drawing styles and the palette. Budget ≤ 40 KB peak, checked on the next
+- No scoring or session data changes, so nothing can be mis-scored. The new Storage keys are
+  additive; an old install reads them as unset (never celebrated).
+- Glance memory: the palette and the new Bars drawing. Budget ≤ 40 KB peak, checked on the next
   log pull (`HEALTH` line).
 - A custom menu is more code than `Menu2` and must scroll smoothly with the watch's buttons and
   swipes; check both on the VA5.

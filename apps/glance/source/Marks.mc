@@ -2,9 +2,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 
 //! Small marks drawn from lines and arcs (ROADMAP #040), since the watch's fonts have no "✓" and
-//! the app uses no bitmaps: the tick that says what counted, the tally mark, and the progress
-//! arcs the glance's ring and the week view share.
-(:glance)
+//! the app uses no bitmaps: the tick that says what counted, the tally mark, and the week
+//! view's progress arcs. App only: the glance draws its own tick rather than load this.
 module Marks {
 
     //! A tick `size` pixels wide, its middle at `y`. Returns its width, for what follows it.
@@ -50,25 +49,5 @@ module Marks {
             end = start - 1;
         }
         dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, start, end);
-    }
-
-    //! The same arc in dashes, for pending points: never filled (ROADMAP #040).
-    function dashedArc(dc as Graphics.Dc, cx as Number, cy as Number, r as Number, from as Number, to as Number,
-                       goal as Number, color as Number) as Void {
-        if (to <= from || goal <= 0) {
-            return;
-        }
-        if (to - from > goal) {
-            to = from + goal;
-        }
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        var start = 90 - 360 * from / goal;
-        var end = 90 - 360 * to / goal;
-        for (var a = start; a > end; a -= 14) {
-            var b = a - 8 > end ? a - 8 : end;
-            if (a - b >= 1) {
-                dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, a, b);
-            }
-        }
     }
 }

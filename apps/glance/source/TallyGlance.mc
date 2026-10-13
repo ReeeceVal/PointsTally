@@ -7,22 +7,20 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! The glance (ROADMAP #040), in one of two styles chosen in Settings:
+//! The glance (ROADMAP #040): the total large, "/600" small beside it and a status at the right
+//! edge, over one tile per 50 points up to the goal: earlier days, today lighter, pending
+//! outlined, the rest a thin track. Past the goal every tile turns green.
 //!
-//!   Bars (the default): the total large, "/600" small beside it and a status at the right
-//!   edge, over one tile per 50 points up to the goal: earlier days, today lighter, pending
-//!   outlined, the rest a thin track. Past the goal every tile turns green.
-//!   Ring: a small ring with the tally mark inside, the total to its right, a status under it.
-//!
-//! The total counts only the low end of every range; pending points (D-033) are outlined or
-//! dashed, never filled, and always carry a "?".
+//! The total counts only the low end of every range; pending points (D-033) are outlined, never
+//! filled, and always carry a "?".
 //!
 //! Nothing paints a background: the watch draws its own panel behind every glance, fading out
 //! to the right, and clearing to black cut it off where our drawing area begins (13 Oct).
 //!
 //! It draws the summary Week.update stored and brings today up to date with the live step
-//! count, so it loads no rule code (glance memory is 64 KB): today's step points use the tier
-//! thresholds stored from PointsConfig, never numbers of its own.
+//! count, so it loads no rule code: today's step points use the tier thresholds stored from
+//! PointsConfig, never numbers of its own. Glance memory is the tightest budget in the app
+//! (#016), which is why a second, Ring style was dropped from #040.
 //!
 //! Being shown is also when new journal lines reach the log file. Nothing is printed when
 //! nothing is new: the spike's GLANCE line per view filled the log.
@@ -35,7 +33,6 @@ class TallyGlance extends WatchUi.GlanceView {
     const BAR_THICK = 14;
     const BAR_THIN = 4;
     const BLOCK = 50;
-    const RING_PEN = 6;
 
     private var _printed as Boolean = false;
 
@@ -43,44 +40,27 @@ class TallyGlance extends WatchUi.GlanceView {
         GlanceView.initialize();
     }
 
+    //! "450 /600        +100?" over the tiles.
     public function onUpdate(dc as Graphics.Dc) as Void {
         var goal = weeklyGoal();
         var t = tally();
-        if (style() == GLANCE_RING) {
-            drawRing(dc, goal, t);
-        } else {
-            drawBars(dc, goal, t);
-        }
-        if (!_printed) {
-            _printed = true;
-            recordAndPrint();
-        }
-    }
-
-    //! The Glance style setting. The screens build's tour overrides it to capture both styles.
-    function style() as Number {
-        try {
-            return glanceStyle(Properties.getValue("glanceStyle"));
-        } catch (e) {
-            return GLANCE_BARS;
-        }
-    }
-
-    //! "450 /600        +100?" over the tiles.
-    function drawBars(dc as Graphics.Dc, goal as Number, t as Array<Number>) as Void {
         var low = t[0];
         var reached = goal > 0 && low >= goal;
         var width = dc.getWidth();
         var height = dc.getHeight();
         var textY = height * 33 / 100;
-        var room = textRoom(width);
+        // How far right text may go. The simulator shows the glance at the top of the round
+        // screen, where only about 80% of its 260 px is visible at the text's height (CI's
+        // captures, 13 Oct); on the watch a focused glance sits lower and has more room.
+        var room = width * 78 / 100;
+        var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
         // Words shrink before the doubt does, and the doubt's "?" never goes (D-033): first a
         // smaller status font, then no goal, then the status's short form.
         var total = low.format("%d");
         var of = "/" + goal.format("%d");
         var font = Graphics.FONT_GLANCE;
-        var st = status(false, false, goal, t);
+        var st = status(false, goal, t);
         var used = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 12;
         var ofWidth = dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
         if (used + ofWidth + statusWidth(dc, font, st) > room) {
@@ -90,23 +70,45 @@ class TallyGlance extends WatchUi.GlanceView {
             of = "";
         }
         if (used + statusWidth(dc, font, st) > room) {
-            st = status(false, true, goal, t);
+            st = status(true, goal, t);
         }
-        var x = drawTotal(dc, 0, textY, total, of, reached);
+
+        dc.setColor(reached ? Palette.GOAL : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(0, textY, Graphics.FONT_NUMBER_MILD, total, vcenter);
+        var x = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 4;
+        if (of.length() > 0) {
+            // Sat on the number's baseline rather than its middle.
+            var drop = (dc.getFontHeight(Graphics.FONT_NUMBER_MILD) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, textY + drop, Graphics.FONT_XTINY, of, vcenter);
+            x += ofWidth;
+        }
         var stX = room - statusWidth(dc, font, st);
-        drawStatus(dc, stX > x + 4 ? stX : x + 4, textY, font, st);
+        x = stX > x + 4 ? stX : x + 4;
+        var color = st[1] as Number;
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        if ((st[2] as Boolean)) {
+            // A tick drawn from two lines: the watch's fonts have no "✓".
+            var size = dc.getFontHeight(font) * 2 / 5;
+            var foot = x + 2 + size * 2 / 5;
+            dc.setPenWidth(2);
+            dc.drawLine(x + 2, textY, foot, textY + size * 2 / 5);
+            dc.drawLine(foot, textY + size * 2 / 5, x + 2 + size, textY - size / 2);
+            dc.setPenWidth(1);
+            x += size + 6;
+        }
+        dc.drawText(x, textY, font, st[0] as String, vcenter);
 
         // One tile per 50 points, real gaps between them so the watch's panel shows through.
         var barMid = height * 68 / 100;
         var barY = barMid - BAR_THICK / 2;
         var tiles = goal > 0 ? (goal + BLOCK - 1) / BLOCK : 0;
+        var before = low - t[1];
+        var pendingTo = low + t[2];
         if (tiles == 0) {
             dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
             dc.fillRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN);
-            return;
         }
-        var before = low - t[1];
-        var pendingTo = low + t[2];
         for (var i = 0; i < tiles; i++) {
             var x1 = width * i / tiles;
             var w = width * (i + 1) / tiles - x1;
@@ -126,136 +128,39 @@ class TallyGlance extends WatchUi.GlanceView {
                 dc.fillRectangle(x1, barMid - BAR_THIN / 2, w, BAR_THIN);
             }
         }
+
+        if (!_printed) {
+            _printed = true;
+            recordAndPrint();
+        }
     }
 
-    //! A small ring at the left with the tally mark inside; the total and a status beside it.
-    function drawRing(dc as Graphics.Dc, goal as Number, t as Array<Number>) as Void {
-        var low = t[0];
-        var reached = goal > 0 && low >= goal;
-        var width = dc.getWidth();
-        var height = dc.getHeight();
-        var r = height * 30 / 100;
-        var cx = r + RING_PEN;
-        var cy = height / 2;
-
-        dc.setPenWidth(RING_PEN);
-        dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, r);
-        if (reached) {
-            Marks.arc(dc, cx, cy, r, 0, goal, goal, Palette.GOAL);
-            dc.setPenWidth(RING_PEN / 2);
-            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, Palette.GOAL_PAST);
-        } else if (goal > 0) {
-            Marks.arc(dc, cx, cy, r, 0, low - t[1], goal, Palette.STEPS);
-            Marks.arc(dc, cx, cy, r, low - t[1], low, goal, Palette.STEPS_TODAY);
-            dc.setPenWidth(RING_PEN / 2);
-            Marks.dashedArc(dc, cx, cy, r, low, low + t[2], goal, Palette.PENDING);
-        }
-        dc.setPenWidth(1);
-        Marks.tally(dc, cx, cy, r, reached ? Palette.GOAL : Graphics.COLOR_WHITE);
-
-        var x = cx + r + RING_PEN + 10;
-        var room = textRoom(width);
-        var total = low.format("%d");
-        var of = "/" + goal.format("%d");
-        if (x + dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 4 + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY) > room) {
-            of = "";
-        }
-        drawTotal(dc, x, height * 34 / 100, total, of, reached);
-        // The status sits lower, where the round screen is wider: about 94% is visible there.
-        room = width * 90 / 100;
-        var font = Graphics.FONT_GLANCE;
-        var st = status(true, false, goal, t);
-        if (x + statusWidth(dc, font, st) > room) {
-            font = Graphics.FONT_XTINY;
-        }
-        if (x + statusWidth(dc, font, st) > room) {
-            st = status(true, true, goal, t);
-        }
-        drawStatus(dc, x, height * 70 / 100, font, st);
-    }
-
-    //! How far right text may go. The simulator shows the glance at the top of the round screen,
-    //! where only about 80% of its 260 px is visible at the text's height (CI's captures, 13 Oct);
-    //! on the watch a focused glance sits lower and has more room.
-    function textRoom(width as Number) as Number {
-        return width * 78 / 100;
-    }
-
-    //! The total in the large number font and the goal small and dim after it. Returns where
-    //! it ends.
-    function drawTotal(dc as Graphics.Dc, x as Number, y as Number, total as String, of as String,
-                       reached as Boolean) as Number {
-        var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(reached ? Palette.GOAL : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, Graphics.FONT_NUMBER_MILD, total, vcenter);
-        x += dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 4;
-        if (of.length() > 0) {
-            // Sat on the number's baseline rather than its middle.
-            var drop = (dc.getFontHeight(Graphics.FONT_NUMBER_MILD) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
-            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, y + drop, Graphics.FONT_XTINY, of, vcenter);
-            x += dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
-        }
-        return x;
-    }
-
-    //! What the glance says beside the total, as [before the tick, after it, colour, 1 for a
-    //! tick], most urgent first: stale, then pending, then past the goal, then today's gain.
-    //! `ring` picks the Ring style's wording, `short` the form that fits a narrow line.
-    function status(ring as Boolean, short as Boolean, goal as Number, t as Array<Number>) as Array {
-        var low = t[0];
+    //! What the glance says beside the total, as [text, colour, true for a tick before it],
+    //! most urgent first: stale, then pending, then past the goal, then today's gain. `short`
+    //! is the form that fits a narrow line.
+    function status(short as Boolean, goal as Number, t as Array<Number>) as Array {
         var stale = staleSince();
         if (stale != null) {
-            return ["", short ? stale : "since " + stale, Palette.PENDING, 0];
+            return [short ? stale : "since " + stale, Palette.PENDING, false];
         }
         var pending = t[2];
         if (pending > 0 || t[3] > 0) {
             var doubt = pending > 0 ? "+" + pending.format("%d") + (t[3] > 0 ? "+?" : "?") : "+?";
-            if (short && !ring) {
-                doubt = "?";
-            }
-            return ["", ring && !short ? doubt + " to check" : doubt, Palette.PENDING, 0];
+            return [short ? "?" : doubt, Palette.PENDING, false];
         }
+        var low = t[0];
         if (goal > 0 && low >= goal) {
-            var past = low > goal ? "+" + (low - goal).format("%d") : "";
-            if (ring && !short) {
-                return ["Goal ", past.length() > 0 ? " " + past : "", Palette.GOAL, 1];
-            }
-            return ["", past, Palette.GOAL, 1];
-        }
-        if (ring) {
-            return ["", (goal - low).format("%d") + (short ? "" : " to go"), Palette.DIM, 0];
+            return [low > goal ? "+" + (low - goal).format("%d") : "", Palette.GOAL, true];
         }
         if (t[1] > 0) {
-            return ["", (short ? "+" : "today +") + t[1].format("%d"), Palette.STEPS_TODAY, 0];
+            return [(short ? "+" : "today +") + t[1].format("%d"), Palette.STEPS_TODAY, false];
         }
-        return ["", short ? "" : "pts", Palette.DIM, 0];
+        return [short ? "" : "pts", Palette.DIM, false];
     }
 
     function statusWidth(dc as Graphics.Dc, font as Graphics.FontType, st as Array) as Number {
-        var w = dc.getTextWidthInPixels(st[0] as String, font) + dc.getTextWidthInPixels(st[1] as String, font);
-        return (st[3] as Number) == 1 ? w + tickSize(dc, font) + 4 : w;
-    }
-
-    function tickSize(dc as Graphics.Dc, font as Graphics.FontType) as Number {
-        return dc.getFontHeight(font) * 2 / 5;
-    }
-
-    function drawStatus(dc as Graphics.Dc, x as Number, y as Number, font as Graphics.FontType, st as Array) as Void {
-        var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        var color = st[2] as Number;
-        var before = st[0] as String;
-        if (before.length() > 0) {
-            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, y, font, before, vcenter);
-            x += dc.getTextWidthInPixels(before, font);
-        }
-        if ((st[3] as Number) == 1) {
-            x += Marks.tick(dc, x + 2, y, tickSize(dc, font), color) + 4;
-        }
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, font, st[1] as String, vcenter);
+        var w = dc.getTextWidthInPixels(st[0] as String, font);
+        return (st[2] as Boolean) ? w + dc.getFontHeight(font) * 2 / 5 + 6 : w;
     }
 
     //! [low total, today's low, pending points, unknown days], with today brought up to date
@@ -341,15 +246,4 @@ class TallyGlance extends WatchUi.GlanceView {
             System.println("STOREFAIL," + Clock.now().value() + ",glance");
         }
     }
-}
-
-//! The Glance style setting (ROADMAP #040): 0 Bars, 1 Ring. Anything else, or nothing, is Bars.
-(:glance)
-const GLANCE_BARS = 0;
-(:glance)
-const GLANCE_RING = 1;
-
-(:glance)
-function glanceStyle(value as Object?) as Number {
-    return value instanceof Number && value == GLANCE_RING ? GLANCE_RING : GLANCE_BARS;
 }

@@ -6,20 +6,14 @@ import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
-//! The app's settings: the weekly goal the glance's bar fills towards, the glance's style, and
-//! the birth date and max HR override the shared MaxHr needs. The same keys as the field's, but
-//! Properties are per app ID (D-026) and a sideloaded app gets no phone settings, so they're set
-//! here, on the watch. Same shape as the field's SettingsMenu, using the shared NumberRange.
+//! The app's settings: the weekly goal the glance's bar fills towards, and the birth date and
+//! max HR override the shared MaxHr needs. The same keys as the field's, but Properties are per
+//! app ID (D-026) and a sideloaded app gets no phone settings, so they're set here, on the watch.
+//! Same shape as the field's SettingsMenu, using the shared NumberRange.
 //!
 //! Keep these ranges in step with the field's settingRange().
 const SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
 const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
-const GLANCE_STYLE_NAMES = ["Bars", "Ring"] as Array<String>;
-
-//! "Bars" or "Ring": the style the glance draws in (ROADMAP #040).
-function glanceStyleName() as String {
-    return GLANCE_STYLE_NAMES[glanceStyle(Properties.getValue("glanceStyle"))];
-}
 
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
@@ -136,9 +130,6 @@ class SettingsMenu extends WatchUi.Menu2 {
         Menu2.initialize({:title => "Settings"});
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
-            if (i == 0) {
-                addItem(new WatchUi.MenuItem("Glance style", glanceStyleName(), "glanceStyle", null));
-            }
         }
         var alerts = Properties.getValue("stepAlerts");
         addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
@@ -154,11 +145,6 @@ class SettingsMenu extends WatchUi.Menu2 {
             if (item != null) {
                 item.setSubLabel(settingSublabel(SETTING_KEYS[i]));
             }
-        }
-        var index = findItemById("glanceStyle");
-        var style = index >= 0 ? getItem(index) : null;
-        if (style != null) {
-            style.setSubLabel(glanceStyleName());
         }
         WatchUi.requestUpdate();
     }
@@ -189,23 +175,11 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.requestUpdate();
             return;
         }
-        if (id.equals("glanceStyle")) {
-            WatchUi.pushView(new ChoiceMenu("Glance style", GLANCE_STYLE_NAMES, [GLANCE_BARS, GLANCE_RING] as Array<Number>,
-                glanceStyle(Properties.getValue("glanceStyle"))), new ChoiceDelegate(method(:onGlanceStyle)), WatchUi.SLIDE_LEFT);
-            return;
-        }
         if (id.equals("stepAlerts")) {
             Properties.setValue("stepAlerts", (item as WatchUi.ToggleMenuItem).isEnabled());
             StepAlert.storeSetting();
             return;
         }
         openSettingPicker(id, item.getLabel(), _menu);
-    }
-
-    //! The glance picks the new style up the next time it's drawn.
-    function onGlanceStyle(value as Number) as Void {
-        Properties.setValue("glanceStyle", value);
-        _menu.refresh();
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
 }
