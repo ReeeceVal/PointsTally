@@ -126,33 +126,14 @@ class WeekView extends WatchUi.View {
         }
         var reached = data.low >= goal;
         dc.setPenWidth(RING_PEN / 4);
-        arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
+        Marks.arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
         dc.setPenWidth(RING_PEN);
-        arc(dc, cx, cy, r, 0, data.low, goal, reached ? Palette.GOAL : Palette.STEPS);
+        Marks.arc(dc, cx, cy, r, 0, data.low, goal, reached ? Palette.GOAL : Palette.STEPS);
         if (data.low > goal) {
             dc.setPenWidth(RING_PEN / 2);
-            arc(dc, cx, cy, r, 0, data.low - goal, goal, Palette.GOAL_PAST);
+            Marks.arc(dc, cx, cy, r, 0, data.low - goal, goal, Palette.GOAL_PAST);
         }
         dc.setPenWidth(1);
-    }
-
-    //! An arc from `from` to `to` points of `goal`, clockwise from the top, capped at one lap.
-    function arc(dc as Graphics.Dc, cx as Number, cy as Number, r as Number, from as Number, to as Number,
-                 goal as Number, color as Number) as Void {
-        if (to <= from) {
-            return;
-        }
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        if (to - from >= goal) {
-            dc.drawCircle(cx, cy, r);
-            return;
-        }
-        var start = 90 - 360 * from / goal;
-        var end = 90 - 360 * to / goal;
-        if (start - end < 1) {
-            end = start - 1;
-        }
-        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, start, end);
     }
 
     //! One column per day, Saturday first, a block per 50 points coloured by what earned them,
