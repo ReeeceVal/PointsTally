@@ -165,8 +165,8 @@ Its points still matched (200), because 152 is 3 bpm below the next tier line. T
 figures (mean −1.7, worst −4.0, all inside their bands) were measured against the per-second
 mean instead of the watch's own average. They are corrected in the roadmap and the #016 spec.
 
-Not yet checked: `Deploy-Watch -Project glance` with an existing `ReconSpike.TXT` (it parses;
-it runs on the next glance deploy).
+Checked 13 Oct, deploying part B: `Deploy-Watch -Project glance` on the VA5, which has a
+`ReconSpike.TXT`, left `LOGS` alone and created no `TALLY.TXT`.
 
 **Part B (13 Oct), built.** `HealthView.mc` holds the screen (`HealthMenu`), its words
 (`HealthText`, pure, so tested) and `recordAppPeak`. `Sim.cmd test -Project glance`: 95 tests
