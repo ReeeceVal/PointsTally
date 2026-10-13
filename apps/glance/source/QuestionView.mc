@@ -1,23 +1,25 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-//! One yes/no question about a tentative session (D-033, ROADMAP #029):
+//! One yes/no question about a tentative session (D-033, ROADMAP #029), with the line as the
+//! headline (ROADMAP #040):
 //!
-//!               Tue 29 Sep
-//!              Walk 45 min
-//!     Average heart rate looked like
-//!               ~129 bpm
-//!         132 or more earns 200
-//!        Check it in the watch's
-//!           activity history:
-//!          was it 132 or more?
-//!             Tap to answer
+//!            TUE 6 · WALK 45 MIN
+//!             Was your average
+//!                133+ bpm?
+//!        ----|-----[==o==]--------    133 = 70% over the watch's ~129 +/-4
+//!        From the activity's history
+//!          [  No   ]   [  Yes  ]
+//!          [100 pts]   [200 pts]
 //!
-//! Tap or Start opens the answers. When an answer leaves another line that matters, the same
-//! view asks it next ("One more"), so a session needing two answers is settled in one go.
+//! The strip shows why it asks: the watch's estimate and its band reach across the line. Tapping
+//! No or Yes answers; Start, or a tap elsewhere, opens the answer list, which says what each
+//! answer does to the day. When an answer leaves another line that matters, the same view asks
+//! it next ("One more"), so a session needing two answers is settled in one go.
 class QuestionView extends WatchUi.View {
 
     var start as Number;
@@ -30,6 +32,8 @@ class QuestionView extends WatchUi.View {
     var maxHr as Number = 0;
     //! The day the session counts on (D-008).
     var day as Number = 0;
+    //! Where the No and Yes buttons start, for taps: 0 until drawn.
+    var buttonsTop as Number = 0;
 
     public function initialize(start as Number, restart as Boolean) {
         View.initialize();
@@ -51,6 +55,7 @@ class QuestionView extends WatchUi.View {
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        buttonsTop = 0;
         var h = dc.getHeight();
         var current = row;
         if (current == null) {
@@ -58,9 +63,8 @@ class QuestionView extends WatchUi.View {
         }
         var minutes = current[Store.S_DURATION] / 60;
         var what = sportName(current[Store.S_SPORT]);
-        line(dc, h * 14 / 100, Graphics.FONT_XTINY, dayName(day) + " " + dayDate(day), Palette.DIM);
-        line(dc, h * 21 / 100, Graphics.FONT_XTINY,
-            (followUp ? "One more: " : "") + what + " " + minutes.format("%d") + " min", Graphics.COLOR_WHITE);
+        line(dc, h * 15 / 100, Graphics.FONT_XTINY, ((followUp ? "One more · " : "") + dayName(day) + " "
+            + dayNumber(day) + " · " + what + " " + minutes.format("%d") + " min").toUpper(), Palette.DIM);
 
         var q = question;
         if (maxHr <= 0) {
@@ -74,21 +78,71 @@ class QuestionView extends WatchUi.View {
             line(dc, h * 52 / 100, Graphics.FONT_SMALL, "it can't change " + dayName(day), Graphics.COLOR_WHITE);
             return;
         }
-        var bpm = q[0].format("%d");
+        var bpm = q[0];
+        line(dc, h * 26 / 100, Graphics.FONT_SMALL, "Was your average", Graphics.COLOR_WHITE);
+        line(dc, h * 38 / 100, Graphics.FONT_LARGE, bpm.format("%d") + "+ bpm?", Palette.PENDING);
         if (current[Store.S_HR_SOURCE] == Store.HR_NONE || current[Store.S_AVG_X10] < 0) {
-            line(dc, h * 32 / 100, Graphics.FONT_SMALL, "The watch kept no", Graphics.COLOR_WHITE);
-            line(dc, h * 42 / 100, Graphics.FONT_SMALL, "heart rate for it", Palette.PENDING);
+            line(dc, h * 54 / 100, Graphics.FONT_XTINY, "The watch kept no heart rate", Palette.DIM);
+            line(dc, h * 60 / 100, Graphics.FONT_XTINY, "for it: check another record", Palette.DIM);
         } else {
-            line(dc, h * 32 / 100, Graphics.FONT_SMALL, "Average heart rate looked like", Graphics.COLOR_WHITE);
-            // A text font: the number fonts have no "~".
-            line(dc, h * 42 / 100, Graphics.FONT_MEDIUM,
-                "~" + ((current[Store.S_AVG_X10] + 5) / 10).format("%d") + " bpm", Palette.PENDING);
+            strip(dc, h * 57 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Classifier.rebuiltBand(minutes));
+            line(dc, h * 70 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
         }
-        line(dc, h * 53 / 100, Graphics.FONT_SMALL, bpm + " or more earns " + q[2].format("%d"), Graphics.COLOR_WHITE);
-        line(dc, h * 62 / 100, Graphics.FONT_XTINY, "Check it in the watch's", Palette.DIM);
-        line(dc, h * 68 / 100, Graphics.FONT_XTINY, "activity history:", Palette.DIM);
-        line(dc, h * 76 / 100, Graphics.FONT_SMALL, "was it " + bpm + " or more?", Graphics.COLOR_WHITE);
-        line(dc, h * 87 / 100, Graphics.FONT_XTINY, "Tap to answer", Palette.PENDING);
+        buttons(dc, h * 76 / 100, q);
+    }
+
+    //! The line and the watch's estimate on one scale: the line a white mark labelled with its
+    //! % of max HR above, the estimate a dot with its band as a bar, labelled below.
+    function strip(dc as Graphics.Dc, y as Number, bpm as Number, estimate as Number, band as Number) as Void {
+        var w = dc.getWidth();
+        var x0 = w * 20 / 100;
+        var x1 = w - x0;
+        // Wide enough for the band either side of whichever is further out.
+        var span = (estimate - bpm).abs() + band + 3;
+        var lo = bpm - span;
+        var scale = (x1 - x0).toFloat() / (2 * span);
+        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var font = Graphics.FONT_XTINY;
+        var small = dc.getFontHeight(font);
+
+        dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(x0, y - 2, x1 - x0, 4);
+        var e = x0 + ((estimate - lo) * scale).toNumber();
+        var b = (band * scale).toNumber();
+        dc.setColor(Palette.STEPS_TODAY, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(e - b, y - 4, 2 * b, 8);
+        dc.fillCircle(e, y, 6);
+        dc.drawText(e, y + small * 9 / 10, font, "watch ~" + estimate.format("%d"), center);
+
+        var lx = x0 + ((bpm - lo) * scale).toNumber();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(lx - 1, y - 10, 3, 20);
+        // The line's % of max HR, rounded up as the tiers compare it (D-024).
+        var pct = (bpm * 100 + maxHr - 1) / maxHr;
+        dc.drawText(lx, y - small * 9 / 10, font, bpm.format("%d") + " = " + pct.format("%d") + "%", center);
+    }
+
+    //! No and Yes, side by side, each with the points the session would earn.
+    function buttons(dc as Graphics.Dc, top as Number, q as Array<Number>) as Void {
+        var w = dc.getWidth();
+        var cx = w / 2;
+        var bw = w * 28 / 100;
+        var bh = dc.getHeight() * 14 / 100;
+        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var labels = ["No", "Yes"] as Array<String>;
+        var points = [q[1], q[2]] as Array<Number>;
+        for (var i = 0; i < 2; i++) {
+            var x = i == 0 ? cx - 5 - bw : cx + 5;
+            dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(x, top, bw, bh, 12);
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(x, top, bw, bh, 12);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + bw / 2, top + bh * 35 / 100, Graphics.FONT_SMALL, labels[i], center);
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + bw / 2, top + bh * 75 / 100, Graphics.FONT_XTINY, points[i].format("%d") + " pts", center);
+        }
+        buttonsTop = top;
     }
 
     //! Centred text at `y`, dropped to the smallest font when it's wider than the round
@@ -126,8 +180,42 @@ class QuestionDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    //! On the No or Yes button: that answer, by the same route as the answer list. Anywhere
+    //! else: the answer list.
     public function onTap(event as WatchUi.ClickEvent) as Boolean {
+        var q = _view.question;
+        var xy = event.getCoordinates();
+        if (q != null && _view.row != null && _view.buttonsTop > 0 && xy[1] >= _view.buttonsTop) {
+            answerQuestion(_view, xy[0] >= System.getDeviceSettings().screenWidth / 2, q[0]);
+            return true;
+        }
         return onSelect();
+    }
+}
+
+//! Saves an answer and moves on: the next question on the same view, or back to where the
+//! question was opened from, with a toast of the day's new points. Every answer goes through
+//! here, so Confirm and the journal see one route.
+function answerQuestion(view as QuestionView, yes as Boolean, line as Number) as Void {
+    var saved = Confirm.answer(view.start, yes, line, view.restart);
+    view.restart = false;
+    view.reload();
+    Refresh.all();
+    if (!saved) {
+        toast("Couldn't save");
+        return;
+    }
+    if (view.question != null) {
+        view.followUp = true;
+        WatchUi.requestUpdate();
+        return;
+    }
+    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    var row = view.row;
+    if (row != null) {
+        var checks = new Checks();
+        var day = checks.dayOfRow(row);
+        toast(dayName(day) + ": " + checks.dayWith(row, false)[Week.D_LOW].format("%d"));
     }
 }
 
@@ -169,26 +257,8 @@ class AnswerDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     public function onSelect(item as MenuItem) as Void {
-        var saved = Confirm.answer(_view.start, item.getId() == :yes, _line, _view.restart);
-        _view.restart = false;
-        _view.reload();
-        Refresh.all();
+        // Off the answer list first, then on as a tap would.
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        if (!saved) {
-            toast("Couldn't save");
-            return;
-        }
-        if (_view.question != null) {
-            _view.followUp = true;
-            WatchUi.requestUpdate();
-            return;
-        }
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        var row = _view.row;
-        if (row != null) {
-            var checks = new Checks();
-            var day = checks.dayOfRow(row);
-            toast(dayName(day) + ": " + checks.dayWith(row, false)[Week.D_LOW].format("%d"));
-        }
+        answerQuestion(_view, item.getId() == :yes, _line);
     }
 }
