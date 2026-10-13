@@ -52,6 +52,14 @@ know): every tentative figure stays marked, now by shape as well as colour.
 - [ ] Both styles draw only from the stored summary plus the live step count, as now: the glance
   still loads no rule code, and its peak memory stays ≤ 40 KB (`H_GLANCE_PEAK`, #016).
 - [ ] The doubt never disappears: when the line is too wide, words shrink before `?` goes (D-033).
+- [ ] **The watch's glance panel shows through, uncut** (added 13 Oct). The watch draws a
+  rounded panel behind each glance that fades out to the right; ours stopped in a hard
+  vertical line where our drawing area begins, because `onUpdate` cleared that area to black.
+  Neither style paints a background, and the 50-point tiles are drawn one by one with real gaps
+  rather than a solid bar with black gaps painted over it. On the VA5, beside a Garmin glance.
+- [ ] **The panel is purple**: the app returns `GLANCE_THEME_PURPLE` from `getGlanceTheme()`
+  (API 4.0), matching the launcher icon's ring. Connect IQ offers only eight preset themes, so
+  the palette's exact colours can't be used here (chosen 13 Oct). On the VA5.
 
 ### Glance style setting
 
@@ -126,6 +134,9 @@ know): every tentative figure stays marked, now by shape as well as colour.
 - **`TallyGlance.mc`**: `onUpdate` reads `glanceStyle` and calls `drawBars` or `drawRing`; the
   text-fitting cascade stays shared. The ring is `drawArc` with the pen width set, plus four
   lines and a slash for the tally mark. Both live in the glance, so measure the peak memory.
+  No `dc.clear()` and no black fills: the watch's panel is the background.
+- **`TallyApp.mc`**: `getGlanceTheme()` returns `GLANCE_THEME_PURPLE`, next to `getGlanceView`. It
+  ships in the glance commit.
 - **`Settings.mc`**: add `glanceStyle` to the settings list with its own sublabel, opening the
   existing `ChoiceMenu` (`Menus.mc`) rather than a number picker.
   `properties.xml` gains the property.
