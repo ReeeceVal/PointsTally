@@ -4,6 +4,9 @@
 each change is a single commit on `main` whose message is the PR title. The same flow works from
 the GitHub website, from PowerShell and from Claude Code agents.
 
+PointTally is licensed under the [GNU General Public License v3.0 only](LICENSE). By opening a
+pull request you agree that your contribution is licensed under the same terms.
+
 ## The flow
 
 1. **Branch** from the latest `origin/main`:
@@ -150,7 +153,7 @@ new area appears.
 | Check | Where | What it checks |
 |---|---|---|
 | **Conventions** | PRs (`conventions.yml`) | PR title (required: it becomes the commit on `main`), branch name, commit messages (warnings only) |
-| **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/` |
+| **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/`, the README's hero image matches the approved screens, and every image the README shows exists |
 | **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_quality_report.py`, `tools/ci/test_ci.py`, `ruff` |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
@@ -174,7 +177,10 @@ states with demo data, and compares them pixel for pixel with `tools/screens/app
 uploads a `screens` artifact: the new images, a side-by-side image of each changed one and a
 contact sheet. A UI change therefore comes with its new approved images: run the glance job
 with `SCREENS=1` (in a cloud session, `COMMANDS.md`), look at what changed, run
-`python3 tools/screens/approve.py` and commit `tools/screens/approved/`.
+`python3 tools/screens/approve.py` and commit `tools/screens/approved/`. Approving also rebuilds
+the README's hero strip, `docs/images/readme-hero.png` (`tools/screens/hero.py`, ROADMAP #023);
+commit it too, or the repo checks fail. The README's screenshot gallery links the approved
+images directly, so it updates with them.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.

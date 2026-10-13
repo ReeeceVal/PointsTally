@@ -8,6 +8,9 @@
 - xml: manifests and resources parse, and every app's manifest targets the Vivoactive 5
 - rules: the tiers in PointsConfig.mc match the reference CSV
 - demo: the simulator's fake-session patch never lands in apps/field/source/
+- readme hero: docs/images/readme-hero.png matches the approved screens (tools/screens/hero.py)
+- readme images: every image README.md shows is a tracked file (a renamed screen breaks the gallery)
+- readme watches: the README's Supported watches table matches the products in each app's manifest
 
 Stdlib only. Exit code 0 means clean, 1 lists every problem.
 """
@@ -21,6 +24,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "screens"))
+import hero  # noqa: E402
 
 # The programme's brand names, which must appear in no tracked file, commit message or PR title.
 # They're split so that this file doesn't contain them either.
@@ -172,6 +177,59 @@ def check_demo(files, texts):
             and any(marker in (texts[p] or "") for marker in DEMO_MARKERS)]
 
 
+README_IMAGE_RE = re.compile(r'<img src="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)')
+
+
+def check_readme_images(files, texts):
+    tracked = set(files)
+    links = [a or b for a, b in README_IMAGE_RE.findall(texts.get("README.md") or "")]
+    return [f"README.md: shows {link}, which isn't a tracked file" for link in links
+            if not link.startswith(("http://", "https://")) and link not in tracked]
+
+
+# The README's Supported watches table: which column says each app runs on a watch.
+README_WATCH_APPS = {"PointTally app": "apps/glance/manifest.xml",
+                     "Workout data field": "apps/field/manifest.xml"}
+README_WATCH_ID = "Model ID"
+
+
+def readme_watches(text):
+    """{manifest path: set of model IDs} from the README's Supported watches table."""
+    section = text.split("## Supported watches", 1)[1] if "## Supported watches" in text else ""
+    rows = [line for line in section.split("\n## ", 1)[0].splitlines() if line.startswith("|")]
+    if len(rows) < 2:
+        return None
+    header = [cell.strip() for cell in rows[0].strip("|").split("|")]
+    watches = {path: set() for path in README_WATCH_APPS.values()}
+    for row in rows[2:]:
+        cells = dict(zip(header, (cell.strip() for cell in row.strip("|").split("|"))))
+        model = cells.get(README_WATCH_ID, "").strip("`")
+        for column, path in README_WATCH_APPS.items():
+            if cells.get(column) == "✓":
+                watches[path].add(model)
+    return watches
+
+
+def check_readme_watches(texts):
+    listed = readme_watches(texts.get("README.md") or "")
+    if listed is None:
+        return ["README.md: no Supported watches table"]
+    problems = []
+    for path, models in listed.items():
+        tree = ET.parse(os.path.join(ROOT, path))
+        built = {el.get("id") for el in tree.iter() if el.tag.endswith("product")}
+        problems += [f"README.md: Supported watches lists {m}, which {path} doesn't build"
+                     for m in sorted(models - built)]
+        problems += [f"README.md: Supported watches is missing {m}, which {path} builds"
+                     for m in sorted(built - models)]
+    return problems
+
+
+def check_hero():
+    problem = hero.stale()
+    return [problem] if problem else []
+
+
 def main():
     files = tracked_files()
     texts = {p: read_text(p) for p in files}
@@ -184,6 +242,9 @@ def main():
         "xml": check_xml(files),
         "rules": check_rules(),
         "demo": check_demo(files, texts),
+        "readme hero": check_hero(),
+        "readme images": check_readme_images(files, texts),
+        "readme watches": check_readme_watches(texts),
     }
     failed = 0
     for name, problems in checks.items():

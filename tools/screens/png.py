@@ -1,6 +1,7 @@
 """Just enough PNG and XWD for the screenshots (ROADMAP #041). Stdlib only.
 
-An image is (width, height, pixels), where pixels is a bytes object of RGB triples, row by row.
+An image is (width, height, pixels), where pixels is a bytes object of RGB triples, row by row,
+or RGBA quads where a function says so (the README's hero, ROADMAP #023).
 """
 
 import struct
@@ -13,11 +14,11 @@ def _chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def write_png(path, width, height, pixels):
-    """8-bit RGB, unfiltered: the watch screens are mostly flat black, which zlib packs well."""
-    stride = width * 3
+def write_png(path, width, height, pixels, alpha=False):
+    """8-bit RGB (or RGBA), unfiltered: the watch screens are mostly flat black, which zlib packs well."""
+    stride = width * (4 if alpha else 3)
     raw = b"".join(b"\0" + pixels[y * stride:(y + 1) * stride] for y in range(height))
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, 8, 6 if alpha else 2, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(PNG_SIGNATURE + _chunk(b"IHDR", header)
                 + _chunk(b"IDAT", zlib.compress(raw, 9)) + _chunk(b"IEND", b""))
@@ -31,8 +32,9 @@ def _paeth(a, b, c):
     return b if pb <= pc else c
 
 
-def read_png(path):
-    """Reads an 8-bit RGB or RGBA PNG, as written here or by an image editor."""
+def read_png(path, alpha=False):
+    """Reads an 8-bit RGB or RGBA PNG, as written here or by an image editor. With alpha, the
+    pixels come back as RGBA (opaque for an RGB file); without it, any alpha is dropped."""
     with open(path, "rb") as f:
         data = f.read()
     if not data.startswith(PNG_SIGNATURE):
@@ -69,7 +71,10 @@ def read_png(path):
             elif kind == 4:
                 row[i] = (row[i] + _paeth(left, up, corner)) & 0xFF
         previous = row
-        if channels == 3:
+        if channels == 3 and alpha:
+            for x in range(width):
+                out += row[x * 3:x * 3 + 3] + b"\xff"
+        elif channels == 3 or alpha:
             out += row
         else:
             for x in range(width):

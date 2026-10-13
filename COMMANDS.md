@@ -47,6 +47,7 @@ then runs as it does in CI, inside the pinned image (`TESTER_IMAGE` in `.github/
 | `python3 -m ruff check tools` | Python lint, at CI's version |
 | `python3 tools/ci/changes.py affected --paths <files>` | Which apps' simulator jobs CI runs for a change |
 | `docker run --rm -e SCREENS=1 ... tools/ci/monkeyc.sh glance` | The same for the glance app, then capture its screens and compare them with `tools/screens/approved/` (the summary line says what changed; `tools/screens/bin/new/` has the images) |
-| `python3 tools/screens/approve.py` | Accept the captured screens: copy them over the approved ones, to commit with the UI change |
+| `python3 tools/screens/approve.py` | Accept the captured screens: copy them over the approved ones and rebuild the README's hero strip, to commit with the UI change |
+| `python3 tools/screens/hero.py [--check]` | Rebuild the README's hero strip from the approved screens (or only check it's current) |
 
 `CONTRIBUTING.md` explains the branch, commit and PR conventions.

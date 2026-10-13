@@ -2,7 +2,9 @@
 import contextlib
 import io
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,6 +12,8 @@ import changes as ch  # noqa: E402
 import simrun as sr  # noqa: E402
 import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
+import hero  # noqa: E402  (tools/screens, on the path through repo_checks)
+import png  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -122,6 +126,23 @@ class RepoChecksTest(unittest.TestCase):
                  "tools/sim.ps1": field + glance}
         self.assertEqual(len(r.check_demo(list(texts), texts)), 2)
 
+    def test_readme_images(self):
+        texts = {"README.md": '![hero](docs/hero.png) <img src="a/b.png" width="9"> '
+                              '![CI](https://x/badge.svg) <img src="gone.png">'}
+        files = ["README.md", "docs/hero.png", "a/b.png"]
+        self.assertEqual(r.check_readme_images(files, texts),
+                         ["README.md: shows gone.png, which isn't a tracked file"])
+
+    def test_readme_watches(self):
+        text = ("## Supported watches\n\n| Watch | PointTally app | Workout data field | Model ID |\n"
+                "|---|---|---|---|\n| A | ✓ | ✓ | `vivoactive5` |\n| B | ✓ |  | `fr165` |\n\n## Install\n"
+                "| Not | ✓ | ✓ | `ignored` |\n")
+        self.assertEqual(r.readme_watches(text), {"apps/glance/manifest.xml": {"vivoactive5", "fr165"},
+                                                  "apps/field/manifest.xml": {"vivoactive5"}})
+        self.assertEqual(r.check_readme_watches({"README.md": text}),
+                         ["README.md: Supported watches lists fr165, which apps/glance/manifest.xml doesn't build"])
+        self.assertEqual(r.check_readme_watches({"README.md": "# x"}), ["README.md: no Supported watches table"])
+
 
 class ChangesTest(unittest.TestCase):
     def test_docs_only(self):
@@ -203,6 +224,65 @@ class SimrunTest(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.assertEqual(sr.app_id(os.path.join(root, "apps", "glance", "manifest.xml")),
                          "e6b284d17cc5419c80eb12c6145b42e8")
+
+
+class HeroTest(unittest.TestCase):
+    """The README's hero strip (ROADMAP #023)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.approved = os.path.join(self.tmp, "approved")
+        os.makedirs(self.approved)
+        for name, _ in hero.SCREENS:
+            png.write_png(os.path.join(self.approved, name + ".png"), 390, 390, b"\x80\x40\x20" * 390 * 390)
+        self.hero = os.path.join(self.tmp, "hero.png")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def alpha(self, image, x, y):
+        width, _, pixels = image
+        return pixels[(y * width + x) * 4 + 3]
+
+    def test_shapes(self):
+        image = hero.build(self.approved)
+        width, height, _ = image
+        self.assertEqual((width, height), (362 + 3 * 390 + 3 * hero.GAP, 390))
+        face = 362 + hero.GAP
+        self.assertEqual(self.alpha(image, face, 0), 0)                # a face's corner
+        self.assertEqual(self.alpha(image, face + 195, 195), 255)      # its centre
+        self.assertEqual(self.alpha(image, 181, 50), 0)                # above the card
+        self.assertEqual(self.alpha(image, 0, 121), 0)                 # the card's rounded corner
+        self.assertEqual(self.alpha(image, 181, 195), 255)             # the card's middle
+        edge = [self.alpha(image, face + x, 40) for x in range(195)]
+        self.assertTrue(any(0 < a < 255 for a in edge))                # an anti-aliased edge
+
+    def test_write_then_check(self):
+        self.assertIn("missing", hero.stale(self.approved, self.hero))
+        self.assertTrue(hero.write(self.approved, self.hero))
+        self.assertIsNone(hero.stale(self.approved, self.hero))
+        self.assertFalse(hero.write(self.approved, self.hero))
+
+    def test_stale_after_a_screen_changes(self):
+        hero.write(self.approved, self.hero)
+        name = hero.SCREENS[1][0]
+        png.write_png(os.path.join(self.approved, name + ".png"), 390, 390, b"\x00\x00\xff" * 390 * 390)
+        self.assertIn("stale", hero.stale(self.approved, self.hero))
+
+    def test_missing_screen_named(self):
+        os.remove(os.path.join(self.approved, hero.SCREENS[2][0] + ".png"))
+        self.assertIn(hero.SCREENS[2][0], hero.stale(self.approved, self.hero))
+
+    def test_png_alpha_round_trip(self):
+        path = os.path.join(self.tmp, "a.png")
+        png.write_png(path, 2, 1, b"\x01\x02\x03\x04\x05\x06\x07\x08", alpha=True)
+        self.assertEqual(png.read_png(path, alpha=True), (2, 1, b"\x01\x02\x03\x04\x05\x06\x07\x08"))
+        self.assertEqual(png.read_png(path), (2, 1, b"\x01\x02\x03\x05\x06\x07"))
+        png.write_png(path, 1, 1, b"\x01\x02\x03")
+        self.assertEqual(png.read_png(path, alpha=True), (1, 1, b"\x01\x02\x03\xff"))
+
+    def test_committed_hero_is_current(self):
+        self.assertIsNone(hero.stale())
 
 
 if __name__ == "__main__":

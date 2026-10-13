@@ -70,10 +70,17 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
    bypass the hooks (`--no-verify`).
 3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
-4. Push under the real branch name, not the `worktree-...` one:
+4. **Before opening any PR (Ship-Docs included), read `README.md` against the change** and fix
+   it in the same PR. Mainly contradictions: a command, setting, screen, menu, behaviour or limit
+   the change makes untrue. Also add a line when the change is a crucial new feature a user would
+   miss (users' half) or changes how developers build, test or ship (developers' half). Don't
+   restyle it or add minor details. Keep it free of things that go stale on their own (dates,
+   status, rule numbers) and of file paths and jargon above "For developers". Say in the PR
+   description and in your reply what changed in the README and why, or "README: no change".
+5. Push under the real branch name, not the `worktree-...` one:
    `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).
-5. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
+6. Merge only when the user asks: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
    Without `gh` (cloud sessions use the GitHub API): squash with the PR title as the commit title
    and **no commit body**. `main`'s commit-message check runs only after the merge, so a body line
    over 100 characters turns `main` red with nothing left to fix (#26, #28, #29 on 11–12 Oct).

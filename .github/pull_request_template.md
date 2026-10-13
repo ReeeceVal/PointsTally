@@ -6,6 +6,10 @@ See CONTRIBUTING.md for the types and scopes.
 
 ## What and why
 
+## README
+
+<!-- What this PR changes in README.md and why, or "No change" (CLAUDE.md, Git workflow). -->
+
 ## How it was tested
 
 - [ ] `Check-Repo.cmd` passes (CI runs the same checks)
