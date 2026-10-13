@@ -65,7 +65,7 @@ report gets wrong.
 
 **Part B: health screen on the watch** (`feat-health-screen`)
 
-- [ ] Settings gets a **Health** item, above `Write log`. It opens a read-only list:
+- [x] Settings gets a **Health** item, above `Write log`. It opens a read-only list:
       - **Updated:** time since the last background wake and what woke it ("12 min ago, after
         an activity").
       - **Waiting:** activities seen in the history but not rebuilt yet.
@@ -82,12 +82,12 @@ report gets wrong.
       a health counter. The foreground never reads the history for this.
 - [x] The app's own peak memory (`System.getSystemStats`) is recorded when the week view, check
       and manual screens open, as a new health counter. This closes #029's open memory check.
-- [ ] **Stale glance:** when the last wake is more than 6 hours old, the glance says so
+- [x] **Stale glance:** when the last wake is more than 6 hours old, the glance says so
       ("since 14:05", see Verification). It's the one health signal a store user sees without
       looking for it. Simulator (with a faked last wake) and on the watch.
 - [x] The new counters appear in the `HEALTH` line, appended at the end, and the part A report
       decodes them. Old logs still parse.
-- [ ] Glance peak stays ≤ 40 KB and background ≤ 48 KB (#016's limits). `Check-Repo.cmd
+- [x] Glance peak stays ≤ 40 KB and background ≤ 48 KB (#016's limits). `Check-Repo.cmd
       -MonkeyC` passes.
 
 ## Approach
@@ -194,6 +194,11 @@ Where the build differs from the wording above, by choice:
 - The peak is recorded with the counters reloaded first, so the app never saves a stale copy
   over what a background wake wrote while it was open.
 
-Still to check: CI's screens job (glance peak against 40 KB, the `stale` screen) and, on the
-watch, the Health screen's figures after a day's wear, a `KILLED` line if one ever happens, and
-the app peak, which closes #029's memory check.
+CI (#38): 95 tests pass, and the screens job found 13 screens with 0 changed, the `stale`
+glance included, and a glance peak of 36.4 KB of 40 (34.3 KB before). On the VA5 (13 Oct,
+sideloaded from the PR): every Health row reads sensibly, and the background peak is 46% of
+64 KB (29.4 KB, under 48).
+
+Still to check with wear: "Updated" after an activity or scheduled wake, "Waiting" back to None
+after a workout, a `KILLED` line if one ever happens, and the app peak in a log pull, which
+closes #029's memory check. The stale glance on the watch shows only if the background stalls.
