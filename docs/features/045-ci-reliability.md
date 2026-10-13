@@ -1,0 +1,106 @@
+# 045 — CI reliability
+
+**Status:** draft
+**Roadmap:** ROADMAP.md #045 · **Area:** ci/cd
+**Branch:** `ci-reliability`
+
+## Goal
+
+Stop failed runs from interrupting work. Between 1 and 13 Oct, 12 CI runs failed, and about a
+third of PRs had at least one red run. Most failures came from gaps in the process, not broken
+code. Every check that can fail in CI should fail locally first, in seconds, without the
+simulator. A red result should say whether the code is broken or something is just waiting for
+a look.
+
+## What the logs showed (1–13 Oct)
+
+| Class | Runs | Cause | Status |
+|---|---|---|---|
+| A. `main` red after a merge | 4 | Squash body (commits or PR description) broke the main-push message check, which can't be fixed after the merge | **Fixed in P0** (#41): blank squash body, header-only check on `main` |
+| B. Intended screen changes | 4 (#40) | Screens are captured only in CI's Linux container. Every UI PR fails at least once, then needs a manual artifact download, approval and push | This spec, 1–3 |
+| C. Strict type error in test code | 1 (#40) | `pre-push` builds no Monkey C. `-MonkeyC` opens the simulator, so it gets skipped | This spec, 4 |
+| D. Windows passes, Linux fails | 1 (#27) | Windows ignores filename case | This spec, 5 |
+| E. Screen capture race | 1 (#36) | The capture read the frame before it was drawn. Fixed by waiting a tick, but still depends on timing | This spec, 6 |
+| F. Branch name / title length | 2 | Cloud `br/*` branch; a 73-char title | Caught in ~10 s before merge; this spec, 8 |
+
+Also: the glance's memory peak was **39.2 KB of 40 KB** on #40's last run, so the next UI
+addition is likely to fail the screens step on memory (7).
+
+## Not in scope
+
+- Speeding up the simulator jobs themselves (#041 did that).
+- Running the screens capture on Windows without Docker. The capture reads Xvfb's
+  framebuffer and is Linux-only.
+- Approving #40's current screens. That's #040's own work, done by hand.
+- Requiring PRs to be up to date with `main` before merging. No incident so far, and it adds a
+  rebase to every PR.
+
+## Acceptance criteria
+
+1. **Screens is its own check.** The glance job's screens step reports as a separate
+   **Screens** check (its own job, or a status the glance job posts). **CI passed** still
+   requires it, so the gate is no weaker. A screens-only red leaves the build-and-tests check
+   green. Checked in CI on a PR that changes one screen.
+2. **One command approves screens.** `Approve-Screens.cmd` (`tools/screens/fetch.ps1`) finds
+   the current branch's latest run with a `screens` artifact and downloads it with `gh`. It
+   prints the changed and new list, opens `contact.png`, and after a yes runs `approve.py` and
+   commits `tools/screens/approved/` and the hero as `test(glance): approve the screens (#NNN)`.
+   It doesn't push. Checked by hand on a UI PR.
+3. **UI branches push once.** CONTRIBUTING and CLAUDE.md say: build locally, push a UI branch
+   when it's ready for a look, expect one Screens red, approve with 2, push.
+4. **`pre-push` compiles Monkey C.** When the pushed commits touch `apps/`, `shared/`,
+   `tools/glance_demo/`, `tools/screens/*.mc|*.jungle` or `tools/gen_shared.py`, the hook runs
+   `gen_shared.py` and then, side by side, the `-l 3 --unit-test` build of each affected app
+   (`changes.py affected`), plus the screens build for the glance. No simulator. It takes about
+   16 s on this PC (measured 13 Oct: glance 16 s, field 12 s). It skips with a warning when
+   `monkeyc` isn't on PATH (cloud sessions build in Docker). Docs-only pushes do nothing extra.
+   Tested by a type error in a test file that is blocked locally.
+5. **Case-sensitive tests.** Python tests that list or open files by name go through a small
+   case-sensitive fake (`tools/testing.py`), so a case bug fails on Windows too. The #27 bug,
+   put back, fails `test_quality_report.py` locally.
+6. **Stable capture.** `capture.py` keeps a screen only when two frames in a row match, with a
+   retry limit and a clear error. Test: `capture.py`'s unit test with a fake framebuffer that
+   settles late.
+7. **Memory early warning.** `compare.py` writes a `::warning` and a job-summary line when the
+   glance or app peak is over 95% of its budget. Over 100% still fails.
+8. **Cloud branch names.** The session-start hook (`COMMANDS.md`, Cloud sessions) prints the
+   branch name to push as, and `conventions.py branch` suggests a name for `br/*` branches
+   (`<type>/<slug>` from the PR title, when given one).
+9. **Tracking.** `tools/ci/ci_health.py` groups failed runs from `gh run list` and `--log-failed`
+   into the classes above, with counts per week. Run it after a fortnight to check B to E have
+   stopped.
+
+## Approach
+
+- 1: split the screens step from `tools/ci/monkeyc.sh` into a `screens` job that `needs` the
+  glance build and reuses its `.prg` through an artifact. This is cleaner than posting a commit
+  status from inside the job. Rejected: a `screens-pending` label (an extra manual step), and
+  making Screens non-required (that lets unapproved UI reach `main`).
+- 2: PowerShell, matching the other root `.cmd` shortcuts. `gh run list --branch <remote
+  branch> --workflow CI` and `gh run download <id> -n screens -D tools/screens/bin/new`.
+- 4: the hook is POSIX sh. It calls `monkeyc` directly in the same way `tools/ci/monkeyc.sh`
+  does, and runs the builds as background jobs with `wait`. The key comes from
+  `~/.garmin/developer_key.der`.
+- Order: 4 and 2 first (they remove most of the cost), then 1, 7, 6, 5, 8, 9. Each is small
+  enough for one PR, or 1+2 and 5–8 can go together.
+
+## Open questions
+
+- **Docker Desktop on this PC** would let the CI container capture screens locally, removing
+  the round trip in B entirely. It's a heavy install. Assumed: no, and 1–3 make the round trip
+  cheap instead.
+- Should the compile gate in 4 also run in `Check-Repo.cmd` without `-MonkeyC`? Assumed yes.
+  It's the same build and opens no simulator.
+
+## Risks and rollback
+
+- 4 adds about 16 s to pushes that touch app code, and a broken local SDK would block pushes.
+  The skip-with-warning when `monkeyc` is missing covers cloud sessions. Rollback: remove the
+  block from `.githooks/pre-push`.
+- 1 adds a job, so about 20 s more wall-clock on glance PRs for the artifact hand-off. Accepted
+  for a clear signal.
+- Nothing ships to the watch, so there's no risk to sessions, memory or stored data.
+
+## Verification
+
+<!-- Filled in as the work happens. -->
