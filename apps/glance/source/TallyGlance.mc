@@ -69,28 +69,28 @@ class TallyGlance extends WatchUi.GlanceView {
         var width = dc.getWidth();
         var height = dc.getHeight();
         var textY = height * 33 / 100;
-        // The text sits higher than the tiles, where the round screen is narrower: measured in
-        // the simulator (glance 260 px wide), about 85% of the width is visible there.
-        var room = width * 85 / 100;
+        var room = textRoom(width);
 
         // Words shrink before the doubt does, and the doubt's "?" never goes (D-033): first a
-        // smaller status font, then its short form, then the goal.
+        // smaller status font, then no goal, then the status's short form.
         var total = low.format("%d");
         var of = "/" + goal.format("%d");
         var font = Graphics.FONT_GLANCE;
         var st = status(false, false, goal, t);
-        var used = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY) + 8;
-        if (used + statusWidth(dc, font, st) > room) {
+        var used = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 12;
+        var ofWidth = dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        if (used + ofWidth + statusWidth(dc, font, st) > room) {
             font = Graphics.FONT_XTINY;
+        }
+        if (used + ofWidth + statusWidth(dc, font, st) > room) {
+            of = "";
         }
         if (used + statusWidth(dc, font, st) > room) {
             st = status(false, true, goal, t);
         }
-        if (used + statusWidth(dc, font, st) > room) {
-            of = "";
-        }
         var x = drawTotal(dc, 0, textY, total, of, reached);
-        drawStatus(dc, room - statusWidth(dc, font, st) > x + 4 ? room - statusWidth(dc, font, st) : x + 4, textY, font, st);
+        var stX = room - statusWidth(dc, font, st);
+        drawStatus(dc, stX > x + 4 ? stX : x + 4, textY, font, st);
 
         // One tile per 50 points, real gaps between them so the watch's panel shows through.
         var barMid = height * 68 / 100;
@@ -151,8 +151,13 @@ class TallyGlance extends WatchUi.GlanceView {
         Marks.tally(dc, cx, cy, r, reached ? Palette.GOAL : Graphics.COLOR_WHITE);
 
         var x = cx + r + RING_PEN + 10;
-        var room = width * 85 / 100;
-        drawTotal(dc, x, height * 34 / 100, low.format("%d"), "/" + goal.format("%d"), reached);
+        var room = textRoom(width);
+        var total = low.format("%d");
+        var of = "/" + goal.format("%d");
+        if (x + dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 4 + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY) > room) {
+            of = "";
+        }
+        drawTotal(dc, x, height * 34 / 100, total, of, reached);
         var font = Graphics.FONT_GLANCE;
         var st = status(true, false, goal, t);
         if (x + statusWidth(dc, font, st) > room) {
@@ -162,6 +167,13 @@ class TallyGlance extends WatchUi.GlanceView {
             st = status(true, true, goal, t);
         }
         drawStatus(dc, x, height * 70 / 100, font, st);
+    }
+
+    //! How far right text may go. The simulator shows the glance at the top of the round screen,
+    //! where only about 80% of its 260 px is visible at the text's height (CI's captures, 13 Oct);
+    //! on the watch a focused glance sits lower and has more room.
+    function textRoom(width as Number) as Number {
+        return width * 78 / 100;
     }
 
     //! The total in the large number font and the goal small and dim after it. Returns where
