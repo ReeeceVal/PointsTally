@@ -30,7 +30,9 @@ class TallyGlance extends WatchUi.GlanceView {
     const COLOR_GOAL_TODAY = 0x55DD88;
     const COLOR_AMBER = 0xFFAA00;
     const COLOR_DIM = 0x999999;
-    const STALE_SEC = 3 * 3600;
+    //! Temporal wakes are hourly and a long activity can hold them off, so 6 hours means a stalled
+    //! background, not a busy one (#032, agreed 11 Oct).
+    const STALE_SEC = 6 * 3600;
     const BAR_THICK = 14;
     const BAR_THIN = 4;
     const BLOCK = 50;

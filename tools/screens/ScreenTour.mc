@@ -16,7 +16,7 @@ import Toybox.WatchUi;
 //!   midweek   Mon 15:00, the tentative sessions left out: 500 of 600, nothing to check
 //!   tocheck   Tue 15:00, without Sunday's soccer: Tuesday's walk and last Monday's to check
 //!   goal      Fri 15:00, the whole demo week: past the goal, with ranges and an unknown
-//!   stale     midweek, last updated at 15:00 but seen at 20:30
+//!   stale     midweek, last updated at 15:00 but seen at 22:30
 //!   newweek   Sat 10 Oct 09:00, the demo week just ended
 //!
 //! The simulator wipes Storage when it restarts, and it must restart to switch between app and
@@ -58,7 +58,7 @@ module Screens {
         [2026, 10, 5, 15, 0],
         [2026, 10, 6, 15, 0],
         [2026, 10, 9, 15, 0],
-        [2026, 10, 5, 20, 30],
+        [2026, 10, 5, 22, 30],
         [2026, 10, 10, 9, 0]
     ] as Array<Array<Number>>;
     //! Each state's glance summary (Store.W_*), relative to the clock: days back to the week's
@@ -68,7 +68,7 @@ module Screens {
         [2, 400, 400, 0, 8800, 100, 100, 0, 0, 5000, 50, 10000, 100],
         [3, 300, 300, 0, 4200, 100, 200, 0, 0, 5000, 50, 10000, 100],
         [6, 750, 850, 1, 12300, 0, 0, 0, 0, 5000, 50, 10000, 100],
-        [2, 400, 400, 0, 8800, 100, 100, 0, 19800, 5000, 50, 10000, 100],
+        [2, 400, 400, 0, 8800, 100, 100, 0, 27000, 5000, 50, 10000, 100],
         [0, 0, 0, 0, -1, 0, 0, 0, 0, 5000, 50, 10000, 100]
     ] as Array<Array<Number>>;
     const DAY = 86400;

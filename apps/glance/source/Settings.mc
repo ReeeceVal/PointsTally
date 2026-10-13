@@ -134,6 +134,7 @@ class SettingsMenu extends WatchUi.Menu2 {
         var alerts = Properties.getValue("stepAlerts");
         addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
             "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
+        addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
         addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
     }
 
@@ -160,6 +161,10 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as MenuItem) as Void {
         var id = item.getId() as String;
+        if (id.equals("health")) {
+            WatchUi.pushView(new HealthMenu(), new HealthDelegate(), WatchUi.SLIDE_LEFT);
+            return;
+        }
         if (id.equals("log")) {
             try {
                 Journal.printAll();

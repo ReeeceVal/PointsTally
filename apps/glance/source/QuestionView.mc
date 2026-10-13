@@ -48,6 +48,7 @@ class QuestionView extends WatchUi.View {
         var current = row;
         question = current != null ? checks.question(current, restart) : null;
         day = current != null ? checks.dayOfRow(current) : 0;
+        recordAppPeak();
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {

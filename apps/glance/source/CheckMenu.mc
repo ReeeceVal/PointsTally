@@ -58,6 +58,7 @@ class CheckMenu extends RefreshMenu {
         if (pending.size() == 0 && answered.size() == 0) {
             addItem(new WatchUi.MenuItem("Nothing to check", null, "none", null));
         }
+        recordAppPeak();
     }
 
     //! "Tue 30: ", before the range or the answer in the sublabel.

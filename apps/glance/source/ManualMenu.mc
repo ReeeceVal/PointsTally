@@ -105,6 +105,7 @@ class ManualMenu extends RefreshMenu {
             addItem(new WatchUi.MenuItem(dayName(day) + " " + dayNumber(day) + "  " + Manual.label(entry),
                 entry[Store.M_POINTS].format("%d") + " points", Manual.idOf(entry), null));
         }
+        recordAppPeak();
     }
 }
 
