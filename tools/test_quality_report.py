@@ -1,0 +1,446 @@
+"""Tests for quality_report.py and gen_shared.py:  py tools/test_quality_report.py"""
+import io
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import quality_report as qr  # noqa: E402
+import gen_shared as ss  # noqa: E402
+from check_sessions import FitActivity, LogSession  # noqa: E402
+from fit_session import FIT_EPOCH, RECORD, parse  # noqa: E402
+
+T0 = int(datetime(2026, 10, 3, 7, 30, 0).timestamp())  # a Saturday, so it starts a programme week
+DAY = 86400
+BANDS = [(90, 3), (30, 4), (0, 5)]
+
+
+# ---------------------------------------------------------------- builders
+
+def recon_line(start=T0, estimator="SH-M", samples=60, avg_hr_x10=1409, duration=3624, distance=0,
+               sport=10, max_hr=196, points=300, reason="ok", lower=1350, upper=-1, low=300, high=300,
+               flags=0):
+    """A RECON line as the production app writes it (16 fields)."""
+    return (f"RECON,{start},{estimator},{samples},{avg_hr_x10},{duration},{distance},{sport},"
+            f"{max_hr},{points},{reason},{lower},{upper},{low},{high},{flags}")
+
+
+def spike_recon_line(start=T0, estimator="SH-T", avg_hr_x10=1160):
+    """A RECON line as the #027 spike wrote it (13 fields, several estimators)."""
+    return f"RECON,{start},{estimator},16,{avg_hr_x10},5474,-1,-1,196,300,ok,1140,1380"
+
+
+def journal_line(when, first, last, evicted=0):
+    return f"JOURNAL,{when},{first},{last},{evicted}"
+
+
+def health_line(when=T0, last_wake=T0 - 60, trigger=0, abandons=0, store_fails=0, extra=""):
+    return (f"HEALTH,{when},{last_wake},{trigger},295,5,{abandons},{store_fails},{T0},31808,30216,1396"
+            + extra)
+
+
+def fit(start=T0, elapsed=3625.0, avg_hr=143, sport="training", path="a.fit"):
+    return FitActivity(path, start, elapsed, avg_hr, sport, 1, 10, None)
+
+
+def session(start=T0, avg_hr=143, points=300):
+    return LogSession(start, 3624, 3624, avg_hr, 729.0, 196, points, "ok", "2026-18-64", "reset",
+                      None, None, None, None)
+
+
+def rows_for(specs, extra_lines=()):
+    """specs: [(fit kwargs, recon kwargs)] -> (rows, log), without FIT records."""
+    activities, lines = [], list(extra_lines)
+    for fit_kwargs, recon_kwargs in specs:
+        activity = fit(**fit_kwargs)
+        activities.append(activity)
+        lines.append(recon_line(start=activity.start, **recon_kwargs))
+    log = qr.parse_glance_log(lines)
+    return qr.match(activities, log, [], want_records=False), log
+
+
+def build_fit(records, start=T0):
+    """A minimal FIT file holding only record messages, to test the record decoder."""
+    body = bytearray()
+    # Definition message for global 20 (record) with timestamp (253, uint32) and heart_rate (3, uint8).
+    body += bytes([0x40, 0x00, 0x00])            # definition header, reserved, little endian
+    body += struct.pack("<H", RECORD) + bytes([2])
+    body += bytes([253, 4, 0x86])                # timestamp: 4 bytes, uint32
+    body += bytes([3, 1, 0x02])                  # heart_rate: 1 byte, uint8
+    for offset, bpm in records:
+        body += bytes([0x00])                    # data message, local type 0
+        body += struct.pack("<I", start + offset - FIT_EPOCH) + bytes([bpm])
+    header = bytes([12, 0x10]) + struct.pack("<H", 2178) + struct.pack("<I", len(body)) + b".FIT"
+    return bytes(header) + bytes(body) + struct.pack("<H", 0)
+
+
+# ---------------------------------------------------------------- log parsing
+
+class ParseGlanceLogTest(unittest.TestCase):
+    def test_production_recon_line_parses(self):
+        r = qr.parse_glance_log([recon_line(low=0, high=200, flags=1, points=0)]).recon[0]
+        self.assertEqual((r.start, r.estimator, r.samples, r.minutes), (T0, "SH-M", 60, 60))
+        self.assertAlmostEqual(r.avg_hr, 140.9)
+        self.assertAlmostEqual(r.lower_bpm, 135.0)
+        self.assertIsNone(r.upper_bpm)
+        self.assertEqual((r.low, r.points, r.high, r.flags), (0, 0, 200, 1))
+
+    def test_spike_lines_still_parse_and_production_wins(self):
+        log = qr.parse_glance_log([spike_recon_line(estimator="SH-T"), spike_recon_line(estimator="SH-M"),
+                                   spike_recon_line(estimator="AM-M")])
+        self.assertEqual(len(log.recon), 3)
+        self.assertIsNone(log.recon[0].low)
+        self.assertEqual(log.recon_for(T0).estimator, "SH-M")
+
+    def test_unknowns_stay_unknown(self):
+        r = qr.parse_glance_log([recon_line(avg_hr_x10=-1, distance=-1, sport=-1, lower=-1, upper=-1,
+                                            points=0, reason="no_hr")]).recon[0]
+        # No samples in the window is unknown, never zero (VISION principle 5).
+        self.assertIsNone(r.avg_hr)
+        self.assertIsNone(r.distance)
+        self.assertIsNone(r.sport)
+        self.assertIsNone(r.lower_bpm)
+
+    def test_every_production_line_type_parses(self):
+        log = qr.parse_glance_log([
+            f"COMPLETED,{T0 + 3630},10,26",
+            f"STEPS,{T0},{T0 - 27000},8123",
+            f"WEEK,{T0},650,600,650,50,100,50,100,50,200,50,100",
+            health_line(extra=",1,2,70000"),
+            journal_line(T0, 1, 12, 3),
+            f"ABANDON,{T0},sh,2000",
+            f"STOREFAIL,{T0 + 10},weeks",
+            f"KILLED,{T0 + 20}",
+        ])
+        self.assertEqual(log.completed, [(T0 + 3630, 10, 26)])
+        self.assertEqual(log.steps[0].steps, 8123)
+        week = log.weeks[0]
+        self.assertEqual((week.goal, week.low, week.high, week.days[5], week.manual), (650, 600, 650, 200, 100))
+        h = log.health[0]
+        self.assertEqual((h["trigger"], h["glance_peak"], h["bg_ms"]), (0, 31808, 1396))
+        self.assertEqual((h["killed"], h["waiting"], h["app_peak"]), (1, 2, 70000))  # part B's columns
+        self.assertEqual(log.journal[0], qr.Journal(T0, 1, 12, 3))
+        self.assertEqual(log.abandoned, [(T0, 2000)])
+        self.assertEqual(log.store_failures, [(T0 + 10, "weeks")])
+        self.assertEqual(log.killed, [T0 + 20])
+
+    def test_a_health_line_before_part_b_has_no_new_counters(self):
+        h = qr.parse_glance_log([health_line()]).health[0]
+        self.assertNotIn("killed", h)
+
+    def test_buffered_and_reprinted_lines_count_once_but_prints_are_kept(self):
+        log = qr.parse_glance_log([recon_line(), "BUF," + recon_line(), recon_line(),
+                                   health_line(), journal_line(T0, 1, 1), health_line(), journal_line(T0, 1, 1)])
+        self.assertEqual(len(log.recon), 1)
+        self.assertEqual(len(log.journal), 2)
+        self.assertEqual(len(log.health), 2)
+
+    def test_junk_and_field_lines_are_ignored(self):
+        log = qr.parse_glance_log(["", "junk", "SESSION,1,2,3,4,5,6,7,ok,2026", "RECON,short",
+                                   "HRPROBE,1,sh,1,2,3,60"])
+        self.assertEqual(log.recon, [])
+
+    def test_crashes_are_matched_by_file_name_not_the_shared_app_name(self):
+        crash = ["Error: 'Watchdog Tripped Error - Code Executed Too Long'",
+                 "Time: 2026-10-01T15:50:27Z", "Filename: ReconSpike", "Appname: PointTally",
+                 "    Function: bucketFor", "    Function: add",
+                 "Error: Unhandled Exception", "Time: 2026-10-02T10:00:00Z", "Filename: PointTally",
+                 "Appname: PointTally", "    Function: compute"]
+        self.assertEqual(qr.parse_crash_log(crash),
+                         [("2026-10-01T15:50:27Z", "Watchdog Tripped Error - Code Executed Too Long",
+                           "bucketFor")])
+
+    def test_log_files_are_the_glance_apps_bak_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("ReconSpike.TXT", "ReconSpike.BAK", "TALLY.TXT", "PointTally.TXT"):
+                open(os.path.join(tmp, name), "w").close()
+            names = [os.path.basename(p) for p in qr.glance_log_files([tmp])]
+            self.assertEqual(names, ["ReconSpike.BAK", "ReconSpike.TXT", "TALLY.TXT"])
+
+
+# ---------------------------------------------------------------- bands
+
+class BandsTest(unittest.TestCase):
+    def test_bands_are_read_from_points_config(self):
+        bands = qr.read_bands()
+        self.assertEqual(bands[0][0], max(f for f, _ in bands))  # longest first
+        self.assertEqual(bands[-1][0], 0)
+
+    def test_band_lookup_and_labels(self):
+        self.assertEqual([qr.band_for(m, BANDS) for m in (18, 30, 89, 90, 145)], [5, 4, 4, 3, 3])
+        self.assertEqual([qr.bucket_label(f, BANDS) for f in (0, 30, 90)],
+                         ["under 30 min", "30-89 min", "90+ min"])
+
+
+# ---------------------------------------------------------------- FIT records
+
+class FitRecordTest(unittest.TestCase):
+    def test_record_mean_hr_over_the_window(self):
+        data = build_fit([(0, 100), (60, 110), (120, 120), (5000, 255)])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "r.fit")
+            with open(path, "wb") as f:
+                f.write(data)
+            # 255 is INVALID_HR_SAMPLE and must not drag the mean down.
+            self.assertAlmostEqual(qr.record_mean_hr(path, T0, T0 + 200), 110.0)
+            self.assertAlmostEqual(qr.record_mean_hr(path, T0, T0 + 60), 105.0)
+            self.assertIsNone(qr.record_mean_hr(path, T0 + 6000, T0 + 7000))
+            # The default parse() still yields no records, so check_sessions stays fast.
+            self.assertEqual([n for n, _ in parse(path)], [])
+
+
+# ---------------------------------------------------------------- matching
+
+class MatchTest(unittest.TestCase):
+    def test_error_is_against_the_watchs_own_average(self):
+        rows, _ = rows_for([({"avg_hr": 152}, {"avg_hr_x10": 1476})])
+        self.assertAlmostEqual(rows[0].error(), -4.4)
+
+    def test_start_two_seconds_out_matches_and_far_out_does_not(self):
+        log = qr.parse_glance_log([recon_line(start=T0 + 2)])
+        self.assertIsNotNone(qr.match([fit()], log, [], want_records=False)[0].recon)
+        log = qr.parse_glance_log([recon_line(start=T0 + 600)])
+        self.assertIsNone(qr.match([fit()], log, [], want_records=False)[0].recon)
+
+    def test_field_session_and_completed_latency_are_attached(self):
+        log = qr.parse_glance_log([recon_line(), f"COMPLETED,{T0 + 3625 + 4},10,26"])
+        row = qr.match([fit()], log, [session()], want_records=False)[0]
+        self.assertEqual(row.session.points, 300)
+        self.assertEqual(row.latency, 4)
+
+    def test_fit_scores_from_the_logged_boundaries(self):
+        # Boundaries at 135 (drop) and 155 (rise): 152 scores the same, 135 lower, 155 higher.
+        scores = []
+        for avg in (152, 135, 155):
+            rows, _ = rows_for([({"avg_hr": avg}, {"avg_hr_x10": 1476, "lower": 1350, "upper": 1550})])
+            scores.append(rows[0].fit_scores())
+        self.assertEqual(scores, ["same", "lower", "higher"])
+        rows, _ = rows_for([({"avg_hr": None}, {})])
+        self.assertIsNone(rows[0].fit_scores())
+
+
+# ---------------------------------------------------------------- the ledger
+
+class LedgerTest(unittest.TestCase):
+    def test_two_overlapping_pulls_give_one_row_per_session(self):
+        first, _ = rows_for([({}, {}), ({"start": T0 + DAY}, {})])
+        ledger = qr.update_ledger({}, first, BANDS, "2026-10-11")
+        second, _ = rows_for([({"start": T0 + DAY}, {}), ({"start": T0 + 2 * DAY}, {})])
+        ledger = qr.update_ledger(ledger, second, BANDS, "2026-10-18")
+        self.assertEqual(sorted(ledger), [T0, T0 + DAY, T0 + 2 * DAY])
+        self.assertEqual(ledger[T0]["last_seen"], "2026-10-11")         # rotated out, kept
+        self.assertEqual(ledger[T0 + DAY]["first_seen"], "2026-10-11")  # seen twice
+        self.assertEqual(ledger[T0 + DAY]["last_seen"], "2026-10-18")
+
+    def test_an_empty_value_never_overwrites_a_known_one(self):
+        first, _ = rows_for([({}, {})])
+        ledger = qr.update_ledger({}, first, BANDS, "2026-10-11")
+        later, _ = rows_for([({"avg_hr": None}, {})])
+        ledger = qr.update_ledger(ledger, later, BANDS, "2026-10-18")
+        self.assertEqual(ledger[T0]["fit_avg"], "143")
+
+    def test_the_ledger_round_trips_through_csv(self):
+        rows, _ = rows_for([({"avg_hr": 152}, {"avg_hr_x10": 1476, "duration": 1851})])
+        ledger = qr.update_ledger({}, rows, BANDS, "2026-10-11")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "q", "sessions.csv")
+            qr.write_ledger(path, ledger)
+            back = qr.read_ledger(path)
+        self.assertEqual(back[T0]["error"], "-4.4")
+        self.assertEqual((back[T0]["band"], back[T0]["inside_band"]), ("4", "no"))
+
+
+class CalibrationTest(unittest.TestCase):
+    def ledger(self, errors_by_minutes):
+        """{start: entry} from [(minutes, error)]."""
+        return {T0 + i: {"minutes": str(m), "error": f"{e:.1f}"} for i, (m, e) in enumerate(errors_by_minutes)}
+
+    def test_table_per_bucket(self):
+        ledger = self.ledger([(30, -4.4), (60, -2.1), (145, -1.1), (20, 1.0)])
+        rows = {r[0]: r for r in qr.calibration_rows(ledger, BANDS)}
+        self.assertEqual(rows[30][1:3], (2, -3.25))
+        self.assertAlmostEqual(rows[30][3], 4.4)
+        self.assertEqual((rows[30][4], rows[30][5], rows[30][6]), (1, 4, 5))  # 1 of 2 covered; needs 5
+        self.assertEqual(rows[0][6], 1)  # an exact 1.0 needs 1, not 2
+
+    def test_outside_the_band_says_review_now(self):
+        text = "\n".join(qr.calibration_report(self.ledger([(30, -4.4)]), BANDS))
+        self.assertIn("OUTSIDE the +/-4 band", text)
+
+    def test_recommends_only_at_the_evidence_bar(self):
+        few = "\n".join(qr.calibration_report(self.ledger([(60, -2.0)] * 9), BANDS))
+        self.assertIn("1 more session(s) before revisiting D-036", few)
+        enough = "\n".join(qr.calibration_report(self.ledger([(60, -2.0)] * 10), BANDS))
+        self.assertIn("enough to revisit D-036: recommend +/-3 (now +/-4)", enough)
+        same = "\n".join(qr.calibration_report(self.ledger([(60, -3.0)] * 10), BANDS))
+        self.assertIn("keep it", same)
+
+    def test_bias_is_reported_not_corrected(self):
+        text = "\n".join(qr.calibration_report(self.ledger([(60, -2.0), (60, -1.0), (60, 1.0)]), BANDS))
+        self.assertIn("Overall bias -0.7 bpm; 2 of 3 read low", text)
+
+
+# ---------------------------------------------------------------- capture
+
+class CaptureTest(unittest.TestCase):
+    def test_an_activity_with_no_rebuild_is_reported(self):
+        log = qr.parse_glance_log([f"STEPS,{T0 - 60},{T0 - 27000},100", recon_line()])
+        rows = qr.match([fit(), fit(start=T0 + DAY)], log, [], want_records=False)
+        text = "\n".join(qr.capture_report(rows, log, {}))
+        self.assertIn("NOT REBUILT 1", text)
+        self.assertIn("NOT REBUILT:", text)
+
+    def test_a_rebuild_from_an_earlier_pull_is_not_missing(self):
+        log = qr.parse_glance_log([f"STEPS,{T0 - 60},{T0 - 27000},100"])
+        rows = qr.match([fit()], log, [], want_records=False)
+        text = "\n".join(qr.capture_report(rows, log, {T0: {"start": str(T0)}}))
+        self.assertIn("in the ledger from earlier pulls 1", text)
+        self.assertIn("none missed", text)
+
+
+# ---------------------------------------------------------------- health and the journal
+
+class JournalTest(unittest.TestCase):
+    def test_the_11_oct_pattern_is_continuous(self):
+        # The prints on the 11 Oct pull: 1-12, 13, 14, 15-18, ... 46-49, with nothing between.
+        spans = [(1, 12), (13, 13), (14, 14), (15, 18), (19, 19), (20, 20), (21, 23), (24, 27), (28, 28)]
+        journal = [qr.Journal(T0 + i * 3600, a, b, 0) for i, (a, b) in enumerate(spans)]
+        self.assertEqual(qr.journal_breaks(journal), [])
+
+    def test_quiet_hours_are_not_lost_log(self):
+        # Three days apart, but the sequence carries on: nothing was lost.
+        journal = [qr.Journal(T0, 1, 5, 0), qr.Journal(T0 + 3 * DAY, 6, 9, 0)]
+        self.assertEqual(qr.journal_breaks(journal), [])
+
+    def test_a_sequence_break_is_lost_log(self):
+        journal = [qr.Journal(T0, 1, 5, 0), qr.Journal(T0 + DAY, 9, 12, 0)]
+        self.assertEqual(qr.journal_breaks(journal), [(6, 8, T0 + DAY)])
+
+    def test_a_write_log_reprint_is_not_a_break(self):
+        journal = [qr.Journal(T0, 1, 5, 0), qr.Journal(T0 + 60, 1, 5, 0), qr.Journal(T0 + 120, 6, 6, 0)]
+        self.assertEqual(qr.journal_breaks(journal), [])
+
+    def test_lines_lost_between_pulls_show_through_the_state(self):
+        journal = [qr.Journal(T0, 60, 70, 0)]
+        self.assertEqual(qr.journal_breaks(journal, previous_last=49), [(50, 59, T0)])
+        self.assertEqual(qr.journal_breaks(journal, previous_last=65), [])
+
+    def test_health_report_on_a_clean_log(self):
+        log = qr.parse_glance_log([health_line(), journal_line(T0, 1, 12), journal_line(T0 + 60, 13, 14)])
+        text = "\n".join(qr.health_report(log, {}))
+        self.assertIn("after an activity", text)
+        self.assertIn("Problems: none (0 given up as unknown, 0 Storage failures)", text)
+        self.assertIn("glance 31.1 of 64 KB (49%)", text)
+        self.assertIn("0 break(s), 0 evicted", text)
+        self.assertNotIn("LOST LOG", text)
+        self.assertIn("No crash", text)
+
+    def test_health_report_flags_problems_breaks_and_evictions(self):
+        log = qr.parse_glance_log([health_line(abandons=1, extra=",2,0,0"), journal_line(T0, 1, 5, 4),
+                                   journal_line(T0 + 60, 9, 9, 4)])
+        text = "\n".join(qr.health_report(log, {"journal_evicted": 1}))
+        self.assertIn("Problems: YES (1 given up as unknown, 0 Storage failures, 2 killed wakes)", text)
+        self.assertIn("LOST LOG: lines 6-8", text)
+        self.assertIn("EVICTED: 3 line(s)", text)
+
+    def test_state_carries_the_last_line_and_resets_with_the_journal(self):
+        log = qr.parse_glance_log([journal_line(T0, 1, 12, 2)])
+        self.assertEqual(qr.next_state({"journal_last": 80}, log), {"journal_last": 12, "journal_evicted": 2})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "state.txt")
+            qr.write_state(path, {"journal_last": 12})
+            self.assertEqual(qr.read_state(path), {"journal_last": 12})
+
+
+# ---------------------------------------------------------------- the rest of the report
+
+class AnswersTest(unittest.TestCase):
+    def confirm(self, kind="yes", start=T0, line=116, lo=116, hi=123, low=200, high=200):
+        return f"CONFIRM,{T0 + DAY},{start},{kind},{line},{lo},{hi},1188,0,200,{low},{high},196"
+
+    def test_the_last_answer_stands_and_a_clear_removes_it(self):
+        log = qr.parse_glance_log([self.confirm("yes"), self.confirm("no", line=120, hi=119)])
+        self.assertEqual(log.answer_for(T0).window(), "116-119 bpm")
+        log = qr.parse_glance_log([self.confirm("yes"), self.confirm("clear", line=-1)])
+        self.assertIsNone(log.answer_for(T0))
+
+    def test_a_fit_average_outside_the_answer_is_flagged(self):
+        rows, log = rows_for([({"avg_hr": 121}, {})], [self.confirm(lo=116, hi=123)])
+        self.assertFalse(rows[0].answer_contradicts_fit())
+        rows, log = rows_for([({"avg_hr": 114}, {})], [self.confirm(lo=116, hi=123)])
+        self.assertTrue(rows[0].answer_contradicts_fit())
+        self.assertIn("1 contradicted", "\n".join(qr.answers_report(rows, log)))
+
+    def test_manual_entries_follow_their_edits_and_deletes(self):
+        log = qr.parse_glance_log([f"MANUAL,{T0},1,add,{T0},100,0", f"MANUAL,{T0 + 1},2,add,{T0},50,1",
+                                   f"MANUAL,{T0 + 2},1,edit,{T0},200,0", f"MANUAL,{T0 + 3},2,delete,{T0},50,1"])
+        self.assertEqual([(m.id, m.points) for m in log.manual_entries()], [(1, 200)])
+
+
+class WeeksAndStepsTest(unittest.TestCase):
+    def test_each_week_shows_its_last_line(self):
+        log = qr.parse_glance_log([f"WEEK,{T0},650,600,600,50,100,50,100,50,200,50,100",
+                                   f"WEEK,{T0},650,650,650,50,100,50,100,50,200,100,100"])
+        text = "\n".join(qr.weeks_report(log))
+        self.assertEqual(text.count("of 650"), 1)
+        self.assertIn("650 of 650", text)
+        self.assertIn("incl. 100 manual", text)
+
+    def test_nonsense_start_of_day_is_skipped_not_crashed(self):
+        # The simulator reports large negative startOfDay values, which datetime.fromtimestamp
+        # raises on. A day the watch can't place must be skipped and counted, not fatal.
+        log = qr.parse_glance_log([f"STEPS,{T0},{T0},8123", f"STEPS,{T0},-1874485696,0"])
+        text = "\n".join(qr.step_report(log))
+        self.assertIn("8123", text)
+        self.assertIn("unusable startOfDay", text)
+
+
+class MainTest(unittest.TestCase):
+    def test_main_writes_the_report_ledger_and_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = os.path.join(tmp, "logs")
+            os.makedirs(logs)
+            with open(os.path.join(logs, "ReconSpike.TXT"), "w", encoding="utf-8") as f:
+                f.write("\n".join([recon_line(), health_line(), journal_line(T0, 1, 3)]) + "\n")
+            ledger = os.path.join(tmp, "quality", "sessions.csv")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"), "--ledger", ledger])
+            self.assertEqual(code, 0)
+            self.assertIn("Quality report (ROADMAP #032)", out.getvalue())
+            self.assertTrue(os.path.exists(ledger))  # empty: no FIT file to compare with
+            self.assertEqual(qr.read_state(os.path.join(tmp, "quality", "state.txt"))["journal_last"], 3)
+
+
+# ---------------------------------------------------------------- the generated shared files
+
+class SharedTest(unittest.TestCase):
+    def test_annotation_goes_before_top_level_declarations(self):
+        text = "import Toybox.Lang;\n\n//! Doc.\nclass Tier {\n}\n\nmodule Classifier {\n}\n"
+        out = ss.annotate(text)
+        self.assertIn("//! Doc.\n(:background)\nclass Tier {", out)
+        self.assertIn("(:background)\nmodule Classifier {", out)
+
+    def test_nested_and_already_annotated_declarations_are_left_alone(self):
+        text = "(:background)\nmodule A {\n    class Inner {\n    }\n}\n"
+        self.assertEqual(ss.annotate(text), text)
+
+    def test_generated_copies_are_current(self):
+        # The glance build regenerates them, so a stale gen/ folder only matters if it is present.
+        if os.path.isdir(ss.GEN_DIR):
+            self.assertEqual(ss.write(check=True), [],
+                             "apps/glance/gen/shared is stale; run py tools/gen_shared.py")
+
+    def test_every_shared_file_is_copied_with_a_banner(self):
+        for name in ss.shared_files():
+            text = ss.generated_text(name)
+            self.assertIn("GENERATED by tools/gen_shared.py", text)
+            self.assertIn("(:background)", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

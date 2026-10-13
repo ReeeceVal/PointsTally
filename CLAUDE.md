@@ -184,7 +184,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
   ID as the #027 spike it grew from, and the watch keeps the file name an app was first
   installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
-  `TALLY.TXT` stays empty (found 11 Oct; `spike_reconstruct.py` reads both).
+  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both).
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
   - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened) continues or
     starts a **job** that rebuilds the newest history entry with no session row, from
@@ -211,7 +211,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     then results) because background `println` never reaches the file. The glance and the app
     print only new lines, then `HEALTH` and `JOURNAL` lines; Settings → Write log reprints it
     all before a pull. `Health` keeps counters (wakes, abandons, store failures, peak memory).
-    `RECON` keeps the spike's 13 columns plus low, high and flags, for `tools/spike_reconstruct.py`.
+    `RECON` keeps the spike's 13 columns plus low, high and flags, for `tools/quality_report.py`.
   - Views: `TallyGlance` (no rule code; draws the stored summary plus live steps), `WeekView`
     (ring, total, day columns; swipe for past weeks), `DayMenu`, `DayView`, `Settings.mc`, and
     for #029 `QuestionView`, `CheckMenu` (the to-check list, a day's actions, an answered
@@ -350,4 +350,8 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   ORPHAN with a diagnosis from the `EVENT` trail, and prints one table per Saturday-start week
   with the PointTally total. It skips activities from before the first log line unless given
   `--all`. It never re-scores: the points come from the `SESSION` lines. Tests:
-  `py tools\test_check_sessions.py`.
+  `py tools\test_check_sessions.py`. Then `py tools\quality_report.py` (#032) compares each
+  rebuilt session with its FIT file and upserts it into a ledger,
+  `watch_data\quality\sessions.csv`, which outlives the watch's log rotation. Its calibration
+  table measures the D-036 bands (read from `PointsConfig.mc`), and its health section checks the
+  journal's sequence numbers for lost lines. Tests: `py tools\test_quality_report.py`.

@@ -151,7 +151,7 @@ new area appears.
 |---|---|---|
 | **Conventions** | PRs (`conventions.yml`) | PR title (required: it becomes the commit on `main`), branch name, commit messages (warnings only) |
 | **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/` |
-| **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_spike_reconstruct.py`, `tools/ci/test_ci.py`, `ruff` |
+| **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_quality_report.py`, `tools/ci/test_ci.py`, `ruff` |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |

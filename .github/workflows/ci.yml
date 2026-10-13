@@ -60,7 +60,7 @@ jobs:
       - name: Python tests
         run: |
           python tools/test_check_sessions.py
-          python tools/test_spike_reconstruct.py
+          python tools/test_quality_report.py
           python tools/ci/test_ci.py
 
       - name: Python lint
