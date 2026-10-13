@@ -233,7 +233,7 @@ class Calibration extends WatchUi.View {
     }
 }
 
-//! The glance tour: the real glance, drawn from each state's summary in turn.
+//! The glance tour: the real glance, drawn from each state's summary in turn, in both styles.
 (:glance)
 class TourGlance extends TallyGlance {
 
@@ -261,12 +261,18 @@ class TourGlance extends TallyGlance {
         _pending = false;
     }
 
+    //! Every state in the Bars style, then every state again in the Ring style (ROADMAP #040).
+    function style() as Number {
+        return _index >= Screens.STATES.size() ? GLANCE_RING : GLANCE_BARS;
+    }
+
     function tick() as Void {
         if (_pending) {
             return;
         }
+        var states = Screens.STATES.size();
         if (_phase == 1) {
-            Screens.print(_index, "glance");
+            Screens.print(_index % states, _index >= states ? "ring" : "glance");
             _phase = 2;
             return;
         }
@@ -275,13 +281,13 @@ class TourGlance extends TallyGlance {
             return;
         }
         _index++;
-        if (_index >= Screens.STATES.size()) {
+        if (_index >= 2 * states) {
             (_timer as Timer.Timer).stop();
             System.println("SCREENS,glance,done");
             return;
         }
-        Screens.setClock(_index);
-        Storage.setValue(Store.KEY_WEEK, Screens.summary(_index) as Array<Storage.ValueType>);
+        Screens.setClock(_index % states);
+        Storage.setValue(Store.KEY_WEEK, Screens.summary(_index % states) as Array<Storage.ValueType>);
         _pending = true;
         _phase = 1;
         WatchUi.requestUpdate();

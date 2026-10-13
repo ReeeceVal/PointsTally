@@ -81,7 +81,7 @@ def compare(new_dir, approved_dir):
     for row in rows:
         name = f"{row['state']}-{row['screen']}"
         names.add(name)
-        kind = "glance" if row["screen"] == "glance" else "app"
+        kind = "glance" if row["screen"] in ("glance", "ring") else "app"
         used = int(row["used"])
         peaks[kind] = max(peaks.get(kind, 0), used)
         budget = BUDGETS.get(kind)

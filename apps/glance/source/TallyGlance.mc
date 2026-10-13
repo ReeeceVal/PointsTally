@@ -46,12 +46,7 @@ class TallyGlance extends WatchUi.GlanceView {
     public function onUpdate(dc as Graphics.Dc) as Void {
         var goal = weeklyGoal();
         var t = tally();
-        var style = GLANCE_BARS;
-        try {
-            style = glanceStyle(Properties.getValue("glanceStyle"));
-        } catch (e) {
-        }
-        if (style == GLANCE_RING) {
+        if (style() == GLANCE_RING) {
             drawRing(dc, goal, t);
         } else {
             drawBars(dc, goal, t);
@@ -59,6 +54,15 @@ class TallyGlance extends WatchUi.GlanceView {
         if (!_printed) {
             _printed = true;
             recordAndPrint();
+        }
+    }
+
+    //! The Glance style setting. The screens build's tour overrides it to capture both styles.
+    function style() as Number {
+        try {
+            return glanceStyle(Properties.getValue("glanceStyle"));
+        } catch (e) {
+            return GLANCE_BARS;
         }
     }
 
