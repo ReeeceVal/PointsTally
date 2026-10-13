@@ -77,7 +77,7 @@ friends, and then a store listing, are on the [roadmap](docs/ROADMAP.md).
 1. **Add the glance.** On the watch, scroll the glance loop, choose *Edit*, and add PointTally.
 2. **Set it up.** Open PointTally, tap the week, and choose *Settings*: your weekly goal and your
    birth date (your maximum heart rate comes from your age). Without a birth date it uses the
-   birth year in your Garmin profile.
+   birth year in your Garmin profile. *Glance style* switches the glance between bars and a ring.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
 4. **Answer a check** when one appears: tap the week, then *To check*. The question says where to
