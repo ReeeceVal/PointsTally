@@ -88,31 +88,36 @@ class DayView extends WatchUi.View {
             dc.drawText(cx, by, titleFont, label, center);
         }
         var counted = false;
-        for (var i = 0; i < items.size() && y + rowHeight <= bottom; i++) {
+        var detailH = dc.getFontHeight(detailFont);
+        for (var i = 0; i < items.size(); i++) {
             var item = items[i] as Array;
+            // The first item worth the day's low end is the one that counted, said in words on
+            // a line of its own: beside a range there's no room on the title line.
+            var counts = !counted && (item[3] as Number) == low && low > 0;
+            var height = counts ? rowHeight + detailH : rowHeight;
+            if (y + height > bottom) {
+                break;
+            }
+            counted = counted || counts;
             var points = item[2] as String;
             var titleY = y + titleH / 2;
             dc.setColor(sourceColor(item[5] as Number), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(left - 12, y + 2, 4, rowHeight - 8);
+            dc.fillRectangle(left - 12, y + 2, 4, height - 8);
             dc.setColor((item[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(right, titleY, titleFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            var room = right - left - dc.getTextWidthInPixels(points, titleFont) - 8;
             var title = item[0] as String;
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, titleY, titleFont, title, vcenter);
-            // The first item worth the day's low end is the one that counted, said in words
-            // between the title and the points.
-            if (!counted && (item[3] as Number) == low && low > 0) {
-                counted = true;
-                var size = dc.getFontHeight(detailFont) * 2 / 5;
-                var cx2 = left + dc.getTextWidthInPixels(title, titleFont) + 10;
-                cx2 += Marks.tick(dc, cx2, titleY, size, Palette.GOAL) + 4;
-                dc.drawText(cx2, titleY, detailFont, "COUNTS", vcenter);
-            }
+            dc.drawText(left, titleY, fit(dc, title, titleFont, room), title, vcenter);
             var detail = item[1] as String;
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, y + titleH + dc.getFontHeight(detailFont) / 2, fit(dc, detail, detailFont, right - left),
-                detail, vcenter);
-            y += rowHeight;
+            dc.drawText(left, y + titleH + detailH / 2, fit(dc, detail, detailFont, right - left), detail, vcenter);
+            if (counts) {
+                var lineY = y + titleH + detailH + detailH / 2;
+                var x2 = left + Marks.tick(dc, left, lineY, detailH * 2 / 5, Palette.GOAL) + 6;
+                dc.drawText(x2, lineY, detailFont, "COUNTS", vcenter);
+            }
+            y += height;
         }
     }
 

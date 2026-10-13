@@ -144,13 +144,18 @@ class ListRow extends WatchUi.CustomMenuItem {
         var source = texts[3] as Number;
         icon(dc, left + 10, titleY, source);
 
-        // The points first, so the title gets whatever room is left.
+        // The points first, so the title gets whatever room is left; a range shrinks to the
+        // small font when the title wouldn't fit beside it even in that.
         var points = texts[2] as String;
-        dc.setColor((texts[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(right, titleY, Graphics.FONT_TINY, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-        var x = left + 28;
-        var room = right - x - dc.getTextWidthInPixels(points, Graphics.FONT_TINY) - 8;
         var title = texts[0] as String;
+        var x = left + 28;
+        var pointsFont = Graphics.FONT_TINY;
+        if (dc.getTextWidthInPixels(points, pointsFont) + dc.getTextWidthInPixels(title, Graphics.FONT_XTINY) + 8 > right - x) {
+            pointsFont = Graphics.FONT_XTINY;
+        }
+        dc.setColor((texts[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(right, titleY, pointsFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var room = right - x - dc.getTextWidthInPixels(points, pointsFont) - 8;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
