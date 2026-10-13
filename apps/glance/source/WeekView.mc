@@ -1,7 +1,10 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 //! The app's first screen (ROADMAP #016): a ring of the week's progress towards the goal, the
@@ -17,6 +20,11 @@ class WeekView extends WatchUi.View {
     const COLUMN_BLOCKS = 6;
 
     var data as WeekData;
+    //! The goal-reached burst (ROADMAP #040): its frame, or -1 when it isn't playing, and the
+    //! total the ring sweeps from.
+    var burst as Number = -1;
+    var burstFrom as Number = 0;
+    private var _timer as Timer.Timer? = null;
 
     public function initialize(age as Number) {
         View.initialize();
@@ -29,11 +37,47 @@ class WeekView extends WatchUi.View {
     }
 
     //! Back from the menus: every one of them is off the stack, and an answer or a manual
-    //! entry may have changed the week.
+    //! entry may have changed the week. The first show after this week reaches the goal plays
+    //! the burst, once.
     public function onShow() as Void {
         Refresh.reset();
         data = new WeekData(data.age);
+        try {
+            if (burst < 0 && Celebrate.due(data)) {
+                burstFrom = Celebrate.lastSeen(data);
+                Celebrate.mark(data.start);
+                burst = 0;
+                var timer = new Timer.Timer();
+                timer.start(method(:onFrame), Celebrate.FRAME_MS, true);
+                _timer = timer;
+                Celebrate.vibrate();
+            }
+            Celebrate.seen(data);
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",burst");
+        }
         recordAppPeak();
+    }
+
+    public function onHide() as Void {
+        stopBurst();
+    }
+
+    function onFrame() as Void {
+        burst++;
+        if (burst > Celebrate.FRAMES) {
+            stopBurst();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function stopBurst() as Void {
+        var timer = _timer;
+        if (timer != null) {
+            timer.stop();
+            _timer = null;
+        }
+        burst = -1;
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
@@ -43,26 +87,47 @@ class WeekView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var r = w / 2 - RING_PEN / 2 - 4;
+        // Through the burst, in thousandths: the ring sweeps in the first half, then the sparks
+        // fly, the tally mark snaps in and the total turns green.
+        var p = burst >= 0 ? burst * 1000 / Celebrate.FRAMES : 1000;
+        var shown = data.low;
+        if (p < 500) {
+            shown = burstFrom + (data.low - burstFrom) * p / 500;
+        }
 
-        drawRing(dc, cx, h / 2, w / 2 - RING_PEN / 2 - 4);
+        drawRing(dc, cx, h / 2, r, shown);
 
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 17 / 100, Graphics.FONT_XTINY, title(), center);
+        if (burst >= 0 && p >= 500) {
+            Marks.tally(dc, cx, h * 17 / 100, p < 600 ? 40 : 26, Palette.GOAL);
+        } else {
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 17 / 100, Graphics.FONT_XTINY, title(), center);
+        }
+        if (burst >= 0 && p >= 350) {
+            sparks(dc, cx, h / 2 - r, (p - 350) * 1000 / 650);
+        }
         if (!data.exists) {
+            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h / 2, Graphics.FONT_SMALL, "Not recorded", center);
             return;
         }
 
         var reached = data.goal > 0 && data.low >= data.goal;
+        var green = reached && p >= 500;
         // No "to check" or "manual" line (ROADMAP #038): the columns' colours and "?" say it, and
         // the day list leads with "To check". The columns get the room instead.
         var numberY = h * 31 / 100;
-        dc.setColor(reached ? Palette.GOAL_PAST : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(green ? Palette.GOAL : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
-        // "of 600 pts", then the doubt in amber on the same line: "+100?" pending, "+?" unknown.
+        // "of 600 pts", or once reached "✓ Goal reached" or "+50 on the second lap", then the
+        // doubt in amber on the same line: "+100?" pending, "+?" unknown.
         var y = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(Graphics.FONT_XTINY) / 2;
         var font = Graphics.FONT_XTINY;
         var of = "of " + data.goal.format("%d") + " pts";
+        if (green) {
+            of = data.low > data.goal ? "+" + (data.low - data.goal).format("%d") + " on the second lap" : "Goal reached";
+        }
         var doubt = "";
         var pending = data.high - data.low;
         if (data.unknown) {
@@ -70,9 +135,13 @@ class WeekView extends WatchUi.View {
         } else if (pending > 0) {
             doubt = "  +" + pending.format("%d") + "?";
         }
-        var x = cx - (dc.getTextWidthInPixels(of, font) + dc.getTextWidthInPixels(doubt, font)) / 2;
+        var tick = green ? dc.getFontHeight(font) * 2 / 5 + 6 : 0;
+        var x = cx - (tick + dc.getTextWidthInPixels(of, font) + dc.getTextWidthInPixels(doubt, font)) / 2;
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        if (green) {
+            x += Marks.tick(dc, x, y, tick - 6, Palette.GOAL) + 6;
+        }
+        dc.setColor(green ? Palette.GOAL : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, font, of, left);
         dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
@@ -115,7 +184,8 @@ class WeekView extends WatchUi.View {
     //! The week's progress around the edge: the counted points solid, the pending ones a thin
     //! arc beyond them (ROADMAP #040: pending is never filled), and a lighter second lap past the
     //! goal, because points are never capped (D-011).
-    function drawRing(dc as Graphics.Dc, cx as Number, cy as Number, r as Number) as Void {
+    //! `low` is the total to draw to: the week's, or part way there during the burst.
+    function drawRing(dc as Graphics.Dc, cx as Number, cy as Number, r as Number, low as Number) as Void {
         dc.setPenWidth(RING_PEN);
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, cy, r);
@@ -124,16 +194,28 @@ class WeekView extends WatchUi.View {
             dc.setPenWidth(1);
             return;
         }
-        var reached = data.low >= goal;
+        var reached = low >= goal;
         dc.setPenWidth(RING_PEN / 4);
         Marks.arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
         dc.setPenWidth(RING_PEN);
-        Marks.arc(dc, cx, cy, r, 0, data.low, goal, reached ? Palette.GOAL : Palette.STEPS);
-        if (data.low > goal) {
+        Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? Palette.GOAL : Palette.STEPS);
+        if (low > goal) {
             dc.setPenWidth(RING_PEN / 2);
-            Marks.arc(dc, cx, cy, r, 0, data.low - goal, goal, Palette.GOAL_PAST);
+            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, Palette.GOAL_PAST);
         }
         dc.setPenWidth(1);
+    }
+
+    //! Sparks flying off the top of the ring, `k` thousandths of the way out, shrinking as
+    //! they go.
+    function sparks(dc as Graphics.Dc, cx as Number, cy as Number, k as Number) as Void {
+        var size = 4 - 3 * k / 1000;
+        var reach = 8 + 48 * k / 1000;
+        dc.setColor(k < 500 ? Palette.GOAL : Palette.GOAL_PAST, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 9; i++) {
+            var a = Math.toRadians(90 + (i - 4) * 18);
+            dc.fillCircle(cx + (reach * Math.cos(a)).toNumber(), cy + (reach * Math.sin(a)).toNumber(), size);
+        }
     }
 
     //! One column per day, Saturday first, a block per 50 points coloured by what earned them,
