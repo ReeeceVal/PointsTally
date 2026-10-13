@@ -136,5 +136,9 @@ three body failures from #26, #28 and #29; with `--merged` it passes.
 - 7: `ScreensCompareTest`: #40's 39.2 KB peak warns `NEAR BUDGET,glance,39.2 KB of 40 (98%)`
   and passes; 36 KB is quiet; 41 KB fails.
 - 6: `CaptureGrabTest`, with fake framebuffers that settle late or never.
-- 1: in CI, first with one pixel of `stale-week.png` flipped in a temporary commit, then
-  without it (below).
+- 1: in CI on #45. With one pixel of `stale-week.png` flipped in a temporary commit (run
+  38462512596), **Screens** failed with `CHANGED,stale-week,1 pixels` while both apps'
+  build-and-tests passed, and the run uploaded `screens` and `screens-result`.
+  `Approve-Screens.cmd` found that run from HEAD by itself and listed the one change. With the
+  commit reverted, every check passed, Screens included. No `NEAR BUDGET` fired: after #40's
+  last changes the glance peaks at 36.9 KB (92%).
