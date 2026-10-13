@@ -101,9 +101,9 @@ function dayList_nextStepTierOnlyWhenItRaisesTheDay(logger as Logger) as Boolean
     Test.assertEqual(first[0], 1590);
     Test.assertEqual(first[1], 50);
     // A 100-point session already counts: 5k pays less, 10k pays the same, so no hint.
-    Test.assertEqual(nextStepTier(3410, 100, schema), null);
+    Test.assert(nextStepTier(3410, 100, schema) == null);
     // The top tier is reached, or the steps aren't known.
-    Test.assertEqual(nextStepTier(11240, 100, schema), null);
-    Test.assertEqual(nextStepTier(-1, 0, schema), null);
+    Test.assert(nextStepTier(11240, 100, schema) == null);
+    Test.assert(nextStepTier(-1, 0, schema) == null);
     return true;
 }
