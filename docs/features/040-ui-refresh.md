@@ -192,7 +192,7 @@ carries the tour's tables, about 2.5 KB more than the shipped glance in #041):
 
 Code sizes are from the compiler's debug output (`pcToLineNum`), per function. Ring was the
 largest new cost (drawing 645 B, tally mark 195, dashed arc 175, shared arc 147, the setting and
-its wording about 250), so it was cut with the user's agreement (#045). The glance draws its own
+its wording about 250), so it was cut with the user's agreement (#046). The glance draws its own
 tick, so the drawing helpers (`Marks`) stay in the app. The app's screens cost the glance
 nothing: the app peaked at 81.2 KB of its 768 KB.
 
