@@ -141,31 +141,41 @@ function sportName(sport as Number) as String {
     return sport >= 0 && sport < names.size() ? names[sport] : "Activity";
 }
 
-//! What earned a day its points, in a few words.
-function countedText(model as Array<Number>, rows as Array<Array<Number>>?, dayStart as Number) as String {
+//! The achievement that earned a day its points, the day list's title (ROADMAP #040): "11,240
+//! steps", "Run 42 min", "Gym". A day with no points still shows its steps.
+function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
     var what = model[Week.D_CODE] & 3;
-    if (what == Week.C_SESSION && rows != null) {
-        var row = countedSession(model, rows, dayStart);
-        if (row != null) {
-            return sportName(row[Store.S_SPORT]) + " " + (row[Store.S_DURATION] / 60).format("%d") + " min";
-        }
-        return "Workout";
-    }
     if (what == Week.C_SESSION) {
-        return "Workout";
+        var row = countedSession(model, rows, dayStart);
+        return row != null ? sessionTitle(row) : "Workout";
     }
     if (what == Week.C_MANUAL) {
         var entry = Manual.counted(dayStart, model[Week.D_LOW]);
-        return entry != null ? "Manual: " + Manual.label(entry) : "Manual";
+        return entry != null ? Manual.label(entry) : "Manual";
     }
-    if (what == Week.C_STEPS) {
-        return model.size() > Week.D_STEPS ? thousands(model[Week.D_STEPS]) + " steps" : "Steps";
+    var steps = model.size() > Week.D_STEPS ? model[Week.D_STEPS] : -1;
+    return steps >= 0 ? thousands(steps) + " steps" : "Steps";
+}
+
+//! What the next step tier would do for a day: [steps still needed, the points it pays, its
+//! threshold], or null when no step tier left would raise the day's low end (a 200-point
+//! session already counts, or the top tier is reached). Thresholds come from PointsConfig.
+function nextStepTier(steps as Number, dayLow as Number, schema as Schema) as Array<Number>? {
+    if (steps < 0) {
+        return null;
     }
-    return "No points";
+    var best = null as StepTier?;
+    for (var i = 0; i < schema.stepTiers.size(); i++) {
+        var tier = schema.stepTiers[i];
+        if (tier.minSteps > steps && tier.points > dayLow && (best == null || tier.minSteps < best.minSteps)) {
+            best = tier;
+        }
+    }
+    return best != null ? [best.minSteps - steps, best.points, best.minSteps] as Array<Number> : null;
 }
 
 //! The rule that earned a day its points, for the day list (ROADMAP #038): "10k+ steps",
-//! "30min+, 60% HR", "Speed", "Gym". DayView keeps countedText's measured figures.
+//! "30min+, 60% HR", "Speed", "Gym". The day view keeps the measured figures.
 function ruleText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
     var what = model[Week.D_CODE] & 3;
     var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);

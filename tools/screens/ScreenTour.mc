@@ -200,6 +200,8 @@ module Tour {
         if (state == NEWWEEK) {
             Week.update();
         }
+        // The goal-reached burst has played, so the capture shows the resting screen.
+        Celebrate.mark(Week.weekStart(Clock.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID)));
     }
 
     //! Whether the glance's summary for the state is what Week.update stored. If not, prints

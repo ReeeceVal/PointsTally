@@ -77,6 +77,12 @@ class TallyApp extends Application.AppBase {
         return [new TallyGlance()];
     }
 
+    //! The panel the watch draws behind the glance: purple, as the launcher icon's ring (ROADMAP
+    //! #040). Connect IQ offers only its eight preset themes here, not a colour of our own.
+    public function getGlanceTheme() as AppBase.GlanceTheme {
+        return AppBase.GLANCE_THEME_PURPLE;
+    }
+
     (:typecheck(disableGlanceCheck))
     public function getServiceDelegate() as [System.ServiceDelegate] {
         return [new TallyService()];

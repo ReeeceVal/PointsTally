@@ -36,6 +36,11 @@ module Store {
     //! When the wake under way started, cleared when it ends. A wake that finds it set counts
     //! the one before as killed (ROADMAP #032).
     const KEY_WAKING = "waking";
+    //! The goal-reached burst (ROADMAP #040): the week start it last played for, and
+    //! [week start, total] as the week view last showed it, for the ring to sweep from. Written
+    //! only by the foreground, like KEY_ANSWERS.
+    const KEY_CELEBRATED = "celebrated";
+    const KEY_SEEN = "seen";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).

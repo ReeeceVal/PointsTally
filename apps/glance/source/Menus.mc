@@ -37,9 +37,9 @@ class RefreshMenu extends WatchUi.Menu2 {
 //! since every menu is then off the stack.
 module Refresh {
 
-    var menus as Array<RefreshMenu> = [] as Array<RefreshMenu>;
+    var menus as Array<RefreshMenu or DayMenu> = [] as Array<RefreshMenu or DayMenu>;
 
-    function add(menu as RefreshMenu) as Void {
+    function add(menu as RefreshMenu or DayMenu) as Void {
         menus.add(menu);
     }
 
@@ -50,7 +50,7 @@ module Refresh {
     }
 
     function reset() as Void {
-        menus = [] as Array<RefreshMenu>;
+        menus = [] as Array<RefreshMenu or DayMenu>;
     }
 }
 
