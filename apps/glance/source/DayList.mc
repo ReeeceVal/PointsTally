@@ -150,12 +150,12 @@ class ListRow extends WatchUi.CustomMenuItem {
         var title = texts[0] as String;
         var x = left + 28;
         var pointsFont = Graphics.FONT_TINY;
-        if (dc.getTextWidthInPixels(points, pointsFont) + dc.getTextWidthInPixels(title, Graphics.FONT_XTINY) + 8 > right - x) {
+        if (dc.getTextWidthInPixels(points, pointsFont) + dc.getTextWidthInPixels(title, Graphics.FONT_XTINY) + 16 > right - x) {
             pointsFont = Graphics.FONT_XTINY;
         }
         dc.setColor((texts[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(right, titleY, pointsFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-        var room = right - x - dc.getTextWidthInPixels(points, pointsFont) - 8;
+        var room = right - x - dc.getTextWidthInPixels(points, pointsFont) - 16;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
