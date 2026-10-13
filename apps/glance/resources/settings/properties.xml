@@ -10,4 +10,6 @@
     <property id="birthDay" type="number">0</property>
     <!-- The glance app's own (ROADMAP #043): a notification when steps raise the day's points. -->
     <property id="stepAlerts" type="boolean">true</property>
+    <!-- ROADMAP #040: the glance's style, 0 Bars (the default) or 1 Ring. -->
+    <property id="glanceStyle" type="number">0</property>
 </properties>
