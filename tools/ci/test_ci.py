@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changes as ch  # noqa: E402
+import compile_check as cc  # noqa: E402
 import simrun as sr  # noqa: E402
 import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
@@ -212,6 +213,25 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
                          ["docs-only=false", 'apps=["field","glance"]'])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
+
+
+class CompileCheckTest(unittest.TestCase):
+    def test_only_build_inputs_compile(self):
+        for paths in (["docs/ROADMAP.md"], ["tools/quality_report.py"], ["tools/screens/compare.py"],
+                      ["tools/screens/approved/goal-week.png"], ["tools/sim.ps1"], []):
+            self.assertEqual(cc.builds_needed(paths), [], paths)
+
+    def test_each_app_builds_only_for_its_own_paths(self):
+        self.assertEqual(cc.builds_needed(["apps/field/source/FieldDisplay.mc"]), ["field"])
+        self.assertEqual(cc.builds_needed(["apps/glance/test/DayListTest.mc"]), ["glance"])
+        self.assertEqual(cc.builds_needed(["tools/screens/ScreenTour.mc"]), ["glance"])
+        self.assertEqual(cc.builds_needed(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
+        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance"])
+        self.assertEqual(cc.builds_needed(["apps\\field\\manifest.xml", "docs/a.md"]), ["field"])
+
+    def test_glance_also_gets_the_screens_build(self):
+        names = [name for name, _, _, _ in cc.build_list(["field", "glance"], "out")]
+        self.assertEqual(names, ["field tests", "glance tests", "glance screens"])
 
 
 class SimrunTest(unittest.TestCase):

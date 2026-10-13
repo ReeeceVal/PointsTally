@@ -70,6 +70,10 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
    bypass the hooks (`--no-verify`).
 3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
+   It and `pre-push` compile the Monkey C a change touches (`tools/ci/compile_check.py`, no
+   simulator). A UI change fails CI's Screens step once: push the branch once when ready, then
+   `./Approve-Screens.cmd`, look at `tools/screens/bin/new/contact.png` and the `-diff.png`
+   images, show the user, and approve (`-Yes -NoOpen`) only when they match the intent.
 4. **Before opening any PR (Ship-Docs included), read `README.md` against the change** and fix
    it in the same PR. Mainly contradictions: a command, setting, screen, menu, behaviour or limit
    the change makes untrue. Also add a line when the change is a crucial new feature a user would
@@ -282,7 +286,8 @@ glance app (`open`, `build` and `test`); its `-Demo` seeds a demo week into a `%
 simulator always starts the glance app in glance mode. It calls the SDK's Java
 classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.
 
-`Check-Repo.cmd` runs the CI checks locally (`-MonkeyC` adds `Sim.cmd test` for both apps, which
+`Check-Repo.cmd` runs the CI checks locally, with a compile-only build of the apps the branch
+touches (`-MonkeyC` runs `Sim.cmd test` for both apps instead, which
 fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
 `tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` side by side in the pinned
 `ghcr.io/matco/connectiq-tester` image, each only when the change touches that app

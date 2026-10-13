@@ -121,7 +121,8 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 |---|---|
 | `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week) |
 | `Sim.cmd test -Project glance` | Run the unit tests in the simulator |
-| `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally (`-MonkeyC` adds both apps' tests) |
+| `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds both apps' tests) |
+| `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

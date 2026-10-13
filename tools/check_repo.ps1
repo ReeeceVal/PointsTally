@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Branch name, commit messages since origin/main, repo hygiene and rules table, Python tests
-    and lint, PowerShell lint. -MonkeyC adds both apps' Monkey C builds and unit tests in the
-    simulator (Sim.cmd test), which CI runs in a container.
+    and lint, PowerShell lint, and a compile of the Monkey C the branch touches (committed or
+    not, no simulator). -MonkeyC runs both apps' builds and unit tests in the simulator instead
+    (Sim.cmd test), which CI runs in a container.
     -InstallHooks turns on the Git hooks in .githooks for this clone; every worktree shares them.
 
 .EXAMPLE
@@ -61,6 +62,9 @@ Invoke-Check 'PowerShell lint' { & "$PSScriptRoot\ci\lint_powershell.ps1" }
 if ($MonkeyC) {
     Invoke-Check 'Monkey C build and unit tests: field' { & "$PSScriptRoot\sim.ps1" test -Project field }
     Invoke-Check 'Monkey C build and unit tests: glance' { & "$PSScriptRoot\sim.ps1" test -Project glance }
+} else {
+    # The pre-push hook runs the same compile for the commits it pushes (ROADMAP #045).
+    Invoke-Check 'Monkey C compile (no simulator)' { py tools/ci/compile_check.py local }
 }
 
 Write-Host ''

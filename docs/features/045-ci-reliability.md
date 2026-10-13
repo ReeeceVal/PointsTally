@@ -1,6 +1,6 @@
 # 045 — CI reliability
 
-**Status:** draft
+**Status:** building (agreed 13 Oct, with both open questions settled as assumed)
 **Roadmap:** ROADMAP.md #045 · **Area:** ci/cd
 **Branch:** `ci-reliability`
 
@@ -84,13 +84,12 @@ addition is likely to fail the screens step on memory (7).
 - Order: 4 and 2 first (they remove most of the cost), then 1, 7, 6, 5, 8, 9. Each is small
   enough for one PR, or 1+2 and 5–8 can go together.
 
-## Open questions
+## Decided
 
-- **Docker Desktop on this PC** would let the CI container capture screens locally, removing
-  the round trip in B entirely. It's a heavy install. Assumed: no, and 1–3 make the round trip
-  cheap instead.
-- Should the compile gate in 4 also run in `Check-Repo.cmd` without `-MonkeyC`? Assumed yes.
-  It's the same build and opens no simulator.
+- **No Docker Desktop on this PC** (13 Oct). 1–3 make the screens round trip cheap instead.
+- **The compile gate also runs in `Check-Repo.cmd`** without `-MonkeyC` (13 Oct). It covers
+  the branch since `origin/main`, uncommitted and untracked files included. With `-MonkeyC` the
+  simulator run builds everything anyway, so the compile is skipped there.
 
 ## Risks and rollback
 
@@ -103,4 +102,18 @@ addition is likely to fail the screens step on memory (7).
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+**P0** (#41, 13 Oct): squash body set to `BLANK`, and the first two merges after it (#41, #42)
+landed with no body beyond GitHub's co-author line. `commits 8336db4~1..6f4550b` reports the
+three body failures from #26, #28 and #29; with `--merged` it passes.
+
+**2–4** (first build PR, 13 Oct):
+- 4: `compile_check.py all` built field tests, glance tests and glance screens in 18 s on this
+  PC. A test file passing a nullable array to an `Array<Number>` parameter (#40's error class)
+  failed locally in 16 s with the same `ERROR:` line CI gives. Path selection is unit-tested
+  (`CompileCheckTest`): Python tools, docs, PNGs and `.ps1` changes compile nothing, and
+  `shared/` compiles both apps.
+- 2: `Approve-Screens.cmd -Run 38449354072` (#40's last red run) downloaded the artifact and
+  listed the same 18 lines as CI's log, then stopped at the prompt with nothing changed. With no
+  run for HEAD it says so and stops.
+- 3: CONTRIBUTING (Screens, Git hooks, Checks table), CLAUDE.md (Git workflow step 3) and
+  COMMANDS.md describe pushing a UI branch once and approving with the command.
