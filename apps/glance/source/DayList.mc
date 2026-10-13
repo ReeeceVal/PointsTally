@@ -111,7 +111,8 @@ class ListRow extends WatchUi.CustomMenuItem {
     public function draw(dc as Graphics.Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var left = w * 14 / 100;
+        // Wide rows: the focused row sits mid-screen, where the round display is widest.
+        var left = w * 8 / 100;
         var right = w - left;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         if (isFocused()) {
@@ -150,12 +151,12 @@ class ListRow extends WatchUi.CustomMenuItem {
         var title = texts[0] as String;
         var x = left + 28;
         var pointsFont = Graphics.FONT_TINY;
-        if (dc.getTextWidthInPixels(points, pointsFont) + dc.getTextWidthInPixels(title, Graphics.FONT_XTINY) + 36 > right - x) {
+        if (dc.getTextWidthInPixels(points, pointsFont) + dc.getTextWidthInPixels(title, Graphics.FONT_XTINY) + 12 > right - x) {
             pointsFont = Graphics.FONT_XTINY;
         }
         dc.setColor((texts[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(right, titleY, pointsFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-        var room = right - x - dc.getTextWidthInPixels(points, pointsFont) - 36;
+        var room = right - x - dc.getTextWidthInPixels(points, pointsFont) - 12;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
