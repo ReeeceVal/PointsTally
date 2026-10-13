@@ -33,6 +33,9 @@ module Store {
     //! the foreground's copy of the Step alerts setting.
     const KEY_STEP_ALERT = "stepalert";
     const KEY_STEP_ALERTS_ON = "stepalertson";
+    //! When the wake under way started, cleared when it ends. A wake that finds it set counts
+    //! the one before as killed (ROADMAP #032).
+    const KEY_WAKING = "waking";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).
@@ -76,7 +79,7 @@ module Store {
         W_TODAY_LOW,      // today's best session or manual entry, without steps
         W_TODAY_HIGH,
         W_TODAY_UNKNOWN,
-        W_WHEN,           // when the rebuild last ran: older than 3 hours is shown as stale
+        W_WHEN,           // when the rebuild last ran: older than 6 hours is shown as stale
         W_STEP_TIERS      // then [min steps, points] pairs from PointsConfig
     }
 

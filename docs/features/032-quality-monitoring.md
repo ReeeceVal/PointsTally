@@ -1,6 +1,6 @@
 # 032 — Quality monitoring
 
-**Status:** building: part A done, part B next
+**Status:** building: part A done, part B built (awaiting the wear check)
 **Roadmap:** ROADMAP.md #032 · **Area:** tooling
 **Branch:** `chore-quality-report` (part A, PC), then `feat-health-screen` (part B, watch)
 
@@ -59,13 +59,13 @@ report gets wrong.
       against its limit. Plus any `CIQ_LOG` crash from this app.
 - [x] `Check-Watch.cmd` runs the quality report after `check_sessions.py`, and saves it to
       `watch_data\quality_report.txt`.
-- [ ] `Deploy-Watch -Project glance` creates `TALLY.TXT` only when there's no `ReconSpike.TXT`
+- [x] `Deploy-Watch -Project glance` creates `TALLY.TXT` only when there's no `ReconSpike.TXT`
       in `LOGS`, because a watch that had the spike logs to that name.
-- [ ] `py tools/test_quality_report.py` passes, and so does CI.
+- [x] `py tools/test_quality_report.py` passes, and so does CI.
 
 **Part B: health screen on the watch** (`feat-health-screen`)
 
-- [ ] Settings gets a **Health** item, above `Write log`. It opens a read-only list:
+- [x] Settings gets a **Health** item, above `Write log`. It opens a read-only list:
       - **Updated:** time since the last background wake and what woke it ("12 min ago, after
         an activity").
       - **Waiting:** activities seen in the history but not rebuilt yet.
@@ -75,19 +75,19 @@ report gets wrong.
       - **Memory:** app, glance and background peak, each as a % of its limit.
 
       Unit test on the text it builds; checked on the watch.
-- [ ] **Killed wakes are counted.** A wake sets a marker as it starts and clears it when it
+- [x] **Killed wakes are counted.** A wake sets a marker as it starts and clears it when it
       finishes. A wake that finds the marker set counts one killed wake, journalled as a
       `KILLED` problem line. It's the watch-side stand-in for `CIQ_LOG`. Unit test.
-- [ ] **Waiting** is counted by the background, which already reads the history, and stored as
+- [x] **Waiting** is counted by the background, which already reads the history, and stored as
       a health counter. The foreground never reads the history for this.
-- [ ] The app's own peak memory (`System.getSystemStats`) is recorded when the week view, check
+- [x] The app's own peak memory (`System.getSystemStats`) is recorded when the week view, check
       and manual screens open, as a new health counter. This closes #029's open memory check.
-- [ ] **Stale glance:** when the last wake is more than 6 hours old, the glance adds a small
-      "not updated since 14:05" line. It's the one health signal a store user sees without
+- [x] **Stale glance:** when the last wake is more than 6 hours old, the glance says so
+      ("since 14:05", see Verification). It's the one health signal a store user sees without
       looking for it. Simulator (with a faked last wake) and on the watch.
-- [ ] The new counters appear in the `HEALTH` line, appended at the end, and the part A report
+- [x] The new counters appear in the `HEALTH` line, appended at the end, and the part A report
       decodes them. Old logs still parse.
-- [ ] Glance peak stays ≤ 40 KB and background ≤ 48 KB (#016's limits). `Check-Repo.cmd
+- [x] Glance peak stays ≤ 40 KB and background ≤ 48 KB (#016's limits). `Check-Repo.cmd
       -MonkeyC` passes.
 
 ## Approach
@@ -165,5 +165,40 @@ Its points still matched (200), because 152 is 3 bpm below the next tier line. T
 figures (mean −1.7, worst −4.0, all inside their bands) were measured against the per-second
 mean instead of the watch's own average. They are corrected in the roadmap and the #016 spec.
 
-Not yet checked: `Deploy-Watch -Project glance` with an existing `ReconSpike.TXT` (it parses;
-it runs on the next glance deploy).
+Checked 13 Oct, deploying part B: `Deploy-Watch -Project glance` on the VA5, which has a
+`ReconSpike.TXT`, left `LOGS` alone and created no `TALLY.TXT`.
+
+**Part B (13 Oct), built.** `HealthView.mc` holds the screen (`HealthMenu`), its words
+(`HealthText`, pure, so tested) and `recordAppPeak`. `Sim.cmd test -Project glance`: 95 tests
+pass, 6 of them new (`health_*`): a stale wake mark counts one killed wake, journals `KILLED` and
+is cleared; a killed wake leaves its mark, and a mark under a minute old isn't counted; Waiting
+falls 3 → 2 → 0 as a three-activity history is rebuilt; a ten-counter array from before part B
+still loads; the screen's text; unknown sessions are counted for this week only.
+
+Where the build differs from the wording above, by choice:
+
+- **Memory** is three rows (app, glance, background), each "45% of 64 KB", since one row with
+  three figures doesn't fit a Menu2 sublabel. The app's limit is its own `totalMemory`; the
+  glance and background use the report's 64 KB.
+- **Unknown** reads "1 this week, 2 given up": this week's sessions shown as `+?`, and the
+  abandons counter for "ever", the one total the app keeps.
+- **Updated** reads "12 min ago (activity)": the trigger in brackets, because a `", "` literal
+  crashes the SDK 9.2.0 compiler alongside `"+?"` (CLAUDE.md).
+- **Killed wakes** ignore a mark under 60 s old, which could be a wake still running in the
+  other process (the app opened during a background wake). The mark is written past
+  `Store.put`, so the existing kill-at-every-write tests count the same writes as before.
+- **Stale glance** keeps #016's suffix ("450 / 600 since 14:05", shortened to `!` when narrow)
+  rather than adding a line the glance has no room for, and reads the summary's update time,
+  which every wake writes, so the screens build can fake it. Only the threshold changed, from
+  3 to 6 hours; the screens' `stale` state moved from 20:30 to 22:30 to stay stale.
+- The peak is recorded with the counters reloaded first, so the app never saves a stale copy
+  over what a background wake wrote while it was open.
+
+CI (#38): 95 tests pass, and the screens job found 13 screens with 0 changed, the `stale`
+glance included, and a glance peak of 36.4 KB of 40 (34.3 KB before). On the VA5 (13 Oct,
+sideloaded from the PR): every Health row reads sensibly, and the background peak is 46% of
+64 KB (29.4 KB, under 48).
+
+Still to check with wear: "Updated" after an activity or scheduled wake, "Waiting" back to None
+after a workout, a `KILLED` line if one ever happens, and the app peak in a log pull, which
+closes #029's memory check. The stale glance on the watch shows only if the background stalls.

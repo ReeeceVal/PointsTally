@@ -31,7 +31,7 @@ module Journal {
 
     enum {
         T_RESULT = 1,   // RECON, WEEK, STEPS: what the app concluded
-        T_PROBLEM = 2,  // ABANDON, STOREFAIL, REGISTER_FAIL: what went wrong
+        T_PROBLEM = 2,  // ABANDON, STOREFAIL, REGISTER_FAIL, KILLED: what went wrong
         T_DIAG = 3      // COMPLETED, UAH, CHUNK, MAXHR, MIGRATE: how it got there
     }
 
@@ -182,6 +182,10 @@ module Health {
         H_GLANCE_PEAK,    // bytes
         H_BG_PEAK,        // bytes, background wakes only
         H_BG_MS,          // the longest background wake
+        // ROADMAP #032 part B, appended so older counter arrays still load (missing reads as 0):
+        H_KILLED,         // wakes that never finished: killed by the watchdog, or crashed
+        H_WAITING,        // activities in the history with no session row, at the last count
+        H_APP_PEAK,       // bytes, the app's own screens
         H_SIZE
     }
 

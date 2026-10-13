@@ -43,6 +43,7 @@ class WeekView extends WatchUi.View {
     public function onShow() as Void {
         Refresh.reset();
         data = new WeekData(data.age);
+        recordAppPeak();
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {

@@ -52,7 +52,7 @@ class FakeSource extends HrSource {
 
 const TEST_KEYS = ["sessions", "job", "thisweek", "weeks", "daysteps", "manual", "health", "jnl", "jseq",
                    "jprinted", "jevicted", "results", "done", "v", "installed", "answers",
-                   "stepalert", "stepalertson"] as Array<String>;
+                   "stepalert", "stepalertson", "waking"] as Array<String>;
 
 //! A clean app with max HR 190, and one history entry: a walk that started 2 hours ago.
 function rebuildSetup(minutes as Number) as Array<Number> {

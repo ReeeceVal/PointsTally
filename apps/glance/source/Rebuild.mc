@@ -39,9 +39,13 @@ module Rebuild {
     const JOB_MINUTES = 5;
     //! How far either side of the average the tier-boundary probe looks.
     const BOUNDARY_SEARCH_BPM = 40;
+    //! A wake mark younger than this isn't counted as a killed wake (markWaking).
+    const KILL_GRACE_SEC = 60;
 
     //! Tests only: history entries to use instead of the watch's activity history.
     var historyForTest as Array<Array<Number>>? = null;
+    //! How many entries the last readHistory found with no row, not just the ones it kept.
+    var unrebuilt as Number = 0;
 
     enum {
         TRIGGER_COMPLETED,
@@ -63,6 +67,7 @@ module Rebuild {
     //! One wake, most important first. Returns whether a rebuild is still pending.
     function wakeWith(trigger as Number, source as HrSource) as Boolean {
         var startedMs = System.getTimer();
+        markWaking();
         Health.set(Health.H_LAST_WAKE, Clock.now().value());
         Health.set(Health.H_TRIGGER, trigger);
         Health.bump(Health.H_WAKES);
@@ -85,12 +90,43 @@ module Rebuild {
         Health.save();
         Journal.flush();
         scheduleNext(pending);
+        setWaking(null);
         return pending;
+    }
+
+    //! The watch-side stand-in for CIQ_LOG, which apps can't read (ROADMAP #032): a wake marks
+    //! Storage as it starts and clears the mark as it ends, so a mark that's still there means
+    //! the last wake never finished. One left within KILL_GRACE_SEC may be a wake still running
+    //! in the other process (the app opened during a background wake), so it isn't counted.
+    function markWaking() as Void {
+        var now = Clock.now().value();
+        var marked = Store.number(Store.KEY_WAKING, 0);
+        if (marked > 0 && now - marked > KILL_GRACE_SEC) {
+            Journal.problem("KILLED," + now + "," + marked);
+            Health.bump(Health.H_KILLED);
+        }
+        setWaking(now);
+    }
+
+    //! Written past Store.put, so the mark isn't one of the writes a test kill counts.
+    function setWaking(value as Number?) as Void {
+        try {
+            if (value != null) {
+                Storage.setValue(Store.KEY_WAKING, value);
+            } else {
+                Storage.deleteValue(Store.KEY_WAKING);
+            }
+        } catch (e) {
+            // Losing the mark loses one killed-wake count, nothing else.
+        }
     }
 
     //! Starts a job for the newest activity that has no row yet. Returns whether one started.
     function startNextJob() as Boolean {
         var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST);
+        // The health screen's "Waiting", counted here because only the background reads the
+        // history. It holds while a job runs, since the job's activity is still waiting.
+        Health.set(Health.H_WAITING, unrebuilt);
         if (entries.size() == 0) {
             return false;
         }
@@ -99,7 +135,9 @@ module Rebuild {
             + "," + entry[3]);
         if (entry[1] <= 0) {
             // Nothing to rebuild and nothing to score, but it is done.
-            writeRow(scoreRow(entry, null, 0, 0));
+            if (writeRow(scoreRow(entry, null, 0, 0))) {
+                Health.set(Health.H_WAITING, unrebuilt - 1);
+            }
             return false;
         }
         var job = {"e" => entry, "try" => 0, "n" => 0, "c" => 0};
@@ -232,10 +270,12 @@ module Rebuild {
     function readHistory(rows as Array<Array<Number>>?, maxAge as Number, keep as Number) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
         var cutoff = Clock.now().value() - maxAge;
+        unrebuilt = 0;
         var fake = historyForTest;
         if (fake != null) {
             for (var i = 0; i < fake.size(); i++) {
                 if (fake[i][0] >= cutoff && (rows == null || Store.sessionAt(rows, fake[i][0]) == null)) {
+                    unrebuilt++;
                     keepNewest(kept, fake[i], keep);
                 }
             }
@@ -258,6 +298,7 @@ module Rebuild {
                 Health.atLeast(Health.H_NEWEST, start);
             }
             if (start >= cutoff && (rows == null || Store.sessionAt(rows, start) == null)) {
+                unrebuilt++;
                 var duration = activity.duration;
                 var distance = activity.distance;
                 var type = activity.type;
