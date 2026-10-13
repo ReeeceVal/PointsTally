@@ -142,10 +142,13 @@ try {
     }
 
     # Logging only works into a file that already exists, so create an empty one if it's missing.
-    # The glance app was ReconSpike.prg before ROADMAP #016; its old RECONSPIKE.TXT is left alone,
-    # since it isn't known whether the watch keeps logging there after the rename.
+    # The glance app was ReconSpike.prg before ROADMAP #016, and a watch keeps the file name an app
+    # was first installed under, so there it logs to RECONSPIKE.TXT and a TALLY.TXT stays empty
+    # (found 11 Oct, ROADMAP #032).
     $logFolder = Get-SubFolder $apps 'LOGS'
-    $logs = $logFolder.Items() | Where-Object { $_.Name -like "$PrgBase*" }
+    $logNames = @("$PrgBase*")
+    if ($IsGlance) { $logNames += 'ReconSpike*' }
+    $logs = $logFolder.Items() | Where-Object { $name = $_.Name; $logNames | Where-Object { $name -like $_ } }
     if (-not $logs) {
         Reset-Staging
         $empty = Join-Path $Staging $LogName

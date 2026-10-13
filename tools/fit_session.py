@@ -16,7 +16,7 @@ SESSION, EVENT, RECORD = 18, 21, 20
 SESSION_FIELDS = {2: "start_time", 5: "sport", 7: "total_elapsed_time", 8: "total_timer_time",
                   9: "total_distance", 16: "avg_heart_rate", 17: "max_heart_rate", 253: "timestamp"}
 EVENT_FIELDS = {0: "event", 1: "event_type", 253: "timestamp"}
-# Per-second samples, used by spike_reconstruct.py to compare the watch's own average with a
+# Per-second samples, used by quality_report.py to compare the watch's own average with a
 # mean of the samples themselves (ROADMAP #027). 255 means no reading.
 RECORD_FIELDS = {3: "heart_rate", 253: "timestamp"}
 TIMER_EVENT_TYPES = {0: "start", 1: "stop", 4: "stop_all", 8: "stop_disable_all"}

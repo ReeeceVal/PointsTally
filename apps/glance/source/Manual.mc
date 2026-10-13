@@ -59,7 +59,7 @@ module Manual {
         if (entries.size() >= MAX_ENTRIES || Confirm.editableDays().indexOf(day) < 0) {
             return false;
         }
-        var id = Time.now().value();
+        var id = Clock.now().value();
         while (find(entries, id) >= 0) {
             id++;
         }
@@ -100,7 +100,7 @@ module Manual {
             return false;
         }
         Week.update();
-        Journal.result("MANUAL," + Time.now().value() + "," + idOf(entry) + "," + action + ","
+        Journal.result("MANUAL," + Clock.now().value() + "," + idOf(entry) + "," + action + ","
             + entry[Store.M_DAY] + "," + entry[Store.M_POINTS] + "," + entry[Store.M_LABEL]);
         Confirm.finish();
         return true;
@@ -108,7 +108,7 @@ module Manual {
 
     //! The entries whose day is still inside the rows' keep period.
     function kept(entries as Array<Array<Number>>) as Array<Array<Number>> {
-        var cutoff = Time.today().value() - Store.KEEP_SEC;
+        var cutoff = Clock.today().value() - Store.KEEP_SEC;
         var kept = [] as Array<Array<Number>>;
         for (var i = 0; i < entries.size(); i++) {
             if (entries[i][Store.M_DAY] > cutoff) {

@@ -73,7 +73,7 @@ module Journal {
             }
         } catch (e) {
             // Printed in case this is the foreground, where println reaches the file.
-            System.println("STOREFAIL," + Time.now().value() + ",journal");
+            System.println("STOREFAIL," + Clock.now().value() + ",journal");
         }
     }
 
@@ -144,7 +144,7 @@ module Journal {
             return;
         }
         System.println(Health.line());
-        System.println("JOURNAL," + Time.now().value() + "," + first + "," + last + ","
+        System.println("JOURNAL," + Clock.now().value() + "," + first + "," + last + ","
             + Store.number(KEY_EVICTED, 0));
         if (last != printed) {
             Store.put(KEY_PRINTED, last);
@@ -227,7 +227,7 @@ module Health {
 
     function line() as String {
         var values = values();
-        var text = "HEALTH," + Time.now().value();
+        var text = "HEALTH," + Clock.now().value();
         for (var i = 0; i < values.size(); i++) {
             text += "," + values[i];
         }

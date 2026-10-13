@@ -4,7 +4,7 @@ import Toybox.WatchUi;
 
 //! "Today", "Yesterday", "Wed 1 Oct".
 function dayLabel(day as Number) as String {
-    var today = Time.today().value();
+    var today = Clock.today().value();
     if (day == today) {
         return "Today";
     }
@@ -59,7 +59,7 @@ class ManualFlow {
 
     function start() as Void {
         if (day < 0) {
-            dayChoice(Time.today().value(), method(:onDay));
+            dayChoice(Clock.today().value(), method(:onDay));
         } else {
             WatchUi.pushView(labelChoice(0), new ChoiceDelegate(method(:onLabel)), WatchUi.SLIDE_LEFT);
         }

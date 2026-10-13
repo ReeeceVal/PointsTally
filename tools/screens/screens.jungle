@@ -1,0 +1,9 @@
+# The screens build of the glance app (ROADMAP #041): the release sources plus the tour in
+# this folder, with the fixed Clock here in place of the app's (:liveClock) one. Built by
+# tools/screens/run.sh into apps/glance/bin/screens/; never shipped.
+# gen/manifest.xml is the app's manifest with ScreensApp as its entry (run.sh writes it).
+project.manifest = gen/manifest.xml
+
+base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
+base.resourcePath = ../../apps/glance/resources
+base.excludeAnnotations = liveClock

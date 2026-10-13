@@ -151,16 +151,30 @@ new area appears.
 |---|---|---|
 | **Conventions** | PRs (`conventions.yml`) | PR title (required: it becomes the commit on `main`), branch name, commit messages (warnings only) |
 | **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/` |
-| **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_spike_reconstruct.py`, `tools/ci/test_ci.py`, `ruff` |
+| **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_quality_report.py`, `tools/ci/test_ci.py`, `ruff` |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
-| **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator |
+| **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
 **Docs fast path.** When every file a PR changes is Markdown or under `docs/`
 (`tools/ci/changes.py`), CI skips the simulator and PowerShell jobs, so the PR is green in
 well under a minute. The repo checks still run, because brand names are most likely to slip
-into docs. **CI passed** accepts the skipped jobs only for a docs-only PR. Pushes to `main`
-always run everything. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
+into docs. **CI passed** accepts the skipped jobs only for a docs-only change. A push to `main`
+is judged the same way, by what it changed since the commit before it, so merging a docs PR
+doesn't run the simulator either. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
+
+**Only the apps a change touches.** `changes.py affected` picks the simulator jobs: a change
+under `apps/field/` runs the field; one under `apps/glance/`, `tools/glance_demo/`,
+`tools/screens/` or `tools/gen_shared.py` runs the glance app; `shared/`, `tools/ci/`, the
+workflow and any other path run both.
+
+**Screens.** The glance job also captures the glance app's screens in the simulator, in set
+states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
+(ROADMAP #041). It fails on any change, and on a glance over its 40 KB memory budget, and
+uploads a `screens` artifact: the new images, a side-by-side image of each changed one and a
+contact sheet. A UI change therefore comes with its new approved images: run the glance job
+with `SCREENS=1` (in a cloud session, `COMMANDS.md`), look at what changed, run
+`python3 tools/screens/approve.py` and commit `tools/screens/approved/`.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.

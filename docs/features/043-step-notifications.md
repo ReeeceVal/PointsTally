@@ -1,6 +1,6 @@
 # 043 — Step notifications
 
-**Status:** ready to merge (in use on the VA5 since 2 Oct)
+**Status:** shipped (merged 2026-10-13, #20; in use on the VA5 since 2 Oct)
 **Roadmap:** ROADMAP.md #043 (the first slice of #020) · **Area:** ui
 **Branch:** `feat-step-notifications`
 

@@ -48,7 +48,7 @@ if ($branch -ne 'main') {
 Invoke-Check 'Commit messages since origin/main' { py tools/ci/conventions.py commits origin/main..HEAD }
 Invoke-Check 'Repo checks' { py tools/ci/repo_checks.py }
 Invoke-Check 'Python tests: missed-workout check' { py tools/test_check_sessions.py }
-Invoke-Check 'Python tests: reconstruction report' { py tools/test_spike_reconstruct.py }
+Invoke-Check 'Python tests: quality report' { py tools/test_quality_report.py }
 Invoke-Check 'Python tests: CI checks' { py tools/ci/test_ci.py }
 
 py -m ruff --version *> $null

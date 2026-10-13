@@ -34,7 +34,7 @@ class TallyApp extends Application.AppBase {
             }
         } catch (e) {
             // Without registration the app is blind, so it's worth recording, not crashing on.
-            Journal.problem("REGISTER_FAIL," + Time.now().value() + "," + e.getErrorMessage());
+            Journal.problem("REGISTER_FAIL," + Clock.now().value() + "," + e.getErrorMessage());
             Journal.flush();
         }
     }
@@ -56,19 +56,19 @@ class TallyApp extends Application.AppBase {
         try {
             Rebuild.wake(Rebuild.TRIGGER_OPENED);
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",opened");
+            System.println("STOREFAIL," + Clock.now().value() + ",opened");
         }
         try {
             // Answers a background wake wrote over, or a kill left half-written (ROADMAP #029).
             Confirm.reapply();
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",reapply");
+            System.println("STOREFAIL," + Clock.now().value() + ",reapply");
         }
         storeMaxHr();
         try {
             Journal.printNew();
         } catch (e) {
-            System.println("STOREFAIL," + Time.now().value() + ",print");
+            System.println("STOREFAIL," + Clock.now().value() + ",print");
         }
     }
 
@@ -98,6 +98,6 @@ function storeMaxHr() as Void {
             Store.put(Store.KEY_MAX_HR, maxHr);
         }
     } catch (e) {
-        System.println("STOREFAIL," + Time.now().value() + ",maxhr");
+        System.println("STOREFAIL," + Clock.now().value() + ",maxhr");
     }
 }

@@ -1,10 +1,13 @@
 """Tests for conventions.py, repo_checks.py and changes.py:  py tools/ci/test_ci.py"""
+import contextlib
+import io
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changes as ch  # noqa: E402
+import simrun as sr  # noqa: E402
 import conventions as c  # noqa: E402
 import repo_checks as r  # noqa: E402
 
@@ -136,6 +139,70 @@ class ChangesTest(unittest.TestCase):
     def test_no_paths_runs_everything(self):
         self.assertFalse(ch.is_docs_only([]))
         self.assertFalse(ch.is_docs_only([""]))
+
+    def test_affected_one_app(self):
+        self.assertEqual(ch.affected_apps(["apps/field/source/FieldDisplay.mc"]), ["field"])
+        self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["tools/screens/approved/goal-week.png"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["apps\\field\\manifest.xml"]), ["field"])
+
+    def test_affected_both(self):
+        both = ["field", "glance"]
+        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), both)
+        self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), both)
+        self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), both)
+        self.assertEqual(ch.affected_apps(["tools/ci/monkeyc.sh"]), both)
+        self.assertEqual(ch.affected_apps([".github/workflows/ci.yml"]), both)
+        self.assertEqual(ch.affected_apps(["reference/2027.csv"]), both)
+        self.assertEqual(ch.affected_apps(["something/new.txt"]), both)
+
+    def test_affected_docs_only_runs_neither(self):
+        self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
+
+    def test_affected_no_paths_runs_both(self):
+        self.assertEqual(ch.affected_apps([]), ["field", "glance"])
+        self.assertEqual(ch.affected_apps([""]), ["field", "glance"])
+
+    def test_affected_command_prints_json(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ch.main(["affected", "--paths", "apps/glance/x.mc"]), 0)
+        self.assertEqual(out.getvalue().strip(), '["glance"]')
+
+    def test_ci_event_ranges(self):
+        head = "HEAD"
+        pr = {"pull_request": {"base": {"sha": "abc"}, "head": {"sha": "def"}}}
+        self.assertEqual(ch.event_range("pull_request", pr), ("abc", "def"))
+        self.assertEqual(ch.event_range("push", {"before": head, "after": head}), (head, head))
+        self.assertIsNone(ch.event_range("push", {"before": "0" * 40, "after": head}))
+        self.assertIsNone(ch.event_range("workflow_dispatch", {}))
+
+    def test_ci_runs_everything_without_a_range(self):
+        self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
+                         ["docs-only=false", 'apps=["field","glance"]'])
+        self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
+
+
+class SimrunTest(unittest.TestCase):
+    def test_decodes_app_output(self):
+        line = "[3][E6B284D17CC5419C80EB12C6145B42E8][0]SCREEN,midweek,week,64632\\n\n"
+        self.assertEqual(sr.decode(line), "SCREEN,midweek,week,64632")
+        many = "[4][E6B284D17CC5419C80EB12C6145B42E8][0]Ran 2 tests\\n\\nPASSED (passed=2)\\n"
+        self.assertEqual(sr.decode(many), "Ran 2 tests\n\nPASSED (passed=2)")
+
+    def test_ignores_the_shells_own_lines(self):
+        self.assertIsNone(sr.decode("Connecting to device..."))
+        self.assertIsNone(sr.decode("[2][0]appStarted E6B284D17CC5419C80EB12C6145B42E8"))
+        self.assertTrue(sr.TERMINATED_RE.search("[2][0]appTerminated E6B284D17CC5419C80EB12C6145B42E8\n"))
+        self.assertFalse(sr.TERMINATED_RE.search(
+            "[2][0]appTerminated E6B284D17CC5419C80EB12C6145B42E8 backgroundApp"))
+
+    def test_reads_the_app_id(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(sr.app_id(os.path.join(root, "apps", "glance", "manifest.xml")),
+                         "e6b284d17cc5419c80eb12c6145b42e8")
 
 
 if __name__ == "__main__":
