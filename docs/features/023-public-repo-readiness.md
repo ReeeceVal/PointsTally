@@ -65,6 +65,10 @@ the base for the friends' kit how-to (#042) and the store listing (#021).
 - [x] Readable by a non-developer down to "For developers": no file paths, decision numbers or
   jargon above that line except in links.
 - [x] Renders correctly on GitHub in light and dark themes (checked on the PR's rendered view).
+- [x] A **Supported watches** table (added 13 Oct): each watch, whether the app and the data field
+  run on it, and its model ID. `repo_checks.py` ("readme watches") fails when its model IDs
+  differ from the products in `apps/glance/manifest.xml` or `apps/field/manifest.xml`, so adding
+  a watch to an app means adding it to the README too.
 
 ### C. Screenshots that update themselves
 
@@ -140,6 +144,12 @@ Rejected:
   `tools/ci/test_ci.py` adds `HeroTest` (tile shapes and transparent corners, write then check,
   stale after a screen changes, a missing screen named, the PNG alpha round trip, the committed
   hero current) and `test_readme_images`; all 40 tests pass, and `ruff check tools` is clean.
+- **Flaky screen found and fixed.** CI run 93 failed on `newweek-glance` with 5,095 pixels
+  changed, exactly the difference between the approved `stale-glance` and `newweek-glance`: the
+  capture took the previous glance's frame. The glance tour printed its `SCREEN` line inside
+  `onUpdate`, before the simulator had shown the frame, and an unchanged old frame passes
+  `grab`'s settle check. The glance tour now prints a tick after the draw and holds a tick, like
+  the app tour. Three local runs in CI's image: 13 checked, 0 changed; capture 10.4 → 11.4 s.
 - **`LICENSE`:** the unmodified GPL-3.0 text (MD5 `1ebbd3e34237af26da5dc08a4e440464`, the
   FSF's `gpl-3.0.txt`).
 - **README:** no brand words (repo checks); the rendered view is checked on the PR.

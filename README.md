@@ -58,13 +58,19 @@ app's screens change.
 
 </details>
 
+## Supported watches
+
+| Watch | PointTally app | Workout data field | Model ID |
+|---|---|---|---|
+| Garmin vívoactive 5 | ✓ | ✓ | `vivoactive5` |
+
+More watches are planned; see the [roadmap](docs/ROADMAP.md).
+
 ## Install
 
 PointTally isn't in the Connect IQ store yet. For now it is installed by copying it onto the
 watch from a PC (sideloading), which needs the developer tools below. A simpler install for
 friends, and then a store listing, are on the [roadmap](docs/ROADMAP.md).
-
-It supports the **Garmin Vivoactive 5** for now.
 
 ## Using it
 
@@ -85,7 +91,7 @@ It supports the **Garmin Vivoactive 5** for now.
 - A workout close to a points line shows a range (such as *100–200?*) until you answer its check.
   The week counts the lower number until then.
 - The programme's tally lags a day or two, so PointTally usually knows first.
-- Only the Vivoactive 5 is supported so far, and everyone is assumed to be 18–64, the age group
+- Only the watches listed above are supported, and everyone is assumed to be 18–64, the age group
   the programme's main table covers.
 
 ---
@@ -108,7 +114,7 @@ scoring code, and that code is tested on its own, off the watch.
 
 ### Build and test
 
-You need a JDK, the Connect IQ SDK with the Vivoactive 5 device, and a developer key
+You need a JDK, the Connect IQ SDK with the supported watches' devices, and a developer key
 (kept outside the repo). On Windows the `.cmd` shortcuts at the root do the common jobs:
 
 | Shortcut | What it does |
@@ -128,6 +134,9 @@ CI captures every screen of the app in the real simulator, compares each one pix
 with `tools/screens/approved/`, and fails on any change until it is approved. Approving also
 rebuilds this README's hero image, so the pictures here always show the current app. See
 [CONTRIBUTING.md](CONTRIBUTING.md#checks).
+
+The [Supported watches](#supported-watches) table is checked too: its model IDs must match the
+products in each app's `manifest.xml`, so adding a watch to an app means adding it there.
 
 ### Docs
 

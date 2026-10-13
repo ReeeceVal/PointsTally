@@ -133,6 +133,16 @@ class RepoChecksTest(unittest.TestCase):
         self.assertEqual(r.check_readme_images(files, texts),
                          ["README.md: shows gone.png, which isn't a tracked file"])
 
+    def test_readme_watches(self):
+        text = ("## Supported watches\n\n| Watch | PointTally app | Workout data field | Model ID |\n"
+                "|---|---|---|---|\n| A | ✓ | ✓ | `vivoactive5` |\n| B | ✓ |  | `fr165` |\n\n## Install\n"
+                "| Not | ✓ | ✓ | `ignored` |\n")
+        self.assertEqual(r.readme_watches(text), {"apps/glance/manifest.xml": {"vivoactive5", "fr165"},
+                                                  "apps/field/manifest.xml": {"vivoactive5"}})
+        self.assertEqual(r.check_readme_watches({"README.md": text}),
+                         ["README.md: Supported watches lists fr165, which apps/glance/manifest.xml doesn't build"])
+        self.assertEqual(r.check_readme_watches({"README.md": "# x"}), ["README.md: no Supported watches table"])
+
 
 class ChangesTest(unittest.TestCase):
     def test_docs_only(self):
