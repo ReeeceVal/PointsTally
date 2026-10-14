@@ -1,6 +1,6 @@
 # 047 — UI refresh corrections
 
-**Status:** draft
+**Status:** built (14 Oct 2026), on-watch check open
 **Roadmap:** ROADMAP.md #047 · **Area:** ui
 **Branch:** `fix-ui-refresh-corrections`
 
@@ -28,41 +28,44 @@ figure on the screen may read as something it isn't.
 
 ### The "+200"
 
-- [ ] Nowhere in the app or the glance shows the points past the goal as a bare `+N`. The
+- [x] Nowhere in the app or the glance shows the points past the goal as a bare `+N`. The
   ring's second lap still shows them, as before #040. Simulator, `goal` state.
-- [ ] Week view, once the goal is reached: the total in the second-lap green, and under it a
+- [x] Week view, once the goal is reached: the total in the second-lap green, and under it a
   tick and `Goal reached (650)` (the weekly goal in brackets), then the doubt in amber as now
   (`+100?`). When the line is too wide, ` (650)` goes before the doubt does (D-033).
   Below the goal: `of 650 pts`, as now. Simulator.
 
 ### Glance
 
-- [ ] The original line returns, flowing left to right: the total, the goal, the doubt in amber
+- [x] The original line returns, flowing left to right: the total, the goal, the doubt in amber
   (`+100?`, `+100+?`, `+?`), then ` points` in grey, or ` since 14:20` in amber when the
   rebuild has stalled. No status at the right edge: no `today +50`, no `pts`, no tick. Once the
   goal is reached the total turns green; nothing else is added. Simulator.
-- [ ] The total stays larger than the goal but one size smaller than #040's (`FONT_MEDIUM`
-  instead of `FONT_NUMBER_MILD`). The goal stays small and grey (`/650`, `FONT_XTINY`).
-- [ ] When the line is too wide, words shrink before the doubt goes: first ` points` goes (or
+- [x] The total stays larger than the goal but smaller than #040's: `FONT_SMALL` instead of
+  `FONT_NUMBER_MILD` (`FONT_MEDIUM`, tried first, left no room for anything after the goal).
+  The goal stays small and grey (`/650`, `FONT_XTINY`), 2 px after the total.
+- [x] When the line is too wide, words shrink before the doubt goes: first ` points` goes (or
   ` since 14:20` becomes ` 14:20`), then the doubt and the time drop to the goal's small font,
   then only `?` is left, then the time becomes `!` (as before #040). The `?` never goes (D-033).
-  The line may run to 78% of the glance's width, the visible edge measured on CI's captures
-  (about 78% at the text's height when the simulator shows the glance at the top of the screen).
-- [ ] Tiles, one per 50 points as now, with real gaps so the panel shows through: **22 px
+  The line may run to 78% of the glance's width, the visible edge measured on CI's captures.
+  In practice the doubt shows as a bare `?` (`400/600 ?`) and `points` is dropped mid-week:
+  the total and the goal leave about 80 px. Kept that way by choice (14 Oct), rather than
+  hiding the goal or making the total the goal's size.
+- [x] Tiles, one per 50 points as now, with real gaps so the panel shows through: **22 px
   high** (was 14) with **rounded corners**. Earlier days dark blue, today light blue; once the
   goal is reached, green and light green (as before #040, not all one green). Pending tiles stay
   **hollow outlines** in amber. The rest a thin rounded track.
-- [ ] Still no background painted, still no rule code; glance peak memory stays ≤ 40 KB (#016),
+- [x] Still no background painted, still no rule code; glance peak memory stays ≤ 40 KB (#016),
   checked by CI's capture build.
 
 ### Week view
 
-- [ ] Day blocks have rounded corners; pending blocks stay outlined in amber; today keeps the
+- [x] Day blocks have rounded corners; pending blocks stay outlined in amber; today keeps the
   bar under its letter. Simulator.
 
 ### Colours
 
-- [ ] `Palette.mc` stays the one place colours are defined, with the pre-#040 values:
+- [x] `Palette.mc` stays the one place colours are defined, with the pre-#040 values:
 
   | Use | #040 | Now |
   |---|---|---|
@@ -85,15 +88,15 @@ figure on the screen may read as something it isn't.
 
 ### Day view
 
-- [ ] `✓ COUNTS` is gone, with no dot or other mark in its place. Every row is the same height
+- [x] `✓ COUNTS` is gone, with no dot or other mark in its place. Every row is the same height
   again. Everything else as built. Simulator.
 
 ### This-week list
 
-- [ ] Each day's title names the kind of activity, in the same font as now: `Steps`, the sport
+- [x] Each day's title names the kind of activity, in the same font as now: `Steps`, the sport
   (`Run`, `Ride`, `Walk`, …) for a session, the label (`Gym`) for a manual entry. The line under
   it is unchanged (`Sat 10 · 10k+ steps`, `Sun 11 · 30min+, 70% HR`). Unit test.
-- [ ] The `This week` title at the top in the small grey font (`FONT_XTINY`), like the week
+- [x] The `This week` title at the top in the small grey font (`FONT_XTINY`), like the week
   view's title. Simulator.
 
 ## Approach
@@ -101,7 +104,7 @@ figure on the screen may read as something it isn't.
 - **`Palette.mc`**: the values above. `STEPS_TODAY` is renamed `TODAY`, `GOAL_PAST`
   `SECOND_LAP`, and `WEEK` and `GOAL_TODAY` come back, so each use names what it draws.
 - **`TallyGlance.mc`**: the pre-#040 `onUpdate` text logic (tag `glance-blocks-v1`), with the
-  total in `FONT_MEDIUM` and the goal in `FONT_XTINY`, and without `dc.clear()`. #040's
+  total in `FONT_SMALL` and the goal in `FONT_XTINY`, and without `dc.clear()`. #040's
   per-tile loop stays, drawing `fillRoundedRectangle` / `drawRoundedRectangle`. `status()`,
   `statusWidth()` and the glance's own tick go, which also saves glance code.
 - **`WeekView.mc`**: the reached line becomes `Goal reached (650)` after `Marks.tick`; the
@@ -118,12 +121,6 @@ Rejected: removing the tick from the week view as well (the user wants `✓ Goal
 old dark-amber pending (too dim as an outline); keeping #040's large total (the user wants it a
 size smaller).
 
-## Open questions
-
-- **`FONT_MEDIUM` on the VA5.** Assumed to read as "slightly smaller than now, still clearly
-  bigger than the goal". If the captures show it too close to the goal's size, use
-  `FONT_LARGE` and say so in the PR.
-
 ## Risks and rollback
 
 - No scoring or stored data changes, so nothing can be mis-scored.
@@ -133,4 +130,26 @@ size smaller).
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+### Simulator and unit tests (14 Oct 2026)
+
+**The "+200", from the watch.** The 14 Oct log pull: weekly goal 650 (`WEEK` lines), 300 for
+Sunday's 60-minute session, 300 for Tuesday's 70-minute run, and Wednesday's manual gym entry
+(100) beating its 5,004 steps. The `+200` was 850 − 650, not a scoring error.
+
+**The glance line, measured on CI's captures.** The VA5's glance area is 260 × 141 at x = 120
+(`simulator.json`); at the text's height the screen's edge leaves about 202 px. `FONT_MEDIUM`
+made `400` 70 px and `/600` 52 px, so `+100?` fitted in neither font; `FONT_SMALL` makes the
+total 62 px. On the VA5 `FONT_XTINY` is almost as wide as `FONT_GLANCE`, so dropping to it
+saves little. The stale time fits (`500/600 15:00`); the doubt shows as `?` and `points` goes
+mid-week.
+
+**Screens.** All 13 approved from CI's run 38624085699 after the user saw the contact sheet.
+Glance peak 36.6 KB of 40 (36.9 before), app peak 80.6 KB.
+
+**Unit tests.** 99 passed in the glance app (CI). `dayList_titleIsTheAchievement` became
+`dayList_titleIsTheKindOfActivity`.
+
+### Still to check on the VA5
+
+- The glance line on the watch, where a focused glance may have more room than the simulator's.
+- The rounded tiles and blocks, and the old colours beside the purple panel.
