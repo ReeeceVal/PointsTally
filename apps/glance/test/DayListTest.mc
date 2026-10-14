@@ -69,8 +69,8 @@ function dayList_tentativeSessionsAreMarked(logger as Logger) as Boolean {
     return true;
 }
 
-// The achievement log (ROADMAP #040): the title says what earned the day, and today's row
-// says how far the next step tier is, only when it would raise the day.
+// The achievement log (ROADMAP #040): the title names the kind of activity that earned the day
+// (#047), and today's row says how far the next step tier is, only when it would raise the day.
 
 //! A day model as Week.day returns it.
 function dayListModel(low as Number, code as Number, steps as Number) as Array<Number> {
@@ -78,13 +78,13 @@ function dayListModel(low as Number, code as Number, steps as Number) as Array<N
 }
 
 (:test)
-function dayList_titleIsTheAchievement(logger as Logger) as Boolean {
+function dayList_titleIsTheKindOfActivity(logger as Logger) as Boolean {
     var run = dayListRow(42, -1, Activity.SPORT_RUNNING, 100, 100, Store.HR_REBUILT);
     var rows = [run] as Array<Array<Number>>;
-    Test.assertEqual(achievementText(dayListModel(100, Week.C_SESSION, 3410), rows, 0), "Run 42 min");
-    Test.assertEqual(achievementText(dayListModel(100, Week.C_STEPS, 11240), rows, 0), "11,240 steps");
-    // No points still shows the steps walked.
-    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, 3410), rows, 0), "3,410 steps");
+    Test.assertEqual(achievementText(dayListModel(100, Week.C_SESSION, 3410), rows, 0), "Run");
+    Test.assertEqual(achievementText(dayListModel(100, Week.C_STEPS, 11240), rows, 0), "Steps");
+    // No points, or no step count known, still says steps.
+    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, 3410), rows, 0), "Steps");
     Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, -1), rows, 0), "Steps");
     return true;
 }

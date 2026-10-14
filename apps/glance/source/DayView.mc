@@ -4,7 +4,7 @@ import Toybox.WatchUi;
 
 //! One day of this week (ROADMAP #040): its points first, then every item that competed for
 //! them (D-027, D-034), each rebuilt session, the manual entries and the steps, as rows with a
-//! colour bar for their source; the one that counted says "✓ COUNTS". A range reads "100" with
+//! colour bar for their source (#047 took out the "✓ COUNTS" mark). A range reads "100" with
 //! "-200?" beside it and what each end means under it. When a session here is waiting for an
 //! answer, a button at the bottom offers the check. Swipe up and down for the next and previous day.
 class DayView extends WatchUi.View {
@@ -87,22 +87,16 @@ class DayView extends WatchUi.View {
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, by, titleFont, label, center);
         }
-        var counted = false;
         var detailH = dc.getFontHeight(detailFont);
         for (var i = 0; i < items.size(); i++) {
             var item = items[i] as Array;
-            // The first item worth the day's low end is the one that counted, said in words on
-            // a line of its own: beside a range there's no room on the title line.
-            var counts = !counted && (item[3] as Number) == low && low > 0;
-            var height = counts ? rowHeight + detailH : rowHeight;
-            if (y + height > bottom) {
+            if (y + rowHeight > bottom) {
                 break;
             }
-            counted = counted || counts;
             var points = item[2] as String;
             var titleY = y + titleH / 2;
             dc.setColor(sourceColor(item[5] as Number), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(left - 12, y + 2, 4, height - 8);
+            dc.fillRectangle(left - 12, y + 2, 4, rowHeight - 8);
             dc.setColor((item[4] as Boolean) ? Palette.PENDING : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(right, titleY, titleFont, points, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
             var room = right - left - dc.getTextWidthInPixels(points, titleFont) - 8;
@@ -112,12 +106,7 @@ class DayView extends WatchUi.View {
             var detail = item[1] as String;
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(left, y + titleH + detailH / 2, fit(dc, detail, detailFont, right - left), detail, vcenter);
-            if (counts) {
-                var lineY = y + titleH + detailH + detailH / 2;
-                var x2 = left + Marks.tick(dc, left, lineY, detailH * 2 / 5, Palette.GOAL) + 6;
-                dc.drawText(x2, lineY, detailFont, "COUNTS", vcenter);
-            }
-            y += height;
+            y += rowHeight;
         }
     }
 

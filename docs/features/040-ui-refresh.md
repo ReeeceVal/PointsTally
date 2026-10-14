@@ -1,6 +1,8 @@
 # 040 — UI refresh
 
-**Status:** built (13 Oct 2026), on-watch checks open
+**Status:** built (13 Oct 2026), on-watch checks open. Partly reversed by
+[#047](047-ui-refresh-corrections.md) (14 Oct): the glance's line, the colours, `✓ COUNTS`, the
+points past the goal and the day list's titles.
 **Roadmap:** ROADMAP.md #040 · **Area:** ui
 **Branch:** `feat-ui-refresh`
 
