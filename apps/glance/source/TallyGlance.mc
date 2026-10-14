@@ -40,6 +40,8 @@ class TallyGlance extends WatchUi.GlanceView {
     const TOTAL_FONT = Graphics.FONT_SMALL;
     //! Between the parts of the line.
     const GAP = 6;
+    //! Before "/650": the slash spaces it already, and every pixel counts on this line.
+    const GOAL_GAP = 2;
 
     private var _printed as Boolean = false;
 
@@ -61,7 +63,7 @@ class TallyGlance extends WatchUi.GlanceView {
         // screen, where the visible edge at the text's height is about 78% of its 260 px
         // (measured on CI's captures, 14 Oct); on the watch a focused glance sits lower and has
         // more room.
-        var room = width * 77 / 100;
+        var room = width * 78 / 100;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
         // The total a size larger than the goal, then the doubt in amber, then "points", or
@@ -81,7 +83,7 @@ class TallyGlance extends WatchUi.GlanceView {
         var stale = staleSince();
         var suffix = stale != null ? "since " + stale : "points";
         var font = Graphics.FONT_GLANCE;
-        var used = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        var used = dc.getTextWidthInPixels(total, TOTAL_FONT) + GOAL_GAP + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
         if (used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             suffix = stale != null ? stale : "";
         }
@@ -97,7 +99,7 @@ class TallyGlance extends WatchUi.GlanceView {
 
         dc.setColor(reached ? Palette.GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, textY, TOTAL_FONT, total, vcenter);
-        var x = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP;
+        var x = dc.getTextWidthInPixels(total, TOTAL_FONT) + GOAL_GAP;
         // Smaller text sits on the total's baseline rather than its middle.
         var drop = (dc.getFontHeight(TOTAL_FONT) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);

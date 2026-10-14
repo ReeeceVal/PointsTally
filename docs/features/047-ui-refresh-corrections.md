@@ -46,7 +46,7 @@ figure on the screen may read as something it isn't.
 - [ ] When the line is too wide, words shrink before the doubt goes: first ` points` goes (or
   ` since 14:20` becomes ` 14:20`), then the doubt and the time drop to the goal's small font,
   then only `?` is left, then the time becomes `!` (as before #040). The `?` never goes (D-033).
-  The line may run to 77% of the glance's width, the visible edge measured on CI's captures
+  The line may run to 78% of the glance's width, the visible edge measured on CI's captures
   (about 78% at the text's height when the simulator shows the glance at the top of the screen).
 - [ ] Tiles, one per 50 points as now, with real gaps so the panel shows through: **22 px
   high** (was 14) with **rounded corners**. Earlier days dark blue, today light blue; once the
