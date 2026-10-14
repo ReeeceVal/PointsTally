@@ -109,7 +109,7 @@ class QuestionView extends WatchUi.View {
         dc.fillRectangle(x0, y - 2, x1 - x0, 4);
         var e = x0 + ((estimate - lo) * scale).toNumber();
         var b = (band * scale).toNumber();
-        dc.setColor(Palette.STEPS_TODAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(e - b, y - 4, 2 * b, 8);
         dc.fillCircle(e, y, 6);
         dc.drawText(e, y + small * 9 / 10, font, "watch ~" + estimate.format("%d"), center);

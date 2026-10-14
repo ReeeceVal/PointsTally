@@ -141,20 +141,19 @@ function sportName(sport as Number) as String {
     return sport >= 0 && sport < names.size() ? names[sport] : "Activity";
 }
 
-//! The achievement that earned a day its points, the day list's title (ROADMAP #040): "11,240
-//! steps", "Run 42 min", "Gym". A day with no points still shows its steps.
+//! The kind of activity that earned a day its points, the day list's title (ROADMAP #040,
+//! simplified in #047): "Steps", "Run", "Gym". The rule under it says the rest.
 function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
     var what = model[Week.D_CODE] & 3;
     if (what == Week.C_SESSION) {
         var row = countedSession(model, rows, dayStart);
-        return row != null ? sessionTitle(row) : "Workout";
+        return row != null ? sportName(row[Store.S_SPORT]) : "Workout";
     }
     if (what == Week.C_MANUAL) {
         var entry = Manual.counted(dayStart, model[Week.D_LOW]);
         return entry != null ? Manual.label(entry) : "Manual";
     }
-    var steps = model.size() > Week.D_STEPS ? model[Week.D_STEPS] : -1;
-    return steps >= 0 ? thousands(steps) + " steps" : "Steps";
+    return "Steps";
 }
 
 //! What the next step tier would do for a day: [steps still needed, the points it pays, its

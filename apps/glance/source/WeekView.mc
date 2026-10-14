@@ -118,15 +118,16 @@ class WeekView extends WatchUi.View {
         // No "to check" or "manual" line (ROADMAP #038): the columns' colours and "?" say it, and
         // the day list leads with "To check". The columns get the room instead.
         var numberY = h * 31 / 100;
-        dc.setColor(green ? Palette.GOAL : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(green ? Palette.SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, data.low.format("%d"), center);
-        // "of 600 pts", or once reached "✓ Goal reached" or "+50 on the second lap", then the
-        // doubt in amber on the same line: "+100?" pending, "+?" unknown.
+        // "of 650 pts", or once reached "✓ Goal reached (650)", then the doubt in amber on the
+        // same line: "+100?" pending, "+?" unknown. The points past the goal are only the ring's
+        // second lap: as "+200" beside a tick they read as today's points (#047).
         var y = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(Graphics.FONT_XTINY) / 2;
         var font = Graphics.FONT_XTINY;
         var of = "of " + data.goal.format("%d") + " pts";
         if (green) {
-            of = data.low > data.goal ? "+" + (data.low - data.goal).format("%d") + " on the second lap" : "Goal reached";
+            of = "Goal reached (" + data.goal.format("%d") + ")";
         }
         var doubt = "";
         var pending = data.high - data.low;
@@ -137,16 +138,15 @@ class WeekView extends WatchUi.View {
         }
         var tick = green ? dc.getFontHeight(font) * 2 / 5 + 6 : 0;
         // Words shrink before the doubt goes (D-033).
-        if (green && data.low > data.goal
-                && tick + dc.getTextWidthInPixels(of + doubt, font) > w * 80 / 100) {
-            of = "+" + (data.low - data.goal).format("%d") + " on lap 2";
+        if (green && tick + dc.getTextWidthInPixels(of + doubt, font) > w * 80 / 100) {
+            of = "Goal reached";
         }
         var x = cx - (tick + dc.getTextWidthInPixels(of, font) + dc.getTextWidthInPixels(doubt, font)) / 2;
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         if (green) {
-            x += Marks.tick(dc, x, y, tick - 6, Palette.GOAL) + 6;
+            x += Marks.tick(dc, x, y, tick - 6, Palette.SECOND_LAP) + 6;
         }
-        dc.setColor(green ? Palette.GOAL : Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(green ? Palette.SECOND_LAP : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, font, of, left);
         dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
@@ -203,10 +203,10 @@ class WeekView extends WatchUi.View {
         dc.setPenWidth(RING_PEN / 4);
         Marks.arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
         dc.setPenWidth(RING_PEN);
-        Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? Palette.GOAL : Palette.STEPS);
+        Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? Palette.GOAL : Palette.WEEK);
         if (low > goal) {
             dc.setPenWidth(RING_PEN / 2);
-            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, Palette.GOAL_PAST);
+            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, Palette.SECOND_LAP);
         }
         dc.setPenWidth(1);
     }
@@ -216,7 +216,7 @@ class WeekView extends WatchUi.View {
     function sparks(dc as Graphics.Dc, cx as Number, cy as Number, k as Number) as Void {
         var size = 4 - 3 * k / 1000;
         var reach = 8 + 48 * k / 1000;
-        dc.setColor(k < 500 ? Palette.GOAL : Palette.GOAL_PAST, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(k < 500 ? Palette.GOAL : Palette.SECOND_LAP, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 9; i++) {
             var a = Math.toRadians(90 + (i - 4) * 18);
             dc.fillCircle(cx + (reach * Math.cos(a)).toNumber(), cy + (reach * Math.sin(a)).toNumber(), size);
@@ -272,17 +272,18 @@ class WeekView extends WatchUi.View {
         return n > COLUMN_BLOCKS ? COLUMN_BLOCKS : n;
     }
 
-    //! Blocks `from` to `to` (counted from the base), each a pitch high less a gap, filled or,
-    //! for pending points, outlined.
+    //! Blocks `from` to `to` (counted from the base), each a pitch high less a gap, rounded
+    //! (#047), filled or, for pending points, outlined.
     function drawBlocks(dc as Graphics.Dc, x as Number, base as Number, width as Number, pitch as Number,
                         from as Number, to as Number, color as Number, outlined as Boolean) as Void {
         var gap = pitch > 5 ? 2 : 1;
+        var radius = pitch > 10 ? 3 : 1;
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         for (var b = from; b < to; b++) {
             if (outlined) {
-                dc.drawRectangle(x, base - (b + 1) * pitch + gap, width, pitch - gap);
+                dc.drawRoundedRectangle(x, base - (b + 1) * pitch + gap, width, pitch - gap, radius);
             } else {
-                dc.fillRectangle(x, base - (b + 1) * pitch + gap, width, pitch - gap);
+                dc.fillRoundedRectangle(x, base - (b + 1) * pitch + gap, width, pitch - gap, radius);
             }
         }
     }

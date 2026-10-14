@@ -4,8 +4,8 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 //! This week as an achievement log (ROADMAP #040): today first, then back to Saturday, each
-//! day's row naming what earned its points (11,240 steps, Run 42 min, Gym) with the rule under
-//! it and the points at the right. "To check" comes first when a session is waiting for an
+//! day's row naming the kind of activity that earned its points (Steps, Run, Gym; #047) with
+//! the rule under it and the points at the right. "To check" comes first when a session is waiting for an
 //! answer; Manual entries and Settings come last. It no longer repeats the week view's columns.
 class DayMenu extends WatchUi.CustomMenu {
 
@@ -71,7 +71,8 @@ class DayMenu extends WatchUi.CustomMenu {
     public function drawTitle(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() * 65 / 100, Graphics.FONT_SMALL, "This week",
+        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() * 65 / 100, Graphics.FONT_XTINY, "This week",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -164,7 +165,7 @@ class ListRow extends WatchUi.CustomMenuItem {
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
 
         if (hint.length() > 0) {
-            dc.setColor(Palette.STEPS_TODAY, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x, h * 68 / 100, Graphics.FONT_XTINY, hint, vcenter);
             var barY = h * 86 / 100;
             var width = right - x;

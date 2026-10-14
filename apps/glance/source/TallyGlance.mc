@@ -7,9 +7,9 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! The glance (ROADMAP #040): the total large, "/600" small beside it and a status at the right
-//! edge, over one tile per 50 points up to the goal: earlier days, today lighter, pending
-//! outlined, the rest a thin track. Past the goal every tile turns green.
+//! The glance (ROADMAP #040, corrected in #047): the total, "/650" small beside it, the doubt and
+//! "points", over one rounded tile per 50 points up to the goal: earlier days, today lighter,
+//! pending outlined, the rest a thin track. Past the goal the tiles turn green.
 //!
 //! The total counts only the low end of every range; pending points (D-033) are outlined, never
 //! filled, and always carry a "?".
@@ -30,9 +30,15 @@ class TallyGlance extends WatchUi.GlanceView {
     //! Temporal wakes are hourly and a long activity can hold them off, so 6 hours means a stalled
     //! background, not a busy one (#032, agreed 11 Oct).
     const STALE_SEC = 6 * 3600;
-    const BAR_THICK = 14;
+    //! Taller and rounded since #047 (14 before).
+    const BAR_THICK = 22;
     const BAR_THIN = 4;
+    const RADIUS = 5;
     const BLOCK = 50;
+    //! The total, a size smaller than #040's FONT_NUMBER_MILD and still larger than the goal (#047).
+    const TOTAL_FONT = Graphics.FONT_MEDIUM;
+    //! Between the parts of the line.
+    const GAP = 6;
 
     private var _printed as Boolean = false;
 
@@ -40,11 +46,12 @@ class TallyGlance extends WatchUi.GlanceView {
         GlanceView.initialize();
     }
 
-    //! "450 /600        +100?" over the tiles.
+    //! "450/650 +100? points" over the tiles.
     public function onUpdate(dc as Graphics.Dc) as Void {
         var goal = weeklyGoal();
         var t = tally();
         var low = t[0];
+        var pending = t[2];
         var reached = goal > 0 && low >= goal;
         var width = dc.getWidth();
         var height = dc.getHeight();
@@ -55,77 +62,84 @@ class TallyGlance extends WatchUi.GlanceView {
         var room = width * 75 / 100;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
-        // Words shrink before the doubt does, and the doubt's "?" never goes (D-033): first a
-        // smaller status font, then no goal, then the status's short form.
+        // The total a size larger than the goal, then the doubt in amber, then "points", or
+        // "since 14:20" in amber when the rebuild has stalled. Shortened until it fits: first the
+        // words go ("since 14:20" keeps its time), then the doubt shrinks to the small font, then
+        // only its "?" is left. The "?" never goes, since a number that might be wrong must say
+        // so (D-033). No points past the goal: beside a tick they read as today's (#047).
         var total = low.format("%d");
         var of = "/" + goal.format("%d");
+        var doubt = "";
+        if (t[3] > 0) {
+            doubt = pending > 0 ? "+" + pending.format("%d") + "+?" : "+?";
+        } else if (pending > 0) {
+            doubt = "+" + pending.format("%d") + "?";
+        }
+        var stale = staleSince();
+        var suffix = stale != null ? "since " + stale : "points";
         var font = Graphics.FONT_GLANCE;
-        var st = status(false, goal, t);
-        var used = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 12;
-        var ofWidth = dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
-        if (used + ofWidth + statusWidth(dc, font, st) > room) {
-            font = Graphics.FONT_XTINY;
+        var doubtFont = font;
+        var used = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        if (used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
+            suffix = stale != null ? stale : "";
         }
-        if (used + ofWidth + statusWidth(dc, font, st) > room) {
-            of = "";
+        if (used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
+            doubtFont = Graphics.FONT_XTINY;
         }
-        if (used + statusWidth(dc, font, st) > room) {
-            st = status(true, goal, t);
+        if (doubt.length() > 0 && used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
+            doubt = "?";
         }
 
-        dc.setColor(reached ? Palette.GOAL : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(0, textY, Graphics.FONT_NUMBER_MILD, total, vcenter);
-        var x = dc.getTextWidthInPixels(total, Graphics.FONT_NUMBER_MILD) + 4;
-        if (of.length() > 0) {
-            // Sat on the number's baseline rather than its middle.
-            var drop = (dc.getFontHeight(Graphics.FONT_NUMBER_MILD) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
-            dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, textY + drop, Graphics.FONT_XTINY, of, vcenter);
-            x += ofWidth;
+        dc.setColor(reached ? Palette.GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(0, textY, TOTAL_FONT, total, vcenter);
+        var x = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP;
+        // The goal sits on the total's baseline rather than its middle.
+        var drop = (dc.getFontHeight(TOTAL_FONT) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
+        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, textY + drop, Graphics.FONT_XTINY, of, vcenter);
+        x += dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        if (doubt.length() > 0) {
+            dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + GAP, textY, doubtFont, doubt, vcenter);
+            x += partWidth(dc, doubt, doubtFont);
         }
-        var stX = room - statusWidth(dc, font, st);
-        x = stX > x + 4 ? stX : x + 4;
-        var color = st[1] as Number;
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        if ((st[2] as Boolean)) {
-            // A tick drawn from two lines: the watch's fonts have no "✓".
-            var size = dc.getFontHeight(font) * 2 / 5;
-            var foot = x + 2 + size * 2 / 5;
-            dc.setPenWidth(2);
-            dc.drawLine(x + 2, textY, foot, textY + size * 2 / 5);
-            dc.drawLine(foot, textY + size * 2 / 5, x + 2 + size, textY - size / 2);
-            dc.setPenWidth(1);
-            x += size + 6;
+        if (suffix.length() > 0) {
+            dc.setColor(stale != null ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + GAP, textY, font, suffix, vcenter);
         }
-        dc.drawText(x, textY, font, st[0] as String, vcenter);
 
-        // One tile per 50 points, real gaps between them so the watch's panel shows through.
+        // One rounded tile per 50 points, real gaps between them so the watch's panel shows
+        // through: earlier days, today lighter, pending outlined, the rest a thin track.
         var barMid = height * 68 / 100;
         var barY = barMid - BAR_THICK / 2;
         var tiles = goal > 0 ? (goal + BLOCK - 1) / BLOCK : 0;
         var before = low - t[1];
-        var pendingTo = low + t[2];
+        var pendingTo = low + pending;
         if (tiles == 0) {
             dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN);
+            dc.fillRoundedRectangle(0, barMid - BAR_THIN / 2, width, BAR_THIN, BAR_THIN / 2);
         }
         for (var i = 0; i < tiles; i++) {
             var x1 = width * i / tiles;
             var w = width * (i + 1) / tiles - x1;
             w -= w >= 6 ? 2 : (w >= 3 ? 1 : 0);
+            var radius = w >= 2 * RADIUS ? RADIUS : w / 2;
             var from = i * BLOCK;
-            if (reached || from < low) {
-                dc.setColor(reached ? Palette.GOAL : (from < before ? Palette.STEPS : Palette.STEPS_TODAY),
-                    Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(x1, barY, w, BAR_THICK);
+            if (from < low) {
+                var color = from < before ? Palette.WEEK : Palette.TODAY;
+                if (reached) {
+                    color = from < before ? Palette.GOAL : Palette.GOAL_TODAY;
+                }
+                dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(x1, barY, w, BAR_THICK, radius);
             } else if (from < pendingTo) {
                 dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(2);
-                dc.drawRectangle(x1, barY, w, BAR_THICK);
+                dc.drawRoundedRectangle(x1, barY, w, BAR_THICK, radius);
                 dc.setPenWidth(1);
             } else {
                 dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(x1, barMid - BAR_THIN / 2, w, BAR_THIN);
+                dc.fillRoundedRectangle(x1, barMid - BAR_THIN / 2, w, BAR_THIN, BAR_THIN / 2);
             }
         }
 
@@ -135,32 +149,9 @@ class TallyGlance extends WatchUi.GlanceView {
         }
     }
 
-    //! What the glance says beside the total, as [text, colour, true for a tick before it],
-    //! most urgent first: stale, then pending, then past the goal, then today's gain. `short`
-    //! is the form that fits a narrow line.
-    function status(short as Boolean, goal as Number, t as Array<Number>) as Array {
-        var stale = staleSince();
-        if (stale != null) {
-            return [short ? stale : "since " + stale, Palette.PENDING, false];
-        }
-        var pending = t[2];
-        if (pending > 0 || t[3] > 0) {
-            var doubt = pending > 0 ? "+" + pending.format("%d") + (t[3] > 0 ? "+?" : "?") : "+?";
-            return [short ? "?" : doubt, Palette.PENDING, false];
-        }
-        var low = t[0];
-        if (goal > 0 && low >= goal) {
-            return [low > goal ? "+" + (low - goal).format("%d") : "", Palette.GOAL, true];
-        }
-        if (t[1] > 0) {
-            return [(short ? "+" : "today +") + t[1].format("%d"), Palette.STEPS_TODAY, false];
-        }
-        return [short ? "" : "pts", Palette.DIM, false];
-    }
-
-    function statusWidth(dc as Graphics.Dc, font as Graphics.FontType, st as Array) as Number {
-        var w = dc.getTextWidthInPixels(st[0] as String, font);
-        return (st[2] as Boolean) ? w + dc.getFontHeight(font) * 2 / 5 + 6 : w;
+    //! A part of the line with the gap before it, or nothing for an empty part.
+    function partWidth(dc as Graphics.Dc, text as String, font as Graphics.FontType) as Number {
+        return text.length() > 0 ? GAP + dc.getTextWidthInPixels(text, font) : 0;
     }
 
     //! [low total, today's low, pending points, unknown days], with today brought up to date
