@@ -57,16 +57,18 @@ class TallyGlance extends WatchUi.GlanceView {
         var height = dc.getHeight();
         var textY = height * 33 / 100;
         // How far right text may go. The simulator shows the glance at the top of the round
-        // screen, where only about 78% of its 260 px is visible at the text's height (CI's
-        // captures, 13 Oct); on the watch a focused glance sits lower and has more room.
-        var room = width * 75 / 100;
+        // screen, where the visible edge at the text's height is about 78% of its 260 px
+        // (measured on CI's captures, 14 Oct); on the watch a focused glance sits lower and has
+        // more room.
+        var room = width * 77 / 100;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
         // The total a size larger than the goal, then the doubt in amber, then "points", or
         // "since 14:20" in amber when the rebuild has stalled. Shortened until it fits: first the
-        // words go ("since 14:20" keeps its time), then the doubt shrinks to the small font, then
-        // only its "?" is left. The "?" never goes, since a number that might be wrong must say
-        // so (D-033). No points past the goal: beside a tick they read as today's (#047).
+        // words go ("since 14:20" keeps its time), then the doubt and the time drop to the goal's
+        // small font, then only the doubt's "?" is left, then the time becomes "!" (as before
+        // #040). The "?" never goes, since a number that might be wrong must say so (D-033). No
+        // points past the goal: beside a tick they read as today's (#047).
         var total = low.format("%d");
         var of = "/" + goal.format("%d");
         var doubt = "";
@@ -78,34 +80,37 @@ class TallyGlance extends WatchUi.GlanceView {
         var stale = staleSince();
         var suffix = stale != null ? "since " + stale : "points";
         var font = Graphics.FONT_GLANCE;
-        var doubtFont = font;
         var used = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
-        if (used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
+        if (used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             suffix = stale != null ? stale : "";
         }
-        if (used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
-            doubtFont = Graphics.FONT_XTINY;
+        if (used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
+            font = Graphics.FONT_XTINY;
         }
-        if (doubt.length() > 0 && used + partWidth(dc, doubt, doubtFont) + partWidth(dc, suffix, font) > room) {
+        if (doubt.length() > 0 && used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             doubt = "?";
+        }
+        if (stale != null && used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
+            suffix = "!";
         }
 
         dc.setColor(reached ? Palette.GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, textY, TOTAL_FONT, total, vcenter);
         var x = dc.getTextWidthInPixels(total, TOTAL_FONT) + GAP;
-        // The goal sits on the total's baseline rather than its middle.
+        // Smaller text sits on the total's baseline rather than its middle.
         var drop = (dc.getFontHeight(TOTAL_FONT) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, textY + drop, Graphics.FONT_XTINY, of, vcenter);
         x += dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        var y = font == Graphics.FONT_XTINY ? textY + drop : textY;
         if (doubt.length() > 0) {
             dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + GAP, textY, doubtFont, doubt, vcenter);
-            x += partWidth(dc, doubt, doubtFont);
+            dc.drawText(x + GAP, y, font, doubt, vcenter);
+            x += partWidth(dc, doubt, font);
         }
         if (suffix.length() > 0) {
             dc.setColor(stale != null ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + GAP, textY, font, suffix, vcenter);
+            dc.drawText(x + GAP, y, font, suffix, vcenter);
         }
 
         // One rounded tile per 50 points, real gaps between them so the watch's panel shows
