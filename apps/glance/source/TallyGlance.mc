@@ -35,8 +35,9 @@ class TallyGlance extends WatchUi.GlanceView {
     const BAR_THIN = 4;
     const RADIUS = 5;
     const BLOCK = 50;
-    //! The total, a size smaller than #040's FONT_NUMBER_MILD and still larger than the goal (#047).
-    const TOTAL_FONT = Graphics.FONT_MEDIUM;
+    //! The total: smaller than #040's FONT_NUMBER_MILD, still larger than the goal (#047).
+    //! FONT_MEDIUM left no room for "+100?" within the visible width (CI's captures, 14 Oct).
+    const TOTAL_FONT = Graphics.FONT_SMALL;
     //! Between the parts of the line.
     const GAP = 6;
 
