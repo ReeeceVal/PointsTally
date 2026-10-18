@@ -216,7 +216,8 @@ closes #029's memory check. The stale glance on the watch shows only if the back
 - Ledger: 11 sessions, 2 new (13 Oct run −2.0 bpm, 14 Oct training −0.8), both inside their
   band. All 11 read low, bias −1.8. The 30–89 min bucket has 10 sessions; its worst is still the
   8 Oct row (−4.4), so the report still says to review D-036 (ROADMAP #044).
-- The stored week of 10 Oct is 950 of 650 (100 of it manual). The official figure is still
-  to be compared (#008).
-- Still open: reading "Updated" and "Waiting" off the Health screen after a workout (not yet
-  done by the user).
+- The stored week of 10 Oct is 950 of 650 (100 of it manual), the same as the official tally
+  (#008).
+- On the Health screen the user has never caught a workout still waiting: it clears too quickly
+  to see, which matches the log (each workout rebuilt within 2–6 s, Waiting back to 0). With that,
+  part B's wear checks are closed.
