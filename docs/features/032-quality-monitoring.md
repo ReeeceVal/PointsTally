@@ -218,3 +218,5 @@ closes #029's memory check. The stale glance on the watch shows only if the back
   8 Oct row (−4.4), so the report still says to review D-036 (ROADMAP #044).
 - The stored week of 10 Oct is 950 of 650 (100 of it manual). The official figure is still
   to be compared (#008).
+- Still open: reading "Updated" and "Waiting" off the Health screen after a workout (not yet
+  done by the user).

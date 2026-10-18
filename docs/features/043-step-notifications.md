@@ -41,7 +41,7 @@ while there is still time to act on it", for steps.
 - [x] A steps event that finds no new tier stops at once, with no rebuild work, and so does one
       while the alerts are off. A tier that adds nothing is still marked, so the events after
       it stay cheap. Unit tests.
-- [ ] Settings has a **Step alerts** item, On or Off, default On. Off means no notifications,
+- [x] Settings has a **Step alerts** item, On or Off, default On. Off means no notifications,
       and tiers passed while Off are marked as announced, so turning it On later doesn't fire
       old ones. Simulator and on the watch.
 - [ ] A tap on the notification opens the app. A swipe dismisses it. On the watch.
@@ -150,5 +150,5 @@ while there is still time to act on it", for steps.
 - 18 Oct log pull: from 15 to 17 Oct the 5,000 tier was marked `off` by ordinary hourly wakes,
   with no `STEPSWAKE` before it, which is how the code behaves with Step alerts Off. By 22:32 on
   17 Oct it was On again: the 10,000 tier sent `+50`, and the 5,000 tier marked that afternoon
-  didn't fire late. Still to confirm with the user: that the setting was turned Off and On by
-  hand, not reset by a deploy. Also still open: tap to open and swipe to dismiss.
+  didn't fire late. The user confirmed they turned it Off and On by hand,
+  so the toggle works as specified. Still open: tap to open and swipe to dismiss.
