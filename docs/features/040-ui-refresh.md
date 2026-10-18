@@ -55,12 +55,12 @@ know): every tentative figure stays marked, now by shape as well as colour.
 - [x] It draws only from the stored summary plus the live step count, as now: the glance
   still loads no rule code, and its peak memory stays ≤ 40 KB (`H_GLANCE_PEAK`, #016).
 - [x] The doubt never disappears: when the line is too wide, words shrink before `?` goes (D-033).
-- [ ] **The watch's glance panel shows through, uncut** (added 13 Oct). The watch draws a
+- [x] **The watch's glance panel shows through, uncut** (added 13 Oct). The watch draws a
   rounded panel behind each glance that fades out to the right; ours stopped in a hard
   vertical line where our drawing area begins, because `onUpdate` cleared that area to black.
   The glance paints no background, and the 50-point tiles are drawn one by one with real gaps
   rather than a solid bar with black gaps painted over it. On the VA5, beside a Garmin glance.
-- [ ] **The panel is purple**: the app returns `GLANCE_THEME_PURPLE` from `getGlanceTheme()`
+- [x] **The panel is purple**: the app returns `GLANCE_THEME_PURPLE` from `getGlanceTheme()`
   (API 4.0), matching the launcher icon's ring. Connect IQ offers only eight preset themes, so
   the palette's exact colours can't be used here (chosen 13 Oct). On the VA5.
 
@@ -112,7 +112,7 @@ know): every tentative figure stays marked, now by shape as well as colour.
 
 ### Goal reached
 
-- [ ] The first time the app opens after this week's total reaches the goal, the week view
+- [x] The first time the app opens after this week's total reaches the goal, the week view
   plays the **Tally burst** once: the ring sweeps from the last total seen to the new one,
   sparks fly off the top, the tally mark snaps in above the total, and the total and
   `✓ Goal reached` turn green. About 1.5 s, then the resting screen.
@@ -120,7 +120,7 @@ know): every tentative figure stays marked, now by shape as well as colour.
   open, a past week, or the glance never plays it. Unit test on the flag.
 - [x] Past the goal the resting screen keeps the second lap and labels it
   `+50 on the second lap`.
-- [ ] A short double vibration with it, if the watch's own vibration setting allows.
+- [x] A short double vibration with it, if the watch's own vibration setting allows.
 
 ## Approach
 
@@ -219,3 +219,13 @@ menus.
 - The custom day list scrolling with the buttons and with swipes; selecting a day.
 - The question's No and Yes buttons: easy to hit, and not hit by mistake.
 - The Tally burst: once, on the first open after the goal, with the double buzz; not again.
+
+### On the VA5 (18 Oct 2026)
+
+- The panel is purple and uncut beside Garmin's glances (user report).
+- The glance's peak in the watch's `HEALTH` line is 32.6 KB, under the 34.5 KB expected.
+- The Tally burst played once after the goal, with the double buzz (user report).
+- Still open: the No and Yes buttons, which wait for a session that needs an answer.
+- Still open: the day list. The VA5 has no up or down buttons (only the action and back
+  buttons), so on this watch it scrolls by swipe only, through `CustomMenu`. The button check
+  belongs to button-only watches (#042, #022). Swiping and selecting a day aren't reported yet.

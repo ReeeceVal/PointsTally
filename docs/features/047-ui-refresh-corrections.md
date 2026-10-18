@@ -153,3 +153,8 @@ Glance peak 36.6 KB of 40 (36.9 before), app peak 80.6 KB.
 
 - The glance line on the watch, where a focused glance may have more room than the simulator's.
 - The rounded tiles and blocks, and the old colours beside the purple panel.
+
+### On the VA5 (18 Oct 2026)
+
+- The glance line fits on the watch (user report).
+- The purple panel is right beside Garmin's glances (user report, also #040).

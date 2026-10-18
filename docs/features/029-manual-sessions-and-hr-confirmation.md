@@ -464,3 +464,15 @@ from the health counters. Those carry over to the next pull.
 - App peak memory: the health counters cover only the glance (31.8 KB) and the background
   (30.2 KB), both within v1's limits. The app's own peak needs `System.getSystemStats` on the
   screens, which #032's health screen can show.
+
+### Log pull (18 Oct 2026)
+
+- Two more manual entries (100 each: 11 Oct, added the next day, and 14 Oct) are in the pull as
+  `MANUAL` lines and in the 10 Oct week's manual total (100, the 11 Oct entry being outdone by a
+  300-point session that day).
+- No new `CONFIRM` lines. The two standing answers still hold: none contradicted by the FIT
+  average, and no answer had to be put back (`heal`).
+- **App peak memory, closed:** #032's counters now record it, 79.6 KB at most, with no crash in
+  `CIQ_LOG` since the spike's 1 Oct watchdog.
+- Still open: clearing an answer or deleting an entry, and a last-week answer before the
+  Wednesday freeze.

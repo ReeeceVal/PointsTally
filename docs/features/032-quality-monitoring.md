@@ -202,3 +202,21 @@ sideloaded from the PR): every Health row reads sensibly, and the background pea
 Still to check with wear: "Updated" after an activity or scheduled wake, "Waiting" back to None
 after a workout, a `KILLED` line if one ever happens, and the app peak in a log pull, which
 closes #029's memory check. The stale glance on the watch shows only if the background stalls.
+
+**Log pull (18 Oct), five days of part B on the VA5.**
+
+- Activity wakes: the 13 Oct run and the 14 Oct training session each got a `COMPLETED` wake
+  and were rebuilt 2–6 s after they ended. The `HEALTH` line written by each wake has Waiting at
+  0, so "Waiting" goes back to None after a workout. Not yet read off the screen itself.
+- Killed wakes: 0 in 526 wakes, and no `KILLED` line. The longest wake took 1,429 ms of 30 s.
+- Peaks: app 71.6 KB on 13 Oct, then 79.6 KB from 15 Oct; glance 32.6 KB (36.4 KB in CI's
+  capture build); background 30.7 KB, under 48. This closes #029's memory check.
+- Journal: lines 1–74 with 0 breaks and nothing evicted. The only crash in `CIQ_LOG` is still
+  the spike's 1 Oct watchdog.
+- Ledger: 11 sessions, 2 new (13 Oct run −2.0 bpm, 14 Oct training −0.8), both inside their
+  band. All 11 read low, bias −1.8. The 30–89 min bucket has 10 sessions; its worst is still the
+  8 Oct row (−4.4), so the report still says to review D-036 (ROADMAP #044).
+- The stored week of 10 Oct is 950 of 650 (100 of it manual). The official figure is still
+  to be compared (#008).
+- Still open: reading "Updated" and "Waiting" off the Health screen after a workout (not yet
+  done by the user).
