@@ -36,7 +36,7 @@ while there is still time to act on it", for steps.
       (`:dismissPrevious`). Unit tests.
 - [x] If the app is open in the foreground when it first sees the new tier, it shows no
       notification. It marks the tier as announced. Unit test.
-- [ ] The alert comes soon after the tier is reached, not at the next hourly wake. The watch's
+- [x] The alert comes soon after the tier is reached, not at the next hourly wake. The watch's
       steps event wakes the background at every 1,000 steps. Unit tests and on the watch.
 - [x] A steps event that finds no new tier stops at once, with no rebuild work, and so does one
       while the alerts are off. A tier that adds nothing is still marked, so the events after
@@ -143,3 +143,12 @@ while there is still time to act on it", for steps.
   vibration. A later log pull's `STEPSWAKE` lines show the timing.
 - 13 Oct: renumbered #043, since #040 went to the UI refresh, and its "now" and "today"
   moved to `Clock` (#041).
+- 18 Oct log pull: **the steps event works on the VA5.** Five `STEPSWAKE` lines, each within
+  about 100 steps of a tier, and each followed by its `NOTIFY` line within a second: 5,093 steps
+  on 12 Oct (sent), 5,021 and 10,000 on 13 Oct (both sent, the second mid-run), 5,004 on 14 Oct
+  (`none`: a manual entry had already scored 100 that day) and 10,002 on 17 Oct (sent, `+50`).
+- 18 Oct log pull: from 15 to 17 Oct the 5,000 tier was marked `off` by ordinary hourly wakes,
+  with no `STEPSWAKE` before it, which is how the code behaves with Step alerts Off. By 22:32 on
+  17 Oct it was On again: the 10,000 tier sent `+50`, and the 5,000 tier marked that afternoon
+  didn't fire late. Still to confirm with the user: that the setting was turned Off and On by
+  hand, not reset by a deploy. Also still open: tap to open and swipe to dismiss.
