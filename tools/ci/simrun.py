@@ -27,8 +27,25 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-SHELL = os.environ.get("CIQ_SHELL", "/connectiq/bin/shell")
-SIM_ROOT = os.environ.get("CIQ_SIM_ROOT", "/tmp/com.garmin.connectiq/GARMIN")
+
+def sdk_bin():
+    """The current SDK's bin folder on Windows, as Sim.cmd finds it (current-sdk.cfg), or ""
+    without one."""
+    cfg = os.path.join(os.environ.get("APPDATA", ""), "Garmin", "ConnectIQ", "current-sdk.cfg")
+    if not os.path.isfile(cfg):
+        return ""
+    with open(cfg, encoding="utf-8") as f:
+        return os.path.join(f.read().strip(), "bin")
+
+
+# On Windows (tools/screens/capture.py run by hand, ROADMAP #042) the same protocol works with
+# the SDK's shell.exe, and the simulator's file system is in %TEMP%.
+if os.name == "nt":
+    SHELL = os.environ.get("CIQ_SHELL") or os.path.join(sdk_bin(), "shell.exe")
+    SIM_ROOT = os.environ.get("CIQ_SIM_ROOT") or os.path.join(os.environ.get("TEMP", ""), "com.garmin.connectiq", "GARMIN")
+else:
+    SHELL = os.environ.get("CIQ_SHELL", "/connectiq/bin/shell")
+    SIM_ROOT = os.environ.get("CIQ_SIM_ROOT", "/tmp/com.garmin.connectiq/GARMIN")
 TRANSPORT = ["--transport=tcp", "--transport_args=127.0.0.1:1234"]
 # "[3][E6B2...][0]text\n": an app's println, with its newlines escaped.
 OUTPUT_RE = re.compile(r"^\[\d+\]\[[0-9A-Fa-f]{32}\]\[\d+\](?P<text>.*)$")

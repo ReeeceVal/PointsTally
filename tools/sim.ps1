@@ -9,13 +9,17 @@
     close  Closes the simulator.
     test   Builds the unit tests, runs them in the simulator, then closes it.
     build  Only builds the app's bin\<name>.prg (used by deploy_watch.ps1). The simulator is left alone.
+    screens  (glance only) Builds the screens build (tools\screens\) for -Device and captures
+           every screen of its tour into tools\screens\bin\<device>\, restarting the simulator
+           twice. For looking at other watch models by hand: CI compares only the VA5's.
 
     -Project picks the app: field (default, apps\field) or glance (apps\glance, the device
     app with the glance). The glance's build first regenerates the annotated copies of the
     shared rule files (tools\gen_shared.py); see that script for why they exist. For the glance,
     -Demo seeds its Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
     simulator has no activity history to rebuild. -Project spike is the old name for glance,
-    kept for now.
+    kept for now. -Device picks another watch model from the glance app's manifest (the
+    friends' kit models, ROADMAP #042); the default is the Vivoactive 5.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
@@ -31,9 +35,10 @@
     ./Sim.cmd test -Project glance
     ./Sim.cmd open -Project glance
     ./Sim.cmd open -Project glance -Demo
+    ./Sim.cmd open -Project glance -Demo -Device fenix7x
 #>
 param(
-    [ValidateSet('open', 'close', 'test', 'build')]
+    [ValidateSet('open', 'close', 'test', 'build', 'screens')]
     [string]$Action = 'open',
     # Which app: the data field (default) or the glance app. 'spike' is the old name for glance.
     [ValidateSet('field', 'glance', 'spike')]
@@ -47,7 +52,11 @@ param(
     [double]$DemoKmh = 0,
     [int]$DemoSport = 1,
     # Load what's already in bin\ instead of building.
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # The watch model to build for and simulate: a product ID from the app's manifest. Other
+    # models than the Vivoactive 5 build into bin\<device>\ (and bin\test\<device>\), so
+    # bin\Tally.prg is always the VA5 build that Deploy-Watch -NoBuild copies.
+    [string]$Device = 'vivoactive5'
 )
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -56,7 +65,6 @@ Set-Location $Root
 $Sdk = (Get-Content "$env:APPDATA\Garmin\ConnectIQ\current-sdk.cfg" -Raw).Trim()
 $SdkBin = Join-Path $Sdk 'bin'
 $Key = Join-Path $HOME '.garmin\developer_key.der'
-$Device = 'vivoactive5'
 # Keep each app's .prg file name the same everywhere: the simulator remembers an app by the
 # first file name it saw (see CLAUDE.md).
 if ($Project -eq 'spike') {
@@ -67,8 +75,9 @@ $IsGlance = $Project -eq 'glance'
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
 $PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
-$Prg = Join-Path $ProjectDir "bin\$PrgName"
-$TestPrg = Join-Path $ProjectDir "bin\test\$PrgName"
+$DeviceDir = if ($Device -eq 'vivoactive5') { '' } else { "$Device\" }
+$Prg = Join-Path $ProjectDir "bin\$DeviceDir$PrgName"
+$TestPrg = Join-Path $ProjectDir "bin\test\$DeviceDir$PrgName"
 $SettingsDest = if ($IsGlance) { 'GARMIN\Settings\TALLY-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
@@ -214,6 +223,27 @@ try {
         }
         'build' {
             Invoke-Compiler $Jungle $Prg
+        }
+        'screens' {
+            if (-not $IsGlance) {
+                throw 'Only the glance app has screens: add -Project glance.'
+            }
+            # The app's manifest with the tour as its entry, as tools\ci\monkeyc.sh writes it.
+            $gen = Join-Path $Root 'tools\screens\gen'
+            New-Item -ItemType Directory -Force $gen | Out-Null
+            $manifest = [IO.File]::ReadAllText((Join-Path $ProjectDir 'manifest.xml'))
+            [IO.File]::WriteAllText((Join-Path $gen 'manifest.xml'), $manifest.Replace('entry="TallyApp"', 'entry="ScreensApp"'))
+            $screensPrg = Join-Path $ProjectDir "bin\screens\$DeviceDir$PrgName"
+            Invoke-Compiler (Join-Path $Root 'tools\screens\screens.jungle') $screensPrg
+            Close-Simulator
+            $out = Join-Path $Root "tools\screens\bin\$Device"
+            & py (Join-Path $Root 'tools\screens\capture.py') $screensPrg --device $Device --out $out | Out-Host
+            $status = $LASTEXITCODE
+            Close-Simulator
+            if ($status -ne 0) {
+                throw "The capture reported problems (above). Whatever it took is in $out."
+            }
+            Write-Host "The screens are in $out."
         }
         'test' {
             Close-Simulator

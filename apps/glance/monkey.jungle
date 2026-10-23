@@ -5,7 +5,9 @@ project.manifest = manifest.xml
 # annotation finding in docs/PLATFORM.md). Generated at build time and gitignored; run
 # "py tools/gen_shared.py" (Sim.cmd and Deploy-Watch.cmd do it for you).
 # shared/test runs the rules' own tests against those copies.
-base.sourcePath = gen/shared;source;test;../../shared/test
+# palette/ holds the colours: amoled for full-colour screens, mip for the fenix 7X (#042).
+base.sourcePath = gen/shared;source;palette/amoled;test;../../shared/test
+fenix7x.sourcePath = gen/shared;source;palette/mip;test;../../shared/test
 
 # Its own strings, settings and launcher icon (#037).
 base.resourcePath = resources

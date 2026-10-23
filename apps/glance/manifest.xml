@@ -1,11 +1,14 @@
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-    <!-- Throwaway spike app (ROADMAP #027), never published: a device app with no data field
-         that rebuilds each finished session from the watch's own history. Its own app ID, so
-         its Storage and Properties are sandboxed away from the field's (D-026). 3.3.0 is
-         UserProfile.getUserActivityHistory. -->
+    <!-- The glance app (D-032, ROADMAP #016), grown from the #027 spike: a device app that
+         rebuilds each finished session from the watch's own history. Its own app ID, so its
+         Storage and Properties are sandboxed away from the field's (D-026). 3.3.0 is
+         UserProfile.getUserActivityHistory. The products are the friends' kit models (#042). -->
     <iq:application id="e6b284d17cc5419c80eb12c6145b42e8" type="watch-app" name="@Strings.AppName" entry="TallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
         <iq:products>
             <iq:product id="vivoactive5"/>
+            <iq:product id="fr165"/>
+            <iq:product id="fr165m"/>
+            <iq:product id="fenix7x"/>
         </iq:products>
         <iq:permissions>
             <!-- Woken by the activity-completed event and a periodic temporal event. -->

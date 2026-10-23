@@ -17,12 +17,14 @@ files also work by double-click.
 | `./Sim.cmd test -Project glance` | Build and run the glance app's unit tests (its own and the shared rules') |
 | `./Sim.cmd open -Project glance` | Load the glance app (`Tally.prg`) in the simulator (Simulation → Trigger Background Event) |
 | `./Sim.cmd open -Project glance -Demo` | Same, with a demo week seeded: a range, an unknown session, a manual entry, past weeks |
+| `./Sim.cmd open -Project glance -Device fenix7x` | Any of the glance app's actions for another watch in its manifest (`fr165`, `fr165m`, `fenix7x`); its builds go to `bin\<device>\` |
+| `./Sim.cmd screens -Project glance -Device fenix7x` | Capture every screen of the screens tour on this PC into `tools\screens\bin\<device>\`, to look at another watch by hand (CI compares only the Vivoactive 5's) |
 | `./Deploy-Watch.cmd -Project glance` | Put the glance app on the watch, alongside the field, and create its `TALLY.TXT` log (on a watch that had the spike, it logs to `ReconSpike.TXT` instead). Unplug to install |
 | `py tools/gen_shared.py` | Regenerate the glance app's annotated copies of `shared/source/*.mc` (the builds do this) |
 | `py tools/quality_report.py` | Quality report (#032): rebuilt sessions against the FIT files, the calibration ledger (`watch_data\quality\sessions.csv`), capture and health (reads `RECONSPIKE*` and `TALLY*`) |
 | `py tools/test_quality_report.py` | Tests for the quality report and the generated shared files |
 | `./Check-Repo.cmd` | Run the CI checks locally, with a compile of the Monkey C the branch touches (`-MonkeyC` runs both apps' simulator unit tests instead) |
-| `py tools/ci/compile_check.py local` | Just the compile: the strict test build of each app the branch touches, and the screens build, with no simulator (`all` for both apps) |
+| `py tools/ci/compile_check.py local` | Just the compile: the strict test build of each app the branch touches, the screens build, and the glance app's other watch models, with no simulator (`all` for both apps) |
 | `./Approve-Screens.cmd` | After a red Screens run: download its screens, list the changes, open the contact sheet, approve and commit (`-Yes -NoOpen` for agents after a look, `-Run <id>`) |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |

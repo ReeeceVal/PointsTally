@@ -2,8 +2,10 @@
 # this folder, with the fixed Clock here in place of the app's (:liveClock) one. Built by
 # tools/screens/run.sh into apps/glance/bin/screens/; never shipped.
 # gen/manifest.xml is the app's manifest with ScreensApp as its entry (run.sh writes it).
+# The palette follows apps/glance/monkey.jungle: MIP colours for the fenix 7X (#042).
 project.manifest = gen/manifest.xml
 
-base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
+base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../../apps/glance/palette/amoled;../glance_demo;.
+fenix7x.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../../apps/glance/palette/mip;../glance_demo;.
 base.resourcePath = ../../apps/glance/resources
 base.excludeAnnotations = liveClock

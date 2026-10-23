@@ -9,12 +9,18 @@ each SCREEN line the build prints it crops the watch face out of the framebuffer
 <out>/<state>-<screen>.png. <out>/screens.csv lists them with the memory each one used.
 tools/screens/compare.py checks them; tools/screens/ScreenTour.mc says what they show.
 
+It also runs on Windows, to look at other watch models by hand (ROADMAP #042): Sim.cmd screens
+-Project glance -Device fenix7x builds the screens build and calls it. There it restarts the
+Windows simulator and reads its window instead of a framebuffer (screen.WindowCapture), so the
+crops are as the simulator draws them, not CI's. CI only compares the Vivoactive 5's.
+
 Stdlib only, like the other CI scripts.
 """
 
 import argparse
 import csv
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -27,7 +33,13 @@ import simrun  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(REPO, "apps", "glance", "manifest.xml")
 DEFAULT_OUT = os.path.join(REPO, "tools", "screens", "bin", "new")
-SIM_INI = os.path.expanduser("~/.Garmin/ConnectIQ/simulator.ini")
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    SIM_INI = os.path.join(os.environ.get("APPDATA", ""), "Garmin", "ConnectIQ", "simulator.ini")
+else:
+    SIM_INI = os.path.expanduser("~/.Garmin/ConnectIQ/simulator.ini")
+# The Windows simulator's window, once start_simulator has started it.
+_window = None
 # The calibration screen's colour (ScreenTour.mc), which nothing else on the window uses.
 CALIBRATION = (0xFF, 0x00, 0xFF)
 # How long a screen must stay the same before it's taken, and the longest to wait for that. A
@@ -35,13 +47,24 @@ CALIBRATION = (0xFF, 0x00, 0xFF)
 # be a puzzling CHANGED, or worse, an approved image of half a screen (ROADMAP #045).
 SETTLE_S = 0.04
 SETTLE_MAX_S = 1.5
+# The Windows simulator shows a screen in its window some time after the app has drawn it, so
+# without a wait every capture there was the screen before (found 23 Oct). The tour holds each
+# screen for one 250 ms tick after printing it (ScreenTour.mc).
+WINDOWS_WAIT_S = 0.2
 
 
 def start_simulator(glance):
     """(Re)starts the simulator, as a glance or as an app: a setting it reads at start."""
-    subprocess.run(["pkill", "-x", "simulator"], check=False)
-    while subprocess.run(["pgrep", "-x", "simulator"], capture_output=True).returncode == 0:
-        time.sleep(0.05)
+    global _window
+    if WINDOWS:
+        subprocess.run(["taskkill", "/F", "/IM", "simulator.exe"], capture_output=True, check=False)
+        while "simulator.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq simulator.exe"],
+                                                capture_output=True, text=True).stdout.lower():
+            time.sleep(0.1)
+    else:
+        subprocess.run(["pkill", "-x", "simulator"], check=False)
+        while subprocess.run(["pgrep", "-x", "simulator"], capture_output=True).returncode == 0:
+            time.sleep(0.05)
     lines = []
     if os.path.exists(SIM_INI):
         with open(SIM_INI, encoding="utf-8") as f:
@@ -49,18 +72,44 @@ def start_simulator(glance):
     os.makedirs(os.path.dirname(SIM_INI), exist_ok=True)
     with open(SIM_INI, "w", encoding="utf-8") as f:
         f.write("\n".join(lines + [f"Glance={1 if glance else 0}"]) + "\n")
-    subprocess.Popen(["simulator"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    command = [os.path.join(simrun.sdk_bin(), "simulator.exe")] if WINDOWS else ["simulator"]
+    sim = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + 30
     while not listening(1234):
         if time.monotonic() > deadline:
             raise RuntimeError("the simulator didn't start")
         time.sleep(0.05)
+    if WINDOWS:
+        import screen
+        _window = screen.WindowCapture(sim.pid)
 
 
 def listening(port):
+    if WINDOWS:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+            return True
+        except OSError:
+            return False
     with open("/proc/net/tcp", encoding="ascii") as f:
         rows = f.read().splitlines()[1:]
     return any(row.split()[1].endswith(f":{port:04X}") and row.split()[3] == "0A" for row in rows)
+
+
+class CurrentWindow:
+    """The framebuffer on Windows: whichever simulator window start_simulator last started,
+    since each restart makes a new one."""
+
+    @property
+    def width(self):
+        return _window.width
+
+    @property
+    def height(self):
+        return _window.height
+
+    def read(self, x, y, width, height):
+        return _window.read(x, y, width, height)
 
 
 def find_face(fb):
@@ -94,6 +143,8 @@ def grab(fb, face, settle_max_s=SETTLE_MAX_S):
     """The face once it has stopped changing, with everything outside the screen black, or
     None if it was still changing after settle_max_s."""
     x, y, size, mask = face
+    if WINDOWS:
+        time.sleep(WINDOWS_WAIT_S)
     previous = None
     deadline = time.monotonic() + settle_max_s
     while True:
@@ -116,7 +167,7 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems):
     def on_text(text):
         nonlocal face
         if text == "CALIBRATE":
-            time.sleep(SETTLE_S)
+            time.sleep(WINDOWS_WAIT_S if WINDOWS else SETTLE_S)
             face = find_face(fb)
         elif text.startswith("SCREEN,"):
             _, state, screen, used = text.split(",")
@@ -160,7 +211,10 @@ def main(argv):
     for name in os.listdir(args.out):
         if name.endswith((".png", ".csv")):
             os.remove(os.path.join(args.out, name))
-    fb = png.Xwd(os.path.join(os.environ.get("SCREENS_FBDIR", "/tmp/fb"), "Xvfb_screen0"))
+    if WINDOWS:
+        fb = CurrentWindow()
+    else:
+        fb = png.Xwd(os.path.join(os.environ.get("SCREENS_FBDIR", "/tmp/fb"), "Xvfb_screen0"))
     rows, problems = [], []
     face = run_tour(args.prg, args.device, False, fb, None, args.out, rows, problems)
     run_tour(args.prg, args.device, True, fb, face, args.out, rows, problems)

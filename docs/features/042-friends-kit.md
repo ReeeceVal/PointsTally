@@ -1,6 +1,6 @@
 # 042 — Friends' kit: install without code
 
-**Status:** agreed (12 Oct 2026)
+**Status:** in progress (agreed 12 Oct 2026; part 1 of 2 built 23 Oct)
 **Roadmap:** ROADMAP.md #042 · **Area:** tooling
 **Branch:** `feat-friends-kit`
 
@@ -59,13 +59,13 @@ tier A and already build.
 | Forerunner 165 (and Music) | `fr165`, `fr165m` | round 390, AMOLED | 261×124 | 60 s, **6 h** | A glance 17 px shorter; five buttons alongside touch; 6 h of HR history. |
 | fenix 7X Sapphire Solar | `fenix7x` (shared with the fenix 7X, tactix 7, quatix 7X Solar and Enduro 2) | round 280, **MIP** | **191×63** | 60 s, **6 h** | The most work in this item: a glance **63 px** high, under half the VA5's; a MIP screen with its smaller colour palette; buttons as the main input (it has touch too). |
 
-- [ ] Each product is built, launched in the simulator, and every screen looked at (glance, week,
+- [x] Each product is built, launched in the simulator, and every screen looked at (glance, week,
   day, question, menus), with #041's screenshots where they exist. The glance fits its area
   without clipping.
 - [ ] Every screen can be reached and used with **buttons only** in the simulator (Up, Down,
   Start, Back), since the fenix is driven by buttons. Any `onTap` path without a button twin is
   fixed.
-- [ ] On MIP screens, every colour is checked against the MIP palette and stays readable.
+- [x] On MIP screens, every colour is checked against the MIP palette and stays readable.
 - [ ] Model detection tells near-identical names apart: the fenix 7X (`fenix7x`) and the fenix 7X
   Pro (`fenix7xpro`) are different builds, so the installer reads the part number, not just the
   name.
@@ -177,4 +177,38 @@ tables, which this spec adopts.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+Built in two PRs (agreed 23 Oct): the app on the new models first, then the kit, which builds
+only from `main`.
+
+### Part 1: the app on the FR165 and fenix 7X (23 Oct)
+
+- The manifest builds `vivoactive5`, `fr165`, `fr165m` and `fenix7x`. `compile_check.py` now
+  builds every product in the glance app's manifest, so a kit model can't silently stop
+  building. CI's tests and screens stay on the VA5.
+- **Screens.** `Sim.cmd screens -Device <id>` runs #041's tour in the Windows simulator and
+  reads its window, so other models can be looked at on this PC (no Docker here). All 13
+  screens were captured and looked at for the VA5, the FR165 and the fenix 7X. The VA5's
+  captures are pixel-identical before and after this part's code changes, so CI's approved
+  screens don't change. The Windows simulator shows a screen about 0.2 s after the app prints
+  it; without a wait, every capture was the screen before.
+- **Glance.** The fenix 7X's 63 px glance keeps the same layout, with the tiles scaled from the
+  glance height (9 px instead of 22). Text and tiles fit. In the simulator, which shows the
+  glance at the top of the screen, the FR165's last characters ("15:00", the "?" of "+100?")
+  touch the round edge: its glance is shorter, so the text sits higher, and its Roboto font is
+  wider. The VA5's fit. A focused glance on the watch sits lower with more room, so this is
+  left as is: **to check on a real FR165**.
+- **Week view.** At the VA5's fixed sizes the fenix 7X's day columns ran past the ring. They
+  now scale with the screen width, and the columns lift where the outer day letters would reach
+  the ring. Today's underline under an outer day can still touch the ring on every model,
+  including the VA5's approved screens.
+- **MIP colours.** A MIP screen has four levels per channel. Two colours collapsed: the session
+  orange showed as the pending amber, and the track (0x2A2A2A) showed as black, which hid the
+  ring's track and the glance's empty tiles. `apps/glance/palette/mip/Palette.mc`, chosen for
+  `fenix7x` in `monkey.jungle`, changes those two (0xFF5500, 0x555555). The others stay distinct.
+- **Buttons only.** By reading the delegates: every `onTap` has a button twin (`WeekDelegate`,
+  `DayDelegate` and `QuestionDelegate` route it to `onSelect`; the question's Yes and No are also
+  in the answer list Start opens; Settings is in the day list). Up and Down are `onPreviousPage`
+  and `onNextPage`, as the swipes are. **Not yet driven by buttons in the simulator.**
+- **Memory.** The glance's peak is 36.6 KB of its 40 KB budget on all three models; the app's
+  is 80.6–81.2 KB.
+- `Check-Repo.cmd -MonkeyC`: all checks passed, 99 unit tests on the VA5.
