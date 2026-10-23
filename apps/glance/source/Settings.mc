@@ -29,7 +29,7 @@ function settingRange(key as String) as NumberRange {
     if (key.equals("maxHrOverride")) {
         return new NumberRange(100, 240, 1, "Off");
     }
-    return new NumberRange(0, 2100, 50, null);  // weeklyGoal, as the field's
+    return new NumberRange(0, 2100, 50, null);  // weeklyGoal
 }
 
 //! The max HR item shows what the rules would use, which is the number that decides every score.

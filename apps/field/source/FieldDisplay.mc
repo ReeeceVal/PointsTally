@@ -46,6 +46,8 @@ class DisplayData {
     public var speedLine as Number = 0;
     //! The average speed in metres per hour, -1 when unknown.
     public var speed as Number = -1;
+    //! True once the speed workout pays (on pace for the tier's minutes), which earns the tick.
+    public var speedEarned as Boolean = false;
 
     public function initialize() {
         hrThresholds = [] as Array<Number>;
@@ -132,7 +134,7 @@ module FieldDisplay {
         var rows = fullScreen ? fullRows(data) : compactRows(data);
 
         // Shrink fonts a little first, then drop the least important rows.
-        var margin = fullScreen ? 24 : 4;
+        var margin = fullScreen && round ? 24 : 4;
         var shrink = 0;
         while (stackHeight(dc, rows, shrink) > h - margin) {
             if (shrink < MAX_SHRINK) {
@@ -196,7 +198,7 @@ module FieldDisplay {
     //! the field is short: speed, then the hint, the scale and the heart rate.
     function addDetailRows(rows as Array<Row>, data as DisplayData, preview as LivePreview,
                            bigFont as Graphics.FontType, smallFont as Graphics.FontType, compact as Boolean) as Void {
-        rows.add(textRow(hrSegs(data, preview, bigFont, compact ? smallFont : Graphics.FONT_TINY, compact), 1));
+        rows.add(textRow(hrSegs(data, preview, bigFont, Graphics.FONT_TINY, compact), 1));
         if (hasHr(data)) {
             rows.add(new Row(ROW_SCALE, [] as Array<Seg>, 2));
         }
@@ -256,13 +258,14 @@ module FieldDisplay {
         return null;
     }
 
-    //! "5.8 / 5.5 km/h": the average speed against the speed-workout line, with a tick when
-    //! it is met. "-- / 5.5 km/h" before there is any distance, never 0.
+    //! "5.8 / 5.5 km/h": the average speed against the speed-workout line, green when on pace,
+    //! with a tick only once it pays (the tier's minutes reached; the hint row counts down to
+    //! that). "-- / 5.5 km/h" before there is any distance, never 0.
     function speedSegs(data as DisplayData, font as Graphics.FontType) as Array<Seg> {
         var met = data.speed >= data.speedLine;
         var line = " / " + kmh(data.speedLine) + " km/h";
         var segs = [] as Array<Seg>;
-        if (met) {
+        if (met && data.speedEarned) {
             var tick = new Seg("", font, green);
             tick.icon = ICON_TICK;
             segs.add(tick);

@@ -157,8 +157,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   **Only the best session per local calendar day counts** (confirmed programme rule,
   `Schema.bestSessionPerDay`), applied in `sumSessions`. `Classifier.preview` scores a session
   in progress for the live display (`weeklyGain`, `nextTimeTier`, `hrThresholds`). It goes
-  through the same `classify`, so the logged points equal the last preview. `speedTierFor`
-  gives the sport's speed line for the field's speed row.
+  through the same `classify`, so the logged points equal the last preview.
 - **Weekly goal vs. caps, don't mix them up.** The programme's weekly goal is dynamic. The
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
   total is **never capped**. The glance app shows `total/goal`, where the goal is a user setting
@@ -185,7 +184,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
 - `apps/field/source/FieldDisplay.mc`: all the drawing, for the current workout only (#033): the
   session's points, avg HR, a 40–100% HR scale with ticks at the tier thresholds, the time to
   the next tier, and on run, swim and ride the average speed against the speed line
-  (`5.8 / 5.5 km/h`, rounded down). No week total, goal or ring. Rows stack, fonts shrink, then
+  (`5.8 / 5.5 km/h`, rounded down; green on pace, ticked once it pays). The speed line comes
+  from `speedTierFor` in `PointTallyField.mc`, kept out of `shared/` so the glance app's
+  background code doesn't carry it. No week total, goal or ring. Rows stack, fonts shrink, then
   rows drop (speed, hint, scale, HR; the points never). On a round screen each row is kept inside
   the circle, using the field's position guessed from the obscurity flags. Colours follow the
   background: black on the watch, white in the simulator.

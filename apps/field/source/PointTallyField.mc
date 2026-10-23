@@ -38,15 +38,16 @@ class PointTallyField extends WatchUi.DataField {
     //! Average speed in metres per hour (-1 unknown), only on a sport with a speed tier.
     private var _speedMph as Number = -1;
     private var _speedTier as SpeedTier? = null;
+    //! True once the speed workout pays: on pace for long enough.
+    private var _speedEarned as Boolean = false;
 
     public function initialize() {
         DataField.initialize();
         _schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         _hrThresholds = Classifier.hrThresholds(_schema);
-        // Frees an upgraded install's old week log; nothing to do once it's gone.
-        if (Storage.getValue(OLD_STORAGE_KEY) != null) {
-            Storage.deleteValue(OLD_STORAGE_KEY);
-        }
+        // Frees an upgraded install's old week log. Deleting a missing key does nothing, and
+        // reading it first would load the whole old array.
+        Storage.deleteValue(OLD_STORAGE_KEY);
     }
 
     public function compute(info as Activity.Info) as Void {
@@ -64,8 +65,10 @@ class PointTallyField extends WatchUi.DataField {
         if (_timerMs > 0) {
             var session = currentSession();
             _preview = Classifier.preview(session, maxHr(), 0, _schema);
-            _speedTier = Classifier.speedTierFor(_sport, _schema);
-            _speedMph = Classifier.avgSpeedMph(session, _schema);
+            if (_speedTier != null) {
+                _speedMph = Classifier.avgSpeedMph(session, _schema);
+                _speedEarned = Classifier.speedPoints(session, _schema) > 0;
+            }
         } else {
             _preview = null;
         }
@@ -82,6 +85,7 @@ class PointTallyField extends WatchUi.DataField {
         if (preview != null && speedTier != null) {
             data.speedLine = speedTier.minMetresPerHour;
             data.speed = _speedMph;
+            data.speedEarned = _speedEarned;
         }
         FieldDisplay.draw(dc, data, getObscurityFlags(), getBackgroundColor());
     }
@@ -119,6 +123,7 @@ class PointTallyField extends WatchUi.DataField {
             var profile = Activity.getProfileInfo();
             _sport = profile.sport;
             _subSport = profile.subSport;
+            _speedTier = speedTierFor(_sport, _schema);
         }
     }
 
@@ -176,6 +181,7 @@ class PointTallyField extends WatchUi.DataField {
         _preview = null;
         _speedTier = null;
         _speedMph = -1;
+        _speedEarned = false;
     }
 
     //! The birth date or max HR override may have changed, so the max HR is read again.
@@ -205,4 +211,20 @@ class PointTallyField extends WatchUi.DataField {
         }
         return maxHr;
     }
+}
+
+//! The sport's lowest speed tier, the line a speed workout has to reach, or null when the sport
+//! has none (or is unknown). Field-only, so it stays out of the glance app's background code.
+function speedTierFor(sport as Number?, schema as Schema) as SpeedTier? {
+    if (sport == null) {
+        return null;
+    }
+    var lowest = null as SpeedTier?;
+    for (var i = 0; i < schema.speedTiers.size(); i++) {
+        var tier = schema.speedTiers[i];
+        if (tier.sport == sport && (lowest == null || tier.minMetresPerHour < lowest.minMetresPerHour)) {
+            lowest = tier;
+        }
+    }
+    return lowest;
 }
