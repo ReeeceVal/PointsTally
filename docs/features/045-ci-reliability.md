@@ -1,6 +1,7 @@
 # 045 — CI reliability
 
-**Status:** building (agreed 13 Oct, with both open questions settled as assumed)
+**Status:** building (agreed 13 Oct, with both open questions settled as assumed). Criteria 1–4,
+6 and 7 merged in #43 and #45; 5, 8 and 9 are left.
 **Roadmap:** ROADMAP.md #045 · **Area:** ci/cd
 **Branch:** `ci-reliability`
 

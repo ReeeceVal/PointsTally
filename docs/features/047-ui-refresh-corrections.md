@@ -21,7 +21,7 @@ figure on the screen may read as something it isn't.
 - The week view's layout, the Tally burst, the check question's layout and the day view's
   layout: unchanged apart from colours and the items below.
 - The launcher icon, and the purple glance panel (`GLANCE_THEME_PURPLE`), which stays.
-- The Ring glance style (still the idea row #045).
+- The Ring glance style (still the idea row #049).
 - The data field (#033).
 
 ## Acceptance criteria
