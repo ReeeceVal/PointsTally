@@ -9,9 +9,9 @@ The pre-push hook and Check-Repo.cmd run it, so a type error fails in seconds on
 than minutes later in CI (#40's DayListTest.mc reached CI that way). Each affected app gets its
 unit-test build, which compiles everything the release build does plus the tests, with the same
 strict type checking as CI (-l 3); the glance app also gets the screens build, and a release
-build for each other watch model in its manifest (the friends' kit models, ROADMAP #042), so a
-model can't silently stop building. They run a few at a time, into a temporary folder, so
-nothing the simulator remembers is touched.
+and a screens build for each other watch model in its manifest (the friends' kit models, ROADMAP
+#042), so a model can't silently stop building. They run a few at a time, into a temporary
+folder, so nothing the simulator remembers is touched.
 
 It finds the SDK the way Sim.cmd does (current-sdk.cfg on Windows), or monkeyc on PATH. Without
 an SDK or the developer key it warns and passes: cloud sessions build in Docker instead, and CI
@@ -100,10 +100,14 @@ def build_list(apps, out_dir):
         if app == "glance":
             builds.append(("glance screens", "tools/screens/screens.jungle", os.path.join(out_dir, "screens", prg), [],
                            DEVICE))
+            # The screens build too, since a model's own lines in screens.jungle (the fenix 7X's
+            # palette) are built nowhere else; Sim.cmd screens -Device runs it by hand.
             for device in products(app):
                 if device != DEVICE:
                     builds.append((f"glance {device}", f"apps/{app}/monkey.jungle",
                                    os.path.join(out_dir, device, prg), [], device))
+                    builds.append((f"glance screens {device}", "tools/screens/screens.jungle",
+                                   os.path.join(out_dir, "screens", device, prg), [], device))
     return builds
 
 
@@ -133,16 +137,23 @@ def run(apps):
     started = time.monotonic()
     builds = build_list(apps, out_dir)
     failed = []
-    for first in range(0, len(builds), PARALLEL):
-        running = []
-        for name, jungle, out, extra, device in builds[first:first + PARALLEL]:
+    waiting = list(builds)
+    running = []
+    # PARALLEL at a time, the next starting as soon as any one ends.
+    while waiting or running:
+        while waiting and len(running) < PARALLEL:
+            name, jungle, out, extra, device = waiting.pop(0)
             os.makedirs(os.path.dirname(out), exist_ok=True)
             log = open(os.path.join(out_dir, name.replace(" ", "_") + ".log"), "w+", encoding="utf-8")
             proc = subprocess.Popen([*command, "-f", jungle, "-d", device, "-y", KEY, "-l", "3", *extra, "-o", out],
                                     cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
             running.append((name, proc, log))
-        for name, proc, log in running:
-            proc.wait()
+        done = [build for build in running if build[1].poll() is not None]
+        if not done:
+            time.sleep(0.2)
+            continue
+        for name, proc, log in done:
+            running.remove((name, proc, log))
             log.seek(0)
             text = log.read()
             log.close()

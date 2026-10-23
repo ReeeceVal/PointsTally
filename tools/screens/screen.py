@@ -86,28 +86,38 @@ class WindowCapture:
         return self._size()[1]
 
     def read(self, x, y, width, height):
-        """The rectangle as RGB bytes, top row first."""
+        """The rectangle as RGB bytes, top row first. It must lie inside the window: a
+        minimised or shrunken simulator fails here rather than in a skewed crop."""
         full_w, full_h = self._size()
+        if x < 0 or y < 0 or x + width > full_w or y + height > full_h:
+            raise RuntimeError(f"the simulator window is {full_w}x{full_h}, too small for "
+                               f"{width}x{height} at ({x}, {y}): is it minimised?")
         window_dc = user32.GetDC(self.hwnd)
         memory_dc = gdi32.CreateCompatibleDC(window_dc)
         bitmap = gdi32.CreateCompatibleBitmap(window_dc, full_w, full_h)
         old = gdi32.SelectObject(memory_dc, bitmap)
         try:
             user32.PrintWindow(self.hwnd, memory_dc, PW_CLIENTONLY_RENDERFULL)
+            # GetDIBits needs the bitmap out of every DC, so it reads through the window's.
+            gdi32.SelectObject(memory_dc, old)
+            old = None
             header = BITMAPINFOHEADER(biSize=ctypes.sizeof(BITMAPINFOHEADER), biWidth=full_w, biHeight=-full_h,
                                       biPlanes=1, biBitCount=32, biCompression=0)
             buffer = ctypes.create_string_buffer(full_w * full_h * 4)
-            gdi32.GetDIBits(memory_dc, bitmap, 0, full_h, buffer, ctypes.byref(header), 0)
+            lines = gdi32.GetDIBits(window_dc, bitmap, 0, full_h, buffer, ctypes.byref(header), 0)
         finally:
-            gdi32.SelectObject(memory_dc, old)
+            if old is not None:
+                gdi32.SelectObject(memory_dc, old)
             gdi32.DeleteObject(bitmap)
             gdi32.DeleteDC(memory_dc)
             user32.ReleaseDC(self.hwnd, window_dc)
+        if lines != full_h:
+            raise RuntimeError(f"could not read the simulator window ({lines} of {full_h} rows)")
         bgra = bytearray()
         raw = buffer.raw
-        for row in range(y, min(y + height, full_h)):
+        for row in range(y, y + height):
             start = (row * full_w + x) * 4
-            bgra += raw[start:start + min(width, full_w - x) * 4]
+            bgra += raw[start:start + width * 4]
         rgb = bytearray(len(bgra) // 4 * 3)
         rgb[0::3] = bgra[2::4]
         rgb[1::3] = bgra[1::4]

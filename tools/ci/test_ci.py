@@ -251,6 +251,8 @@ class CompileCheckTest(unittest.TestCase):
         others = {build[4] for build in builds if build[0].startswith("glance ") and build[4] != cc.DEVICE}
         self.assertEqual(others, set(cc.products("glance")) - {cc.DEVICE})
         self.assertTrue(others)
+        screens = {build[4] for build in builds if build[1] == "tools/screens/screens.jungle"}
+        self.assertEqual(screens, set(cc.products("glance")))
         self.assertEqual({build[4] for build in cc.build_list(["field"], "out")}, {cc.DEVICE})
 
 

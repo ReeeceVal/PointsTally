@@ -20,7 +20,6 @@ Stdlib only, like the other CI scripts.
 import argparse
 import csv
 import os
-import socket
 import subprocess
 import sys
 import time
@@ -85,12 +84,12 @@ def start_simulator(glance):
 
 
 def listening(port):
+    # Read from the socket table, never by connecting: the port is the simulator's shell
+    # connection, and a probe that connects and drops could upset the run that follows.
     if WINDOWS:
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
-            return True
-        except OSError:
-            return False
+        rows = subprocess.run(["netstat", "-an", "-p", "TCP"], capture_output=True, text=True).stdout.splitlines()
+        return any(len(row.split()) >= 4 and row.split()[1].endswith(f":{port}") and row.split()[3] == "LISTENING"
+                   for row in rows)
     with open("/proc/net/tcp", encoding="ascii") as f:
         rows = f.read().splitlines()[1:]
     return any(row.split()[1].endswith(f":{port:04X}") and row.split()[3] == "0A" for row in rows)

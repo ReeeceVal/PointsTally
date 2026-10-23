@@ -5,7 +5,8 @@
 # The palette follows apps/glance/monkey.jungle: MIP colours for the fenix 7X (#042).
 project.manifest = gen/manifest.xml
 
-base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../../apps/glance/palette/amoled;../glance_demo;.
-fenix7x.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;../../apps/glance/palette/mip;../glance_demo;.
+sources = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
+base.sourcePath = $(sources);../../apps/glance/palette/amoled
+fenix7x.sourcePath = $(sources);../../apps/glance/palette/mip
 base.resourcePath = ../../apps/glance/resources
 base.excludeAnnotations = liveClock

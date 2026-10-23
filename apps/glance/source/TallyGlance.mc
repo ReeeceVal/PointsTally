@@ -122,8 +122,8 @@ class TallyGlance extends WatchUi.GlanceView {
         // One rounded tile per 50 points, real gaps between them so the watch's panel shows
         // through: earlier days, today lighter, pending outlined, the rest a thin track.
         var barMid = height * 68 / 100;
-        var thick = height >= REF_HEIGHT ? BAR_THICK : BAR_THICK * height / REF_HEIGHT;
-        var corner = height >= REF_HEIGHT ? RADIUS : RADIUS * height / REF_HEIGHT;
+        var thick = Scale.down(BAR_THICK, height, REF_HEIGHT);
+        var corner = Scale.down(RADIUS, height, REF_HEIGHT);
         var barY = barMid - thick / 2;
         var tiles = goal > 0 ? (goal + BLOCK - 1) / BLOCK : 0;
         var before = low - t[1];

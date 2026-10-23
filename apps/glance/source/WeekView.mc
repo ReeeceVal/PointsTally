@@ -30,6 +30,8 @@ class WeekView extends WatchUi.View {
     var burst as Number = -1;
     var burstFrom as Number = 0;
     private var _timer as Timer.Timer? = null;
+    //! columnsBase, worked out on the first draw.
+    private var _base as Number? = null;
 
     public function initialize(age as Number) {
         View.initialize();
@@ -158,21 +160,10 @@ class WeekView extends WatchUi.View {
 
         // The columns fill everything from under that line down to the day letters, less room
         // for a "?" only when a full column needs one over it.
-        var base = h * 79 / 100;
-        // Lifted where the outer day letters would reach the ring: on the fenix 7X's smaller
-        // screen and the Forerunner 165's taller letters (#042). The Vivoactive 5's clear it. The
-        // letters are capitals, so they end at the baseline, an ascent below their top. It checks
-        // the outer bottom corner of each letter's box, which has no ink in S or F, so it leaves
-        // out the 2 px the letters sit below the base.
-        var outer = dc.getTextWidthInPixels(dayLetter(0), font);
-        var last = dc.getTextWidthInPixels(dayLetter(6), font);
-        var reach = columnsWidth(cx * 2) / 2 - columnW(cx * 2) / 2 + (last > outer ? last : outer) / 2;
-        var inner = r - RING_PEN / 2;
-        if (reach < inner) {
-            var lowest = h / 2 + Math.sqrt(inner * inner - reach * reach).toNumber() - Graphics.getFontAscent(font);
-            if (lowest < base) {
-                base = lowest;
-            }
+        var base = _base;
+        if (base == null) {
+            base = columnsBase(dc, h, r, font);
+            _base = base;
         }
         var top = y + dc.getFontHeight(font) / 2 + 4;
         if (fullAndTentative()) {
@@ -282,17 +273,39 @@ class WeekView extends WatchUi.View {
         }
     }
 
+    //! Where the day letters stand: 79% of the way down, lifted where the outer letters would
+    //! reach the ring, on the fenix 7X's smaller screen and the Forerunner 165's taller letters
+    //! (#042). The Vivoactive 5's clear it. The letters are capitals, so they end at the baseline,
+    //! an ascent below their top. It checks the outer bottom corner of each letter's box, which
+    //! has no ink in S or F, so it leaves out the 2 px the letters sit below the base. It depends
+    //! only on the screen (every week starts on the same day), so onUpdate keeps it.
+    function columnsBase(dc as Graphics.Dc, h as Number, r as Number, font as Graphics.FontType) as Number {
+        var base = h * 79 / 100;
+        var screen = dc.getWidth();
+        var outer = dc.getTextWidthInPixels(dayLetter(0), font);
+        var last = dc.getTextWidthInPixels(dayLetter(6), font);
+        var reach = columnsWidth(screen) / 2 - columnW(screen) / 2 + (last > outer ? last : outer) / 2;
+        var inner = r - RING_PEN / 2;
+        if (reach < inner) {
+            var lowest = h / 2 + Math.sqrt(inner * inner - reach * reach).toNumber() - Graphics.getFontAscent(font);
+            if (lowest < base) {
+                base = lowest;
+            }
+        }
+        return base;
+    }
+
     //! The letter under day `i` of the week: "S" for Saturday.
     function dayLetter(i as Number) as String {
         return dayName(data.start + i * Week.DAY).substring(0, 1) as String;
     }
 
     function columnW(screen as Number) as Number {
-        return screen >= REF_WIDTH ? COLUMN_W : COLUMN_W * screen / REF_WIDTH;
+        return Scale.down(COLUMN_W, screen, REF_WIDTH);
     }
 
     function columnGap(screen as Number) as Number {
-        return screen >= REF_WIDTH ? COLUMN_GAP : COLUMN_GAP * screen / REF_WIDTH;
+        return Scale.down(COLUMN_GAP, screen, REF_WIDTH);
     }
 
     //! The seven columns and the six gaps between them.

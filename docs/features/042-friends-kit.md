@@ -203,7 +203,7 @@ only from `main`.
   including the VA5's approved screens.
 - **MIP colours.** A MIP screen has four levels per channel. Two colours collapsed: the session
   orange showed as the pending amber, and the track (0x2A2A2A) showed as black, which hid the
-  ring's track and the glance's empty tiles. `apps/glance/palette/mip/Palette.mc`, chosen for
+  ring's track and the glance's empty tiles. `apps/glance/palette/mip/ScreenColours.mc`, chosen for
   `fenix7x` in `monkey.jungle`, changes those two (0xFF5500, 0x555555). The others stay distinct.
 - **Buttons only.** By reading the delegates: every `onTap` has a button twin (`WeekDelegate`,
   `DayDelegate` and `QuestionDelegate` route it to `onSelect`; the question's Yes and No are also
