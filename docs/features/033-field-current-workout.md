@@ -124,4 +124,11 @@ swim or ride. Less code and no Storage also means less of the field's memory.
 - **Glance unit tests:** local runs were cut off by another session's simulator captures
   (no failing test reported); CI runs them.
 - **Size:** the release `PointTally.prg` went from 140,204 to 135,740 bytes (−4.4 KB; most of
-  the file is the launcher icon and resources). Peak memory in the simulator: still to measure.
+  the file is the launcher icon and resources).
+- **Simulator, full screen (VA5, 23 Oct):** `-Demo` run at 6 km/h shows `100 pts`, `140 avg 74%`,
+  the scale, `200 pts in 10:00` and a ticked green `6.0 / 5.5 km/h`; at 4 km/h `3.9 / 5.5 km/h`
+  in plain text, no tick (4 km/h is 3,999 m/h after the float distance, rounded down); a walk
+  (sport 11) has no speed row; before the timer, `Start timer to preview` alone. Memory in use
+  (the simulator's status bar) with the run demo: **25.6 KB**, against **27.8 KB** for the
+  `archive/field-week-view` build with the same demo (27.5 → 25.2 KB before the timer), of the
+  field's 252.5 KB. The 1–4-field layouts are still to check.
