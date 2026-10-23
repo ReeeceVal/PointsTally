@@ -1,6 +1,6 @@
 # 032 — Quality monitoring
 
-**Status:** building: part A done, part B built (awaiting the wear check)
+**Status:** shipped (closed 18 Oct 2026)
 **Roadmap:** ROADMAP.md #032 · **Area:** tooling
 **Branch:** `chore-quality-report` (part A, PC), then `feat-health-screen` (part B, watch)
 

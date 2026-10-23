@@ -26,6 +26,8 @@ files also work by double-click.
 | `./Approve-Screens.cmd` | After a red Screens run: download its screens, list the changes, open the contact sheet, approve and commit (`-Yes -NoOpen` for agents after a look, `-Run <id>`) |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
+| `./Spec.cmd` | Show a feature spec as a read-only page in the browser: this worktree's spec, else pick from the specs in progress (`Spec.cmd 048` for one, `--list`, `--no-open` to only print the page's path) |
+| `py tools/test_spec.py` | Tests for the spec viewer |
 | `./Ship-Docs.cmd <slug> "<subject>"` | Ship uncommitted doc changes as a `docs/<slug>` PR in one step (`-Scope`, `-Body`, `-DryRun`, `-KeepLocal`). Merge it when green |
 | `gh pr create --fill` | Open a PR for the pushed branch |
 | `gh pr merge --squash --delete-branch` | Merge it once CI is green |

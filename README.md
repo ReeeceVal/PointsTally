@@ -144,6 +144,7 @@ products in each app's `manifest.xml`, so adding a watch to an app means adding 
 - [VISION.md](docs/VISION.md): what the product is for, and how to judge a design.
 - [ROADMAP.md](docs/ROADMAP.md): every feature, with its status.
 - [features/](docs/features/): the spec for each feature, agreed before it's built.
+  `Spec.cmd` shows one as a page in the browser, from whichever worktree is building it.
 - [DECISIONS.md](docs/DECISIONS.md): the choices behind the design, and why.
 - [PLATFORM.md](docs/PLATFORM.md): the Connect IQ facts those decisions rest on.
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, commit messages, pull requests and CI.

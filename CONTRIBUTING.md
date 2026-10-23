@@ -41,8 +41,9 @@ pull request you agree that your contribution is licensed under the same terms.
 
 ## Docs-only changes: Ship-Docs
 
-New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Edit the
-docs in any checkout (even `main`), then:
+New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Write a
+spec from `docs/features/000-TEMPLATE.md` (a plain bullet summary, then For the builder) and
+check it reads right with `./Spec.cmd NNN`. Edit the docs in any checkout (even `main`), then:
 
 ```powershell
 ./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"

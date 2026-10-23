@@ -1,6 +1,6 @@
 # 041 — Simulator screenshots, and faster CI
 
-**Status:** built (12 Oct 2026), two PRs in review
+**Status:** shipped
 **Roadmap:** ROADMAP.md #041 · **Area:** tooling
 **Branch:** `ci-simulator-screens`
 

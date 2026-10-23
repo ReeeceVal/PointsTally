@@ -1,6 +1,6 @@
 # 009 — Fallback commit at timer stop
 
-**Status:** building
+**Status:** shipped
 **Roadmap:** ROADMAP.md #009 · **Area:** capture
 **Branch:** `feat-fallback-commit-at-stop`
 
