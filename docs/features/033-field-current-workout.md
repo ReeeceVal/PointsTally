@@ -1,6 +1,6 @@
 # 033 — Field: current workout only
 
-**Status:** building (agreed 23 Oct 2026)
+**Status:** shipped (merged 2026-10-23, #53; worn on the VA5; the 1–4-field layouts are still to check)
 **Roadmap:** ROADMAP.md #033 · **Area:** ui
 **Branch:** `feat-field-current-workout`
 
