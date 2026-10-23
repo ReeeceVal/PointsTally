@@ -4,20 +4,21 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
-import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-//! Caches the live activity stats every second and commits a session when the
-//! activity ends. Shows the weekly total against the goal and, during an activity,
-//! a live preview of what the session is worth (FieldDisplay draws it).
+//! Caches the live activity stats every second, shows what the workout in progress is worth
+//! (FieldDisplay draws it), and logs the session when the activity ends. The week belongs to
+//! the glance app, which the field can't see (D-026, D-032), so the field shows no week figure.
 //!
 //! onTimerReset is the commit point: it fires once when the activity is saved *or
 //! discarded*, and the two can't be told apart, so discards are logged too. onTimerStop
 //! also fires on pauses the user may resume, so it commits only as a fallback — reset has
-//! been seen not to fire, and its commit replaces the stop's entry (same start epoch).
-//! TODO: confirm this in the simulator with FIT playback.
+//! been seen not to fire, and the checker keeps the last line per start epoch (D-022).
 //! TODO: multisport legs (onNextMultisportLeg) are currently scored as one session.
 class PointTallyField extends WatchUi.DataField {
+
+    //! Before #033 the field kept its sessions here, for the week total.
+    const OLD_STORAGE_KEY = "sessions";
 
     private var _timerMs as Number = 0;
     private var _elapsedMs as Number = 0;
@@ -33,20 +34,20 @@ class PointTallyField extends WatchUi.DataField {
     private var _hrThresholds as Array<Number>;
     //! Read once per activity: it comes from Properties and UserProfile.
     private var _maxHr as Number? = null;
-
-    private var _weekTotal as Number = 0;
-    private var _weeklyGoal as Number = 0;
-    //! The most points already logged today; the live session only adds what beats it.
-    private var _todayBest as Number = 0;
-    //! Local midnight ending the day _weekTotal and _todayBest were read for.
-    private var _dayEndEpoch as Number = 0;
     private var _preview as LivePreview? = null;
+    //! Average speed in metres per hour (-1 unknown), only on a sport with a speed tier.
+    private var _speedMph as Number = -1;
+    private var _speedTier as SpeedTier? = null;
+    //! True once the speed workout pays: on pace for long enough.
+    private var _speedEarned as Boolean = false;
 
     public function initialize() {
         DataField.initialize();
         _schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         _hrThresholds = Classifier.hrThresholds(_schema);
-        refreshTotal();
+        // Frees an upgraded install's old week log. Deleting a missing key does nothing, and
+        // reading it first would load the whole old array.
+        Storage.deleteValue(OLD_STORAGE_KEY);
     }
 
     public function compute(info as Activity.Info) as Void {
@@ -59,27 +60,33 @@ class PointTallyField extends WatchUi.DataField {
             cacheInfo(info);
         }
 
-        if (Time.now().value() >= _dayEndEpoch) {
-            refreshTotal();
+        // Scored exactly as commitSession will score it. The field can't see the day's other
+        // sessions, so there is no day's best to beat: the preview's gain is the session's points.
+        if (_timerMs > 0) {
+            var session = currentSession();
+            _preview = Classifier.preview(session, maxHr(), 0, _schema);
+            if (_speedTier != null) {
+                _speedMph = Classifier.avgSpeedMph(session, _schema);
+                _speedEarned = Classifier.speedPoints(session, _schema) > 0;
+            }
+        } else {
+            _preview = null;
         }
-
-        // Scored exactly as commitSession will score it. The session's day is taken
-        // to be today, which holds while Schema.sessionDayByEnd is set.
-        _preview = _timerMs > 0 ? Classifier.preview(currentSession(), maxHr(), _todayBest, _schema) : null;
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         var data = new DisplayData();
         var preview = _preview;
-        var gain = preview != null ? preview.gain : 0;
-        data.weekTotal = _weekTotal + gain;
-        data.gain = gain;
-        data.goal = _weeklyGoal;
         data.preview = preview;
         data.avgHr = _avgHr;
         data.maxHr = preview != null ? maxHr() : 0;
-        data.todayBest = _todayBest;
         data.hrThresholds = _hrThresholds;
+        var speedTier = _speedTier;
+        if (preview != null && speedTier != null) {
+            data.speedLine = speedTier.minMetresPerHour;
+            data.speed = _speedMph;
+            data.speedEarned = _speedEarned;
+        }
         FieldDisplay.draw(dc, data, getObscurityFlags(), getBackgroundColor());
     }
 
@@ -116,6 +123,7 @@ class PointTallyField extends WatchUi.DataField {
             var profile = Activity.getProfileInfo();
             _sport = profile.sport;
             _subSport = profile.subSport;
+            _speedTier = speedTierFor(_sport, _schema);
         }
     }
 
@@ -136,9 +144,9 @@ class PointTallyField extends WatchUi.DataField {
     }
 
     //! Commits defensively: reset is the real commit point, but it has been seen not to
-    //! fire, and a lost session is invisible to the user (ROADMAP #009). The reset commit
-    //! replaces this entry rather than adding one. A stop with no start epoch would be
-    //! stored under a synthesised start that reset couldn't match, so it is skipped.
+    //! fire, and a lost session is invisible to the user (ROADMAP #009). The checker keeps
+    //! the reset's line over this one. A stop with no start epoch would be logged under a
+    //! synthesised start that reset couldn't match, so it is skipped.
     public function onTimerStop() as Void {
         snapshot();
         logEvent("stop");
@@ -171,15 +179,13 @@ class PointTallyField extends WatchUi.DataField {
         _subSport = null;
         _maxHr = null;
         _preview = null;
+        _speedTier = null;
+        _speedMph = -1;
+        _speedEarned = false;
     }
 
-    //! Also runs when settings change, so the max HR is read again too.
-    public function refreshTotal() as Void {
-        _weeklyGoal = Properties.getValue("weeklyGoal") as Number;
-        _weekTotal = SessionLog.weekTotal(_schema);
-        var now = Time.now().value();
-        _todayBest = SessionLog.bestOnDay(_schema, now);
-        _dayEndEpoch = Time.today().value() + Gregorian.SECONDS_PER_DAY;
+    //! The birth date or max HR override may have changed, so the max HR is read again.
+    public function onSettingsChanged() as Void {
         _maxHr = null;
     }
 
@@ -191,18 +197,10 @@ class PointTallyField extends WatchUi.DataField {
         return new SessionSummary(startEpoch, _timerMs / 1000, _elapsedMs / 1000, _avgHr, _distanceM, _sport);
     }
 
-    //! The stop commit deliberately leaves the totals alone: refreshing them would fold the
-    //! session into _weekTotal and _todayBest, and the live preview's gain would drop to zero
-    //! on the stop screen. The displayed total is the same either way; this keeps it steady.
     private function commitSession(stage as String) as Void {
         var maxHr = maxHr();
         var session = currentSession();
-        var result = Classifier.classify(session, maxHr, _schema);
-
-        SessionLog.commit(session, _subSport, maxHr, result, _schema, stage);
-        if (stage.equals(SessionLog.COMMIT_RESET)) {
-            refreshTotal();
-        }
+        SessionLog.commit(session, _subSport, maxHr, Classifier.classify(session, maxHr, _schema), _schema, stage);
     }
 
     private function maxHr() as Number {
@@ -213,4 +211,20 @@ class PointTallyField extends WatchUi.DataField {
         }
         return maxHr;
     }
+}
+
+//! The sport's lowest speed tier, the line a speed workout has to reach, or null when the sport
+//! has none (or is unknown). Field-only, so it stays out of the glance app's background code.
+function speedTierFor(sport as Number?, schema as Schema) as SpeedTier? {
+    if (sport == null) {
+        return null;
+    }
+    var lowest = null as SpeedTier?;
+    for (var i = 0; i < schema.speedTiers.size(); i++) {
+        var tier = schema.speedTiers[i];
+        if (tier.sport == sport && (lowest == null || tier.minMetresPerHour < lowest.minMetresPerHour)) {
+            lowest = tier;
+        }
+    }
+    return lowest;
 }

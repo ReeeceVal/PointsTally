@@ -1,9 +1,7 @@
 <strings>
     <!-- Never name the rewards programme or its provider here; see CLAUDE.md. -->
-    <string id="AppName">PointTally</string>
-    <string id="FieldLabel">Week pts</string>
-
-    <string id="WeeklyGoalTitle">Current weekly goal (points)</string>
+    <string id="AppName">PointTally Live</string>
+    <string id="FieldLabel">Session pts</string>
 
     <string id="BirthDateGroupTitle">Birth date</string>
     <string id="BirthDateGroupDescription">Used to work out your exact age for max heart rate (220 - age).</string>

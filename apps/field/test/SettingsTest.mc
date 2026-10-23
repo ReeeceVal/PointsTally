@@ -6,24 +6,6 @@ function expectIndex(range as NumberRange, value as Number, expected as Number) 
     Test.assertEqualMessage(index, expected, value + ": got index " + index + ", expected " + expected);
 }
 
-//! The weekly goal: 0..2100 in steps of 50, no "not set" entry.
-(:test)
-function settings_goalRangeSnapsToNearestStep(logger as Logger) as Boolean {
-    var range = settingRange("weeklyGoal");
-    Test.assertEqual(range.size(), 43);
-    Test.assertEqual(range.valueAt(0), 0);
-    Test.assertEqual(range.valueAt(12), 600);
-    Test.assertEqual(range.valueAt(42), 2100);
-    expectIndex(range, 600, 12);
-    expectIndex(range, 624, 12);   // off-step values from the phone app open at the nearest step
-    expectIndex(range, 625, 13);
-    expectIndex(range, -50, 0);
-    expectIndex(range, 9000, 42);
-    Test.assertEqual(range.label(0), "0");
-    Test.assertEqual(range.label(600), "600");
-    return true;
-}
-
 //! The max HR override: "Off" (0) first, then 100..240.
 (:test)
 function settings_zeroEntryComesFirst(logger as Logger) as Boolean {

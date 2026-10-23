@@ -157,39 +157,40 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   **Only the best session per local calendar day counts** (confirmed programme rule,
   `Schema.bestSessionPerDay`), applied in `sumSessions`. `Classifier.preview` scores a session
   in progress for the live display (`weeklyGain`, `nextTimeTier`, `hrThresholds`). It goes
-  through the same `classify`, so the saved points equal the last preview.
+  through the same `classify`, so the logged points equal the last preview.
 - **Weekly goal vs. caps, don't mix them up.** The programme's weekly goal is dynamic. The
   published "caps" (600 / 900 / 1,200) are only the ceiling that goal can rise to. The points
-  total is **never capped**. The field shows `total/goal`, where the goal is a user setting
-  (default 600), not a rule in `PointsConfig`.
+  total is **never capped**. The glance app shows `total/goal`, where the goal is a user setting
+  (default 600), not a rule in `PointsConfig`. The field shows no week figure at all (#033).
 - `shared/source/MaxHr.mc`: settings override → 220 − exact age from the birth date → 0, which means
   unknown and scores as `no_max_hr`. Without a birth date it falls back to the Garmin profile's
   birth year (year-only, so age can be a year out). `MaxHr.current` reads Properties and
   UserProfile; the field caches it once per activity, and the settings menu shows it.
-- `apps/field/source/SessionLog.mc`: `Application.Storage` key `"sessions"`, holding flat arrays indexed by
-  `F_*` (Storage can't hold objects), capped at `MAX_ENTRIES`. A session's day and week are
-  decided by its **end** (start + elapsed, `Schema.sessionDayByEnd`). `commit` upserts on
-  `F_START`, so committing the same session twice replaces the entry instead of duplicating it.
+- `apps/field/source/SessionLog.mc`: logs each session as a `SESSION` CSV line. Since #033 the
+  field stores nothing: it deletes the old `"sessions"` Storage key once, and the week belongs to
+  the glance app (D-032). The pre-#033 week code is at the tag `archive/field-week-view`.
 - `apps/field/source/PointTallyField.mc`: a custom `WatchUi.DataField`. `compute()` caches `Activity.Info`
   values (see below) and builds a `LivePreview`, with the max HR read once per activity.
   `onUpdate` hands a `DisplayData` to `FieldDisplay`. The session is committed in
   **`onTimerReset`**, which fires on save *and* discard, with discards indistinguishable.
   `onTimerStop` commits too, as a fallback for a reset that never fires (D-022); stop also fires
-  on resumable pauses, so it relies on the upsert to stay one entry, and it deliberately does
-  **not** refresh the totals — that would zero the live gain on the stop screen. Only a stop with
-  a known start epoch commits, or reset couldn't match it. Multisport is scored as one session
+  on resumable pauses, so the checker keeps the last line per start epoch. Only a stop with a
+  known start epoch commits, or reset couldn't match it. Multisport is scored as one session
   for now. **Values are cached only while the timer is running**, plus an exact snapshot in
   `onTimerStop`/`onTimerPause`, and zero/null never overwrites a good value. Found on the watch:
   - `elapsedTime` keeps counting on the save screen, which logged +10 s versus the FIT file.
   - Saving zeroes the timer, apparently sometimes before `onTimerReset` runs. That silently
     dropped a whole session. Suspected, not proven.
-- `apps/field/source/FieldDisplay.mc`: all the drawing. It shows `total/goal` (the total includes the live
-  session's gain), the gain, avg HR, a 40–100% HR scale with ticks at the tier thresholds, and
-  the time to the next tier. Full screen gets a week-progress ring. Other sizes stack rows,
-  shrink fonts, then drop the least important rows. On a round screen each row is kept inside
+- `apps/field/source/FieldDisplay.mc`: all the drawing, for the current workout only (#033): the
+  session's points, avg HR, a 40–100% HR scale with ticks at the tier thresholds, the time to
+  the next tier, and on run, swim and ride the average speed against the speed line
+  (`5.8 / 5.5 km/h`, rounded down; green on pace, ticked once it pays). The speed line comes
+  from `speedTierFor` in `PointTallyField.mc`, kept out of `shared/` so the glance app's
+  background code doesn't carry it. No week total, goal or ring. Rows stack, fonts shrink, then
+  rows drop (speed, hint, scale, HR; the points never). On a round screen each row is kept inside
   the circle, using the field's position guessed from the obscurity flags. Colours follow the
   background: black on the watch, white in the simulator.
-- `apps/field/resources/settings/`: `weeklyGoal` (default 600), a "Birth date" group (`birthYear` /
+- `apps/field/resources/settings/`: a "Birth date" group (`birthYear` /
   `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
   `maxHrOverride`.
 - `apps/glance/`: **PointTally**, the glance app and the product (D-032, #016), built as
@@ -249,7 +250,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   between app and glance, so the glance's summaries are a table in `ScreenTour.mc` that the
   app run checks against the real `Week.update`.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
-  the activity's Connect IQ settings. A Menu2 of the same five properties, each opening a Picker
+  the activity's Connect IQ settings. A Menu2 of the same four properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
   `PointTallyApp.onSettingsChanged()`. Keep its ranges in step with `settings.xml`.
 
@@ -349,7 +350,7 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   readable output. `CIQ_LOG.BAK`/`.YML` in `LOGS` is where on-device crashes go.
 - **Sideloaded apps don't appear in the Garmin Connect phone app, so there are no phone
   settings.** Set them on the watch instead, from an activity's settings (Connect IQ Settings →
-  PointTally, `SettingsMenu.mc`); verified on the VA5. The settings belong to the app, so a
+  PointTally Live, `SettingsMenu.mc`); verified on the VA5. The settings belong to the app, so a
   change made from one activity profile applies to all of them. In the simulator:
   Simulation → Trigger App Settings. Fallback: edit them in the simulator, then copy its
   `%TEMP%\com.garmin.connectiq\GARMIN\APPS\SETTINGS\POINTTALLY.SET` to the watch as

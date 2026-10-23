@@ -7,8 +7,8 @@ import Toybox.UserProfile;
 import Toybox.WatchUi;
 
 //! Property keys in menu order; the same properties as resources/settings.
-const SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
-const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
+const SETTING_KEYS = ["birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
+const SETTING_TITLES = ["Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
 
 //! On-watch settings, opened from the activity's Connect IQ settings. A sideloaded
 //! app gets no phone settings, so this is how they're changed without a PC. Each item
@@ -19,7 +19,7 @@ class SettingsMenu extends WatchUi.Menu2 {
     private var _items as Array<MenuItem> = [] as Array<MenuItem>;
 
     public function initialize() {
-        Menu2.initialize({:title => "PointTally"});
+        Menu2.initialize({:title => "PointTally Live"});
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             var item = new WatchUi.MenuItem(SETTING_TITLES[i], "", SETTING_KEYS[i], null);
             _items.add(item);
@@ -59,11 +59,8 @@ function settingRange(key as String) as NumberRange {
     if (key.equals("birthDay")) {
         return new NumberRange(1, 31, 1, "Not set");
     }
-    if (key.equals("maxHrOverride")) {
-        return new NumberRange(100, 240, 1, "Off");
-    }
-    // Up to 300 a day (the top tier) for 7 days.
-    return new NumberRange(0, 2100, 50, null);
+    // maxHrOverride
+    return new NumberRange(100, 240, 1, "Off");
 }
 
 class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {

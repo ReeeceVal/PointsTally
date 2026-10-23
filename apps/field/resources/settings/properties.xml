@@ -4,6 +4,4 @@
     <property id="birthYear" type="number">0</property>
     <property id="birthMonth" type="number">0</property>
     <property id="birthDay" type="number">0</property>
-    <!-- The programme's weekly goal is dynamic; the user enters their current one. -->
-    <property id="weeklyGoal" type="number">600</property>
 </properties>

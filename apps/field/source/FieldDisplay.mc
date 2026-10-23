@@ -4,12 +4,13 @@ import Toybox.Math;
 import Toybox.System;
 import Toybox.WatchUi;
 
-//! A run of text on one row. A heart segment draws the heart icon instead of text.
+//! A run of text on one row. An icon segment draws its icon instead of text.
 class Seg {
     public var text as String;
     public var font as Graphics.FontType;
     public var color as Number;
-    public var isHeart as Boolean = false;
+    //! A FieldDisplay.ICON_* value.
+    public var icon as Number = 0;
 
     public function initialize(text as String, font as Graphics.FontType, color as Number) {
         self.text = text;
@@ -18,7 +19,7 @@ class Seg {
     }
 }
 
-//! One line of the display: text, the week progress bar or the heart-rate scale.
+//! One line of the display: text or the heart-rate scale.
 class Row {
     //! A FieldDisplay.ROW_* value.
     public var kind as Number;
@@ -35,41 +36,45 @@ class Row {
 
 //! Everything the field shows, gathered once per update.
 class DisplayData {
-    //! Logged points plus what the live session adds.
-    public var weekTotal as Number = 0;
-    public var gain as Number = 0;
-    public var goal as Number = 0;
     //! Null before the timer starts.
     public var preview as LivePreview? = null;
     public var avgHr as Number? = null;
     public var maxHr as Number = 0;
-    //! The most points already logged today (explains a +0 gain).
-    public var todayBest as Number = 0;
     //! Tick marks on the heart-rate scale (Classifier.hrThresholds).
     public var hrThresholds as Array<Number>;
+    //! The speed-workout line in metres per hour, 0 when the sport has none (no speed row).
+    public var speedLine as Number = 0;
+    //! The average speed in metres per hour, -1 when unknown.
+    public var speed as Number = -1;
+    //! True once the speed workout pays (on pace for the tier's minutes), which earns the tick.
+    public var speedEarned as Boolean = false;
 
     public function initialize() {
         hrThresholds = [] as Array<Number>;
     }
 }
 
-//! Draws the field at any size. Rows are stacked and centred; on a round screen each
-//! row is kept inside the circle, using the field's likely position on the screen
-//! (inferred from which edges the round bezel obscures).
+//! Draws the field at any size: what the workout in progress is worth, and what would earn
+//! more. Rows are stacked and centred; on a round screen each row is kept inside the circle,
+//! using the field's likely position on the screen (inferred from which edges the round
+//! bezel obscures). No week figure: the week belongs to the glance app (D-032).
 module FieldDisplay {
 
     enum {
         ROW_TEXT,
-        ROW_BAR,
         ROW_SCALE
+    }
+
+    enum {
+        ICON_NONE,
+        ICON_HEART,
+        ICON_TICK
     }
 
     const TEXT_FONTS = [Graphics.FONT_XTINY, Graphics.FONT_TINY, Graphics.FONT_SMALL, Graphics.FONT_MEDIUM, Graphics.FONT_LARGE] as Array<Graphics.FontType>;
     const NUMBER_FONTS = [Graphics.FONT_NUMBER_MILD, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_THAI_HOT] as Array<Graphics.FontType>;
 
     const ROW_GAP = 4;
-    const BAR_HEIGHT = 8;
-    const RING_WIDTH = 10;
     //! Largest number of steps fonts are shrunk before rows start being dropped.
     const MAX_SHRINK = 2;
 
@@ -86,7 +91,6 @@ module FieldDisplay {
     var fg as Number = Graphics.COLOR_WHITE;
     var muted as Number = 0xAAAAAA;
     var track as Number = 0x333333;
-    var logged as Number = 0x00AAFF;
     var green as Number = 0x55FF55;
     var heart as Number = 0xFF3333;
     var amber as Number = 0xFFAA00;
@@ -97,7 +101,6 @@ module FieldDisplay {
         fg = dark ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK;
         muted = dark ? 0xAAAAAA : 0x555555;
         track = dark ? 0x333333 : 0xCCCCCC;
-        logged = dark ? 0x00AAFF : 0x0055AA;
         green = dark ? 0x55FF55 : 0x00AA00;
         heart = dark ? 0xFF3333 : 0xCC0000;
         amber = dark ? 0xFFAA00 : 0xAA5500;
@@ -126,18 +129,12 @@ module FieldDisplay {
         var bottom = (obscurity & WatchUi.DataField.OBSCURE_BOTTOM) != 0;
         var ox = left && !right ? 0 : (right && !left ? sw - w : (sw - w) / 2);
         var oy = top && !bottom ? 0 : (bottom && !top ? sh - h : (sh - h) / 2);
-        var geo = [ox, oy, sw, sh, round ? 1 : 0, 0] as Array<Number>;
+        var geo = [ox, oy, sw, sh, round ? 1 : 0] as Array<Number>;
 
         var rows = fullScreen ? fullRows(data) : compactRows(data);
-        var inset = 0;
-        if (fullScreen && round) {
-            drawRing(dc, data, w, h);
-            inset = RING_WIDTH + 8;
-        }
-        geo[5] = inset;
 
         // Shrink fonts a little first, then drop the least important rows.
-        var margin = fullScreen ? 2 * inset : 4;
+        var margin = fullScreen && round ? 24 : 4;
         var shrink = 0;
         while (stackHeight(dc, rows, shrink) > h - margin) {
             if (shrink < MAX_SHRINK) {
@@ -172,49 +169,46 @@ module FieldDisplay {
         return new Row(ROW_TEXT, segs, dropOrder);
     }
 
-    //! Full screen: one fact per line, with the week shown as a ring round the edge.
+    //! Full screen: one fact per line, the session's points first.
     function fullRows(data as DisplayData) as Array<Row> {
-        var rows = [
-            textRow([new Seg("THIS WEEK", Graphics.FONT_XTINY, muted)] as Array<Seg>, 5),
-            totalRow(data, Graphics.FONT_NUMBER_HOT, Graphics.FONT_MEDIUM, false)
-        ] as Array<Row>;
         var preview = data.preview;
         if (preview == null) {
-            rows.add(textRow([new Seg("Start timer to preview", Graphics.FONT_TINY, muted)] as Array<Seg>, 1));
-            return rows;
+            return [textRow([new Seg("Start timer to preview", Graphics.FONT_TINY, muted)] as Array<Seg>, 0)] as Array<Row>;
         }
-        rows.add(textRow(gainSegs(data, preview, Graphics.FONT_SMALL, Graphics.FONT_TINY), 1));
-        rows.add(textRow(hrSegs(data, preview, Graphics.FONT_SMALL, Graphics.FONT_TINY, false), 2));
-        if (hasHr(data)) {
-            rows.add(new Row(ROW_SCALE, [] as Array<Seg>, 3));
-        }
-        var tierHint = tierHintSeg(preview, Graphics.FONT_TINY);
-        if (tierHint != null) {
-            rows.add(textRow([tierHint] as Array<Seg>, 4));
-        }
+        var rows = [
+            textRow([new Seg("THIS SESSION", Graphics.FONT_XTINY, muted)] as Array<Seg>, 6),
+            pointsRow(preview, Graphics.FONT_NUMBER_HOT, Graphics.FONT_MEDIUM)
+        ] as Array<Row>;
+        addDetailRows(rows, data, preview, Graphics.FONT_SMALL, Graphics.FONT_TINY, false);
         return rows;
     }
 
-    //! Part of a screen: the total and gain share a line, then the week bar, heart
-    //! rate and its scale.
+    //! Part of a screen: the same rows without the label, in smaller fonts.
     function compactRows(data as DisplayData) as Array<Row> {
-        var rows = [
-            totalRow(data, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_SMALL, true),
-            new Row(ROW_BAR, [] as Array<Seg>, 3)
-        ] as Array<Row>;
         var preview = data.preview;
         if (preview == null) {
-            return rows;
+            return [textRow([new Seg("Start timer", Graphics.FONT_SMALL, muted)] as Array<Seg>, 0)] as Array<Row>;
         }
-        rows.add(textRow(hrSegs(data, preview, Graphics.FONT_SMALL, Graphics.FONT_TINY, true), 1));
+        var rows = [pointsRow(preview, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_SMALL)] as Array<Row>;
+        addDetailRows(rows, data, preview, Graphics.FONT_SMALL, Graphics.FONT_XTINY, true);
+        return rows;
+    }
+
+    //! Heart rate, its scale, the next tier and the speed line. Dropped in reverse order when
+    //! the field is short: speed, then the hint, the scale and the heart rate.
+    function addDetailRows(rows as Array<Row>, data as DisplayData, preview as LivePreview,
+                           bigFont as Graphics.FontType, smallFont as Graphics.FontType, compact as Boolean) as Void {
+        rows.add(textRow(hrSegs(data, preview, bigFont, Graphics.FONT_TINY, compact), 1));
         if (hasHr(data)) {
             rows.add(new Row(ROW_SCALE, [] as Array<Seg>, 2));
         }
-        var tierHint = tierHintSeg(preview, Graphics.FONT_XTINY);
+        var tierHint = tierHintSeg(preview, smallFont);
         if (tierHint != null) {
-            rows.add(textRow([tierHint] as Array<Seg>, 4));
+            rows.add(textRow([tierHint] as Array<Seg>, 3));
         }
-        return rows;
+        if (data.speedLine > 0) {
+            rows.add(textRow(speedSegs(data, smallFont), 4));
+        }
     }
 
     function hasHr(data as DisplayData) as Boolean {
@@ -222,35 +216,19 @@ module FieldDisplay {
         return data.maxHr > 0 && avgHr != null && avgHr > 0;
     }
 
-    //! "450/700", followed by the session's "+100" when withGain is set.
-    function totalRow(data as DisplayData, numberFont as Graphics.FontType, textFont as Graphics.FontType, withGain as Boolean) as Row {
-        var segs = [new Seg(data.weekTotal.format("%d"), numberFont, fg)] as Array<Seg>;
-        if (data.goal > 0) {
-            segs.add(new Seg("/" + data.goal.format("%d"), textFont, muted));
-        }
-        var preview = data.preview;
-        if (withGain && preview != null) {
-            segs.add(new Seg("  +" + data.gain.format("%d"), textFont, data.gain > 0 ? green : muted));
-        }
-        return textRow(segs, 0);
-    }
-
-    function gainSegs(data as DisplayData, preview as LivePreview, bigFont as Graphics.FontType, smallFont as Graphics.FontType) as Array<Seg> {
-        var gainText = "+" + data.gain.format("%d");
-        if (data.gain > 0) {
-            return [new Seg(gainText, bigFont, green), new Seg(" this session", smallFont, muted)] as Array<Seg>;
-        }
-        if (preview.result.points > 0) {
-            // Only the day's best session counts, and this one hasn't beaten it yet.
-            return [new Seg(gainText, bigFont, muted), new Seg(" (today: " + data.todayBest.format("%d") + ")", smallFont, muted)] as Array<Seg>;
-        }
-        return [new Seg(gainText, bigFont, muted), new Seg(" this session", smallFont, muted)] as Array<Seg>;
+    //! "200 pts": what the session scores now, exactly as it will be logged.
+    function pointsRow(preview as LivePreview, numberFont as Graphics.FontType, textFont as Graphics.FontType) as Row {
+        var points = preview.result.points;
+        return textRow([
+            new Seg(points.format("%d"), numberFont, points > 0 ? green : fg),
+            new Seg(" pts", textFont, muted)
+        ] as Array<Seg>, 0);
     }
 
     //! Heart icon, average HR and its share of max HR.
     function hrSegs(data as DisplayData, preview as LivePreview, bigFont as Graphics.FontType, smallFont as Graphics.FontType, compact as Boolean) as Array<Seg> {
         var heartSeg = new Seg("", bigFont, heart);
-        heartSeg.isHeart = true;
+        heartSeg.icon = ICON_HEART;
         var avgHr = data.avgHr;
         if (data.maxHr <= 0) {
             return [heartSeg, new Seg("Set birth date", smallFont, muted)] as Array<Seg>;
@@ -280,63 +258,28 @@ module FieldDisplay {
         return null;
     }
 
-    //! A 270-degree gauge round the screen edge, open at the bottom: logged points in
-    //! blue, the live session's gain in green.
-    function drawRing(dc as Dc, data as DisplayData, w as Number, h as Number) as Void {
-        var cx = w / 2;
-        var cy = h / 2;
-        var r = (w < h ? w : h) / 2 - RING_WIDTH / 2 - 2;
-        dc.setPenWidth(RING_WIDTH);
-        dc.setColor(track, Graphics.COLOR_TRANSPARENT);
-        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 225, 315);
-
-        if (data.goal <= 0) {
-            dc.setPenWidth(1);
-            return;
+    //! "5.8 / 5.5 km/h": the average speed against the speed-workout line, green when on pace,
+    //! with a tick only once it pays (the tier's minutes reached; the hint row counts down to
+    //! that). "-- / 5.5 km/h" before there is any distance, never 0.
+    function speedSegs(data as DisplayData, font as Graphics.FontType) as Array<Seg> {
+        var met = data.speed >= data.speedLine;
+        var line = " / " + kmh(data.speedLine) + " km/h";
+        var segs = [] as Array<Seg>;
+        if (met && data.speedEarned) {
+            var tick = new Seg("", font, green);
+            tick.icon = ICON_TICK;
+            segs.add(tick);
         }
-        var loggedPts = data.weekTotal - data.gain;
-        var loggedDeg = sweep(loggedPts, data.goal);
-        var totalDeg = sweep(data.weekTotal, data.goal);
-        if (loggedDeg > 0) {
-            dc.setColor(logged, Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 225, angle(225 - loggedDeg));
-        }
-        if (totalDeg > loggedDeg) {
-            dc.setColor(green, Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, angle(225 - loggedDeg), angle(225 - totalDeg));
-        }
-        dc.setPenWidth(1);
+        segs.add(new Seg(data.speed < 0 ? "--" : kmh(data.speed), font, met ? green : fg));
+        segs.add(new Seg(line, font, muted));
+        return segs;
     }
 
-    function angle(degrees as Number) as Number {
-        return (degrees % 360 + 360) % 360;
-    }
-
-    //! Degrees of the 270-degree gauge for points out of goal, full at the goal.
-    function sweep(points as Number, goal as Number) as Number {
-        if (points <= 0) {
-            return 0;
-        }
-        return points >= goal ? 270 : points * 270 / goal;
-    }
-
-    function drawBar(dc as Dc, data as DisplayData, x as Number, y as Number, width as Number) as Void {
-        var radius = BAR_HEIGHT / 2;
-        dc.setColor(track, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x, y, width, BAR_HEIGHT, radius);
-        if (data.goal <= 0) {
-            return;
-        }
-        var totalW = fraction(data.weekTotal, data.goal, width);
-        var loggedW = fraction(data.weekTotal - data.gain, data.goal, width);
-        if (totalW > 0) {
-            dc.setColor(green, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(x, y, max(totalW, BAR_HEIGHT), BAR_HEIGHT, radius);
-        }
-        if (loggedW > 0) {
-            dc.setColor(logged, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(x, y, max(loggedW, BAR_HEIGHT), BAR_HEIGHT, radius);
-        }
+    //! Metres per hour as km/h to one decimal, rounded down so the line is never shown as
+    //! reached before it is.
+    function kmh(metresPerHour as Number) as String {
+        var tenths = metresPerHour / 100;
+        return (tenths / 10).format("%d") + "." + (tenths % 10).format("%d");
     }
 
     //! Offset of hrPct along a scale width pixels wide, pinned to its ends.
@@ -400,13 +343,6 @@ module FieldDisplay {
         dc.fillCircle(markerX, cy, SCALE_MARKER_RADIUS - 3);
     }
 
-    function fraction(points as Number, goal as Number, width as Number) as Number {
-        if (points <= 0) {
-            return 0;
-        }
-        return points >= goal ? width : points * width / goal;
-    }
-
     function max(a as Number, b as Number) as Number {
         return a > b ? a : b;
     }
@@ -436,13 +372,13 @@ module FieldDisplay {
         return ascent;
     }
 
-    //! Room below the baseline for descenders ("bpm", "pts"). Number fonts have none
+    //! Room below the baseline for descenders ("pts", "km/h"). Number fonts have none
     //! worth keeping, so only text fonts count.
     function rowDescent(row as Row, shrink as Number) as Number {
         var descent = 0;
         for (var i = 0; i < row.segs.size(); i++) {
             var seg = row.segs[i];
-            if (!seg.isHeart && NUMBER_FONTS.indexOf(seg.font) < 0) {
+            if (seg.icon == ICON_NONE && NUMBER_FONTS.indexOf(seg.font) < 0) {
                 descent = max(descent, Graphics.getFontDescent(shrunk(seg.font, shrink)));
             }
         }
@@ -450,9 +386,6 @@ module FieldDisplay {
     }
 
     function rowHeight(dc as Dc, row as Row, shrink as Number) as Number {
-        if (row.kind == ROW_BAR) {
-            return BAR_HEIGHT + 4;
-        }
         if (row.kind == ROW_SCALE) {
             return scaleHeight();
         }
@@ -482,14 +415,14 @@ module FieldDisplay {
         return true;
     }
 
-    function heartSize(font as Graphics.FontType) as Number {
+    function iconSize(font as Graphics.FontType) as Number {
         return Graphics.getFontAscent(font) * 3 / 4;
     }
 
     function segWidth(dc as Dc, seg as Seg, shrink as Number) as Number {
         var font = shrunk(seg.font, shrink);
-        if (seg.isHeart) {
-            return heartSize(font) + 8;
+        if (seg.icon != ICON_NONE) {
+            return iconSize(font) + 8;
         }
         return dc.getTextWidthInPixels(seg.text, font);
     }
@@ -503,9 +436,9 @@ module FieldDisplay {
     }
 
     //! The horizontal span [x0, x1] of the field that's visible between y0 and y1.
-    //! geo is [field x, field y, screen w, screen h, round (1/0), extra inset].
+    //! geo is [field x, field y, screen w, screen h, round (1/0)].
     function visibleSpan(y0 as Number, y1 as Number, w as Number, geo as Array<Number>) as [Number, Number] {
-        var inset = geo[5] + 4;
+        var inset = 4;
         if (geo[4] == 0) {
             return [inset, w - inset];
         }
@@ -526,14 +459,6 @@ module FieldDisplay {
     function drawRow(dc as Dc, row as Row, shrink as Number, y as Number, rowH as Number, w as Number, geo as Array<Number>, data as DisplayData) as Void {
         var span = visibleSpan(y, y + rowH, w, geo);
         var spanW = span[1] - span[0];
-        if (row.kind == ROW_BAR) {
-            var barW = spanW * 4 / 5;
-            if (barW > 240) {
-                barW = 240;
-            }
-            drawBar(dc, data, span[0] + (spanW - barW) / 2, y + 2, barW);
-            return;
-        }
         if (row.kind == ROW_SCALE) {
             // As wide as possible so the tick labels have room; the marker overhangs
             // the ends, so leave space for it.
@@ -558,9 +483,14 @@ module FieldDisplay {
             var seg = row.segs[i];
             var font = shrunk(seg.font, rowShrink);
             dc.setColor(seg.color, Graphics.COLOR_TRANSPARENT);
-            if (seg.isHeart) {
-                var size = heartSize(font);
-                drawHeart(dc, x + size / 2, baseline - Graphics.getFontAscent(font) / 2, size);
+            if (seg.icon != ICON_NONE) {
+                var size = iconSize(font);
+                var cy = baseline - Graphics.getFontAscent(font) / 2;
+                if (seg.icon == ICON_HEART) {
+                    drawHeart(dc, x + size / 2, cy, size);
+                } else {
+                    drawTick(dc, x + size / 2, cy, size);
+                }
             } else {
                 dc.drawText(x, baseline - Graphics.getFontAscent(font), font, seg.text, Graphics.TEXT_JUSTIFY_LEFT);
             }
@@ -582,5 +512,15 @@ module FieldDisplay {
             [cx + 2 * r, top + r / 4],
             [cx, cy + 3 * r / 2]
         ] as Array<Graphics.Point2D>);
+    }
+
+    //! A check mark about size pixels across, centred on (cx, cy). The system fonts have
+    //! no tick glyph, so it is drawn.
+    function drawTick(dc as Dc, cx as Number, cy as Number, size as Number) as Void {
+        var h = size / 2;
+        dc.setPenWidth(size / 6 > 2 ? size / 6 : 2);
+        dc.drawLine(cx - h, cy, cx - h / 3, cy + h * 2 / 3);
+        dc.drawLine(cx - h / 3, cy + h * 2 / 3, cx + h, cy - h * 2 / 3);
+        dc.setPenWidth(1);
     }
 }

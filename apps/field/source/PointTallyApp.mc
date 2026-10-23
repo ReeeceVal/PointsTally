@@ -22,12 +22,12 @@ class PointTallyApp extends Application.AppBase {
         return [menu, new SettingsMenuDelegate(menu)];
     }
 
-    //! The displayed weekly goal comes from settings. Called by the system for phone
-    //! changes and by SettingPickerDelegate for on-watch ones.
+    //! The max HR comes from settings. Called by the system for phone changes and by
+    //! SettingPickerDelegate for on-watch ones.
     public function onSettingsChanged() as Void {
         var field = _field;
         if (field != null) {
-            field.refreshTotal();
+            field.onSettingsChanged();
         }
         WatchUi.requestUpdate();
     }

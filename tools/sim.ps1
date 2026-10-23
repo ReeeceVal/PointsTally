@@ -157,7 +157,7 @@ function Invoke-DemoBuild {
     New-Item -ItemType Directory -Force "$app\bin" | Out-Null
 
     $field = "$app\source\PointTallyField.mc"
-    $anchor = '        if (Time.now().value() >= _dayEndEpoch) {'
+    $anchor = '        // Scored exactly as commitSession will score it.'
     $ms = $DemoMinutes * 60000
     $fake = "        _timerMs = $ms; _elapsedMs = $ms; _avgHr = $DemoHr; _maxHr = 190;"
     if ($DemoKmh -gt 0) {

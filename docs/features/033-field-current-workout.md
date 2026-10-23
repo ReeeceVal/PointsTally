@@ -1,6 +1,6 @@
 # 033 — Field: current workout only
 
-**Status:** agreed (23 Oct 2026)
+**Status:** building (agreed 23 Oct 2026)
 **Roadmap:** ROADMAP.md #033 · **Area:** ui
 **Branch:** `feat-field-current-workout`
 
@@ -36,8 +36,9 @@ swim or ride. Less code and no Storage also means less of the field's memory.
   (`200 pts in 7:42`, `Max for this HR`) are as today. Unknown max HR still says
   `Set birth date`, missing HR `No heart rate`.
 - [ ] **Speed row**, only when the activity's sport has a speed tier (run, swim, ride): the
-  average speed against the tier's line, `5.8 / 5.5 km/h`, green with a tick when it is met,
-  muted when not. No distance yet (or indoors without one) shows `-- / 5.5 km/h`, never 0.
+  average speed against the tier's line, `5.8 / 5.5 km/h`, green when on pace and ticked only
+  once it pays (the tier's 30 minutes reached, so the tick never reads as earned early), plain
+  when not. No distance yet (or indoors without one) shows `-- / 5.5 km/h`, never 0.
   The time countdown to a speed tier keeps coming from the hint row. Simulator
   `-Demo -DemoKmh 6` (met), `-DemoKmh 4` (not met), and a walk (`-DemoSport 11`: no row).
 - [ ] Before the timer starts: `Start timer to preview` at full screen, and a short
@@ -85,8 +86,10 @@ swim or ride. Less code and no Storage also means less of the field's memory.
 - **`FieldDisplay.mc`**: `DisplayData` loses `weekTotal`, `gain`, `goal`, `todayBest`; gains the
   speed figures. Remove `drawRing`, `drawBar`, `sweep`, `fraction`, `ROW_BAR`, `totalRow`'s goal.
   Full screen without the ring gets the inset back for a larger points number.
-- **Speed line**: a pure `Classifier.speedTierFor(sport, schema)` in `shared/source/` returning
-  the sport's lowest speed tier (or null), tested in `shared/test/`. The field shows km/h to one
+- **Speed line**: a pure `speedTierFor(sport, schema)` in the field's `PointTallyField.mc`
+  returning the sport's lowest speed tier (or null), looked up once per activity with the sport,
+  and tested in the field's `test/`. Not in `shared/`: the glance app compiles all of that into
+  its background code, which has no use for it (review of PR 53). The field shows km/h to one
   decimal from `avgSpeedMph`, the value the classifier compares, so `5.5 / 5.5` is always met.
 - **Rejected:** keeping the week from the field's own Storage (it misses every profile without
   the field, which is why D-032 happened); a session-progress ring at full screen (no agreed
@@ -113,4 +116,28 @@ swim or ride. Less code and no Storage also means less of the field's memory.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+- **Archive:** tag `archive/field-week-view` at `797c58f` (the last `main` commit with the week
+  code), pushed with the branch.
+- **Compile:** `tools/ci/compile_check.py all` builds the field tests, the glance tests and the
+  glance screens build (strict, `-l 3`).
+- **Field unit tests:** `Sim.cmd test` 40/40 passed, including the new
+  `field_speedTierForSport`, `sessionLog_csvColumnsUnchanged` (the `SESSION` columns are
+  byte-for-byte what the stored-entry code printed) and `display_kmhRoundsDown`. Dropped: the
+  `SessionLog` upsert and week tests and the goal range test, whose code is gone.
+- **Glance unit tests:** local runs were cut off by another session's simulator captures
+  (no failing test reported); CI runs them.
+- **Size:** the release `PointTally.prg` went from 140,204 to 135,740 bytes (−4.4 KB; most of
+  the file is the launcher icon and resources).
+- **Simulator, full screen (VA5, 23 Oct):** `-Demo` run at 6 km/h shows `100 pts`, `140 avg 74%`,
+  the scale, `200 pts in 10:00` and a ticked green `6.0 / 5.5 km/h`; at 4 km/h `3.9 / 5.5 km/h`
+  in plain text, no tick (4 km/h is 3,999 m/h after the float distance, rounded down); a walk
+  (sport 11) has no speed row; before the timer, `Start timer to preview` alone. Memory in use
+  (the simulator's status bar) with the run demo: **25.6 KB**, against **27.8 KB** for the
+  `archive/field-week-view` build with the same demo (27.5 → 25.2 KB before the timer), of the
+  field's 252.5 KB. The 1–4-field layouts are still to check.
+- **On the watch (VA5, 23 Oct):** the user wore the PR's first build and confirmed the field works
+  well in a real workout.
+- **Review fixes (PR 53):** the speed tick waits for the tier's minutes; the speed line moved out
+  of `shared/`; the compact HR text is back to `FONT_TINY`; the 24 px full-screen margin is round
+  screens only; the speed line is looked up once per activity; the old `sessions` key is deleted
+  without being read first.
