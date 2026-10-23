@@ -32,3 +32,5 @@ __pycache__/
 !.vscode/tasks.json
 .DS_Store
 Thumbs.db
+# The friends' kit zips (Build-Kit.cmd, ROADMAP #042).
+dist/

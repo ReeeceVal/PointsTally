@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Lints every tracked PowerShell script: parse errors first, then PSScriptAnalyzer.
+    Lints every tracked PowerShell script and module: parse errors first, then PSScriptAnalyzer.
 
 .DESCRIPTION
     CI runs it with -InstallAnalyzer, which installs the pinned PSScriptAnalyzer if it's missing.
@@ -13,7 +13,7 @@ $AnalyzerVersion = '1.25.0'
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Settings = Join-Path $PSScriptRoot 'PSScriptAnalyzerSettings.psd1'
 # Tracked scripts plus new ones that aren't gitignored, so a local run covers uncommitted work.
-$scripts = @(git -C $Root ls-files --cached --others --exclude-standard '*.ps1' | ForEach-Object { Join-Path $Root $_ })
+$scripts = @(git -C $Root ls-files --cached --others --exclude-standard '*.ps1' '*.psm1' | ForEach-Object { Join-Path $Root $_ })
 $problems = 0
 
 foreach ($script in $scripts) {

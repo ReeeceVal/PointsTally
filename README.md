@@ -72,8 +72,10 @@ More watches are planned; see the [roadmap](docs/ROADMAP.md).
 ## Install
 
 PointTally isn't in the Connect IQ store yet. For now it is installed by copying it onto the
-watch from a PC (sideloading), which needs the developer tools below. A simpler install for
-friends, and then a store listing, are on the [roadmap](docs/ROADMAP.md).
+watch from a PC (sideloading). If you were sent a Tally kit (a zip), unzip it and follow
+*How to install* inside: on Windows an installer does the copying, with no developer tools.
+Otherwise it needs the developer tools below. A store listing is on the
+[roadmap](docs/ROADMAP.md).
 
 ## Using it
 
@@ -128,6 +130,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds both apps' tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
+| `Build-Kit.cmd` | Build the friends' kit zip in `dist\`: the app for every supported watch, the installer and the how-to |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
 [COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
