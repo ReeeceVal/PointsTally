@@ -1,58 +1,90 @@
 <!--
-Copy to docs/features/NNN-short-slug.md, where NNN is the roadmap number.
-Write it just before implementation, not when the idea is first had.
+Copy to docs/features/NNN-short-slug.md, where NNN is the roadmap number. Write it just before
+implementation, then open it for the user: py tools/spec.py NNN (Spec.cmd). Spec 050 is a
+worked example.
 
-Aim for one page. Sections that have nothing to say should be deleted, not filled with
-"N/A" — an empty heading is noise. If a section is genuinely hard to write, that is the
-signal to talk to the user rather than to guess in prose.
+Two halves, for two readers.
+
+THE SUMMARY (everything above "For the builder") is the user's. They agree the spec from it
+and never need to read further.
+- Bullets only, no paragraphs. One line per bullet, about ten words at most.
+- The whole summary fits on one screen: about 30 lines.
+- Plain words. No backticks, file paths, D-NNN, #NNN or "principle N": name the thing
+  ("the friends' kit", "the glance"). The viewer warns when a line breaks these rules.
+- In short: one bullet.
+- Where it sits: stage, what it needs first, what it affects or unblocks, the next step and
+  whose it is.
+- Changes: what the user will see or do differently. Not files.
+- Your call: every assumption the user could disagree with, numbered, as
+  "Question? **Default:** answer". When answered, replace it in place:
+  "Question? **Decided (23 Oct):** answer". Reasons and alternatives go in Approach.
+- Risks: one line each, with how likely or how it's contained. Always cover lost or mis-scored
+  sessions, memory, and existing installs; say "none" when that's true.
+- Done when: what the user can try to see it works.
+
+FOR THE BUILDER is the agent's: everything an implementer needs.
+- Acceptance criteria: observable and checkable, each saying where it is checked (unit test,
+  simulator, on the watch, CI). Group with bold labels when there are many.
+- Approach: files, the shape of the change, and the decisions an implementer would otherwise
+  make blind. Name rejected alternatives and why. Aim for under 60 lines.
+- Extra material (layouts, log findings, device tables) gets its own ### section here.
+- Rollback: how to undo it, and the technical side of the risks above.
+- Verification: a dated log, one bullet per check, newest last. The PR description quotes it.
+
+Status is one word plus a date: draft, agreed, building or shipped. Progress goes in
+Verification, not on the Status line. Delete a section only when it has nothing to say.
 -->
 
 # NNN — <Feature name>
 
-**Status:** draft | agreed | building | shipped
-**Roadmap:** ROADMAP.md #NNN · **Area:** capture | ui | rules | tooling | ci/cd | platform | docs
-**Branch:** `<type>-<slug>`
+**Status:** draft
+**Roadmap:** #NNN · **Area:** capture | ui | rules | tooling | ci/cd | platform | docs · **Branch:** `<type>-<slug>`
 
-## Goal
+## In short
 
-<!-- Two or three sentences. What changes for the user, and why now. If the "why" is not
-obvious from VISION.md, say which principle or measure this serves. -->
+- …
 
-## Not in scope
+## Where it sits
 
-<!-- The nearest adjacent things this deliberately does not do. Short list. This is the
-section that stops scope creep mid-implementation; it is worth writing even when it feels
-obvious. -->
+- Stage: draft, waiting for you to agree
+- Needs first: …
+- Affects: …
+- Next: …
 
-## Acceptance criteria
+## Changes
 
-<!-- Observable, checkable, in the order a reviewer would verify them. Each one should be
-something you could hand to someone else and have them confirm without reading the diff.
-Say where it is checked: unit test, simulator, on the watch, in CI. -->
+- …
+
+## Your call
+
+1. …? **Default:** …
+
+## Not doing
+
+- …
+
+## Risks
+
+- Sessions and scoring: …
+- Memory: …
+- Existing installs: …
+
+## Done when
+
+- …
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### Acceptance criteria
 
 - [ ] …
-- [ ] …
-- [ ] …
 
-## Approach
+### Approach
 
-<!-- A sketch, not a design document: the files or modules involved, the shape of the change,
-and any decision an implementer would otherwise have to make blind. Name the alternatives you
-rejected and why, so nobody re-derives them. Leave the rest to implementation judgement. -->
+### Rollback
 
-## Open questions
-
-<!-- Anything that needs the user, a device, or an external source to settle. State what you
-would assume if no answer comes, so the work is not blocked on it. Delete when empty. -->
-
-## Risks and rollback
-
-<!-- Only what is specific to this change. The recurring ones worth a thought:
-     - could this silently lose or mis-score sessions?
-     - does it cost data-field memory or per-second compute?
-     - does it change stored data or settings in a way that breaks existing installs? -->
-
-## Verification
-
-<!-- How this was actually checked, filled in as the work happens: test names, simulator or
-FIT-replay steps, what was seen on the watch. This is what the PR description quotes. -->
+### Verification

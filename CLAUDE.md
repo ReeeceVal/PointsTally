@@ -48,6 +48,11 @@ Three documents, deliberately layered. Read them in this order before non-trivia
    own worktree and PR.
 3. **`docs/features/NNN-slug.md`** — the real spec, written **just before implementation** from
    `docs/features/000-TEMPLATE.md`, agreed with the user, then filled in as the work happens.
+   The user reads only its summary (short plain bullets; the template's comment has the rules)
+   and agrees it from there; everything technical goes under **For the builder**. **After
+   writing or changing a spec, open it for the user** with `py tools/spec.py NNN` (it prints any
+   summary lines that break the rules: fix them). The user asks for changes rather than editing
+   it. In a cloud session, say the spec is ready instead.
 
 Alongside them, **`docs/DECISIONS.md`** holds the durable choices and their reasoning — platform
 constraints, rule semantics and rejected approaches. Consult it before proposing anything that

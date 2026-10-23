@@ -1,6 +1,6 @@
 # 025 — Speed-based workouts
 
-**Status:** building
+**Status:** shipped
 **Roadmap:** ROADMAP.md #025 · **Area:** rules
 **Branch:** `feat-speed-workouts`
 

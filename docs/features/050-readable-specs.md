@@ -5,7 +5,7 @@ in short plain bullets; the part below is the agent's.
 
 # 050 — Readable specs
 
-**Status:** agreed (23 Oct 2026)
+**Status:** building (23 Oct 2026)
 **Roadmap:** #050 · **Area:** tooling · **Branch:** `feat-readable-specs`
 
 ## In short
@@ -14,10 +14,10 @@ in short plain bullets; the part below is the agent's.
 
 ## Where it sits
 
-- Stage: agreed
+- Stage: built, waiting for your review
 - Needs first: nothing
 - Affects: every spec from now on
-- Next: an agent builds it
+- Next: you try Spec, then merge
 
 ## Changes
 
@@ -123,7 +123,9 @@ Everything below is for the agent building this; the user doesn't need to read i
       specs.
 - [ ] The specs chosen in Your call 1 (033, 042, 048) are converted. Meaning unchanged; existing
       answers become **Decided** lines; nothing technical is lost, only moved below For the
-      builder.
+      builder. **Found while building:** 033 and 042 are already being built in their own
+      worktrees, which have edited those specs, so converting them here would conflict. 048 is
+      converted here; 033 and 042 are left to their own branches (see Verification).
 
 ### Approach
 
@@ -147,7 +149,21 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 - Delete `tools/spec.py` and `Spec.cmd`. The template change is docs only.
 - A renderer gap: the fallback is plain text per block, and the `.md` stays the source of truth.
-- Copies drift between worktrees: the page names the checkout and time; the picker takes the
-  newest.
+- Copies drift between worktrees: the page names the checkout and time. The picker takes the
+  copy in the worktree building the spec, then the main folder's, and only then the newest file
+  (a new worktree's files are all newer than main's, so file times alone picked wrongly).
 
 ### Verification
+
+- 23 Oct: `py tools/test_spec.py` passes (34 tests): parsing, worktree list, branch and folder
+  matching, best copy, picker, Your call, warnings, the Markdown subset, both page shapes, and
+  every spec in the repo rendering. `ruff check tools` passes.
+- 23 Oct: `Spec.cmd --list` from this worktree listed the open specs, taking 033 from
+  `feat-field-current-workout` and 042 from `feat-friends-kit` (branch `feat-friends-kit-installer`,
+  matched by folder; status `in progress`, now read as building).
+- 23 Oct: pages for 016 (old shape), 048 and 050 checked in the browser at phone and desktop
+  width, dark theme. Fixed: tables squashed letter by letter at phone width; the Your call card
+  stayed amber when everything was decided; a lone card in a third column.
+- 23 Oct: the list showed shipped specs as in progress. 009, 025, 032 and 041 had stale Status
+  lines and are now `shipped`, matching the roadmap.
+- 23 Oct: 048 converted. 033 and 042 not converted (see the criterion above).
