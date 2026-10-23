@@ -155,12 +155,14 @@ class RepoChecksTest(unittest.TestCase):
 
     def test_readme_watches(self):
         text = ("## Supported watches\n\n| Watch | PointTally app | Workout data field | Model ID |\n"
-                "|---|---|---|---|\n| A | ✓ | ✓ | `vivoactive5` |\n| B | ✓ |  | `fr165` |\n\n## Install\n"
+                "|---|---|---|---|\n| A | ✓ | ✓ | `vivoactive5` |\n| B | ✓ |  | `fr255` |\n\n## Install\n"
                 "| Not | ✓ | ✓ | `ignored` |\n")
-        self.assertEqual(r.readme_watches(text), {"apps/glance/manifest.xml": {"vivoactive5", "fr165"},
+        self.assertEqual(r.readme_watches(text), {"apps/glance/manifest.xml": {"vivoactive5", "fr255"},
                                                   "apps/field/manifest.xml": {"vivoactive5"}})
-        self.assertEqual(r.check_readme_watches({"README.md": text}),
-                         ["README.md: Supported watches lists fr165, which apps/glance/manifest.xml doesn't build"])
+        problems = r.check_readme_watches({"README.md": text})
+        self.assertIn("README.md: Supported watches lists fr255, which apps/glance/manifest.xml doesn't build", problems)
+        self.assertIn("README.md: Supported watches is missing fenix7x, which apps/glance/manifest.xml builds", problems)
+        self.assertEqual(r.check_readme_watches({"README.md": open(os.path.join(r.ROOT, "README.md"), encoding="utf-8").read()}), [])
         self.assertEqual(r.check_readme_watches({"README.md": "# x"}), ["README.md: no Supported watches table"])
 
 
@@ -241,8 +243,17 @@ class CompileCheckTest(unittest.TestCase):
         self.assertEqual(cc.builds_needed(["apps\\field\\manifest.xml", "docs/a.md"]), ["field"])
 
     def test_glance_also_gets_the_screens_build(self):
-        names = [name for name, _, _, _ in cc.build_list(["field", "glance"], "out")]
+        names = [build[0] for build in cc.build_list(["field", "glance"], "out")][:3]
         self.assertEqual(names, ["field tests", "glance tests", "glance screens"])
+
+    def test_glance_builds_every_other_model_in_its_manifest(self):
+        builds = cc.build_list(["glance"], "out")
+        others = {build[4] for build in builds if build[0].startswith("glance ") and build[4] != cc.DEVICE}
+        self.assertEqual(others, set(cc.products("glance")) - {cc.DEVICE})
+        self.assertTrue(others)
+        screens = {build[4] for build in builds if build[1] == "tools/screens/screens.jungle"}
+        self.assertEqual(screens, set(cc.products("glance")))
+        self.assertEqual({build[4] for build in cc.build_list(["field"], "out")}, {cc.DEVICE})
 
 
 class SimrunTest(unittest.TestCase):

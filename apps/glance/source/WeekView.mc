@@ -18,6 +18,11 @@ class WeekView extends WatchUi.View {
     //! Day columns are stacks of 50-point blocks, 6 to a full column (300, the most a day earns).
     const BLOCK = 50;
     const COLUMN_BLOCKS = 6;
+    //! The columns' width and the gap between them on the Vivoactive 5's 390 px screen. Smaller
+    //! screens scale them (#042): at 22 and 12 the fenix 7X's columns ran past its ring.
+    const COLUMN_W = 22;
+    const COLUMN_GAP = 12;
+    const REF_WIDTH = 390;
 
     var data as WeekData;
     //! The goal-reached burst (ROADMAP #040): its frame, or -1 when it isn't playing, and the
@@ -25,6 +30,8 @@ class WeekView extends WatchUi.View {
     var burst as Number = -1;
     var burstFrom as Number = 0;
     private var _timer as Timer.Timer? = null;
+    //! columnsBase, worked out on the first draw.
+    private var _base as Number? = null;
 
     public function initialize(age as Number) {
         View.initialize();
@@ -153,7 +160,11 @@ class WeekView extends WatchUi.View {
 
         // The columns fill everything from under that line down to the day letters, less room
         // for a "?" only when a full column needs one over it.
-        var base = h * 79 / 100;
+        var base = _base;
+        if (base == null) {
+            base = columnsBase(dc, h, r, font);
+            _base = base;
+        }
         var top = y + dc.getFontHeight(font) / 2 + 4;
         if (fullAndTentative()) {
             top += dc.getFontHeight(font);
@@ -227,13 +238,13 @@ class WeekView extends WatchUi.View {
     //! pending blocks outlined above; "?" over a day that could still change, today underlined.
     function drawColumns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
         var pitch = full / COLUMN_BLOCKS;
-        var width = 22;
-        var gap = 12;
-        var x = cx - (7 * width + 6 * gap) / 2;
+        var width = columnW(cx * 2);
+        var gap = columnGap(cx * 2);
+        var x = cx - columnsWidth(cx * 2) / 2;
         var labelFont = Graphics.FONT_XTINY;
         for (var i = 0; i < 7; i++) {
             var model = data.days[i];
-            var name = dayName(data.start + i * Week.DAY).substring(0, 1);
+            var name = dayLetter(i);
             dc.setColor(i == data.today ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x + width / 2, base + 2, labelFont, name, Graphics.TEXT_JUSTIFY_CENTER);
             if (i == data.today) {
@@ -260,6 +271,46 @@ class WeekView extends WatchUi.View {
             }
             x += width + gap;
         }
+    }
+
+    //! Where the day letters stand: 79% of the way down, lifted where the outer letters would
+    //! reach the ring, on the fenix 7X's smaller screen and the Forerunner 165's taller letters
+    //! (#042). The Vivoactive 5's clear it. The letters are capitals, so they end at the baseline,
+    //! an ascent below their top. It checks the outer bottom corner of each letter's box, which
+    //! has no ink in S or F, so it leaves out the 2 px the letters sit below the base. It depends
+    //! only on the screen (every week starts on the same day), so onUpdate keeps it.
+    function columnsBase(dc as Graphics.Dc, h as Number, r as Number, font as Graphics.FontType) as Number {
+        var base = h * 79 / 100;
+        var screen = dc.getWidth();
+        var outer = dc.getTextWidthInPixels(dayLetter(0), font);
+        var last = dc.getTextWidthInPixels(dayLetter(6), font);
+        var reach = columnsWidth(screen) / 2 - columnW(screen) / 2 + (last > outer ? last : outer) / 2;
+        var inner = r - RING_PEN / 2;
+        if (reach < inner) {
+            var lowest = h / 2 + Math.sqrt(inner * inner - reach * reach).toNumber() - Graphics.getFontAscent(font);
+            if (lowest < base) {
+                base = lowest;
+            }
+        }
+        return base;
+    }
+
+    //! The letter under day `i` of the week: "S" for Saturday.
+    function dayLetter(i as Number) as String {
+        return dayName(data.start + i * Week.DAY).substring(0, 1) as String;
+    }
+
+    function columnW(screen as Number) as Number {
+        return Scale.down(COLUMN_W, screen, REF_WIDTH);
+    }
+
+    function columnGap(screen as Number) as Number {
+        return Scale.down(COLUMN_GAP, screen, REF_WIDTH);
+    }
+
+    //! The seven columns and the six gaps between them.
+    function columnsWidth(screen as Number) as Number {
+        return 7 * columnW(screen) + 6 * columnGap(screen);
     }
 
     //! Blocks of BLOCK points (ROADMAP #038), capped at a full column. A part block, which the

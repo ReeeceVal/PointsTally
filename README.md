@@ -63,6 +63,9 @@ app's screens change.
 | Watch | PointTally app | Workout data field | Model ID |
 |---|---|---|---|
 | Garmin vívoactive 5 | ✓ | ✓ | `vivoactive5` |
+| Garmin Forerunner 165 | ✓ |  | `fr165` |
+| Garmin Forerunner 165 Music | ✓ |  | `fr165m` |
+| Garmin fēnix 7X, tactix 7, quatix 7X Solar, Enduro 2 | ✓ |  | `fenix7x` |
 
 More watches are planned; see the [roadmap](docs/ROADMAP.md).
 
@@ -121,6 +124,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 |---|---|
 | `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week) |
 | `Sim.cmd test -Project glance` | Run the unit tests in the simulator |
+| `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds both apps' tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |

@@ -30,10 +30,13 @@ class TallyGlance extends WatchUi.GlanceView {
     //! Temporal wakes are hourly and a long activity can hold them off, so 6 hours means a stalled
     //! background, not a busy one (#032, agreed 11 Oct).
     const STALE_SEC = 6 * 3600;
-    //! Taller and rounded since #047 (14 before).
+    //! The tiles' height and corners on the Vivoactive 5's 141 px glance: taller and rounded
+    //! since #047 (14 before). Other watches scale them by their glance height (#042), so the
+    //! fenix 7X's 63 px glance gets 9 px tiles.
     const BAR_THICK = 22;
     const BAR_THIN = 4;
     const RADIUS = 5;
+    const REF_HEIGHT = 141;
     const BLOCK = 50;
     //! The total: smaller than #040's FONT_NUMBER_MILD, still larger than the goal (#047).
     //! FONT_MEDIUM left no room for "+100?" within the visible width (CI's captures, 14 Oct).
@@ -119,7 +122,9 @@ class TallyGlance extends WatchUi.GlanceView {
         // One rounded tile per 50 points, real gaps between them so the watch's panel shows
         // through: earlier days, today lighter, pending outlined, the rest a thin track.
         var barMid = height * 68 / 100;
-        var barY = barMid - BAR_THICK / 2;
+        var thick = Scale.down(BAR_THICK, height, REF_HEIGHT);
+        var corner = Scale.down(RADIUS, height, REF_HEIGHT);
+        var barY = barMid - thick / 2;
         var tiles = goal > 0 ? (goal + BLOCK - 1) / BLOCK : 0;
         var before = low - t[1];
         var pendingTo = low + pending;
@@ -131,7 +136,7 @@ class TallyGlance extends WatchUi.GlanceView {
             var x1 = width * i / tiles;
             var w = width * (i + 1) / tiles - x1;
             w -= w >= 6 ? 2 : (w >= 3 ? 1 : 0);
-            var radius = w >= 2 * RADIUS ? RADIUS : w / 2;
+            var radius = w >= 2 * corner ? corner : w / 2;
             var from = i * BLOCK;
             if (from < low) {
                 var color = from < before ? Palette.WEEK : Palette.TODAY;
@@ -139,11 +144,11 @@ class TallyGlance extends WatchUi.GlanceView {
                     color = from < before ? Palette.GOAL : Palette.GOAL_TODAY;
                 }
                 dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-                dc.fillRoundedRectangle(x1, barY, w, BAR_THICK, radius);
+                dc.fillRoundedRectangle(x1, barY, w, thick, radius);
             } else if (from < pendingTo) {
                 dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(2);
-                dc.drawRoundedRectangle(x1, barY, w, BAR_THICK, radius);
+                dc.drawRoundedRectangle(x1, barY, w, thick, radius);
                 dc.setPenWidth(1);
             } else {
                 dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
