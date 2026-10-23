@@ -133,3 +133,16 @@ function preview_speedTierCountdown(logger as Logger) as Boolean {
     Test.assertEqual(speedPreview(1200, 1333.0, null).nextPoints, 0);
     return true;
 }
+
+//! The line the field's speed row shows: the sport's lowest speed tier, none for other sports.
+(:test)
+function classifier_speedTierForSport(logger as Logger) as Boolean {
+    var run = Classifier.speedTierFor(Activity.SPORT_RUNNING, testSchema());
+    Test.assert(run != null);
+    Test.assertEqual((run as SpeedTier).minMetresPerHour, 5500);
+    Test.assertEqual((Classifier.speedTierFor(Activity.SPORT_SWIMMING, testSchema()) as SpeedTier).minMetresPerHour, 1500);
+    Test.assertEqual((Classifier.speedTierFor(Activity.SPORT_CYCLING, testSchema()) as SpeedTier).minMetresPerHour, 10000);
+    Test.assert(Classifier.speedTierFor(Activity.SPORT_WALKING, testSchema()) == null);
+    Test.assert(Classifier.speedTierFor(null, testSchema()) == null);
+    return true;
+}

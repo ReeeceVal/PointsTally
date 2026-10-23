@@ -1,6 +1,6 @@
 # 033 — Field: current workout only
 
-**Status:** agreed (23 Oct 2026)
+**Status:** building (agreed 23 Oct 2026)
 **Roadmap:** ROADMAP.md #033 · **Area:** ui
 **Branch:** `feat-field-current-workout`
 
@@ -113,4 +113,15 @@ swim or ride. Less code and no Storage also means less of the field's memory.
 
 ## Verification
 
-<!-- Filled in as the work happens. -->
+- **Archive:** tag `archive/field-week-view` at `797c58f` (the last `main` commit with the week
+  code), pushed with the branch.
+- **Compile:** `tools/ci/compile_check.py all` builds the field tests, the glance tests and the
+  glance screens build (strict, `-l 3`).
+- **Field unit tests:** `Sim.cmd test` 40/40 passed, including the new
+  `classifier_speedTierForSport`, `sessionLog_csvColumnsUnchanged` (the `SESSION` columns are
+  byte-for-byte what the stored-entry code printed) and `display_kmhRoundsDown`. Dropped: the
+  `SessionLog` upsert and week tests and the goal range test, whose code is gone.
+- **Glance unit tests:** local runs were cut off by another session's simulator captures
+  (no failing test reported); CI runs them.
+- **Size:** the release `PointTally.prg` went from 140,204 to 135,740 bytes (−4.4 KB; most of
+  the file is the launcher icon and resources). Peak memory in the simulator: still to measure.

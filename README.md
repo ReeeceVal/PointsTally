@@ -28,8 +28,8 @@ The week runs from Saturday to Friday, and the goal is yours to set.
 
 PointTally is a watch app with a glance. After each workout it reads the watch's own activity
 history and heart-rate history, rebuilds the session, and scores it against the programme's
-rules. Nothing leaves the watch: no phone app, no account, no internet. A separate data field
-can show the workout in progress, if you add it to an activity.
+rules. Nothing leaves the watch: no phone app, no account, no internet. A separate data field,
+PointTally Live, can show what the workout in progress is worth, if you add it to an activity.
 
 Because the watch keeps only a summary of each workout and a heart-rate sample a minute, a
 rebuilt score is an estimate. When the estimate sits close to a points line, PointTally says so

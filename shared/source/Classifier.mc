@@ -450,6 +450,22 @@ module Classifier {
         return next;
     }
 
+    //! The sport's lowest speed tier, the line a speed workout has to reach, or null when the
+    //! sport has none (or is unknown). The field shows the average speed against it (#033).
+    function speedTierFor(sport as Number?, schema as Schema) as SpeedTier? {
+        if (sport == null) {
+            return null;
+        }
+        var lowest = null as SpeedTier?;
+        for (var i = 0; i < schema.speedTiers.size(); i++) {
+            var tier = schema.speedTiers[i];
+            if (tier.sport == sport && (lowest == null || tier.minMetresPerHour < lowest.minMetresPerHour)) {
+                lowest = tier;
+            }
+        }
+        return lowest;
+    }
+
     //! Weekly total. Deliberately uncapped: the programme's caps only limit how far
     //! the dynamic weekly goal can rise, not the points a user can earn.
     //! dayKeys[i] identifies the day of session i (equal for sessions on the same day).
