@@ -13,6 +13,8 @@ every new screen at half size, for reviewing them all at once. To accept the cha
 tools/screens/approve.py and commit tools/screens/approved/ with the UI change.
 
 Exit code 1 when a screen changed, is new or went missing, or a glance is over its budget.
+A peak over 95% of its budget only warns (NEAR BUDGET), so the next UI change isn't the
+surprise that fails it (ROADMAP #045).
 Stdlib only, like the other CI scripts.
 """
 
@@ -30,6 +32,8 @@ DEFAULT_APPROVED = os.path.join(HERE, "approved")
 # Peak memory per screen kind, in bytes. The glance's comes from #016 (its limit is 64 KB);
 # the app views have no budget yet, so only their peak is reported.
 BUDGETS = {"glance": 40 * 1024}
+# The share of a budget that warns before it fails.
+NEAR = 0.95
 # Pixels that may differ before a screen counts as changed. The simulator draws the same
 # frame every run in the same image, so none (spec #041: loosen only if runs disagree).
 TOLERANCE = 0
@@ -73,7 +77,7 @@ def contact_sheet(images, columns=4):
 
 
 def compare(new_dir, approved_dir):
-    """The problem lines and the summary line."""
+    """The problem lines, the warning lines and the summary line."""
     with open(os.path.join(new_dir, "screens.csv"), newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     problems, peaks, images, changed_count = [], {}, [], 0
@@ -111,13 +115,19 @@ def compare(new_dir, approved_dir):
                 problems.append(f"MISSING,{file[:-4]},approved but not captured")
     if images:
         png.write_png(os.path.join(new_dir, "contact.png"), *contact_sheet(images))
+    warnings = []
+    for kind, budget in BUDGETS.items():
+        peak = peaks.get(kind, 0)
+        if NEAR * budget < peak <= budget:
+            warnings.append(f"NEAR BUDGET,{kind},{peak / 1024:.1f} KB of {budget // 1024} "
+                            f"({100 * peak / budget:.0f}%)")
     summary = f"SCREENS,{len(rows)} checked,{changed_count} changed"
     for kind in ("glance", "app"):
         if kind in peaks:
             budget = BUDGETS.get(kind)
             of = f" of {budget // 1024}" if budget else ""
             summary += f",{kind} peak {peaks[kind] / 1024:.1f} KB{of}"
-    return problems, summary
+    return problems, warnings, summary
 
 
 def main(argv):
@@ -125,8 +135,8 @@ def main(argv):
     parser.add_argument("--new", default=DEFAULT_NEW)
     parser.add_argument("--approved", default=DEFAULT_APPROVED)
     args = parser.parse_args(argv)
-    problems, summary = compare(args.new, args.approved)
-    for line in problems:
+    problems, warnings, summary = compare(args.new, args.approved)
+    for line in problems + warnings:
         print(line)
     print(summary)
     return 1 if problems else 0
