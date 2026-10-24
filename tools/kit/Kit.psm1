@@ -6,6 +6,10 @@ it: the problem screens' words, the kit's models and how a watch is matched to o
 The words follow docs\SHARING.md "Friendly failures": a plain headline, one to three physical
 things to try, and never a technical word ("MTP", "device", "exception", "path").
 #>
+# The analyzer doesn't count Export-ModuleMember -Variable as a use.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'StillStuck', Justification = 'Exported for install.ps1.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'ReportName', Justification = 'Exported for install.ps1.')]
+param()
 
 # Problems 9 (Windows won't run the installer) and 11 (a locked PC) are shown by
 # Install-Tally.cmd, since this never gets to run then; their words are here so the tests check

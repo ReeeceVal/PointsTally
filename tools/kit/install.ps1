@@ -17,6 +17,9 @@ check may call a .NET method: the param defaults and that check are all that run
 
     install.ps1 -Show 4        draw problem 4's screen without a watch (1-11, ready, installing, done)
 #>
+# The analyzer doesn't see parameters used only inside functions and event handlers.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'KitRoot', Justification = 'Used in Search-WatchOnce and Install-Tally.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'HideConsole', Justification = 'Used in the Shown handler.')]
 param(
     # Draw one screen with made-up details and no watch, for review and the how-to's pictures:
     # a problem number (1-11), or ready, installing or done.
