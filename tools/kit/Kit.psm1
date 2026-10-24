@@ -7,8 +7,9 @@ The words follow docs\SHARING.md "Friendly failures": a plain headline, one to t
 things to try, and never a technical word ("MTP", "device", "exception", "path").
 #>
 
-# Problem 9 (Windows won't run the installer) is shown by Install-Tally.cmd, since this never
-# gets to run then; its words are here so the tests check them with the rest.
+# Problems 9 (Windows won't run the installer) and 11 (a locked PC) are shown by
+# Install-Tally.cmd, since this never gets to run then; their words are here so the tests check
+# them with the rest.
 $Problems = @{
     1  = @{ Headline = "The files weren't unzipped first"
             Steps = @('Right-click the zip file and choose Extract All.',
@@ -41,6 +42,10 @@ $Problems = @{
     10 = @{ Headline = 'Something unexpected happened'
             Steps = @('Click Try again once.',
                       'If it happens again, send me a photo of this window.') }
+    11 = @{ Headline = 'This PC is locked by whoever looks after it'
+            Steps = @('Copy the app by hand: I''ve opened How to install at "Without the installer", and the folder with the app.',
+                      'Or try a home PC, if you have one.',
+                      'To see if this is a school or work PC: Settings, Accounts, Access work or school.') }
 }
 
 $StillStuck = 'Still stuck? Send me a photo of this window, and the file "Tally install report.txt" from your Desktop.'

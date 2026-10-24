@@ -3,7 +3,7 @@
     py tools/kit/capture_screens.py [--out DIR] [screen ...]
 
 Runs install.ps1 -Show <screen> for each screen (default: ready, installing, done and problems
-1 to 10), reads its window as tools/screens/screen.py reads the simulator's, and writes
+1 to 11), reads its window as tools/screens/screen.py reads the simulator's, and writes
 <out>/installer-<screen>.png. The default out is tools/kit/howto/, which Build-Kit embeds in
 How to install.html. Windows only, stdlib only.
 """
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "screens"))
 import png  # noqa: E402
 import screen  # noqa: E402
 
-SCREENS = ["ready", "installing", "done"] + [str(n) for n in range(1, 11)]
+SCREENS = ["ready", "installing", "done"] + [str(n) for n in range(1, 12)]
 CREATE_NO_WINDOW = 0x08000000
 
 

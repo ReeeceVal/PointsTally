@@ -12,20 +12,27 @@ Every failure shows one of the problem screens in Kit.psm1, offers Try again, ne
 window by itself, and saves "Tally install report.txt" to the Desktop. Anything unexpected is
 problem 10, so no raw error ever reaches the screen.
 
-    install.ps1 -Show 4        draw problem 4's screen without a watch (1-10, ready, installing, done)
+On a locked PC (problem 11) it stops before anything else, so nothing above the language-mode
+check may call a .NET method: the param defaults and that check are all that run first.
+
+    install.ps1 -Show 4        draw problem 4's screen without a watch (1-11, ready, installing, done)
 #>
 param(
     # Draw one screen with made-up details and no watch, for review and the how-to's pictures:
-    # a problem number (1-10), or ready, installing or done.
+    # a problem number (1-11), or ready, installing or done.
     [string]$Show = '',
     # The unzipped kit's folder: the one above kit\.
     [string]$KitRoot = (Split-Path $PSScriptRoot -Parent),
     # Set by Install-Tally.cmd: hide its console once the window is up.
     [switch]$HideConsole,
-    # Where the report goes: the Desktop, or a test folder.
-    [string]$ReportDir = [Environment]::GetFolderPath('Desktop')
+    # Where the report goes: the Desktop (when empty), or a test folder.
+    [string]$ReportDir = ''
 )
+# A locked PC (Constrained Language Mode, from a school's or employer's policy or Smart App
+# Control) can't open the window or reach the watch. Install-Tally.cmd shows problem 11.
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { exit 11 }
 $ErrorActionPreference = 'Stop'
+if (-not $ReportDir) { $ReportDir = [Environment]::GetFolderPath('Desktop') }
 
 try {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -282,8 +289,8 @@ function Show-Sample([string]$Which) {
         '^done$' { Set-Screen 'Done. Unplug the watch now.' @('Your watch installs Tally by itself, within a minute of unplugging.', "Then add it to your glances: $($sample.glanceStep)") 0 '' 22; break }
         '^2$' { $Found.Names = @('iPhone'); Show-Problem 2 @((Get-SeenLine), 'I keep looking, and carry on by myself when your watch appears.'); break }
         '^4$' { Show-Problem 4 @('Your watch says it is: Forerunner 255', (Get-KitList)); break }
-        '^([1-9]|10)$' { Show-Problem ([int]$Which); break }
-        default { throw "-Show takes 1 to 10, ready, installing or done, not '$Which'." }
+        '^([1-9]|1[01])$' { Show-Problem ([int]$Which); break }
+        default { throw "-Show takes 1 to 11, ready, installing or done, not '$Which'." }
     }
 }
 

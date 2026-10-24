@@ -133,6 +133,7 @@ carries on by itself once the watch appears.
 | 8 | The copy arrives but doesn't match | "The copy came out damaged" | Try again; if it repeats, try another cable or USB port. |
 | 9 | Windows won't run the installer (PowerShell blocked, often on work laptops) | Shown by `Install-Tally.cmd` itself, in plain text: "Windows won't let this run on this PC" | Use a home PC, or follow the manual steps (option A) in the how-to. |
 | 10 | Anything else | "Something unexpected happened" | Try again once, then send the photo and the report. |
+| 11 | The PC is locked: PowerShell runs in Constrained Language Mode (a school's or employer's policy, or Smart App Control), so nothing can reach the watch. Found on the first friend's try, 24 Oct | Shown by `Install-Tally.cmd` itself, in plain text: "This PC is locked by whoever looks after it" | Copy by hand: it opens the how-to and the kit's `watches` folder. Or a home PC. How to tell a school or work PC: Settings, Accounts, Access work or school. |
 
 Each row is an acceptance test for the #042 spec: fake the condition, check the screen.
 

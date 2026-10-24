@@ -96,22 +96,37 @@ Test-That 'report: a missing fact says so' { $report -match 'Watch model read: \
 
 # --- The problem screens' words ---------------------------------------------------------------
 
-Test-That 'problems: 1 to 10 each have a headline and one to three steps' {
-    @(1..10 | Where-Object {
+Test-That 'problems: 1 to 11 each have a headline and one to three steps' {
+    @(1..11 | Where-Object {
         $p = Get-Problem $_
         -not $p.Headline -or $p.Steps.Count -lt 1 -or $p.Steps.Count -gt 3 }).Count -eq 0
 }
 Test-That 'problems: no technical words on screen' {
-    $words = @(1..10 | ForEach-Object { $p = Get-Problem $_; $p.Headline; $p.Steps }) + $StillStuck
+    $words = @(1..11 | ForEach-Object { $p = Get-Problem $_; $p.Headline; $p.Steps }) + $StillStuck
     @($words | Where-Object { $_ -match '\b(MTP|device|exception|path|PowerShell|error)\b' }).Count -eq 0
 }
 Test-That 'problems: an unknown number is problem 10' {
     (Get-Problem 42).Headline -eq (Get-Problem 10).Headline
 }
-Test-That 'problems: Install-Tally.cmd shows problems 1 and 9 in the same words' {
+Test-That 'problems: Install-Tally.cmd shows problems 1, 9 and 11 in the same words' {
     $cmd = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Install-Tally.cmd') -Raw
-    $cmd.Contains((Get-Problem 9).Headline) -and $cmd.Contains((Get-Problem 9).Steps[0]) -and
-        $cmd.Contains((Get-Problem 1).Steps[1])
+    $words = @((Get-Problem 1).Steps[1]) + (Get-Problem 9).Headline + (Get-Problem 9).Steps +
+        (Get-Problem 11).Headline + (Get-Problem 11).Steps
+    @($words | Where-Object { -not $cmd.Contains($_) }).Count -eq 0
+}
+
+# --- A locked PC ------------------------------------------------------------------------------
+
+# Constrained Language Mode, as a school's or employer's policy sets it: install.ps1 must stop
+# with exit code 11 before anything prints an error (on 24 Oct its -ReportDir default did).
+Test-That 'locked: install.ps1 exits 11 under Constrained Language Mode, printing nothing' {
+    $exe = (Get-Process -Id $PID).Path
+    $installer = Join-Path $PSScriptRoot 'install.ps1'
+    $out = @(& $exe -NoProfile -NonInteractive -Command ("`$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; " +
+        "& '$installer' -ReportDir '$([IO.Path]::GetTempPath())'; exit `$LASTEXITCODE") 2>&1)
+    if ($LASTEXITCODE -ne 11) { return "exit code $LASTEXITCODE" }
+    if ($out.Count) { return "printed: $($out -join ' ')" }
+    $true
 }
 
 # --- models.json -------------------------------------------------------------------------------

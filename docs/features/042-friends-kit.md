@@ -115,23 +115,26 @@ tables, which this spec adopts.
   - 10, anything else: any error not mapped to 1–9 lands here, never as a raw error.
   - 11, a locked PC (added 24 Oct, from the first friend's try): PowerShell runs in Constrained
     Language Mode, so the installer can't run at all (see Verification, "The first friend's try").
-- [ ] **A locked PC** (agreed 24 Oct). Before starting `install.ps1`, `Install-Tally.cmd` asks
-  PowerShell its language mode (`$ExecutionContext.SessionState.LanguageMode`, which works when
-  locked). Anything but `FullLanguage` is problem 11, in the `.cmd`'s own plain text, with no
-  PowerShell error on screen:
-  - Headline: this PC is locked by whoever looks after it, often a school or work laptop.
+- [x] **A locked PC** (agreed 24 Oct). The first thing `install.ps1` does is read
+  `$ExecutionContext.SessionState.LanguageMode`, which still works when locked. Anything but
+  `FullLanguage` exits 11, and `Install-Tally.cmd` shows problem 11 in its own plain text, with
+  no PowerShell error on screen:
+  - Headline: "This PC is locked by whoever looks after it".
   - To try: copy the app by hand. The `.cmd` opens the kit's `watches` folder and the how-to
-    at "Without the installer", so the friend can drag `Tally.prg` across in File Explorer.
+    (whose top note links to "Without the installer"), so the friend can drag `Tally.prg` across
+    in File Explorer.
   - To try: a home PC, if they have one.
-  - How to tell if it's a school or work PC: Settings → Accounts → Access work or school.
-  - The report on the Desktop adds the language mode.
-- [ ] No PowerShell error text reaches the screen, even before the window's catch-all. Nothing
-  in `install.ps1` runs outside its top-level `try` except plain values: the `-ReportDir`
-  default (`[Environment]::GetFolderPath`) is what leaked the raw error on 24 Oct. The `.cmd`
-  sends PowerShell's error output to the report, not the console.
+  - How to tell if it's a school or work PC: Settings, Accounts, Access work or school.
+  - The report on the Desktop, which the `.cmd` writes for problems 9 and 11, has the kit
+    version and the language mode, plus PowerShell's error text with the user name masked.
+- [x] No PowerShell error text reaches the screen, even before the window's catch-all. The
+  `-ReportDir` default (`[Environment]::GetFolderPath`), which leaked the raw error on 24 Oct, is
+  now set after the language-mode check. The `.cmd` sends PowerShell's error output to the
+  report, not the console.
 - [ ] `Install-Tally.cmd -Show <N>` draws problem N's screen without a watch, for review and the
-  how-to's screenshots. Problems 1, 2, 4, 7, 9 and 11 are also caused for real on a Windows PC
-  (11 by starting PowerShell with `__PSLockdownPolicy=4` set).
+  how-to's screenshots. Problems 1, 2, 4, 7, 9 and 11 are also caused for real on a Windows PC.
+  (11: a constrained session runs `install.ps1` in `test_kit.ps1`. Setting `__PSLockdownPolicy`
+  for one process has no effect, and setting it machine-wide is a system setting.)
 
 ### The how-to
 
@@ -140,13 +143,14 @@ tables, which this spec adopts.
   SHARING.md's draft; the Mac route; updating; and the lettered A–E "If something goes wrong" list.
 - [x] Watch pictures are simulator images with demo data, never photos of the author's watch.
 - [x] Step 6 (adding the glance) has one line per model in the kit.
-- [ ] Step 3 pictures the warning friends actually see: the "Open File – Security Warning" box
+- [x] Step 3 pictures the warning friends actually see: the "Open File – Security Warning" box
   (Unknown Publisher, **Run**), not "Windows protected your PC", which it names today. Keep
   both lines if a later friend sees the other one.
-- [ ] "Without the installer" works on its own for a locked Windows PC, which is where
+- [x] "Without the installer" works on its own for a locked Windows PC, which is where
   problem 11 sends people: one picture per step (the watch under This PC, Internal Storage,
   GARMIN, Apps, the drag), and how to turn logging on by hand (an empty `TALLY.TXT` in
-  `GARMIN\Apps\LOGS`), or a line saying it's optional.
+  `GARMIN\Apps\LOGS`), or a line saying it's optional. Built as optional: MTP folders in File
+  Explorer often can't make a new file, so asking for one would be a step that fails.
 - [ ] Tried once by someone non-technical, start to finish, without help. Whatever they asked
   about is fixed in the how-to or the installer before the first kit goes out.
 
@@ -295,3 +299,19 @@ only from `main`.
   sessions near a tier line, because the rebuild reads 8 days back and last week can still
   change until 5 days after it ends. That's the app, not the kit: moved to ROADMAP #052
   (install-week cutoff).
+
+### The locked-PC fix (24 Oct)
+
+- **Caused for real.** `powershell -Command "$ExecutionContext.SessionState.LanguageMode =
+  'ConstrainedLanguage'; & <script>"` reproduces the friend's error word for word on this PC.
+  Under it the old `install.ps1` printed the error and exited 0; the new one exits 11 and
+  prints nothing. `test_kit.ps1` now checks this (24 tests).
+- **The `.cmd`'s paths, run with a stub `install.ps1` in a copy of the kit.** Exit 11: problem
+  11's text, then the `watches` folder and the how-to open. An error thrown: problem 9's text.
+  In both, nothing from PowerShell reached the console. The Desktop report held the kit version,
+  Windows' version, the language mode and the error, with `C:\Users\%USERNAME%\...` masked.
+- **Problem 11's window** (`-Show 11`, `installer-11.png`) has its four parts and fits. The
+  how-to's by-hand section was looked at in a browser: four steps with a picture each, and the
+  top note links to it.
+- `Check-Repo.cmd`: all checks passed. **Not yet:** CI's Linux run of the new test (no `pwsh`
+  here), and the friend trying the by-hand route.

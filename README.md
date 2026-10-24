@@ -74,6 +74,8 @@ More watches are planned; see the [roadmap](docs/ROADMAP.md).
 PointTally isn't in the Connect IQ store yet. For now it is installed by copying it onto the
 watch from a PC (sideloading). If you were sent a Tally kit (a zip), unzip it and follow
 *How to install* inside: on Windows an installer does the copying, with no developer tools.
+A school or work laptop may block the installer; the how-to also shows how to copy the app by
+hand.
 Otherwise it needs the developer tools below. A store listing is on the
 [roadmap](docs/ROADMAP.md).
 
