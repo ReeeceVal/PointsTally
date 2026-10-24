@@ -113,8 +113,25 @@ tables, which this spec adopts.
   - 8, the copy doesn't match.
   - 9, PowerShell blocked: `Install-Tally.cmd` prints its own plain message and waits for a key.
   - 10, anything else: any error not mapped to 1–9 lands here, never as a raw error.
+  - 11, a locked PC (added 24 Oct, from the first friend's try): PowerShell runs in Constrained
+    Language Mode, so the installer can't run at all (see Verification, "The first friend's try").
+- [ ] **A locked PC** (agreed 24 Oct). Before starting `install.ps1`, `Install-Tally.cmd` asks
+  PowerShell its language mode (`$ExecutionContext.SessionState.LanguageMode`, which works when
+  locked). Anything but `FullLanguage` is problem 11, in the `.cmd`'s own plain text, with no
+  PowerShell error on screen:
+  - Headline: this PC is locked by whoever looks after it, often a school or work laptop.
+  - To try: copy the app by hand. The `.cmd` opens the kit's `watches` folder and the how-to
+    at "Without the installer", so the friend can drag `Tally.prg` across in File Explorer.
+  - To try: a home PC, if they have one.
+  - How to tell if it's a school or work PC: Settings → Accounts → Access work or school.
+  - The report on the Desktop adds the language mode.
+- [ ] No PowerShell error text reaches the screen, even before the window's catch-all. Nothing
+  in `install.ps1` runs outside its top-level `try` except plain values: the `-ReportDir`
+  default (`[Environment]::GetFolderPath`) is what leaked the raw error on 24 Oct. The `.cmd`
+  sends PowerShell's error output to the report, not the console.
 - [ ] `Install-Tally.cmd -Show <N>` draws problem N's screen without a watch, for review and the
-  how-to's screenshots. Problems 1, 2, 4, 7 and 9 are also caused for real on a Windows PC.
+  how-to's screenshots. Problems 1, 2, 4, 7, 9 and 11 are also caused for real on a Windows PC
+  (11 by starting PowerShell with `__PSLockdownPolicy=4` set).
 
 ### The how-to
 
@@ -123,6 +140,13 @@ tables, which this spec adopts.
   SHARING.md's draft; the Mac route; updating; and the lettered A–E "If something goes wrong" list.
 - [x] Watch pictures are simulator images with demo data, never photos of the author's watch.
 - [x] Step 6 (adding the glance) has one line per model in the kit.
+- [ ] Step 3 pictures the warning friends actually see: the "Open File – Security Warning" box
+  (Unknown Publisher, **Run**), not "Windows protected your PC", which it names today. Keep
+  both lines if a later friend sees the other one.
+- [ ] "Without the installer" works on its own for a locked Windows PC, which is where
+  problem 11 sends people: one picture per step (the watch under This PC, Internal Storage,
+  GARMIN, Apps, the drag), and how to turn logging on by hand (an empty `TALLY.TXT` in
+  `GARMIN\Apps\LOGS`), or a line saying it's optional.
 - [ ] Tried once by someone non-technical, start to finish, without help. Whatever they asked
   about is fixed in the how-to or the installer before the first kit goes out.
 
@@ -145,6 +169,10 @@ tables, which this spec adopts.
 - **Rejected:** a `.exe` (PS2EXE or similar) looks friendlier, but antivirus flags such wrappers
   more often than scripts, and it removes no warning. A console-only installer is simpler, but a
   console full of text is what scares non-technical people; one window with one button doesn't.
+- **Rejected (24 Oct): a VBScript fallback for locked PCs.** WSH can reach the watch where
+  PowerShell is locked, but the same AppLocker or WDAC policy usually locks scripts in WSH too,
+  and Windows is removing VBScript. On a locked PC the only route is File Explorer by hand, so
+  problem 11 guides people there instead.
 - **Distribution** stays manual: the author uploads the zip to a cloud drive and sends the link.
   Mail services block scripts as attachments, even zipped. Once the repo is public (#023), a
   GitHub release can host it instead.
@@ -153,9 +181,14 @@ tables, which this spec adopts.
 
 - **Does the VA5 expose `GARMIN\GarminDevice.xml` over MTP, and what does it hold?** Check on
   the first build. If not, the MTP name is the only source, and `models.json` lists its spellings.
-- **Which warning does Windows show for a downloaded `.cmd`?** SmartScreen's "Windows protected
-  your PC" or the older "Open File – Security Warning". Check on a fresh Windows PC; the how-to
-  pictures the one that appears.
+- **Which warning does Windows show for a downloaded `.cmd`?** **Answered 24 Oct:** the older
+  "Open File – Security Warning" (Unknown Publisher, Run or Cancel), on the first friend's
+  Windows PC. The how-to's step 3 still names SmartScreen's, so it changes.
+- **What locked the first friend's PC?** A school or work IT policy (AppLocker or WDAC) is the
+  usual cause of Constrained Language Mode. Windows 11's Smart App Control can cause it on a home
+  PC too, which would hit more friends. Ask the friend to look at Settings → Accounts → Access
+  work or school. If it's a home PC with Smart App Control, revisit the installer before more
+  kits go out.
 - **Removing the app.** How a friend uninstalls a sideloaded app on the watch. Find out and add
   it to the how-to; assumed: from the watch's Connect IQ apps list.
 - **Logging on by default?** Assumed yes: an empty log file costs nothing and lets a friend send a
@@ -174,6 +207,9 @@ tables, which this spec adopts.
   #032 part B (the health screen) is wanted first, as SHARING.md's readiness table says.
 - **Breaking `Deploy-Watch`** while moving its MTP code into the shared module. Rollback: revert
   the move; the installer can carry its own copy until it's fixed.
+- **Locked PCs can't use the installer at all.** Found on the first friend's try (24 Oct).
+  Problem 11 and the by-hand route are the answer; there's no way round the lock without the
+  PC's owner.
 
 ## Verification
 
@@ -241,3 +277,21 @@ only from `main`.
   module. **And by others:** the Windows warning on a fresh PC, Windows 10, and the tryout by
   someone non-technical. The how-to's line on removing the app is still the assumption from
   Open questions.
+
+### The first friend's try (24 Oct, a DRAFT kit, Windows PC)
+
+- **Windows warning:** "Open File – Security Warning", Unknown Publisher; the friend clicked Run.
+- **The installer couldn't run.** The `.cmd` showed problem 9, but under a raw PowerShell error:
+  "Cannot invoke method. Method invocation is supported only on core types in this language
+  mode" (`MethodInvocationNotSupportedInConstrainedLanguage`). PowerShell was in **Constrained
+  Language Mode**, which a school or work policy (AppLocker or WDAC), or Smart App Control, turns
+  on. `-ExecutionPolicy Bypass` doesn't lift it, and it blocks everything the installer needs:
+  `Add-Type` (WinForms), the `Shell.Application` object that reaches the watch, and static
+  methods. The raw text came from `install.ps1`'s `-ReportDir` default,
+  `[Environment]::GetFolderPath('Desktop')`, which runs before any `try`. Agreed fix: problem 11
+  and the no-raw-errors criterion under Friendly failures, the by-hand route in the how-to
+  (24 Oct).
+- **Past sessions on install.** On first open, the glance app asked about last week's
+  sessions near a tier line, because the rebuild reads 8 days back and last week can still
+  change until 5 days after it ends. That's the app, not the kit: moved to ROADMAP #052
+  (install-week cutoff).
