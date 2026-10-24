@@ -51,7 +51,7 @@ call :report 11
 echo.
 echo   This PC is locked by whoever looks after it.
 echo.
-echo   1.  Copy the app by hand: I've opened How to install at "Without the installer", and the folder with the app.
+echo   1.  Copy the app by hand: in How to install, which I've opened, follow "Without the installer". I've opened the folder with the app too.
 echo   2.  Or try a home PC, if you have one.
 echo   3.  To see if this is a school or work PC: Settings, Accounts, Access work or school.
 echo.

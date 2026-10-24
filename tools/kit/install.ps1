@@ -55,6 +55,7 @@ try { $Models = @(Read-KitModelList (Join-Path $PSScriptRoot 'models.json')) } c
 # What the last search found, for the Install button and the report.
 $Found = @{ Garmin = $null; Model = $null; ModelRead = ''; Names = @() }
 $Busy = $false
+$Searching = $false
 
 # --- The window -------------------------------------------------------------------------------
 
@@ -196,6 +197,20 @@ function Get-KitList {
 # keeps looking, and carries on by itself once a watch appears.
 function Search-Watch {
     $timer.Stop()
+    # Reading the model waits with DoEvents, so a click on the last screen's Try again would
+    # start a second search inside this one and empty the staging folder it is reading from.
+    if ($script:Searching) { return }
+    $script:Searching = $true
+    $btnMain.Enabled = $false
+    try {
+        Search-WatchOnce
+    } finally {
+        $script:Searching = $false
+        $btnMain.Enabled = $true
+    }
+}
+
+function Search-WatchOnce {
     $step = 'find'
     try {
         if (-not (Test-KitUnzipped $KitRoot)) {
@@ -265,11 +280,16 @@ function Install-Tally {
         Copy-ToWatch $apps $prg $Staging
         $step = 'log'
         # On a watch that had the app under its old name, the log is ReconSpike.TXT (#032).
-        New-WatchLog $apps $LogName @('TALLY*', 'ReconSpike*') $Staging | Out-Null
+        $lines = @('Your watch installs Tally by itself, within a minute of unplugging.',
+                   "Then add it to your glances: $($model.glanceStep)")
+        # Tally works without its log, so this isn't a problem screen, but its report and a line
+        # on Done say so: otherwise the friend's log pulls would just come back empty.
+        if ((New-WatchLog $apps $LogName @('TALLY*', 'ReconSpike*') $Staging) -eq 'failed') {
+            Save-Report 0 $step "Couldn't create $LogName in GARMIN\Apps\LOGS, so Tally won't log."
+            $lines += "Tally works, but couldn't turn on its notes for me: if you can, send me the file `"$ReportName`" from your Desktop."
+        }
         $script:Busy = $false
-        Set-Screen 'Done. Unplug the watch now.' @(
-            'Your watch installs Tally by itself, within a minute of unplugging.',
-            "Then add it to your glances: $($model.glanceStep)") 0 '' 22
+        Set-Screen 'Done. Unplug the watch now.' $lines 0 '' 22
         $btnClose.Enabled = $true
     } catch {
         $script:Busy = $false

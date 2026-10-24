@@ -118,7 +118,18 @@ if (@($files | Where-Object { $_.Name -eq 'Tally.prg' }).Count -ne $Models.Count
 
 $zip = Join-Path $dist "$Name.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+# Not Compress-Archive: in Windows PowerShell 5.1 it names entries with backslashes, which a
+# Mac unzips as flat files called "watches\vivoactive 5\Tally.prg", breaking the by-hand route.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($f in $files) {
+        $entry = $f.FullName.Substring($stage.Length + 1).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $entry, 'Optimal')
+    }
+} finally {
+    $archive.Dispose()
+}
 Write-Host ''
 Write-Host "Kit: $zip ($([math]::Round((Get-Item -LiteralPath $zip).Length / 1KB)) KB)" -ForegroundColor Green
 Write-Host "Unzipped copy to try: $stage"

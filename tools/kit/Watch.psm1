@@ -188,10 +188,14 @@ function Copy-ToWatch($Apps, [string]$Path, [string]$Staging) {
 }
 
 # Logging works only into a file that already exists, so this creates an empty LogName in
-# GARMIN\Apps\LOGS unless a file matching one of Patterns is there. Returns 'exists', 'created'
-# or 'failed'; a failure is never fatal.
+# GARMIN\Apps\LOGS unless a file matching one of Patterns is there, making LOGS first if the watch
+# has none. Returns 'exists', 'created' or 'failed'; a failure is never fatal.
 function New-WatchLog($Apps, [string]$LogName, [string[]]$Patterns, [string]$Staging) {
     try {
+        if (-not ($Apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'LOGS' })) {
+            $Apps.NewFolder('LOGS')
+            [void](Wait-Until { $Apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'LOGS' } } 30)
+        }
         $logFolder = Get-SubFolder $Apps 'LOGS'
     } catch {
         return 'failed'

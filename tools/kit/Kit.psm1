@@ -43,7 +43,7 @@ $Problems = @{
             Steps = @('Click Try again once.',
                       'If it happens again, send me a photo of this window.') }
     11 = @{ Headline = 'This PC is locked by whoever looks after it'
-            Steps = @('Copy the app by hand: I''ve opened How to install at "Without the installer", and the folder with the app.',
+            Steps = @('Copy the app by hand: in How to install, which I''ve opened, follow "Without the installer". I''ve opened the folder with the app too.',
                       'Or try a home PC, if you have one.',
                       'To see if this is a school or work PC: Settings, Accounts, Access work or school.') }
 }
