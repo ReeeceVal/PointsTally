@@ -340,6 +340,11 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   str___1396" for `", "` and `"+?"`). If it happens, reword one of the literals.
 - To validate against past workouts, replay FIT files in the simulator (Simulation → FIT Data →
   Playback File). It's the fastest end-to-end check of classification.
+- **Friends' kit (#042):** `Build-Kit.cmd` (`tools\kit\build_kit.ps1`) zips the glance app for
+  every watch in `tools\kit\models.json` with the installer (`tools\kit\install.ps1`,
+  `Install-Tally.cmd`) and `How to install.html` (`tools\kit\howto\`). The installer's words and
+  model matching are in `Kit.psm1` (tested by `test_kit.ps1`); the USB steps are in `Watch.psm1`,
+  which `deploy_watch.ps1` shares. Every failure is a numbered problem screen, never a raw error.
 - To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`; `-Project glance` for the
   glance app). It builds, copies `apps\field\bin\PointTally.prg` to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
   there but not installed yet is moved into `watch_data\replaced\` first. Unplug the watch to

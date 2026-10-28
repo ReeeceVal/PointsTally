@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Branch name, commit messages since origin/main, repo hygiene and rules table, Python tests
-    and lint, PowerShell lint, and a compile of the Monkey C the branch touches (committed or
+    and lint, PowerShell lint and the friends' kit tests, and a compile of the Monkey C the branch touches (committed or
     not, no simulator). -MonkeyC runs both apps' builds and unit tests in the simulator instead
     (Sim.cmd test), which CI runs in a container.
     -InstallHooks turns on the Git hooks in .githooks for this clone; every worktree shares them.
@@ -60,6 +60,7 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host '== Python lint skipped: ruff not installed (py -m pip install ruff). CI runs it.' -ForegroundColor Yellow
 }
 Invoke-Check 'PowerShell lint' { & "$PSScriptRoot\ci\lint_powershell.ps1" }
+Invoke-Check "PowerShell tests: friends' kit" { powershell -NoProfile -File "$PSScriptRoot\kit\test_kit.ps1" }
 if ($MonkeyC) {
     Invoke-Check 'Monkey C build and unit tests: field' { & "$PSScriptRoot\sim.ps1" test -Project field }
     Invoke-Check 'Monkey C build and unit tests: glance' { & "$PSScriptRoot\sim.ps1" test -Project glance }

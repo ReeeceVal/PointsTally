@@ -26,6 +26,10 @@ files also work by double-click.
 | `./Check-Repo.cmd` | Run the CI checks locally, with a compile of the Monkey C the branch touches (`-MonkeyC` runs both apps' simulator unit tests instead) |
 | `py tools/ci/compile_check.py local` | Just the compile: the strict test build of each app the branch touches, the screens build, and the glance app's other watch models, with no simulator (`all` for both apps) |
 | `./Approve-Screens.cmd` | After a red Screens run: download its screens, list the changes, open the contact sheet, approve and commit (`-Yes -NoOpen` for agents after a look, `-Run <id>`) |
+| `./Build-Kit.cmd` | Build the friends' kit (#042) into `dist\Tally-kit-<date>-<commit>.zip`: `Tally.prg` per watch in `tools\kit\models.json`, the installer, and *How to install.html*. Only from a clean commit on `origin/main`; `-Draft` builds anyway to try it out |
+| `dist\Tally-kit-...\Install-Tally.cmd -Show 4` | Draw one installer screen without a watch (`1`–`10`, `ready`, `installing`, `done`); add `-ReportDir <folder>` when trying a real failure, so the report doesn't land on the Desktop |
+| `py tools/kit/capture_screens.py` | Capture the installer's screens into `tools\kit\howto\`, for the how-to (after changing their words) |
+| `powershell -NoProfile -File tools\kit\test_kit.ps1` | Tests for the installer's logic: model matching, the unzipped check, the report, the problem words |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
 | `./Spec.cmd` | Show a feature spec as a read-only page in the browser: this worktree's spec, else pick from the specs in progress (`Spec.cmd 048` for one, `--list`, `--no-open` to only print the page's path) |

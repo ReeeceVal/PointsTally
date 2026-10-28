@@ -91,6 +91,9 @@ jobs:
       - name: Parse and analyse tools/*.ps1
         shell: pwsh
         run: ./tools/ci/lint_powershell.ps1 -InstallAnalyzer
+      - name: Friends' kit tests
+        shell: pwsh
+        run: ./tools/kit/test_kit.ps1
 
   # One job per app, started at once rather than after "changes": each decides for itself
   # whether the change touches its app, and finishes in seconds when it doesn't.
