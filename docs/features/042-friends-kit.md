@@ -297,8 +297,8 @@ only from `main`.
   (24 Oct).
 - **Past sessions on install.** On first open, the glance app asked about last week's
   sessions near a tier line, because the rebuild reads 8 days back and last week can still
-  change until 5 days after it ends. That's the app, not the kit: moved to ROADMAP #052
-  (install-week cutoff).
+  change until 5 days after it ends. That's the app, not the kit: moved to the roadmap
+  as `install-cutoff`.
 
 ### The locked-PC fix (24 Oct)
 
