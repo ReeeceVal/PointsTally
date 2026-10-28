@@ -69,17 +69,19 @@ module PointsConfig {
             null,                   // confirmed: no minimum speed limit
             null,                   // confirmed: no maximum speed limit
             Gregorian.DAY_SATURDAY, // confirmed: week starts Saturday 00:00
-            true,                   // confirmed: only the best session per day counts
-            true,                   // assumed: a session past midnight counts towards the next day
-            [
-                // confirmed: 30+ min speed workout = 100, at these averages (km/h x 1000)
-                // assumed: only when that activity type is selected; its sub-sports count too
-                new SpeedTier(Activity.SPORT_RUNNING, 5500, 30, 100),
-                new SpeedTier(Activity.SPORT_SWIMMING, 1500, 30, 100),
-                new SpeedTier(Activity.SPORT_CYCLING, 10000, 30, 100)
-            ] as Array<SpeedTier>,
-            DURATION_TIMER          // assumed: average speed over timer time, as Garmin records it
+            true                    // confirmed: only the best session per day counts
         );
+        // assumed: a session past midnight counts towards the next day
+        schema.sessionDayByEnd = true;
+        // confirmed: 30+ min speed workout = 100, at these averages (km/h x 1000)
+        // assumed: only when that activity type is selected; its sub-sports count too
+        schema.speedTiers = [
+            new SpeedTier(Activity.SPORT_RUNNING, 5500, 30, 100),
+            new SpeedTier(Activity.SPORT_SWIMMING, 1500, 30, 100),
+            new SpeedTier(Activity.SPORT_CYCLING, 10000, 30, 100)
+        ] as Array<SpeedTier>;
+        // assumed: average speed over timer time, as Garmin records it
+        schema.speedDurationSource = DURATION_TIMER;
         // confirmed (D-027): 5,000-9,999 steps = 50, 10,000+ = 100
         schema.stepTiers = [new StepTier(5000, 50), new StepTier(10000, 100)] as Array<StepTier>;
         return schema;
