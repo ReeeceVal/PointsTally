@@ -1,6 +1,6 @@
 # 040 — UI refresh
 
-**Status:** built (13 Oct 2026), on-watch checks open. Partly reversed by
+**Status:** shipped (merged 13 Oct 2026, #40; closed 28 Oct with the Yes/No buttons and the day-list swipe still to check on the watch). Partly reversed by
 [#047](047-ui-refresh-corrections.md) (14 Oct): the glance's line, the colours, `✓ COUNTS`, the
 points past the goal and the day list's titles.
 **Roadmap:** ROADMAP.md #040 · **Area:** ui

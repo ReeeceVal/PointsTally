@@ -1,6 +1,6 @@
 # 042 — Friends' kit: install without code
 
-**Status:** in progress (agreed 12 Oct 2026; both parts built 23 Oct, checks with the watch to do)
+**Status:** shipped (merged 23 and 28 Oct 2026, #56, #60; closed 28 Oct with the buttons-only check, a non-technical try and a friend's week against the tally still open)
 **Roadmap:** ROADMAP.md #042 · **Area:** tooling
 **Branch:** `feat-friends-kit`
 

@@ -1,6 +1,6 @@
 # 052 — PointTally Widget for the vívoactive 4
 
-**Status:** building
+**Status:** building (merged 28 Oct 2026, #68, #69; a friend wears it next)
 **Roadmap:** #052 · **Area:** platform · **Branch:** `feat-va4-widget`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: building; the widget app is merged, the install kit is in review
+- Stage: built and in the kit; a friend wears it next
 - Needs first: nothing; the vívoactive 5 app stays as it is
 - Affects: the shared rule code, slightly; the build and test tools
-- Next: it's built, then a friend wears it
+- Next: a friend wears it for a week; then you decide whether it's done
 
 ## Changes
 

@@ -1,6 +1,6 @@
 # 053 — Name IDs for roadmap items
 
-**Status:** building (28 Oct 2026)
+**Status:** shipped (merged 28 Oct 2026, #66)
 **Roadmap:** #053 · **Area:** tooling · **Branch:** `chore-name-ids`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: built, waiting for your review
+- Stage: shipped 28 Oct
 - Needs first: nothing
 - Affects: every new roadmap item, spec and commit title
-- Next: you review the PR, then merge
+- Next: nothing; done
 
 ## Changes
 

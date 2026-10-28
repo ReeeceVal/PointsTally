@@ -1,7 +1,7 @@
 # 045 — CI reliability
 
-**Status:** building (agreed 13 Oct, with both open questions settled as assumed). Criteria 1–4,
-6 and 7 merged in #43 and #45; 5, 8 and 9 are left.
+**Status:** shipped (closed 28 Oct 2026). Criteria 1–4, 6 and 7 merged in #43 and #45; 5, 8 and 9
+moved to the roadmap item `ci-followups`.
 **Roadmap:** ROADMAP.md #045 · **Area:** ci/cd
 **Branch:** `ci-reliability`
 

@@ -14,9 +14,9 @@ cut down to the current workout only (#033, merged 23 Oct; its 1–4-field layou
 unchecked). The glance app (#016), manual sessions with HR confirmation (#029), step
 notifications (#043), quality monitoring (#032) and the UI refresh (#040, #047) are merged
 and in use on the watch, and the glance app matched the official tally for all three weeks
-compared (#008). In flight: CI reliability (#045), the last watch checks of
-#040 and #047, and #023, which waits on the user's call on rewriting history. The next build is
-not chosen yet (#042 or #046). The backlog is in `docs/ROADMAP.md`.
+compared (#008). The friends' kit (#042) and the public-repo work (#023) are merged too. In
+flight: PointTally Widget for the vívoactive 4 (#052), merged and waiting on a friend's week of
+wear. The backlog is in `docs/ROADMAP.md`.
 
 ### Hard rules
 
@@ -102,6 +102,17 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    Without `gh` (cloud sessions use the GitHub API): squash with the PR title as the commit title
    and **no commit body**. The repo's squash default is a blank body, so leave the message out
    rather than passing one.
+7. **Keep the item's status in step, in every PR that builds it.** The roadmap row, the spec's
+   **Status** line, its **Where it sits** bullets and its acceptance-criteria boxes are one
+   status in four places, and nothing else updates them. In the code PR itself: tick the
+   criteria it meets, set the spec to `building`, move the row to `now` and say what's left.
+8. **Close out after the merge: ask, never assume.** Once an item's last PR is merged, tell the
+   user what is done and what is still open (unticked criteria, watch or friend checks), and ask
+   whether to mark it done. On a yes, ship it with Ship-Docs: the spec's Status `shipped (merged
+   <date>, #<PR>)`, Where it sits updated, the row moved to **Done** with `Closed <date>` and
+   anything left open. Leftover real work gets its own `idea` row rather than holding the item
+   open. On a no, update the row's "Left:" instead. Do the same when the user says an item is
+   finished, and whenever a session notices a merged item whose row still says `now` or `next`.
 
 **Docs-only changes take the Ship-Docs path** (ROADMAP rows, ideas, feature specs, DECISIONS,
 any `*.md` or `docs/` edit). Skip the worktree: edit the files in the current checkout, then run

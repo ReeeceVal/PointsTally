@@ -1,6 +1,6 @@
 # 023 — Public-repo readiness: README, licence, disclaimer
 
-**Status:** building (spec agreed 13 Oct 2026; one PR)
+**Status:** shipped (merged 13 Oct 2026, #36; closed 28 Oct: the user decided not to rewrite history)
 **Roadmap:** ROADMAP.md #023 (gates #021) · **Area:** docs
 **Branch:** `docs/public-repo-readiness`
 

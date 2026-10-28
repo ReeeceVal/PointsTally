@@ -34,6 +34,9 @@ FOR THE BUILDER is the agent's: everything an implementer needs.
 
 Status is one word plus a date: draft, agreed, building or shipped. Progress goes in
 Verification, not on the Status line. Delete a section only when it has nothing to say.
+Each PR that builds this ticks the criteria it meets and keeps Status, Where it sits and the
+roadmap row in step. After the last merge, ask the user whether it's done before marking it
+shipped (CLAUDE.md, Git workflow, step 8).
 -->
 
 # <id> — <Feature name>
