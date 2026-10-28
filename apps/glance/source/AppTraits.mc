@@ -15,6 +15,11 @@ module AppTraits {
     //! Seconds between the watch's HR history samples: every watch this app is built for keeps
     //! one a minute (DEVICE_SUPPORT.md). The rebuild's coverage test counts against it.
     const HR_SAMPLE_SEC = 60;
+    //! The text colour of a setting's picker. The watch draws the picker's own background:
+    //! black on this app's watches, so white text.
+    const PICKER_TEXT = 0xFFFFFF;
+    //! Whether the picker gets an "OK" of ours in PICKER_TEXT; the watch's own reads fine here.
+    const PICKER_OWN_OK = false;
 
     //! Shows a step notification: "sent", or "fail" when the watch refuses or lacks the API
     //! (below Connect IQ 5.1). It lives here because naming Toybox.Notifications needs the

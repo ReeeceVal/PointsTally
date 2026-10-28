@@ -12,6 +12,10 @@ module AppTraits {
     const BAND_PERCENT = 140;
     //! The vivoactive 4 and 4S keep one HR sample every 2 minutes (DEVICE_SUPPORT.md).
     const HR_SAMPLE_SEC = 120;
+    //! The vivoactive 4 draws pickers on white: white text vanished there (seen 28 Oct).
+    const PICKER_TEXT = 0x000000;
+    //! Its own "OK" is white on that white too.
+    const PICKER_OWN_OK = true;
 
     //! Never shows anything; StepAlert journals the tier as "off".
     function notify(title as String, subtitle as String) as String {

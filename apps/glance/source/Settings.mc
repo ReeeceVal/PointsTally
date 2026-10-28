@@ -54,15 +54,25 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
     var title = new WatchUi.Text({
         :text => label,
         :font => Graphics.FONT_SMALL,
-        :color => Graphics.COLOR_WHITE,
+        :color => AppTraits.PICKER_TEXT,
         :locX => WatchUi.LAYOUT_HALIGN_CENTER,
         :locY => WatchUi.LAYOUT_VALIGN_BOTTOM
     });
-    var picker = new WatchUi.Picker({
+    var options = {
         :title => title,
         :pattern => [new SettingNumberFactory(range)],
         :defaults => [range.indexOf(value)]
-    });
+    };
+    if (AppTraits.PICKER_OWN_OK) {
+        options[:confirm] = new WatchUi.Text({
+            :text => "OK",
+            :font => Graphics.FONT_SMALL,
+            :color => AppTraits.PICKER_TEXT,
+            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
+            :locY => WatchUi.LAYOUT_VALIGN_CENTER
+        });
+    }
+    var picker = new WatchUi.Picker(options);
     WatchUi.pushView(picker, new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
 }
 
@@ -89,7 +99,7 @@ class SettingNumberFactory extends WatchUi.PickerFactory {
         return new WatchUi.Text({
             :text => _range.label(value),
             :font => isWord ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MEDIUM,
-            :color => Graphics.COLOR_WHITE,
+            :color => AppTraits.PICKER_TEXT,
             :locX => WatchUi.LAYOUT_HALIGN_CENTER,
             :locY => WatchUi.LAYOUT_VALIGN_CENTER
         });
