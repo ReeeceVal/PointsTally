@@ -1,0 +1,25 @@
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <!-- PointTally Widget (ROADMAP #052): the glance app's rebuild and screens as a widget, for
+         watches that have no glances but list widgets (the vivoactive 4 and 4S). Its own app
+         ID, so its Storage and Properties are its own. 3.3.0 is
+         UserProfile.getUserActivityHistory. No Notifications permission: an API 3 widget
+         that asks for it is rejected, so there are no step alerts. -->
+    <iq:application id="576fed488ca54c87be1f33b65942184c" type="widget" name="@Strings.AppName" entry="WidgetApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+        <iq:products>
+            <iq:product id="vivoactive4"/>
+            <iq:product id="vivoactive4s"/>
+        </iq:products>
+        <iq:permissions>
+            <!-- Woken by the activity-completed, temporal and steps events. -->
+            <iq:uses-permission id="Background"/>
+            <!-- SensorHistory.getHeartRateHistory, for the rebuilt average HR. -->
+            <iq:uses-permission id="SensorHistory"/>
+            <!-- Birth year fallback for the age-based max HR formula. -->
+            <iq:uses-permission id="UserProfile"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

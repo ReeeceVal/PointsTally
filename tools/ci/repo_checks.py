@@ -5,7 +5,8 @@
 - secrets: private key blocks and API tokens in any tracked file
 - size: nothing over 512 KB
 - line endings: no CRLF in the index; .cmd/.bat are checked out as CRLF, shell scripts and hooks as LF
-- xml: manifests and resources parse, and every app's manifest targets the Vivoactive 5
+- xml: manifests and resources parse, and every app's manifest targets the Vivoactive 5 (the
+  widget's, the vivoactive 4)
 - rules: the tiers in PointsConfig.mc match the reference CSV
 - demo: the simulator's fake-session patch never lands in apps/field/source/
 - readme hero: docs/images/readme-hero.png matches the approved screens (tools/screens/hero.py)
@@ -57,6 +58,9 @@ CONFIG_REL = "shared/source/PointsConfig.mc"
 CRLF_FILES = ("*.cmd", "*.bat")
 LF_FILES = ("*.sh", ".githooks/*")
 DEVICE = "vivoactive5"
+# The widget is for watches without glances, so its manifest targets the vivoactive 4 instead
+# (ROADMAP #052).
+MANIFEST_DEVICE = {"apps/widget/manifest.xml": "vivoactive4"}
 # Written by tools/sim.ps1 -Demo into a %TEMP% copy only: the field's and the glance app's.
 DEMO_MARKERS = ("DEMO: fake live session", "DEMO: seeded week")
 
@@ -140,8 +144,9 @@ def check_xml(files):
             continue
         if path.endswith("/manifest.xml"):
             products = [el.get("id") for el in tree.iter() if el.tag.endswith("product")]
-            if DEVICE not in products:
-                problems.append(f"{path}: {DEVICE} is missing from the products")
+            device = MANIFEST_DEVICE.get(path, DEVICE)
+            if device not in products:
+                problems.append(f"{path}: {device} is missing from the products")
     return problems
 
 
@@ -192,6 +197,7 @@ def check_readme_images(files, texts):
 
 # The README's Supported watches table: which column says each app runs on a watch.
 README_WATCH_APPS = {"PointTally app": "apps/glance/manifest.xml",
+                     "PointTally Widget": "apps/widget/manifest.xml",
                      "Workout data field": "apps/field/manifest.xml"}
 README_WATCH_ID = "Model ID"
 

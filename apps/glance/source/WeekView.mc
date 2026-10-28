@@ -132,6 +132,26 @@ class WeekView extends WatchUi.View {
         // second lap: as "+200" beside a tick they read as today's points (#047).
         var y = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(Graphics.FONT_XTINY) / 2;
         var font = Graphics.FONT_XTINY;
+        drawGoalLine(dc, cx, y, w, green);
+
+        // The columns fill everything from under that line down to the day letters, less room
+        // for a "?" only when a full column needs one over it.
+        var base = _base;
+        if (base == null) {
+            base = columnsBase(dc, h, r, font);
+            _base = base;
+        }
+        var top = y + dc.getFontHeight(font) / 2 + 4;
+        if (fullAndTentative()) {
+            top += dc.getFontHeight(font);
+        }
+        drawColumns(dc, cx, base, base - top);
+    }
+
+    //! The line under the total, centred on `y`: "of 650 pts", or once reached "✓ Goal reached
+    //! (650)", then the doubt in amber. The widget's front screen draws it too (ROADMAP #052).
+    function drawGoalLine(dc as Graphics.Dc, cx as Number, y as Number, w as Number, green as Boolean) as Void {
+        var font = Graphics.FONT_XTINY;
         var of = "of " + data.goal.format("%d") + " pts";
         if (green) {
             of = "Goal reached (" + data.goal.format("%d") + ")";
@@ -157,19 +177,6 @@ class WeekView extends WatchUi.View {
         dc.drawText(x, y, font, of, left);
         dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + dc.getTextWidthInPixels(of, font), y, font, doubt, left);
-
-        // The columns fill everything from under that line down to the day letters, less room
-        // for a "?" only when a full column needs one over it.
-        var base = _base;
-        if (base == null) {
-            base = columnsBase(dc, h, r, font);
-            _base = base;
-        }
-        var top = y + dc.getFontHeight(font) / 2 + 4;
-        if (fullAndTentative()) {
-            top += dc.getFontHeight(font);
-        }
-        drawColumns(dc, cx, base, base - top);
     }
 
     //! Whether a day with a full column could still change, so its "?" goes above the column.

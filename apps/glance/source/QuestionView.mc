@@ -62,9 +62,7 @@ class QuestionView extends WatchUi.View {
             return;
         }
         var minutes = current[Store.S_DURATION] / 60;
-        var what = sportName(current[Store.S_SPORT]);
-        line(dc, h * 14 / 100, Graphics.FONT_XTINY, ((followUp ? "One more · " : "") + dayName(day) + " "
-            + dayNumber(day) + " · " + what + " " + minutes.format("%d") + " min").toUpper(), Palette.DIM);
+        header(dc, h * 14 / 100, sportName(current[Store.S_SPORT]) + " " + minutes.format("%d") + " min");
 
         var q = question;
         if (maxHr <= 0) {
@@ -85,7 +83,7 @@ class QuestionView extends WatchUi.View {
             line(dc, h * 50 / 100, Graphics.FONT_TINY, "The watch kept no", Graphics.COLOR_WHITE);
             line(dc, h * 58 / 100, Graphics.FONT_TINY, "heart rate for it", Palette.PENDING);
         } else {
-            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Classifier.rebuiltBand(minutes));
+            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Rebuild.band(minutes));
             line(dc, h * 67 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
         }
         buttons(dc, h * 72 / 100, q);
@@ -145,13 +143,40 @@ class QuestionView extends WatchUi.View {
         buttonsTop = top;
     }
 
-    //! Centred text at `y`, dropped to the smallest font when it's wider than the round
+    //! "ONE MORE · WED 28 · TRAINING 40 MIN" at `y`, or as much of it as fits there: on the
+    //! vivoactive 4's 260 px screen the whole line ran past both edges (ROADMAP #052). The date
+    //! goes first, then "One more", then the day; the session itself always stays.
+    function header(dc as Graphics.Dc, y as Number, session as String) as Void {
+        var more = followUp ? "One more · " : "";
+        var name = dayName(day);
+        var tries = [more + name + " " + dayNumber(day) + " · " + session, more + name + " · " + session,
+                     name + " · " + session, session] as Array<String>;
+        // The screen's full width there, less 4 px a side: the line's own 90% margin would cut
+        // the vivoactive 5's "TUE 6 · WALK 45 MIN", which fits.
+        var room = chord(dc, y).toNumber() - 8;
+        var text = tries[tries.size() - 1].toUpper();
+        for (var i = 0; i < tries.size(); i++) {
+            var upper = tries[i].toUpper();
+            if (dc.getTextWidthInPixels(upper, Graphics.FONT_XTINY) <= room) {
+                text = upper;
+                break;
+            }
+        }
+        line(dc, y, Graphics.FONT_XTINY, text, Palette.DIM);
+    }
+
+    //! The round screen's width at `y`.
+    function chord(dc as Graphics.Dc, y as Number) as Float {
+        var r = dc.getWidth() / 2;
+        var dy = (y - dc.getHeight() / 2).abs();
+        return dy < r ? (2 * Math.sqrt(r * r - dy * dy)).toFloat() : 0.0;
+    }
+
+    //! Centred text at `y`, dropped to the smallest font when it's wider than 90% of the round
     //! screen's chord there.
     function line(dc as Graphics.Dc, y as Number, font as Graphics.FontType, text as String, color as Number) as Void {
         var r = dc.getWidth() / 2;
-        var dy = (y - dc.getHeight() / 2).abs();
-        var chord = dy < r ? (2 * Math.sqrt(r * r - dy * dy) * 0.9).toNumber() : 0;
-        if (dc.getTextWidthInPixels(text, font) > chord) {
+        if (dc.getTextWidthInPixels(text, font) > (chord(dc, y) * 0.9).toNumber()) {
             font = Graphics.FONT_XTINY;
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);

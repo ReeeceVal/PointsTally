@@ -155,7 +155,7 @@ class DayView extends WatchUi.View {
                 if ((flags & Store.FLAG_SPARSE) != 0) {
                     detail += ", few samples";
                 } else if ((flags & Store.FLAG_TENTATIVE) != 0) {
-                    detail += " +/-" + Classifier.rebuiltBand(minutes).format("%d");
+                    detail += " +/-" + Rebuild.band(minutes).format("%d");
                 }
             }
             var low = row[Store.S_LOW];

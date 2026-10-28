@@ -165,10 +165,12 @@ class RepoChecksTest(unittest.TestCase):
                 "|---|---|---|---|\n| A | ✓ | ✓ | `vivoactive5` |\n| B | ✓ |  | `fr255` |\n\n## Install\n"
                 "| Not | ✓ | ✓ | `ignored` |\n")
         self.assertEqual(r.readme_watches(text), {"apps/glance/manifest.xml": {"vivoactive5", "fr255"},
+                                                  "apps/widget/manifest.xml": set(),
                                                   "apps/field/manifest.xml": {"vivoactive5"}})
         problems = r.check_readme_watches({"README.md": text})
         self.assertIn("README.md: Supported watches lists fr255, which apps/glance/manifest.xml doesn't build", problems)
         self.assertIn("README.md: Supported watches is missing fenix7x, which apps/glance/manifest.xml builds", problems)
+        self.assertIn("README.md: Supported watches is missing vivoactive4, which apps/widget/manifest.xml builds", problems)
         self.assertEqual(r.check_readme_watches({"README.md": open(os.path.join(r.ROOT, "README.md"), encoding="utf-8").read()}), [])
         self.assertEqual(r.check_readme_watches({"README.md": "# x"}), ["README.md: no Supported watches table"])
 
@@ -215,14 +217,18 @@ class ChangesTest(unittest.TestCase):
 
     def test_affected_one_app(self):
         self.assertEqual(ch.affected_apps(["apps/field/source/FieldDisplay.mc"]), ["field"])
-        self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), ["glance"])
-        self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
-        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), ["glance"])
         self.assertEqual(ch.affected_apps(["tools/screens/approved/goal-week.png"]), ["glance"])
+        self.assertEqual(ch.affected_apps(["apps/widget/source/WidgetView.mc"]), ["widget"])
         self.assertEqual(ch.affected_apps(["apps\\field\\manifest.xml"]), ["field"])
 
+    def test_the_widget_follows_the_glance_apps_source(self):
+        pair = ["glance", "widget"]
+        self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), pair)
+        self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), pair)
+        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair)
+
     def test_affected_both(self):
-        both = ["field", "glance"]
+        both = ["field", "glance", "widget"]
         self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), both)
         self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), both)
         self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), both)
@@ -235,14 +241,14 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
 
     def test_affected_no_paths_runs_both(self):
-        self.assertEqual(ch.affected_apps([]), ["field", "glance"])
-        self.assertEqual(ch.affected_apps([""]), ["field", "glance"])
+        self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget"])
+        self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget"])
 
     def test_affected_command_prints_json(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(ch.main(["affected", "--paths", "apps/glance/x.mc"]), 0)
-        self.assertEqual(out.getvalue().strip(), '["glance"]')
+        self.assertEqual(out.getvalue().strip(), '["glance","widget"]')
 
     def test_ci_event_ranges(self):
         head = "HEAD"
@@ -254,7 +260,7 @@ class ChangesTest(unittest.TestCase):
 
     def test_ci_runs_everything_without_a_range(self):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
-                         ["docs-only=false", 'apps=["field","glance"]'])
+                         ["docs-only=false", 'apps=["field","glance","widget"]'])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
 
 
@@ -266,10 +272,11 @@ class CompileCheckTest(unittest.TestCase):
 
     def test_each_app_builds_only_for_its_own_paths(self):
         self.assertEqual(cc.builds_needed(["apps/field/source/FieldDisplay.mc"]), ["field"])
-        self.assertEqual(cc.builds_needed(["apps/glance/test/DayListTest.mc"]), ["glance"])
+        self.assertEqual(cc.builds_needed(["apps/glance/test/DayListTest.mc"]), ["glance", "widget"])
         self.assertEqual(cc.builds_needed(["tools/screens/ScreenTour.mc"]), ["glance"])
-        self.assertEqual(cc.builds_needed(["tools/glance_demo/GlanceDemo.mc"]), ["glance"])
-        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance"])
+        self.assertEqual(cc.builds_needed(["tools/glance_demo/GlanceDemo.mc"]), ["glance", "widget"])
+        self.assertEqual(cc.builds_needed(["apps/widget/source/WidgetView.mc"]), ["widget"])
+        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance", "widget"])
         self.assertEqual(cc.builds_needed(["apps\\field\\manifest.xml", "docs/a.md"]), ["field"])
 
     def test_glance_also_gets_the_screens_build(self):
@@ -284,6 +291,12 @@ class CompileCheckTest(unittest.TestCase):
         screens = {build[4] for build in builds if build[1] == "tools/screens/screens.jungle"}
         self.assertEqual(screens, set(cc.products("glance")))
         self.assertEqual({build[4] for build in cc.build_list(["field"], "out")}, {cc.DEVICE})
+
+    def test_widget_builds_for_its_own_watches(self):
+        builds = cc.build_list(["widget"], "out")
+        self.assertEqual(builds[0][0], "widget tests")
+        self.assertEqual({build[4] for build in builds}, set(cc.products("widget")))
+        self.assertNotIn(cc.DEVICE, cc.products("widget"))
 
 
 class SimrunTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 # 052 — PointTally Widget for the vívoactive 4
 
-**Status:** agreed 28 Oct
+**Status:** building
 **Roadmap:** #052 · **Area:** platform · **Branch:** `feat-va4-widget`
 
 ## In short
@@ -9,7 +9,7 @@
 
 ## Where it sits
 
-- Stage: agreed, ready to build
+- Stage: building; the widget app is in review
 - Needs first: nothing; the vívoactive 5 app stays as it is
 - Affects: the shared rule code, slightly; the build and test tools
 - Next: it's built, then a friend wears it
@@ -96,9 +96,12 @@ Facts behind it: [DEVICE_SUPPORT.md](../DEVICE_SUPPORT.md), "vívoactive 4 revis
   and Settings work as on the vívoactive 5, by touch and with the VA4's two buttons (Start,
   Back). Back from the week view returns to the front screen.
 - [ ] Settings match the glance app's except the Step alerts toggle, which is absent.
-- [ ] The rebuilt HR band is 1.4× the vívoactive 5's on the widget (rounded up: 90+ min ±5,
+- [x] The rebuilt HR band is 1.4× the vívoactive 5's on the widget (rounded up: 90+ min ±5,
   30+ min ±6, shorter ±7 bpm), selected per app, not per watch at runtime. The glance app's band
   is unchanged.
+- [x] The rebuild's sample coverage test (80% of the minutes, D-033) counts against the app's
+  sample interval: one sample per 2 minutes is full coverage on the widget. Found while building:
+  at one per minute every VA4 session would have been sparse, and asked about.
 - [ ] The goal celebration plays once a week, if it looks right on the 260 and 218 px MIP
   screens; otherwise it's left out of the widget and noted here.
 - [ ] No automatic screenshot check for the widget (the screens harness is glance-only); screens are
@@ -115,8 +118,10 @@ Facts behind it: [DEVICE_SUPPORT.md](../DEVICE_SUPPORT.md), "vívoactive 4 revis
   glance and widget.
 - [ ] CI builds the widget and runs its unit tests (`tools/ci/monkeyc.sh widget`), shared tests
   included, alongside the other two apps.
+- [x] Until then, `quality_report.py` leaves `TALLYWIDGET.TXT` out rather than calibrate it with
+  the glance app's band (it matched `TALLY*`).
 - [ ] `quality_report.py` and `pull_watch.ps1` read the widget's log (`TALLYWIDGET.TXT`) and
-  label its rows by app, so the friend's sessions are calibrated apart from the VA5's.
+  label its rows by app, so the friend's sessions are calibrated apart from the VA5's (PR 4).
 - [ ] The friends' kit (#042) gains the vívoactive 4 / 4S with the widget's `.prg`.
 
 **On the watch (the friend's VA4)**
@@ -161,12 +166,11 @@ annotation change does not change the glance build's output; confirm with the Sc
 minus `getGlanceView`, and returns `[WidgetView, WidgetDelegate]`. Shared helpers it needs from
 `TallyApp.mc` (`storeMaxHr`) move to a file both compile, not duplicated.
 
-**The band.** `PointsConfig.REBUILT_BAND_BPM` is shared, so add a per-app scale rather than a
-second table: the glance and widget each define a tiny module (`Band.PERCENT`: 100 and 140) in
-their own sources, and the one place that reads the band (`Classifier.hrRange`'s caller in
-`Rebuild`, which is glance source) applies it. The field doesn't use the band, so it needs no
-`Band`. Keep `range_higherHeartRateNeverScoresLess` passing with the scaled band; add a widget
-test that the scaled values are ±5/±6/±7.
+**The band and the samples.** As built: each app's `AppTraits` (the glance app's is
+`(:glance_only)`, the widget has its own) holds `BAND_PERCENT` (100, 140) and `HR_SAMPLE_SEC`
+(60, 120). `Rebuild.band(minutes)` scales `Classifier.rebuiltBand` and rounds up; `Rebuild` and
+`Confirm` both use it. `Rebuild.scoreRow`'s coverage test counts samples × `HR_SAMPLE_SEC`. The
+field doesn't use either. The widget's tests check ±5/±6/±7 and the 2-minute coverage.
 
 **Steps wake.** `StepAlert.onSteps` decides whether a full wake runs at a new tier; keep that,
 and let the notifying part compile out. Settings' Step alerts item is `(:glance_only)` too.
@@ -180,9 +184,10 @@ handles them. Design at 260 px, then check 218 px.
 it. Note: the watch keeps the first file name an app ID was installed under, so pick the name
 before the friend's first install.
 
-**Order of PRs.** (1) the 9-argument fix, alone, CI green on both apps; (2) the annotations and
-the shared-helper move in the glance app, no behaviour change; (3) the widget app, tools and CI;
-(4) the friends' kit entry.
+**Order of PRs.** (1) the 9-argument fix, alone, CI green on both apps (#63); (2) the
+annotations and the shared-helper move in the glance app, no behaviour change (#65); (3) the
+widget app, tools and CI; (4) the friends' kit entry, and the quality report reading the
+widget's log as its own app.
 
 ### Rollback
 
@@ -194,3 +199,11 @@ VA5 app and its data untouched. The 9-argument fix is a pure refactor covered by
 - 28 Oct: a scratch copy of the glance app as a widget compiled for `vivoactive4` and
   `vivoactive4s` with the 9-argument fix, no Notifications permission and the notification call
   removed. Not launched.
+- 28 Oct: PR 1 merged (#63) and PR 2 merged (#65; Screens check passed with nothing to approve).
+- 28 Oct, PR 3: `Sim.cmd test -Project widget` 37/37 (4 widget, 33 rule tests);
+  `Check-Repo.cmd -MonkeyC` all passed (field 40, glance 99, widget 37). Release builds for
+  `vivoactive4` and `vivoactive4s` with no warnings.
+- 28 Oct, PR 3, simulator with `-Demo`: the front screen fits at 260 and 218 px (ring, total,
+  goal line with its doubt, today, steps, "3 to check"), 92.8 of 507.8 KB. A tap opens the week
+  view, whose day columns fit inside the ring on the 4S (93.9 KB). Not yet looked at: the day
+  list, Settings (Step alerts should be absent), the goal burst, buttons.

@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [field, glance]
+        app: [field, glance, widget]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -131,8 +131,9 @@ jobs:
           docker pull --quiet "$TESTER_IMAGE"
           wait $key
 
+      # The widget compiles the glance app's source and the same copies (ROADMAP #052).
       - name: Generate the glance app's annotated copies of the rules
-        if: steps.need.outputs.run == 'true' && matrix.app == 'glance'
+        if: steps.need.outputs.run == 'true' && matrix.app != 'field'
         run: python3 tools/gen_shared.py
 
       # The glance job also captures the glance app's screens and compares them with
@@ -207,7 +208,7 @@ jobs:
           echo "::error title=Screens changed::${summary:-the capture failed}. Look, then approve: ./Approve-Screens.cmd"
           exit 1
 
-  # The check name from before the split (CONTRIBUTING.md lists it): it fails if either app's
+  # The check name from before the split (CONTRIBUTING.md lists it): it fails if any app's
   # job failed. "CI passed" checks the app jobs itself, so it doesn't wait for this one.
   monkeyc:
     name: Build and unit tests (vivoactive5)
@@ -216,7 +217,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Both app jobs succeeded
+      - name: Every app job succeeded
         env:
           SIMULATOR: ${{ needs.simulator.result }}
         run: |

@@ -1,11 +1,13 @@
 <#
-Copies a built app onto the Vivoactive 5 over USB (MTP), into GARMIN\Apps. The watch installs it
+Copies a built app onto a vivoactive over USB (MTP), into GARMIN\Apps. The watch installs it
 when it's unplugged, and the .prg then disappears from Apps.
 
 Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd                     build the field, then copy
     Deploy-Watch.cmd -NoBuild            copy what's already in apps\field\bin\
     Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
+    Deploy-Watch.cmd -Project widget     PointTally Widget (apps\widget), for a vivoactive 4
+    Deploy-Watch.cmd -Project widget -Device vivoactive4s    the same, for a vivoactive 4S
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
@@ -15,9 +17,13 @@ installer (ROADMAP #042).
 #>
 param(
     [switch]$NoBuild,
-    # Which app to deploy: the data field (default) or the glance app. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'spike')]
-    [string]$Project = 'field'
+    # Which app to deploy: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
+    [ValidateSet('field', 'glance', 'widget', 'spike')]
+    [string]$Project = 'field',
+    # The watch model to build for, as Sim.cmd takes it: a product ID from the app's manifest.
+    # The default is the Vivoactive 5, or the vivoactive 4 for the widget (-Device vivoactive4s
+    # for the small one).
+    [string]$Device = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -27,34 +33,41 @@ if ($Project -eq 'spike') {
     $Project = 'glance'
 }
 $IsGlance = $Project -eq 'glance'
-$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
-$LogName = if ($IsGlance) { 'TALLY.TXT' } else { 'POINTTALLY.TXT' }
-$Prg = Join-Path $Root "apps\$Project\bin\$PrgName"
+$LogName = $PrgBase.ToUpper() + '.TXT'
+$DefaultDevice = if ($Project -eq 'widget') { 'vivoactive4' } else { 'vivoactive5' }
+if (-not $Device) {
+    $Device = $DefaultDevice
+}
+# Sim.cmd builds other models than the default into bin\<device>\.
+$DeviceDir = if ($Device -eq $DefaultDevice) { '' } else { "$Device\" }
+$Prg = Join-Path $Root "apps\$Project\bin\$DeviceDir$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
 
 Import-Module (Join-Path $PSScriptRoot 'kit\Watch.psm1') -Force
 $shell = New-Object -ComObject Shell.Application
 
-$device = $shell.NameSpace(17).Items() | Where-Object { $_.Name -like '*voactive*' } | Select-Object -First 1
-if (-not $device) {
-    Write-Host 'Watch not found. Plug the Vivoactive 5 in with its USB cable, wait for it to show'
+# Not $device: PowerShell names ignore case, so that would overwrite the -Device parameter.
+$watch = $shell.NameSpace(17).Items() | Where-Object { $_.Name -like '*voactive*' } | Select-Object -First 1
+if (-not $watch) {
+    Write-Host 'Watch not found. Plug the watch in with its USB cable, wait for it to show'
     Write-Host 'in File Explorer (This PC), then try again.'
     exit 2
 }
 
 try {
     if (-not $NoBuild) {
-        & (Join-Path $PSScriptRoot 'sim.ps1') build -Project $Project
+        & (Join-Path $PSScriptRoot 'sim.ps1') build -Project $Project -Device $Device
         if ($LASTEXITCODE -ne 0) { throw 'Build failed, so nothing was copied.' }
     }
     if (-not (Test-Path -LiteralPath $Prg)) {
         throw "There's no $Prg. Run without -NoBuild to build it."
     }
 
-    $storage = ($device.GetFolder.Items() | Select-Object -First 1).GetFolder
+    $storage = ($watch.GetFolder.Items() | Select-Object -First 1).GetFolder
     $garmin = Get-SubFolder $storage 'GARMIN'
     $apps = Get-SubFolder $garmin 'Apps'
 

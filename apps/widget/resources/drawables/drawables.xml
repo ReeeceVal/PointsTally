@@ -1,0 +1,4 @@
+<drawables>
+    <!-- The glance app's tally-mark ring (ROADMAP #037), not a copy. -->
+    <bitmap id="LauncherIcon" filename="../../../glance/resources/drawables/launcher_icon.png" />
+</drawables>

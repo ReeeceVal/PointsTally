@@ -227,10 +227,10 @@ module Rebuild {
         var session = new SessionSummary(start, duration, duration, avgBpm, distance, sport);
         var result = Classifier.classify(session, maxHr, schema);
         var minutes = duration / 60;
-        var range = Classifier.hrRange(session, maxHr, Classifier.rebuiltBand(minutes), schema);
+        var range = Classifier.hrRange(session, maxHr, band(minutes), schema);
         var low = range[0];
         var known = avgBpm != null && maxHr > 0;
-        if (known && samples * 100 * 60 < PointsConfig.REBUILT_MIN_COVERAGE_PCT * duration) {
+        if (known && samples * 100 * AppTraits.HR_SAMPLE_SEC < PointsConfig.REBUILT_MIN_COVERAGE_PCT * duration) {
             // Too few samples to trust the average at all (D-033): the low end is the score
             // without heart rate.
             flags |= Store.FLAG_SPARSE;
@@ -354,6 +354,13 @@ module Rebuild {
         }
         session.avgHr = avgHr;
         return found;
+    }
+
+    //! The ± bpm band for a rebuilt session this many minutes long: PointsConfig's (D-036),
+    //! scaled for this app's watches (AppTraits.BAND_PERCENT) and rounded up, so a scaled band
+    //! never narrows.
+    function band(minutes as Number) as Number {
+        return (Classifier.rebuiltBand(minutes) * AppTraits.BAND_PERCENT + 99) / 100;
     }
 
     //! The field's max HR rule, with the foreground's last resolved value as the fallback in
