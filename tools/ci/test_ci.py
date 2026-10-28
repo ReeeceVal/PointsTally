@@ -112,7 +112,8 @@ class MessageTest(unittest.TestCase):
 class BranchTest(unittest.TestCase):
     def test_valid(self):
         for name in ["main", "feat/on-watch-settings", "fix/reset-race", "refs/heads/ci/pr-checks",
-                     "dependabot/github_actions/actions/checkout-7.1.0", "release/v1.0.0"]:
+                     "dependabot/github_actions/actions/checkout-7.1.0", "release/v1.0.0",
+                     "release/v1.0.0-b2"]:
             self.assertEqual(c.check_branch(name), [], name)
 
     def test_invalid(self):

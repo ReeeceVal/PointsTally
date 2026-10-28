@@ -149,9 +149,12 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
 `docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance`.
 
 - `shared/source/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
-  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031). The field compiles it directly; the glance app
+  `MaxHr.mc` and `NumberRange.mc` (D-029, D-031), plus `Version.mc`, the one version all three
+  apps show and log (#046; `tools/version.py` reads it, `Release.cmd` alone changes it). The
+  field compiles it directly; the glance app
   compiles generated `(:background)` copies in its `gen/shared/`, because that annotation cannot
   live in the field's own sources (see `docs/PLATFORM.md` and `tools/gen_shared.py`).
+  `Version.mc`'s copy is also `(:glance)`, for the glance's `HEALTH` line.
   `shared/test/` holds the rules' tests; **both** apps' test builds run them, so the generated
   copies are tested too. Tests of an app's own code stay in that app's `test/`.
 - `shared/source/PointsConfig.mc`: **every** rule value (tiers, speed tiers, max HR formula, timer vs

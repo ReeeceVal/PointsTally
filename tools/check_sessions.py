@@ -177,6 +177,17 @@ def parse_log(lines):
     return collapse(sessions), events
 
 
+def log_versions(lines):
+    """The versions the log's VERSION lines name (#046), each once, in log order: the field
+    prints one before each session's header. Logs from before #046 have none."""
+    versions = []
+    for raw in lines:
+        parts = raw.strip().strip("\x00").split(",")
+        if parts[0] == "VERSION" and len(parts) >= 2 and parts[1] and parts[1] not in versions:
+            versions.append(parts[1])
+    return versions
+
+
 def collapse(sessions):
     """One session per start epoch. The field commits at timer stop and again at reset, so a
     session is logged twice; the later line supersedes the earlier one. Two activities can't
@@ -466,6 +477,9 @@ def main(argv=None):
 
     out = [f"PointTally missed-workout check, {datetime.now():%a %d %b %Y %H:%M}",
            f"  {len(activities)} watch activities, {len(sessions)} SESSION lines, {len(events)} EVENT lines"]
+    versions = log_versions(lines)
+    if versions:
+        out.append(f"  Logged by version {', '.join(versions)}")
     if not log_files(logs):
         out.append("  WARNING: no POINTTALLY log found. On the watch, GARMIN\\Apps\\LOGS\\POINTTALLY.TXT "
                    "must exist (create it empty) before PointTally can log.")

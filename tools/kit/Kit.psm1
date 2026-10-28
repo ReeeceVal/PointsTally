@@ -125,5 +125,13 @@ function Format-InstallReport([hashtable]$Facts, [string]$UserName = $env:USERNA
     return $text
 }
 
-Export-ModuleMember -Function Get-Problem, Read-KitModelList, Get-KitApp, Find-KitModel, Test-KitUnzipped, Format-InstallReport `
+# The kit's version (#046): the apps' version for a release, which HEAD must carry as its
+# v<version> tag; a draft adds the commit and DRAFT. $null when it isn't a release and not a draft.
+function Get-KitVersion([string]$Version, [string]$Commit, [string[]]$Tags, [switch]$Draft) {
+    if ($Draft) { return "$Version-$Commit-DRAFT" }
+    if (@($Tags) -contains "v$Version") { return $Version }
+    return $null
+}
+
+Export-ModuleMember -Function Get-Problem, Read-KitModelList, Get-KitApp, Find-KitModel, Test-KitUnzipped, Format-InstallReport, Get-KitVersion `
     -Variable Problems, StillStuck, ReportName

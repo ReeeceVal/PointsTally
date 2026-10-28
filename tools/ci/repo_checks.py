@@ -13,6 +13,8 @@
 - readme images: every image README.md shows is a tracked file (a renamed screen breaks the gallery)
 - readme watches: the README's Supported watches table matches the products in each app's manifest
 - roadmap ids: every roadmap ID is unique, new ones are names not numbers, and every spec has a row
+- version: shared/source/Version.mc holds a valid version, a beta until the store (#046), and
+  the README's Current release line says the same
 
 Stdlib only. Exit code 0 means clean, 1 lists every problem.
 """
@@ -30,6 +32,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "screens"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import hero  # noqa: E402
 import spec  # noqa: E402  (the roadmap ID rule, shared with the spec viewer)
+import version  # noqa: E402  (the version's format and rules, #046)
 
 # The programme's brand names, which must appear in no tracked file, commit message or PR title.
 # They're split so that this file doesn't contain them either.
@@ -275,6 +278,21 @@ def check_roadmap_ids(files, texts):
     return problems
 
 
+def check_version(texts):
+    try:
+        current = version.read()
+    except (OSError, ValueError) as e:
+        return [str(e)]
+    problems = [f"{os.path.relpath(version.VERSION_MC, ROOT)}: {p}"
+                for p in version.problems(current, texts.get(ROADMAP) or "")]
+    shown = version.readme_version(texts.get("README.md") or "")
+    if shown is None:
+        problems.append(f"README.md: no 'Current release: `{current}`' line")
+    elif shown != current:
+        problems.append(f"README.md: Current release says {shown}, but the version is {current}")
+    return problems
+
+
 def check_hero():
     problem = hero.stale()
     return [problem] if problem else []
@@ -296,6 +314,7 @@ def main():
         "readme images": check_readme_images(files, texts),
         "readme watches": check_readme_watches(texts),
         "roadmap ids": check_roadmap_ids(files, texts),
+        "version": check_version(texts),
     }
     failed = 0
     for name, problems in checks.items():

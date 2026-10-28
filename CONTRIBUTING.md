@@ -149,7 +149,20 @@ new area appears.
 - `<type>` is one of the commit types. `<slug>` is 2–5 lowercase words joined by hyphens, and
   the whole name is at most 60 characters.
 - One branch per PR. Branches are deleted when the PR merges.
-- Dependabot's `dependabot/...` branches and `release/vX.Y.Z` are exempt.
+- Dependabot's `dependabot/...` branches and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
+  exempt.
+
+## Versions and releases
+
+- One version for all three apps, in `shared/source/Version.mc` and nowhere else by hand
+  (ROADMAP #046). The watch shows it in Settings and on the health screen; logs carry it.
+- `MAJOR.MINOR.PATCH`, with `-bN` for a beta. Until the store release every release is a beta
+  of 1.0.0 (`1.0.0-b1`, `1.0.0-b2`, …); the repo checks refuse a plain version until then.
+- After the store: patch for fixes, minor for features, each tried as betas first
+  (`1.1.0-b1`) before its plain release.
+- Ordinary PRs never touch the version. `Release.cmd -Beta` opens a release PR; once it's
+  merged, `Release.cmd -Tag` tags that commit `v<version>`. The friends' kit builds only from
+  a tagged release.
 - **Claude Code agents:** call `EnterWorktree` with the name `<type>-<slug>`. Claude Code names
   the local branch `worktree-<type>-<slug>`, so push it under its real name:
   `git push -u origin HEAD:<type>/<slug>` (`py tools/ci/conventions.py remote-branch <local>`

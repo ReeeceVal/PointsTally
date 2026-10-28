@@ -72,7 +72,8 @@ HEADER_RE = re.compile(
 PR_NUMBER_RE = re.compile(r" \(#\d+\)$")
 BRANCH_RE = re.compile(rf"^(?P<type>{'|'.join(TYPES)})/(?P<slug>{BRANCH_SLUG})$")
 # Branches other tools create.
-OTHER_BRANCH_RE = re.compile(r"^(?:dependabot/\S+|release/v\d+\.\d+\.\d+)$")
+# Release.cmd's branches are release/v<version>, a beta included (release/v1.0.0-b2, #046).
+OTHER_BRANCH_RE = re.compile(r"^(?:dependabot/\S+|release/v\d+\.\d+\.\d+(?:-b\d+)?)$")
 # Claude Code's EnterWorktree names its branch "worktree-<name>", and turns "/" into "+".
 WORKTREE_BRANCH_RE = re.compile(rf"^worktree-(?P<type>{'|'.join(TYPES)})[-+](?P<slug>{BRANCH_SLUG})$")
 # Messages Git writes itself. Squash merging removes them before they reach main.
