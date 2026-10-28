@@ -153,3 +153,13 @@ Everything below is for the agent building this; the user doesn't need to read i
   logs still read. Tags can stay.
 
 ### Verification
+
+- 28 Oct: every app and watch model compiles (`compile_check.py local`, 11 builds).
+- 28 Oct: `Check-Repo.cmd -MonkeyC` passed: the field's, glance app's and widget's simulator
+  tests (including `health_lineEndsWithTheVersion`, `health_textReadsPlainly`'s Version row and
+  `sessionLog_versionLineNamesTheBuild`), the Python tests (`test_version.py` new) and the kit
+  tests (`Get-KitVersion`).
+- 28 Oct: PR #75's CI green. The Screens check passed unchanged: the screens tour shows neither
+  Settings nor the health screen, so the new Version rows are checked by the unit tests only.
+- To do: `Release.cmd -Tag` after merging (tags `v1.0.0-b1`), a `Release.cmd -Beta -DryRun`
+  against the merged `main`, and Settings → Version and the health screen on the VA5.
