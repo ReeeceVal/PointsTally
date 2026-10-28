@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The friends' kit how-to (ROADMAP #042). tools/kit/build_kit.ps1 fills in the VERSION,
+<!-- The friends' kit how-to (ROADMAP #042, #052 for the vivoactive 4's widget). tools/kit/build_kit.ps1 fills in the VERSION,
      MODELS and STEP6 placeholders from models.json, and replaces each img: placeholder with
      that image inline (tools/kit/howto/ for the installer's screens, tools/screens/approved/ for the
      watch's), so the kit's How to install.html is one file that opens and prints anywhere. -->
@@ -75,10 +75,12 @@ can't run: copy the app by hand instead, as in <a href="#by-hand">Without the in
   <li><span class="num">5</span><div><p><b>Unplug the watch.</b> It installs Tally by itself, which takes up
     to a minute.</p></div>
     <div class="pic"><svg viewBox="0 0 120 70" aria-label="Unplug the cable"><circle cx="22" cy="35" r="16" fill="#000" stroke="#5f6368" stroke-width="3"/><path d="M38 35h22" stroke="#5f6368" stroke-width="3"/><path d="M76 35h34" stroke="#5f6368" stroke-width="3"/><path d="M64 26l8 18M72 26l-8 18" stroke="#b45309" stroke-width="3"/></svg></div></li>
-  <li><span class="num">6</span><div><p><b>Add it to your glances.</b> On your watch:</p>
+  <li><span class="num">6</span><div><p><b>Add it to your glances</b> (on a vívoactive 4, your
+    widgets). On your watch:</p>
     <ul class="models">{{STEP6}}</ul></div>
     <div class="pic"><img class="watch" alt="The Tally glance" src="{{img:midweek-glance.png}}"></div></li>
-  <li><span class="num">7</span><div><p><b>Set it up:</b> open Tally, tap the week (or press
+  <li><span class="num">7</span><div><p><b>Set it up:</b> open Tally (PointTally Widget on a
+    vívoactive 4), tap the week (or press
     Start), choose <i>Settings</i>, and set your <b>weekly goal</b> to the one in the programme's app, and your
     <b>birth date</b> (it sets your maximum heart rate).</p></div>
     <div class="pic"><svg viewBox="0 0 120 70" aria-label="Settings: weekly goal, birth date"><circle cx="60" cy="35" r="33" fill="#000"/><text x="60" y="25" font-size="9" text-anchor="middle" fill="#999">Settings</text><text x="60" y="40" font-size="10" text-anchor="middle" fill="#fff">Weekly goal</text><text x="60" y="54" font-size="10" text-anchor="middle" fill="#fff">Birth date</text></svg></div></li>
@@ -100,14 +102,15 @@ can't run: copy the app by hand instead, as in <a href="#by-hand">Without the in
   <li><span class="num">3</span><div><p>In the kit's folder, open <b><code>watches</code></b>, then the folder
     named after <b>your watch</b> (the name is under <i>Settings, About</i> on the watch).</p></div>
     <div class="pic"><svg viewBox="0 0 120 70" aria-label="The kit's watches folder, then your watch's folder"><path d="M8 14h14l4 5h26v28H8z" fill="#fde68a" stroke="#b45309"/><text x="30" y="58" font-size="9" text-anchor="middle" fill="#1d1d1f">watches</text><path d="M58 33h10m-4-4 4 4-4 4" stroke="#6b2fb3" stroke-width="2" fill="none"/><path d="M76 14h14l4 5h20v28H76z" fill="#fde68a" stroke="#b45309"/><text x="95" y="58" font-size="9" text-anchor="middle" fill="#1d1d1f">your watch</text></svg></div></li>
-  <li><span class="num">4</span><div><p><b>Drag <code>Tally.prg</code></b> from there into the watch's
-    <b>Apps</b> window, and wait for the copy to finish.</p></div>
+  <li><span class="num">4</span><div><p><b>Drag <code>Tally.prg</code></b> (on a vívoactive 4,
+    <code>TallyWidget.prg</code>) from there into the watch's <b>Apps</b> window, and wait for the
+    copy to finish.</p></div>
     <div class="pic"><svg viewBox="0 0 120 70" aria-label="Drag Tally.prg into Apps"><rect x="4" y="12" width="44" height="46" rx="3" fill="#fff" stroke="#5f6368"/><rect x="12" y="22" width="28" height="24" rx="2" fill="#f1f3f4" stroke="#5f6368"/><text x="26" y="54" font-size="8" text-anchor="middle" fill="#1d1d1f">Tally.prg</text><path d="M52 35h18m-6-6 6 6-6 6" stroke="#6b2fb3" stroke-width="3" fill="none"/><rect x="74" y="12" width="42" height="46" rx="3" fill="#efe6fb" stroke="#6b2fb3"/><text x="95" y="38" font-size="10" font-weight="700" text-anchor="middle" fill="#6b2fb3">Apps</text></svg></div></li>
 </ol>
 <p>Then carry on from step 5 above: unplug the watch. The installer also turns on a log I may ask
 for one day; copying by hand skips it, which is fine.</p>
 <p><b>Mac:</b> Finder can't see Garmin watches. Install <i>OpenMTP</i>, open it with the watch
-plugged in, and drag the <code>Tally.prg</code> for your watch into <code>GARMIN/Apps</code>.
+plugged in, and drag the <code>.prg</code> file for your watch into <code>GARMIN/Apps</code>.
 Then carry on from step 5.</p>
 
 <h2>Updating and removing</h2>
@@ -127,7 +130,7 @@ settings.</p>
   <tr><td>D</td><td>(Without the installer) There's no <i>GARMIN</i> or <i>Apps</i> folder. Open the
     watch's <i>Internal Storage</i> first: the folders are inside it. If not, send me a screenshot.</td></tr>
   <tr><td>E</td><td>(Without the installer) <i>A file with this name already exists.</i> Delete the
-    <code>Tally.prg</code> already in <i>Apps</i>, then copy again.</td></tr>
+    <code>.prg</code> file of that name already in <i>Apps</i>, then copy again.</td></tr>
 </table>
 
 <footer>Kit {{VERSION}}. The installer saves <code>Tally install report.txt</code> to your Desktop

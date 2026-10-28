@@ -2,11 +2,15 @@
 Copies PointTally's log files and recent activity FIT files off the Vivoactive 5 over USB (MTP).
 Read-only on the watch: nothing there is changed or deleted.
 
+A vivoactive 4 or 4S running PointTally Widget (ROADMAP #052, a friend's watch) goes into
+watch_data\widget\ instead, so its activities and its quality ledger stay apart from the VA5's.
+
 Usually run through Check-Watch.cmd in the repo root. By hand:
     powershell -ExecutionPolicy Bypass -File tools\pull_watch.ps1 [-Days 28] [-AllFit]
 
 Output goes to watch_data\ (gitignored): logs\ is replaced on every run, and fit\ only gains the
-activities it doesn't have yet. Exit codes: 0 copied, 2 watch not found, 1 other error.
+activities it doesn't have yet. Exit codes: 0 copied, 3 copied from a widget watch (into
+watch_data\widget\), 2 watch not found, 1 other error.
 #>
 param(
     # Only copy activities from the last N days (by the date in the file name).
@@ -62,6 +66,10 @@ if (-not $device) {
 try {
     $storage = ($device.GetFolder.Items() | Select-Object -First 1).GetFolder
     $garmin = Get-SubFolder $storage 'GARMIN'
+    $logItems = @((Get-SubFolder (Get-SubFolder $garmin 'Apps') 'LOGS').Items() | Where-Object { -not $_.IsFolder })
+    $isWidget = [bool]($device.Name -like '*voactive 4*' -or ($logItems | Where-Object { $_.Name -like 'TALLYWIDGET*' }))
+    if ($isWidget -and -not $PSBoundParameters.ContainsKey('Out')) { $Out = Join-Path $Out 'widget' }
+    if ($isWidget) { Write-Host "A watch with PointTally Widget: copying into $Out" }
     $logsDir = Join-Path $Out 'logs'
     $fitDir = Join-Path $Out 'fit'
     $staging = Join-Path $Out '.staging'
@@ -71,7 +79,6 @@ try {
     $newLogs = Join-Path $Out '.logs_new'
     if (Test-Path -LiteralPath $newLogs) { Remove-Item -LiteralPath $newLogs -Recurse -Force }
     New-Item -ItemType Directory -Path $newLogs | Out-Null
-    $logItems = @((Get-SubFolder (Get-SubFolder $garmin 'Apps') 'LOGS').Items() | Where-Object { -not $_.IsFolder })
     $logsOk = $true
     foreach ($item in $logItems) {
         Write-Host "  $($item.Name)"
@@ -85,7 +92,10 @@ try {
     } else {
         Write-Host "  ! kept the previous copy of the logs because a copy failed"
     }
-    if (-not ($logItems | Where-Object { $_.Name -like 'POINTTALLY*' })) {
+    if ($isWidget -and -not ($logItems | Where-Object { $_.Name -like 'TALLYWIDGET*' })) {
+        Write-Host "  ! No TALLYWIDGET.TXT on the watch, so PointTally Widget can't log. Create an empty"
+        Write-Host "    TALLYWIDGET.TXT in GARMIN\Apps\LOGS on the watch to turn logging on."
+    } elseif (-not $isWidget -and -not ($logItems | Where-Object { $_.Name -like 'POINTTALLY*' })) {
         Write-Host "  ! No POINTTALLY.TXT on the watch, so PointTally can't log. Create an empty"
         Write-Host "    POINTTALLY.TXT in GARMIN\Apps\LOGS on the watch to turn logging on."
     }
@@ -114,6 +124,7 @@ try {
     }
     Remove-Item -LiteralPath $staging -Recurse -Force
     Write-Host "Done. Copied into $Out"
+    if ($isWidget) { exit 3 }
     exit 0
 } catch {
     Write-Host "Copy failed: $($_.Exception.Message)"

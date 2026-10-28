@@ -1,7 +1,7 @@
 <#
 Tests for the friends' kit installer's logic (tools\kit\Kit.psm1, ROADMAP #042): matching a
 watch to a kit model, the "was it unzipped?" check, the report's user-name masking, the problem
-screens' words, and models.json against the glance app's manifest. No watch and no window:
+screens' words, and models.json against the glance app's and the widget's manifests. No watch and no window:
 the window is checked by hand with install.ps1 -Show.
 
     powershell -NoProfile -File tools\kit\test_kit.ps1
@@ -131,14 +131,26 @@ Test-That 'locked: install.ps1 exits 11 under Constrained Language Mode, printin
 
 # --- models.json -------------------------------------------------------------------------------
 
-$manifest = [xml](Get-Content -LiteralPath (Join-Path $Root 'apps\glance\manifest.xml') -Raw)
-$products = @($manifest.GetElementsByTagName('iq:product') | ForEach-Object { $_.GetAttribute('id') })
-Test-That 'models: the kit has exactly the glance app''s products' {
-    $ids = @($Models | ForEach-Object { $_.id })
-    -not (Compare-Object ($ids | Sort-Object) ($products | Sort-Object))
+foreach ($project in 'glance', 'widget') {
+    $manifest = [xml](Get-Content -LiteralPath (Join-Path $Root "apps\$project\manifest.xml") -Raw)
+    $products = @($manifest.GetElementsByTagName('iq:product') | ForEach-Object { $_.GetAttribute('id') })
+    Test-That "models: the kit's $project models are exactly that app's products" {
+        $ids = @($Models | Where-Object { (Get-KitApp $_).Project -eq $project } | ForEach-Object { $_.id })
+        -not (Compare-Object ($ids | Sort-Object) ($products | Sort-Object))
+    }
 }
-Test-That 'models: each has a name, a folder, part numbers, names and a glance step' {
-    @($Models | Where-Object { -not ($_.name -and $_.folder -and $_.partNumbers.Count -and $_.mtpNames.Count -and $_.glanceStep) }).Count -eq 0
+Test-That 'models: each has a name, a folder, an app, part numbers, names and a glance step' {
+    @($Models | Where-Object { -not ($_.name -and $_.folder -and $_.app -in 'glance', 'widget' -and $_.partNumbers.Count -and
+        $_.mtpNames.Count -and $_.glanceStep) }).Count -eq 0
+}
+Test-That 'models: the widget gets TallyWidget.prg and its own log, the glance app Tally.prg' {
+    $va4 = Get-KitApp ($Models | Where-Object { $_.id -eq 'vivoactive4' })
+    $va5 = Get-KitApp ($Models | Where-Object { $_.id -eq 'vivoactive5' })
+    $va4.Prg -eq 'TallyWidget.prg' -and $va4.Log -eq 'TALLYWIDGET.TXT' -and $va5.Prg -eq 'Tally.prg' -and
+        $va5.LogPatterns -contains 'ReconSpike*'
+}
+Test-That 'model: a vivoactive 4S part number picks the 4S, not the 4' {
+    (Get-ModelId (Find-KitModel $Models '006-B3387-00' @('vívoactive 4'))) -eq 'vivoactive4s'
 }
 Test-That 'models: no part number or name belongs to two models' {
     $parts = @($Models | ForEach-Object { $_.partNumbers })

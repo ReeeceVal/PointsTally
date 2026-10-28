@@ -64,6 +64,16 @@ function Read-KitModelList([string]$Path) {
     return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json).models
 }
 
+# Which of the repo's apps a kit model gets, and its file names: the glance app (Tally.prg), or
+# PointTally Widget (TallyWidget.prg, ROADMAP #052) on a watch without glances. The log is named
+# after the .prg; a watch that first had the glance app as the #027 spike logs to ReconSpike.TXT.
+function Get-KitApp($Model) {
+    if ($Model.app -eq 'widget') {
+        return @{ Project = 'widget'; Prg = 'TallyWidget.prg'; Log = 'TALLYWIDGET.TXT'; LogPatterns = @('TALLYWIDGET*') }
+    }
+    return @{ Project = 'glance'; Prg = 'Tally.prg'; Log = 'TALLY.TXT'; LogPatterns = @('TALLY*', 'ReconSpike*') }
+}
+
 # The kit model for a watch: by part number first, then by its exact name (GarminDevice.xml's
 # description or the name Windows shows), so the fenix 7X Pro never passes for the fenix 7X.
 # Returns $null for a watch the kit doesn't have.
@@ -111,5 +121,5 @@ function Format-InstallReport([hashtable]$Facts, [string]$UserName = $env:USERNA
     return $text
 }
 
-Export-ModuleMember -Function Get-Problem, Read-KitModelList, Find-KitModel, Test-KitUnzipped, Format-InstallReport `
+Export-ModuleMember -Function Get-Problem, Read-KitModelList, Get-KitApp, Find-KitModel, Test-KitUnzipped, Format-InstallReport `
     -Variable Problems, StillStuck, ReportName

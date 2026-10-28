@@ -1,10 +1,11 @@
 {
-  "_about": "The friends' kit's watch models (ROADMAP #042). Build-Kit builds one Tally.prg per entry into watches\\<folder>\\; the installer matches a watch by its part number (GARMIN\\GarminDevice.xml), then by its exact MTP name. Part numbers are from the SDK's devices\\<id>\\compiler.json. glanceStep is step 6 of the how-to for that watch.",
+  "_about": "The friends' kit's watch models (ROADMAP #042, #052). Build-Kit builds each entry's app (glance, or widget for a watch without glances) into watches\\<folder>\\, as Tally.prg or TallyWidget.prg; the installer matches a watch by its part number (GARMIN\\GarminDevice.xml), then by its exact MTP name. Part numbers are from the SDK's devices\\<id>\\compiler.json. glanceStep is step 6 of the how-to for that watch: where to find the app on it.",
   "models": [
     {
       "id": "vivoactive5",
       "name": "vívoactive 5",
       "folder": "vivoactive 5",
+      "app": "glance",
       "partNumbers": ["006-B4426-00"],
       "mtpNames": ["vívoactive 5", "vivoactive 5"],
       "glanceStep": "Swipe up from the watch face, scroll to the end of the glances, tap Edit, then add Tally."
@@ -13,6 +14,7 @@
       "id": "fr165",
       "name": "Forerunner 165",
       "folder": "Forerunner 165",
+      "app": "glance",
       "partNumbers": ["006-B4432-00"],
       "mtpNames": ["Forerunner 165"],
       "glanceStep": "Press Down (or swipe up) from the watch face, scroll to the end of the glances, choose Edit, then add Tally."
@@ -21,6 +23,7 @@
       "id": "fr165m",
       "name": "Forerunner 165 Music",
       "folder": "Forerunner 165 Music",
+      "app": "glance",
       "partNumbers": ["006-B4433-00"],
       "mtpNames": ["Forerunner 165 Music"],
       "glanceStep": "Press Down (or swipe up) from the watch face, scroll to the end of the glances, choose Edit, then add Tally."
@@ -29,9 +32,28 @@
       "id": "fenix7x",
       "name": "fēnix 7X",
       "folder": "fenix 7X",
+      "app": "glance",
       "partNumbers": ["006-B3907-00", "006-B3910-00", "006-B4135-00", "006-B4341-00"],
       "mtpNames": ["fēnix 7X", "fenix 7X", "tactix 7", "quatix 7X Solar", "Enduro 2"],
       "glanceStep": "Press Down from the watch face, scroll to the end of the glances with Down, press Start on Edit, then add Tally."
+    },
+    {
+      "id": "vivoactive4",
+      "name": "vívoactive 4",
+      "folder": "vivoactive 4",
+      "app": "widget",
+      "partNumbers": ["006-B3225-00", "006-B3388-00"],
+      "mtpNames": ["vívoactive 4", "vivoactive 4"],
+      "glanceStep": "Swipe up or down from the watch face to PointTally Widget. If it isn't there, hold the lower button, choose Settings, then Widgets, and add it."
+    },
+    {
+      "id": "vivoactive4s",
+      "name": "vívoactive 4S",
+      "folder": "vivoactive 4S",
+      "app": "widget",
+      "partNumbers": ["006-B3224-00", "006-B3387-00"],
+      "mtpNames": ["vívoactive 4S", "vivoactive 4S"],
+      "glanceStep": "Swipe up or down from the watch face to PointTally Widget. If it isn't there, hold the lower button, choose Settings, then Widgets, and add it."
     }
   ]
 }

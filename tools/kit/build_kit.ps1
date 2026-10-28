@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Builds the friends' kit zip (ROADMAP #042): the glance app for every watch in
-    tools\kit\models.json, the installer, and the how-to.
+    Builds the friends' kit zip (ROADMAP #042): the glance app, or PointTally Widget on a watch
+    without glances (#052), for every watch in tools\kit\models.json, the installer, and the how-to.
 
 .DESCRIPTION
     Writes dist\Tally-kit-<yyyy-mm-dd>-<commit>.zip (dist\ is gitignored):
@@ -9,11 +9,11 @@
         Install-Tally.cmd
         How to install.html
         kit\install.ps1, Kit.psm1, Watch.psm1, models.json, version.txt
-        watches\<model folder>\Tally.prg
+        watches\<model folder>\Tally.prg (or TallyWidget.prg)
 
     It refuses a dirty tree, and a commit that isn't on origin/main, so every kit matches a
     merged commit. -Draft builds anyway, for trying the kit out, and marks it DRAFT in its name
-    and version. Each Tally.prg is signed with the developer key outside the repo, as every
+    and version. Each .prg is signed with the developer key outside the repo, as every
     build is, so an update keeps a friend's data. The kit is checked for the programme's brand
     names and for anything personal before it is zipped.
 
@@ -63,12 +63,15 @@ if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -F
 New-Item -ItemType Directory -Force (Join-Path $stage 'kit'), (Join-Path $stage 'watches') | Out-Null
 
 foreach ($m in $Models) {
-    & (Join-Path $Root 'tools\sim.ps1') build -Project glance -Device $m.id | Out-Host
+    $app = Get-KitApp $m
+    & (Join-Path $Root 'tools\sim.ps1') build -Project $app.Project -Device $m.id | Out-Host
     if ($LASTEXITCODE -ne 0) { Stop-Kit "the build for $($m.id) failed." }
-    $built = if ($m.id -eq 'vivoactive5') { 'apps\glance\bin\Tally.prg' } else { "apps\glance\bin\$($m.id)\Tally.prg" }
+    # sim.ps1 builds each app's default watch into bin\, and any other into bin\<device>\.
+    $default = if ($app.Project -eq 'widget') { 'vivoactive4' } else { 'vivoactive5' }
+    $built = if ($m.id -eq $default) { "apps\$($app.Project)\bin\$($app.Prg)" } else { "apps\$($app.Project)\bin\$($m.id)\$($app.Prg)" }
     $folder = Join-Path $stage "watches\$($m.folder)"
     New-Item -ItemType Directory -Force $folder | Out-Null
-    Copy-Item -LiteralPath (Join-Path $Root $built) -Destination (Join-Path $folder 'Tally.prg')
+    Copy-Item -LiteralPath (Join-Path $Root $built) -Destination (Join-Path $folder $app.Prg)
 }
 
 # --- The installer and the how-to --------------------------------------------------------------
@@ -107,12 +110,16 @@ foreach ($f in $files) {
         if ([IO.File]::ReadAllText($f.FullName) -match $brandRe) { Stop-Kit "$($f.Name) names the programme." }
     }
 }
-$allowed = '^(Install-Tally\.cmd|How to install\.html|kit\\(install\.ps1|Kit\.psm1|Watch\.psm1|models\.json|version\.txt)|watches\\[^\\]+\\Tally\.prg)$'
+$allowed = '^(Install-Tally\.cmd|How to install\.html|kit\\(install\.ps1|Kit\.psm1|Watch\.psm1|models\.json|version\.txt)|watches\\[^\\]+\\Tally(Widget)?\.prg)$'
 foreach ($f in $files) {
     $relative = $f.FullName.Substring($stage.Length + 1)
     if ($relative -notmatch $allowed) { Stop-Kit "$relative isn't meant to be in the kit." }
 }
-if (@($files | Where-Object { $_.Name -eq 'Tally.prg' }).Count -ne $Models.Count) { Stop-Kit 'a watch is missing its Tally.prg.' }
+foreach ($m in $Models) {
+    $prg = Join-Path $stage "watches\$($m.folder)\$((Get-KitApp $m).Prg)"
+    if (-not (Test-Path -LiteralPath $prg)) { Stop-Kit "the $($m.name) is missing its app." }
+}
+if (@($files | Where-Object { $_.Extension -eq '.prg' }).Count -ne $Models.Count) { Stop-Kit 'a watch has more than one app.' }
 
 # --- Zip -------------------------------------------------------------------------------------
 

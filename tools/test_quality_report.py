@@ -160,6 +160,23 @@ class ParseGlanceLogTest(unittest.TestCase):
                 open(os.path.join(tmp, name), "w").close()
             names = [os.path.basename(p) for p in qr.glance_log_files([tmp])]
             self.assertEqual(names, ["ReconSpike.BAK", "ReconSpike.TXT", "TALLY.TXT"])
+            self.assertEqual([os.path.basename(p) for p in qr.glance_log_files([tmp], "widget")],
+                             ["TALLYWIDGET.TXT"])
+
+    def test_the_app_is_the_widget_only_when_its_log_is_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            open(os.path.join(tmp, "TallyWidget.TXT"), "w").close()
+            open(os.path.join(tmp, "CIQ_LOG.YML"), "w").close()
+            self.assertEqual(qr.detect_app([tmp]), "widget")
+            open(os.path.join(tmp, "TALLY.TXT"), "w").close()
+            self.assertEqual(qr.detect_app([tmp]), "glance")
+
+    def test_widget_crashes_are_matched_by_its_file_name(self):
+        crash = ["Error: Out Of Memory Error", "Time: 2026-10-29T08:00:00Z", "Filename: TallyWidget",
+                 "Appname: PointTally Widget", "    Function: onUpdate"]
+        app = qr.APPS["widget"]
+        self.assertEqual(len(qr.parse_crash_log(crash, app["files"], app["crash_apps"])), 1)
+        self.assertEqual(qr.parse_crash_log(crash), [])
 
 
 # ---------------------------------------------------------------- bands
@@ -169,6 +186,13 @@ class BandsTest(unittest.TestCase):
         bands = qr.read_bands()
         self.assertEqual(bands[0][0], max(f for f, _ in bands))  # longest first
         self.assertEqual(bands[-1][0], 0)
+
+    def test_the_widgets_band_is_scaled_and_rounded_up(self):
+        glance = qr.read_bands(percent=qr.band_percent("glance"))
+        widget = qr.read_bands(percent=qr.band_percent("widget"))
+        self.assertEqual(glance, qr.read_bands())
+        self.assertEqual([f for f, _ in widget], [f for f, _ in glance])
+        self.assertEqual([b for _, b in widget], [-(-b * 140 // 100) for _, b in glance])
 
     def test_band_lookup_and_labels(self):
         self.assertEqual([qr.band_for(m, BANDS) for m in (18, 30, 89, 90, 145)], [5, 4, 4, 3, 3])
@@ -252,6 +276,12 @@ class LedgerTest(unittest.TestCase):
             back = qr.read_ledger(path)
         self.assertEqual(back[T0]["error"], "-4.4")
         self.assertEqual((back[T0]["band"], back[T0]["inside_band"]), ("4", "no"))
+        self.assertEqual(back[T0]["app"], "glance")
+
+    def test_rows_are_labelled_with_the_app_that_rebuilt_them(self):
+        rows, _ = rows_for([({}, {})])
+        ledger = qr.update_ledger({}, rows, BANDS, "2026-10-29", "widget")
+        self.assertEqual(ledger[T0]["app"], "widget")
 
 
 class CalibrationTest(unittest.TestCase):
@@ -278,6 +308,14 @@ class CalibrationTest(unittest.TestCase):
         self.assertIn("enough to revisit D-036: recommend +/-3 (now +/-4)", enough)
         same = "\n".join(qr.calibration_report(self.ledger([(60, -3.0)] * 10), BANDS))
         self.assertIn("keep it", same)
+
+    def test_each_app_is_calibrated_apart(self):
+        ledger = self.ledger([(60, -2.0), (60, -1.0)])
+        ledger[T0 + 9] = {"minutes": "60", "error": "-6.0", "app": "widget"}  # older rows have no app
+        glance = {r[0]: r for r in qr.calibration_rows(ledger, BANDS)}
+        widget = {r[0]: r for r in qr.calibration_rows(ledger, BANDS, "widget")}
+        self.assertEqual((glance[30][1], widget[30][1]), (2, 1))
+        self.assertIn("(1 sessions from PointTally Widget)", "\n".join(qr.calibration_report(ledger, BANDS, "widget")))
 
     def test_bias_is_reported_not_corrected(self):
         text = "\n".join(qr.calibration_report(self.ledger([(60, -2.0), (60, -1.0), (60, 1.0)]), BANDS))
@@ -414,6 +452,20 @@ class MainTest(unittest.TestCase):
             self.assertIn("Quality report (ROADMAP #032)", out.getvalue())
             self.assertTrue(os.path.exists(ledger))  # empty: no FIT file to compare with
             self.assertEqual(qr.read_state(os.path.join(tmp, "quality", "state.txt"))["journal_last"], 3)
+
+    def test_main_reads_a_widget_pull_with_the_widgets_band(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = os.path.join(tmp, "logs")
+            os.makedirs(logs)
+            with open(os.path.join(logs, "TALLYWIDGET.TXT"), "w", encoding="utf-8") as f:
+                f.write(recon_line(samples=30) + "\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"),
+                         "--ledger", os.path.join(tmp, "q", "sessions.csv")])
+            widest = max(b for _, b in qr.read_bands(percent=qr.band_percent("widget")))
+            self.assertIn("PointTally Widget", out.getvalue().splitlines()[0])
+            self.assertIn(f"+/-{widest}", out.getvalue())
 
 
 # ---------------------------------------------------------------- the generated shared files

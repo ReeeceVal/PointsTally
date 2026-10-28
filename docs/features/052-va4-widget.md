@@ -9,7 +9,7 @@
 
 ## Where it sits
 
-- Stage: building; the widget app is in review
+- Stage: building; the widget app is merged, the install kit is in review
 - Needs first: nothing; the vívoactive 5 app stays as it is
 - Affects: the shared rule code, slightly; the build and test tools
 - Next: it's built, then a friend wears it
@@ -111,18 +111,27 @@ Facts behind it: [DEVICE_SUPPORT.md](../DEVICE_SUPPORT.md), "vívoactive 4 revis
 
 **Tools and CI**
 
-- [ ] `Sim.cmd open|build|test -Project widget` and `Deploy-Watch.cmd -Project widget` work;
+- [x] `Sim.cmd open|build|test -Project widget` and `Deploy-Watch.cmd -Project widget` work;
   `-Device vivoactive4s` picks the small model. `-Demo` seeds the demo week as for the glance.
-- [ ] `Check-Repo.cmd` and `pre-push` compile the widget when a change touches it or the
+- [x] `Check-Repo.cmd` and `pre-push` compile the widget when a change touches it or the
   glance source it borrows. `tools/ci/changes.py` maps `apps/glance/source/` changes to both
   glance and widget.
-- [ ] CI builds the widget and runs its unit tests (`tools/ci/monkeyc.sh widget`), shared tests
+- [x] CI builds the widget and runs its unit tests (`tools/ci/monkeyc.sh widget`), shared tests
   included, alongside the other two apps.
 - [x] Until then, `quality_report.py` leaves `TALLYWIDGET.TXT` out rather than calibrate it with
   the glance app's band (it matched `TALLY*`).
-- [ ] `quality_report.py` and `pull_watch.ps1` read the widget's log (`TALLYWIDGET.TXT`) and
-  label its rows by app, so the friend's sessions are calibrated apart from the VA5's (PR 4).
-- [ ] The friends' kit (#042) gains the vívoactive 4 / 4S with the widget's `.prg`.
+- [x] `quality_report.py` and `pull_watch.ps1` read the widget's log (`TALLYWIDGET.TXT`) and
+  label its rows by app, so the friend's sessions are calibrated apart from the VA5's (PR 4). As
+  built: `pull_watch.ps1` sends a vívoactive 4 (by its name, or a `TALLYWIDGET` log) into
+  `watch_data\widget\` and exits 3, so its FIT files, ledger and journal state never mix with
+  the VA5's; `Check-Watch.cmd` then runs only the quality report there (no field, so no
+  `check_sessions`). The report picks the widget when its log is the only one (`--app`
+  overrides), scales the bands by `AppTraits.BAND_PERCENT` read from the widget's source, adds
+  an `app` column to the ledger (older rows count as `glance`), and calibrates each app apart.
+- [x] The friends' kit (#042) gains the vívoactive 4 / 4S with the widget's `.prg`. As built:
+  each `models.json` entry names its `app`; `Get-KitApp` (Kit.psm1) gives `TallyWidget.prg` and
+  `TALLYWIDGET.TXT` for the widget, which Build-Kit and the installer use. Step 6 of the how-to
+  and the Done screen say where to find it on the watch, not "add it to your glances".
 
 **On the watch (the friend's VA4)**
 
@@ -207,3 +216,8 @@ VA5 app and its data untouched. The 9-argument fix is a pure refactor covered by
   goal line with its doubt, today, steps, "3 to check"), 92.8 of 507.8 KB. A tap opens the week
   view, whose day columns fit inside the ring on the 4S (93.9 KB). Not yet looked at: the day
   list, Settings (Step alerts should be absent), the goal burst, buttons.
+- 29 Oct, PR 4: `test_kit.ps1` 27/27 (both apps' products, the widget's file names, the 4S
+  matched by part number); `test_quality_report.py` 49/49 (the widget's log, band ±5/±6/±7,
+  app labels, separate calibration, its crashes, a widget pull through `main`). The installer's
+  Done screen re-captured. Not run: a kit build with the VA4 (needs a clean merged commit), and a
+  pull from a real VA4.
