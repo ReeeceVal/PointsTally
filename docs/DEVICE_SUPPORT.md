@@ -51,7 +51,7 @@ by us. `measured`: on the VA5, from earlier items.
 | **A: ready** | API 5.x / 6.x with 64 KB glance and background: fenix 7 / 7 Pro / 8 / 9 / E, epix 2 / Pro, Forerunner 165 / 170 / 255 / 265 / 570 / 955 / 965 / 970 / 70, Venu 2 / 3 / 4 / X1 / Sq 2, vivoactive 5 / 6, Instinct 3 AMOLED, Instinct Crossover AMOLED, Enduro 3, MARQ Gen 2, D2 Air X10 / Mach 1 / Mach 2, Descent G2 / Mk3, Approach S50 / S70 | 69 | Product list, layouts per screen, button-only input, smaller chunks on two models. **Builds today** (built, all 72). Launches cleanly on a sample: Forerunner 255 / 970, fenix 8, Venu X1, Instinct 3 AMOLED, VA5 (sim). |
 | **B: low-memory modern** | API 6.0 with 32 KB glance and background: Instinct 3 Solar 45 mm, Instinct E 40 / 45 mm | 3 | Same as A, plus the 32 KB diet from tier C. 1-bit screens. |
 | **C: API 3.x with glances** | fenix 6 family, Forerunner 245 / 245 M / 745 / 945 / 945 LTE / 55, Instinct 2 / 2S / 2X / Crossover, MARQ Gen 1, Enduro, Descent Mk2 / G1 | 27 | The 9-argument fix, the glance app built as a `widget`, the glance and background under 32 KB, and the field under 32 KB on many. |
-| **D: API 3.x without glances** | vivoactive 4 / 4S, Venu / Venu Sq, fenix 5 Plus, Legacy editions | ~12 that have history | Runs as a full-screen widget only, with no glance. Low value: the glance *is* the product. |
+| **D: API 3.x without glances** | vivoactive 4 / 4S, Venu / Venu Sq, fenix 5 Plus, Legacy editions | ~12 that have history | Runs as a full-screen widget, with no glance. Not as low value as first thought: on these watches the widget list *is* where a glance would be (see [the vívoactive 4 note](#vívoactive-4-revisited-28-oct)). |
 | **E: can't rebuild** | No `getUserActivityHistory`: fenix 5 / 5S / 5X / Chronos, Forerunner 645 / 935, vivoactive 3 family, D2 Charlie / Delta, Venu D, Descent Mk1, Approach S62, D2 Air | 19 | Not supportable. The field alone could run on some, but the field isn't the product (D-032). |
 | **Out** | API 1.x and 2.x, Edge, handhelds | — | — |
 
@@ -297,6 +297,26 @@ The design copes when these go wrong: an unrebuildable session is `+?`, not 0 (V
    demand is real, tier C becomes its own roadmap item: widget type (decide before #021, see
    finding 3), the 32 KB diet, a minimal field, a wider band for 120 s sampling.
 7. **Never claim tiers D and E.** No glance on D, no history on E.
+
+## vívoactive 4 revisited (28 Oct)
+
+Tier D was written off above because it has no glance. On the vívoactive 4 / 4S the widgets the
+user swipes through (steps, calories, …) fill the glance's role, so a widget build is a real
+product there. Roadmap #052.
+
+- **APIs** (device file): `getUserActivityHistory`, the activity-completed and steps events,
+  temporal events, `getHeartRateHistory`, `ActivityMonitor.getHistory`, `Menu2`, `CustomMenu`,
+  `Picker`, `Confirmation` and `requestApplicationWake` are all there. `Notifications`,
+  `showToast` and `getGlanceView` are not.
+- **Memory** (device file): widget 512 KB, background **64 KB** (the VA5's figure, unlike tier C),
+  field 32 KB. Watchdog 240k, as on the VA5.
+- **HR history** (device file): 120 s interval, 180 samples (6 h).
+- **Built:** a scratch copy of the glance app with `type="widget"` compiled for `vivoactive4`
+  and `vivoactive4s` after three changes: `Schema.initialize` cut to 9 arguments (three more values set
+  after construction), the `Notifications` permission removed, and the `showNotification` call
+  left out. **A widget manifest that asks for `Notifications` is rejected for API 3 products**,
+  though the VA5 accepts it, so one manifest can't serve both with step alerts intact. Not yet
+  launched in the simulator or worn.
 
 ## Open questions for you
 
