@@ -150,7 +150,7 @@ Test-That 'models: the widget gets TallyWidget.prg and its own log, the glance a
         $va5.LogPatterns -contains 'ReconSpike*'
 }
 Test-That 'model: a vivoactive 4S part number picks the 4S, not the 4' {
-    (Get-ModelId (Find-KitModel $Models '006-B3387-00' @('vívoactive 4'))) -eq 'vivoactive4s'
+    (Get-ModelId (Find-KitModel $Models '006-B3387-00' @('vivoactive 4'))) -eq 'vivoactive4s'
 }
 Test-That 'models: no part number or name belongs to two models' {
     $parts = @($Models | ForEach-Object { $_.partNumbers })
