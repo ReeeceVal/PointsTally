@@ -15,6 +15,9 @@ import Toybox.WatchUi;
 (:background)
 class WidgetApp extends Application.AppBase {
 
+    //! The front screen, so a background wake's new week reaches it.
+    private var _view as WidgetView? = null;
+
     public function initialize() {
         AppBase.initialize();
     }
@@ -30,8 +33,17 @@ class WidgetApp extends Application.AppBase {
         // doesn't wait an hour to show one.
         if (Store.week() == null) {
             Lifecycle.opened();
+        } else {
+            // The rest of the opening work waits for a tap, but answers a background wake wrote
+            // over are put back now, or the front screen counts them as unchecked again.
+            try {
+                Confirm.reapply();
+            } catch (e) {
+                System.println("STOREFAIL," + Clock.now().value() + ",reapply");
+            }
         }
         var view = new WidgetView();
+        _view = view;
         return [view, new WidgetDelegate()];
     }
 
@@ -41,6 +53,11 @@ class WidgetApp extends Application.AppBase {
 
     (:typecheck(disableBackgroundCheck))
     public function onBackgroundData(data as Application.PersistableType) as Void {
+        // The front screen reads its week once, so a wake's new session needs a fresh one.
+        var view = _view;
+        if (view != null) {
+            view.show(0);
+        }
         WatchUi.requestUpdate();
     }
 }
