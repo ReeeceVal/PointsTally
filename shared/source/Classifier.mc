@@ -56,15 +56,17 @@ class Schema {
     public var weekStartDay as Number;
     //! When true only the highest-scoring session each day counts.
     public var bestSessionPerDay as Boolean;
+    //! The fields from here down are set after construction: API 3 watches allow a constructor
+    //! at most 9 arguments (ROADMAP #052).
     //! When true a session belongs to the day (and week) it ends in, so one that
     //! runs past midnight counts towards the next day.
-    public var sessionDayByEnd as Boolean;
+    public var sessionDayByEnd as Boolean = false;
     //! Scored alongside the heart-rate tiers; a session earns the better of the two (D-023).
-    public var speedTiers as Array<SpeedTier>;
+    public var speedTiers as Array<SpeedTier> = [] as Array<SpeedTier>;
     //! The clock average speed is measured over. The minutes test uses durationSource.
-    public var speedDurationSource as Number;
+    public var speedDurationSource as Number = PointsConfig.DURATION_TIMER;
     //! A day earns the better of its step points and its best session, never both (D-027).
-    //! Set after construction, so schemas without step tiers need no change.
+    //! Schemas without step tiers need no change.
     public var stepTiers as Array<StepTier> = [] as Array<StepTier>;
 
     public function initialize(
@@ -76,10 +78,7 @@ class Schema {
         minAvgSpeedMps as Float?,
         maxAvgSpeedMps as Float?,
         weekStartDay as Number,
-        bestSessionPerDay as Boolean,
-        sessionDayByEnd as Boolean,
-        speedTiers as Array<SpeedTier>,
-        speedDurationSource as Number
+        bestSessionPerDay as Boolean
     ) {
         self.id = id;
         self.tiers = tiers;
@@ -90,9 +89,6 @@ class Schema {
         self.maxAvgSpeedMps = maxAvgSpeedMps;
         self.weekStartDay = weekStartDay;
         self.bestSessionPerDay = bestSessionPerDay;
-        self.sessionDayByEnd = sessionDayByEnd;
-        self.speedTiers = speedTiers;
-        self.speedDurationSource = speedDurationSource;
     }
 }
 
