@@ -50,8 +50,9 @@ $Staging = Join-Path $Work '.deploy_staging'
 Import-Module (Join-Path $PSScriptRoot 'kit\Watch.psm1') -Force
 $shell = New-Object -ComObject Shell.Application
 
-$device = $shell.NameSpace(17).Items() | Where-Object { $_.Name -like '*voactive*' } | Select-Object -First 1
-if (-not $device) {
+# Not $device: PowerShell names ignore case, so that would overwrite the -Device parameter.
+$watch = $shell.NameSpace(17).Items() | Where-Object { $_.Name -like '*voactive*' } | Select-Object -First 1
+if (-not $watch) {
     Write-Host 'Watch not found. Plug the watch in with its USB cable, wait for it to show'
     Write-Host 'in File Explorer (This PC), then try again.'
     exit 2
@@ -66,7 +67,7 @@ try {
         throw "There's no $Prg. Run without -NoBuild to build it."
     }
 
-    $storage = ($device.GetFolder.Items() | Select-Object -First 1).GetFolder
+    $storage = ($watch.GetFolder.Items() | Select-Object -First 1).GetFolder
     $garmin = Get-SubFolder $storage 'GARMIN'
     $apps = Get-SubFolder $garmin 'Apps'
 
