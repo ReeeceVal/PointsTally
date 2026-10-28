@@ -131,9 +131,11 @@ class SettingsMenu extends WatchUi.Menu2 {
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
         }
-        var alerts = Properties.getValue("stepAlerts");
-        addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
-            "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
+        if (AppTraits.STEP_ALERTS) {
+            var alerts = Properties.getValue("stepAlerts");
+            addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
+                "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
+        }
         addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
         addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
     }

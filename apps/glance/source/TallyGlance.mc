@@ -24,7 +24,7 @@ import Toybox.WatchUi;
 //!
 //! Being shown is also when new journal lines reach the log file. Nothing is printed when
 //! nothing is new: the spike's GLANCE line per view filled the log.
-(:glance)
+(:glance, :glance_only)
 class TallyGlance extends WatchUi.GlanceView {
 
     //! Temporal wakes are hourly and a long activity can hold them off, so 6 hours means a stalled

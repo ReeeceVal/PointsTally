@@ -1,6 +1,5 @@
 import Toybox.Application;
 import Toybox.Lang;
-import Toybox.Notifications;
 import Toybox.Time;
 
 //! One quiet notification when today's steps raise the day's points (ROADMAP #043, the first
@@ -113,17 +112,7 @@ module StepAlert {
             sent.add(subtitle);
             return "sent";
         }
-        if (!(Toybox has :Notifications)) {
-            return "fail";
-        }
-        try {
-            // No icon (the app's is used) and no actions (tap opens the app, swipe dismisses).
-            // The 10,000 alert replaces the 5,000 one.
-            Notifications.showNotification(title, subtitle, {:dismissPrevious => true});
-            return "sent";
-        } catch (e) {
-            return "fail";
-        }
+        return AppTraits.notify(title, subtitle);
     }
 
     //! The background reads the foreground's copy of the setting (as it does the max HR), since
