@@ -147,7 +147,18 @@ Test-That 'models: the widget gets TallyWidget.prg and its own log, the glance a
     $va4 = Get-KitApp ($Models | Where-Object { $_.id -eq 'vivoactive4' })
     $va5 = Get-KitApp ($Models | Where-Object { $_.id -eq 'vivoactive5' })
     $va4.Prg -eq 'TallyWidget.prg' -and $va4.Log -eq 'TALLYWIDGET.TXT' -and $va5.Prg -eq 'Tally.prg' -and
-        $va5.LogPatterns -contains 'ReconSpike*'
+        $va5.LogPatterns -contains 'ReconSpike*' -and $va4.Name -eq 'PointTally Widget' -and $va5.Name -eq 'Tally'
+}
+# Build-Kit finds each build by the app's default watch, which sim.ps1 (and deploy_watch.ps1) also
+# hold: "$DefaultDevice = if (<widget>) { '<its>' } else { '<the glance app's>' }".
+foreach ($script in 'sim.ps1', 'deploy_watch.ps1') {
+    Test-That "models: each app's default watch is the one $script builds into bin\" {
+        $text = Get-Content -LiteralPath (Join-Path $Root "tools\$script") -Raw
+        $m = [regex]::Match($text, "(?i)\`$DefaultDevice = if \([^)]*widget[^)]*\) \{ '(\w+)' \} else \{ '(\w+)' \}")
+        $widget = Get-KitApp ($Models | Where-Object { $_.app -eq 'widget' } | Select-Object -First 1)
+        $glance = Get-KitApp ($Models | Where-Object { $_.app -eq 'glance' } | Select-Object -First 1)
+        $m.Success -and $m.Groups[1].Value -eq $widget.DefaultDevice -and $m.Groups[2].Value -eq $glance.DefaultDevice
+    }
 }
 Test-That 'model: a vivoactive 4S part number picks the 4S, not the 4' {
     (Get-ModelId (Find-KitModel $Models '006-B3387-00' @('vivoactive 4'))) -eq 'vivoactive4s'

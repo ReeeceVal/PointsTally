@@ -64,14 +64,17 @@ New-Item -ItemType Directory -Force (Join-Path $stage 'kit'), (Join-Path $stage 
 
 foreach ($m in $Models) {
     $app = Get-KitApp $m
+    # sim.ps1 builds each app's default watch into bin\, and any other into bin\<device>\.
+    $built = Join-Path $Root "apps\$($app.Project)\bin\$(if ($m.id -ne $app.DefaultDevice) { "$($m.id)\" })$($app.Prg)"
+    # Gone before the build and there after it, so an earlier build is never shipped if the two
+    # scripts ever disagree on where a build goes.
+    if (Test-Path -LiteralPath $built) { Remove-Item -LiteralPath $built -Force }
     & (Join-Path $Root 'tools\sim.ps1') build -Project $app.Project -Device $m.id | Out-Host
     if ($LASTEXITCODE -ne 0) { Stop-Kit "the build for $($m.id) failed." }
-    # sim.ps1 builds each app's default watch into bin\, and any other into bin\<device>\.
-    $default = if ($app.Project -eq 'widget') { 'vivoactive4' } else { 'vivoactive5' }
-    $built = if ($m.id -eq $default) { "apps\$($app.Project)\bin\$($app.Prg)" } else { "apps\$($app.Project)\bin\$($m.id)\$($app.Prg)" }
+    if (-not (Test-Path -LiteralPath $built)) { Stop-Kit "the build for $($m.id) isn't at $built." }
     $folder = Join-Path $stage "watches\$($m.folder)"
     New-Item -ItemType Directory -Force $folder | Out-Null
-    Copy-Item -LiteralPath (Join-Path $Root $built) -Destination (Join-Path $folder $app.Prg)
+    Copy-Item -LiteralPath $built -Destination (Join-Path $folder $app.Prg)
 }
 
 # --- The installer and the how-to --------------------------------------------------------------

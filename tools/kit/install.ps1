@@ -274,10 +274,10 @@ function Install-Tally {
     $step = 'install'
     try {
         $model = $Found.Model
-        Set-Screen 'Installing...' @("Copying Tally to your $($model.name).", 'Keep the watch plugged in.')
+        $app = Get-KitApp $model
+        Set-Screen 'Installing...' @("Copying $($app.Name) to your $($model.name).", 'Keep the watch plugged in.')
         $btnMain.Visible = $false
         $btnClose.Enabled = $false
-        $app = Get-KitApp $model
         $prg = Join-Path $KitRoot "watches\$($model.folder)\$($app.Prg)"
         if (-not (Test-Path -LiteralPath $prg)) {
             $script:Busy = $false
@@ -293,13 +293,13 @@ function Install-Tally {
         Copy-ToWatch $apps $prg $Staging
         $step = 'log'
         # On a watch that had the app under its old name, the log is ReconSpike.TXT (#032).
-        $lines = @('Your watch installs Tally by itself, within a minute of unplugging.',
+        $lines = @("Your watch installs $($app.Name) by itself, within a minute of unplugging.",
                    "Then, on the watch: $($model.glanceStep)")
         # Tally works without its log, so this isn't a problem screen, but its report and a line
         # on Done say so: otherwise the friend's log pulls would just come back empty.
         if ((New-WatchLog $apps $app.Log $app.LogPatterns $Staging) -eq 'failed') {
-            Save-Report 0 $step "Couldn't create $($app.Log) in GARMIN\Apps\LOGS, so Tally won't log."
-            $lines += "Tally works, but couldn't turn on its notes for me: if you can, send me the file `"$ReportName`" from your Desktop."
+            Save-Report 0 $step "Couldn't create $($app.Log) in GARMIN\Apps\LOGS, so $($app.Name) won't log."
+            $lines += "$($app.Name) works, but couldn't turn on its notes for me: if you can, send me the file `"$ReportName`" from your Desktop."
         }
         $script:Busy = $false
         Set-Screen 'Done. Unplug the watch now.' $lines 0 '' 22
@@ -318,8 +318,8 @@ function Show-Sample([string]$Which) {
     $sample = $Models | Select-Object -First 1
     switch -Regex ($Which) {
         '^ready$' { Set-Screen "Found your $($sample.name)" @('Click Install. It takes about a minute.', 'Keep the watch plugged in until this window says Done.') 0 'install'; break }
-        '^installing$' { Set-Screen 'Installing...' @("Copying Tally to your $($sample.name).", 'Keep the watch plugged in.'); $btnMain.Visible = $false; break }
-        '^done$' { Set-Screen 'Done. Unplug the watch now.' @('Your watch installs Tally by itself, within a minute of unplugging.', "Then, on the watch: $($sample.glanceStep)") 0 '' 22; break }
+        '^installing$' { Set-Screen 'Installing...' @("Copying $((Get-KitApp $sample).Name) to your $($sample.name).", 'Keep the watch plugged in.'); $btnMain.Visible = $false; break }
+        '^done$' { Set-Screen 'Done. Unplug the watch now.' @("Your watch installs $((Get-KitApp $sample).Name) by itself, within a minute of unplugging.", "Then, on the watch: $($sample.glanceStep)") 0 '' 22; break }
         '^2$' { $Found.Names = @('iPhone'); Show-Problem 2 @((Get-SeenLine), 'I keep looking, and carry on by myself when your watch appears.'); break }
         '^4$' { Show-Problem 4 @('Your watch says it is: Forerunner 255', (Get-KitList)); break }
         '^([1-9]|1[01])$' { Show-Problem ([int]$Which); break }

@@ -158,9 +158,9 @@ class ParseGlanceLogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("ReconSpike.TXT", "ReconSpike.BAK", "TALLY.TXT", "PointTally.TXT", "TALLYWIDGET.TXT"):
                 open(os.path.join(tmp, name), "w").close()
-            names = [os.path.basename(p) for p in qr.glance_log_files([tmp])]
+            names = [os.path.basename(p) for p in qr.app_log_files([tmp])]
             self.assertEqual(names, ["ReconSpike.BAK", "ReconSpike.TXT", "TALLY.TXT"])
-            self.assertEqual([os.path.basename(p) for p in qr.glance_log_files([tmp], "widget")],
+            self.assertEqual([os.path.basename(p) for p in qr.app_log_files([tmp], "widget")],
                              ["TALLYWIDGET.TXT"])
 
     def test_the_app_is_the_widget_only_when_its_log_is_alone(self):
@@ -170,6 +170,15 @@ class ParseGlanceLogTest(unittest.TestCase):
             self.assertEqual(qr.detect_app([tmp]), "widget")
             open(os.path.join(tmp, "TALLY.TXT"), "w").close()
             self.assertEqual(qr.detect_app([tmp]), "glance")
+
+    def test_a_log_given_by_name_says_whose_it_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            widget, glance = os.path.join(tmp, "TALLYWIDGET.TXT"), os.path.join(tmp, "ReconSpike.TXT")
+            for path in widget, glance:
+                open(path, "w").close()
+            self.assertEqual(qr.detect_app([widget]), "widget")
+            self.assertEqual(qr.detect_app([glance]), "glance")
+            self.assertEqual(qr.detect_app([widget, glance]), "glance")
 
     def test_widget_crashes_are_matched_by_its_file_name(self):
         crash = ["Error: Out Of Memory Error", "Time: 2026-10-29T08:00:00Z", "Filename: TallyWidget",
@@ -187,12 +196,16 @@ class BandsTest(unittest.TestCase):
         self.assertEqual(bands[0][0], max(f for f, _ in bands))  # longest first
         self.assertEqual(bands[-1][0], 0)
 
-    def test_the_widgets_band_is_scaled_and_rounded_up(self):
-        glance = qr.read_bands(percent=qr.band_percent("glance"))
-        widget = qr.read_bands(percent=qr.band_percent("widget"))
-        self.assertEqual(glance, qr.read_bands())
-        self.assertEqual([f for f, _ in widget], [f for f, _ in glance])
-        self.assertEqual([b for _, b in widget], [-(-b * 140 // 100) for _, b in glance])
+    def test_a_band_is_scaled_and_rounded_up(self):
+        glance = qr.read_bands()
+        scaled = qr.read_bands(percent=140)
+        self.assertEqual([f for f, _ in scaled], [f for f, _ in glance])
+        self.assertEqual([b for _, b in scaled], [-(-b * 140 // 100) for _, b in glance])
+
+    def test_each_apps_band_percent_is_read_from_its_traits(self):
+        # The widget's value is provisional (#052), so only its direction is pinned here.
+        self.assertEqual(qr.band_percent("glance"), 100)
+        self.assertGreater(qr.band_percent("widget"), 100)
 
     def test_band_lookup_and_labels(self):
         self.assertEqual([qr.band_for(m, BANDS) for m in (18, 30, 89, 90, 145)], [5, 4, 4, 3, 3])
@@ -312,10 +325,19 @@ class CalibrationTest(unittest.TestCase):
     def test_each_app_is_calibrated_apart(self):
         ledger = self.ledger([(60, -2.0), (60, -1.0)])
         ledger[T0 + 9] = {"minutes": "60", "error": "-6.0", "app": "widget"}  # older rows have no app
-        glance = {r[0]: r for r in qr.calibration_rows(ledger, BANDS)}
-        widget = {r[0]: r for r in qr.calibration_rows(ledger, BANDS, "widget")}
+        glance = {r[0]: r for r in qr.calibration_rows(qr.app_entries(ledger, "glance"), BANDS)}
+        widget = {r[0]: r for r in qr.calibration_rows(qr.app_entries(ledger, "widget"), BANDS)}
         self.assertEqual((glance[30][1], widget[30][1]), (2, 1))
         self.assertIn("(1 sessions from PointTally Widget)", "\n".join(qr.calibration_report(ledger, BANDS, "widget")))
+        self.assertIn("(2 sessions from the glance app)", "\n".join(qr.calibration_report(ledger, BANDS)))
+
+    def test_the_header_and_capture_count_only_the_apps_own_rows(self):
+        log = qr.parse_glance_log([f"STEPS,{T0 - 60},{T0 - 27000},100"])
+        rows = qr.match([fit()], log, [], want_records=False)
+        ledger = {T0: {"start": str(T0), "app": "glance"}}  # another app's session at the same time
+        text = "\n".join(qr.report(rows, log, ledger, BANDS, {}, "widget"))
+        self.assertIn("0 in the ledger", text)
+        self.assertNotIn("in the ledger from earlier pulls 1", text)
 
     def test_bias_is_reported_not_corrected(self):
         text = "\n".join(qr.calibration_report(self.ledger([(60, -2.0), (60, -1.0), (60, 1.0)]), BANDS))

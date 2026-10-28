@@ -122,8 +122,9 @@ Facts behind it: [DEVICE_SUPPORT.md](../DEVICE_SUPPORT.md), "vívoactive 4 revis
   the glance app's band (it matched `TALLY*`).
 - [x] `quality_report.py` and `pull_watch.ps1` read the widget's log (`TALLYWIDGET.TXT`) and
   label its rows by app, so the friend's sessions are calibrated apart from the VA5's (PR 4). As
-  built: `pull_watch.ps1` sends a vívoactive 4 (by its name, or a `TALLYWIDGET` log) into
-  `watch_data\widget\` and exits 3, so its FIT files, ledger and journal state never mix with
+  built: `pull_watch.ps1` sends a vívoactive 4 (by its part number from `GarminDevice.xml`,
+  or its name and a `TALLYWIDGET` log when that can't be read) into `watch_data\widget\` and exits
+  3 (4 on an error), so its FIT files, ledger and journal state never mix with
   the VA5's; `Check-Watch.cmd` then runs only the quality report there (no field, so no
   `check_sessions`). The report picks the widget when its log is the only one (`--app`
   overrides), scales the bands by `AppTraits.BAND_PERCENT` read from the widget's source, adds

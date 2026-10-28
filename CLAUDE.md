@@ -400,6 +400,6 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   `watch_data\quality\sessions.csv`, which outlives the watch's log rotation. Its calibration
   table measures the D-036 bands (read from `PointsConfig.mc`), and its health section checks the
   journal's sequence numbers for lost lines. Tests: `py tools\test_quality_report.py`.
-  A vívoactive 4 running PointTally Widget (#052) is pulled into `watch_data\widget\` (exit code
-  3) and gets only the quality report, which reads `TALLYWIDGET*`, scales the bands by the
+  A vívoactive 4 running PointTally Widget (#052), told apart by its part number as the kit
+  installer does, is pulled into `watch_data\widget\` (exit code 3, or 4 on an error) and gets only the quality report, which reads `TALLYWIDGET*`, scales the bands by the
   widget's `AppTraits.BAND_PERCENT`, and labels its ledger rows `app=widget`.

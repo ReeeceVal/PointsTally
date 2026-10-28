@@ -53,16 +53,16 @@ TRIGGERS = ["an activity", "the hourly wake", "the app opening", "a steps event"
 # Health.H_*, in order, after the HEALTH line's own time. Part B of #032 appends the last three.
 HEALTH_FIELDS = ["last_wake", "trigger", "wakes", "chunks", "abandons", "store_fails", "newest",
                  "glance_peak", "bg_peak", "bg_ms", "killed", "waiting", "app_peak"]
-# The glance app's file names on the watch: the spike's (kept by a watch that had it) and its own.
-GLANCE_FILE_NAMES = ("RECONSPIKE", "TALLY")
-# PointTally Widget's (ROADMAP #052). Its sessions have a wider band and 2-minute samples, so they
-# are calibrated apart from the glance app's: each ledger row says which app rebuilt it.
-WIDGET_FILE_NAME = "TALLYWIDGET"
-# Per app: its log files, the AppTraits.mc that holds its BAND_PERCENT, and how CIQ_LOG names it.
+# Per app: its log file names on the watch, the AppTraits.mc that holds its BAND_PERCENT, and how
+# CIQ_LOG names it. The glance app's are the spike's (kept by a watch that had it) and its own.
+# PointTally Widget's (ROADMAP #052) sessions have a wider band and 2-minute samples, so they are
+# calibrated apart from the glance app's: each ledger row says which app rebuilt it.
 APPS = {
-    "glance": {"files": GLANCE_FILE_NAMES, "traits": os.path.join(REPO_ROOT, "apps", "glance", "source", "AppTraits.mc"),
+    "glance": {"files": ("RECONSPIKE", "TALLY"),
+               "traits": os.path.join(REPO_ROOT, "apps", "glance", "source", "AppTraits.mc"),
                "crash_apps": ("Recon Spike",), "title": "the glance app"},
-    "widget": {"files": (WIDGET_FILE_NAME,), "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
+    "widget": {"files": ("TALLYWIDGET",),
+               "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
                "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
 }
 
@@ -289,7 +289,7 @@ def parse_glance_log(lines):
     return log
 
 
-def parse_crash_log(lines, files=GLANCE_FILE_NAMES, apps=("Recon Spike",)):
+def parse_crash_log(lines, files=APPS["glance"]["files"], apps=APPS["glance"]["crash_apps"]):
     """(time, error, first function) for each crash in a CIQ_LOG file that came from the glance
     app: matched by its file name (the field shares the app name PointTally), or by the spike's
     app name."""
@@ -311,19 +311,26 @@ def parse_crash_log(lines, files=GLANCE_FILE_NAMES, apps=("Recon Spike",)):
     return crashes
 
 
-def glance_log_files(logs, app="glance"):
-    """The app's log files. For the glance app RECONSPIKE (its name on a watch that had the spike)
-    before TALLY, and within each a rotated .BAK before the live .TXT (as check_sessions does).
-    A file given by name is read whatever it is called."""
+def log_owner(path):
+    """The app whose log file this is, by the longest of APPS' names it starts with (so
+    TALLYWIDGET.TXT is the widget's, not the glance app's TALLY), or None. The watch writes
+    mixed case (ReconSpike.TXT), so the match ignores case."""
+    name = os.path.basename(path).upper()
+    owners = [(len(n), app) for app, a in APPS.items() for n in a["files"] if name.startswith(n)]
+    return max(owners)[1] if owners else None
+
+
+def app_log_files(logs, app="glance"):
+    """The app's log files: in each folder its names in APPS' order (for the glance app
+    RECONSPIKE, its name on a watch that had the spike, before TALLY), and within each a rotated
+    .BAK before the live .TXT (as check_sessions does). A file given by name is read whatever it
+    is called."""
     paths = []
     for p in logs:
         if os.path.isdir(p):
-            # The watch writes mixed case (ReconSpike.TXT), so match without regard to case: a
-            # glob would miss it on a case-sensitive file system.
-            entries = sorted(os.listdir(p))
+            entries = [e for e in sorted(os.listdir(p)) if log_owner(e) == app]
             for name in APPS[app]["files"]:
-                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)
-                         and (app == "widget" or not e.upper().startswith(WIDGET_FILE_NAME))]
+                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)]
                 paths += sorted(found, key=lambda f: (not f.upper().endswith(".BAK"), f))
         elif os.path.exists(p):
             paths.append(p)
@@ -331,10 +338,14 @@ def glance_log_files(logs, app="glance"):
 
 
 def detect_app(logs):
-    """Which app's logs these are: the widget's when only its log is there (a vivoactive 4 has
-    no glance app), else the glance app's."""
-    folders = [p for p in logs if os.path.isdir(p)]
-    return "widget" if glance_log_files(folders, "widget") and not glance_log_files(folders) else "glance"
+    """Which app's logs these are, from the folders' files and any file given by name: the
+    widget's when only its log is there (a vivoactive 4 has no glance app), else the glance
+    app's."""
+    owners = set()
+    for p in logs:
+        names = os.listdir(p) if os.path.isdir(p) else [p] if os.path.exists(p) else []
+        owners.update(log_owner(n) for n in names)
+    return "widget" if "widget" in owners and "glance" not in owners else "glance"
 
 
 # ---------------------------------------------------------------- the bands, from PointsConfig
@@ -483,6 +494,11 @@ def ledger_app(entry):
     return entry.get("app") or "glance"
 
 
+def app_entries(ledger, app):
+    """The ledger entries the app rebuilt, keyed by start as the ledger is."""
+    return {k: e for k, e in ledger.items() if ledger_app(e) == app}
+
+
 def ledger_row(row, bands, today, app="glance"):
     recon = row.recon
     error = row.error()
@@ -589,15 +605,16 @@ def session_block(row, bands):
     return out
 
 
-def calibration_rows(ledger, bands, app="glance"):
-    """Per length bucket, over the app's own ledger entries: (from_minutes, n, mean error, worst
-    |error|, covered, band now, narrowest band that covered every session)."""
+def calibration_rows(ledger, bands):
+    """Per length bucket, over the given ledger entries (one app's, from app_entries):
+    (from_minutes, n, mean error, worst |error|, covered, band now, narrowest band that covered
+    every session)."""
     out = []
     for from_minutes, band in sorted(bands):
         errors = []
         for entry in ledger.values():
             minutes, error = maybe_int(entry.get("minutes", "")), entry.get("error", "")
-            if ledger_app(entry) != app or minutes is None or error == "" or bucket_of(minutes, bands) != from_minutes:
+            if minutes is None or error == "" or bucket_of(minutes, bands) != from_minutes:
                 continue
             errors.append(float(error))
         worst = max((abs(e) for e in errors), default=None)
@@ -608,12 +625,12 @@ def calibration_rows(ledger, bands, app="glance"):
 
 
 def calibration_report(ledger, bands, app="glance"):
-    own = {k: e for k, e in ledger.items() if ledger_app(e) == app}
+    own = app_entries(ledger, app)
     out = section(f"Calibration, over the ledger ({len(own)} sessions from {APPS[app]['title']})")
     out.append("  Error is rebuilt minus FIT average HR, in bpm; negative reads low.")
     out.append(f"    {'length':<14}{'n':>4}{'bias':>8}{'worst':>8}{'covered':>10}{'band':>7}{'needed':>8}")
     all_errors = []
-    rows = calibration_rows(ledger, bands, app)
+    rows = calibration_rows(own, bands)
     for from_minutes, n, bias, worst, covered, band, needed in rows:
         out.append(f"    {bucket_label(from_minutes, bands):<14}{n:>4}{fmt(bias, 1, '-'):>8}"
                    f"{fmt(worst, 1, '-'):>8}{f'{covered}/{n}':>10}{f'+/-{band}':>7}"
@@ -804,16 +821,17 @@ def health_report(log, state):
 
 def report(rows, log, ledger, bands, state, app="glance"):
     rebuilt = [r for r in rows if r.recon is not None]
+    own = app_entries(ledger, app)
     out = [f"Quality report (ROADMAP #032), {APPS[app]['title']}",
            f"  {len(rows)} watch activities, {len(rebuilt)} rebuilt in this pull's log, "
-           f"{len(ledger)} in the ledger"]
+           f"{len(own)} in the ledger"]
     out += section("Sessions in this pull")
     if not rebuilt:
         out.append("  None.")
     for row in rebuilt:
         out += session_block(row, bands)
     out += calibration_report(ledger, bands, app)
-    out += capture_report(rows, log, ledger)
+    out += capture_report(rows, log, own)
     out += answers_report(rows, log)
     out += weeks_report(log)
     out += step_report(log)
@@ -870,7 +888,7 @@ def main(argv=None):
     for path in log_files(logs):
         with open(path, encoding="utf-8", errors="replace") as f:
             field_lines += f.readlines()
-    for path in glance_log_files(logs, app):
+    for path in app_log_files(logs, app):
         with open(path, encoding="utf-8", errors="replace") as f:
             glance_lines += f.readlines()
     sessions, _ = parse_log(field_lines)

@@ -64,14 +64,18 @@ function Read-KitModelList([string]$Path) {
     return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json).models
 }
 
-# Which of the repo's apps a kit model gets, and its file names: the glance app (Tally.prg), or
-# PointTally Widget (TallyWidget.prg, ROADMAP #052) on a watch without glances. The log is named
-# after the .prg; a watch that first had the glance app as the #027 spike logs to ReconSpike.TXT.
+# Which of the repo's apps a kit model gets: the glance app (Tally.prg), or PointTally Widget
+# (TallyWidget.prg, ROADMAP #052) on a watch without glances. Name is what the installer calls it
+# to a friend, as the watch lists it. The log is named after the .prg; a watch that first had the
+# glance app as the #027 spike logs to ReconSpike.TXT. DefaultDevice is the watch tools\sim.ps1
+# builds into the app's bin\ (any other goes to bin\<device>\); keep the two in step.
 function Get-KitApp($Model) {
     if ($Model.app -eq 'widget') {
-        return @{ Project = 'widget'; Prg = 'TallyWidget.prg'; Log = 'TALLYWIDGET.TXT'; LogPatterns = @('TALLYWIDGET*') }
+        return @{ Project = 'widget'; Name = 'PointTally Widget'; Prg = 'TallyWidget.prg'; Log = 'TALLYWIDGET.TXT'
+            LogPatterns = @('TALLYWIDGET*'); DefaultDevice = 'vivoactive4' }
     }
-    return @{ Project = 'glance'; Prg = 'Tally.prg'; Log = 'TALLY.TXT'; LogPatterns = @('TALLY*', 'ReconSpike*') }
+    return @{ Project = 'glance'; Name = 'Tally'; Prg = 'Tally.prg'; Log = 'TALLY.TXT'
+        LogPatterns = @('TALLY*', 'ReconSpike*'); DefaultDevice = 'vivoactive5' }
 }
 
 # The kit model for a watch: by part number first, then by its exact name (GarminDevice.xml's
