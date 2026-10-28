@@ -13,13 +13,14 @@
            every screen of its tour into tools\screens\bin\<device>\, restarting the simulator
            twice. For looking at other watch models by hand: CI compares only the VA5's.
 
-    -Project picks the app: field (default, apps\field) or glance (apps\glance, the device
-    app with the glance). The glance's build first regenerates the annotated copies of the
-    shared rule files (tools\gen_shared.py); see that script for why they exist. For the glance,
-    -Demo seeds its Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
+    -Project picks the app: field (default, apps\field), glance (apps\glance, the device
+    app with the glance) or widget (apps\widget, PointTally Widget for watches without glances,
+    ROADMAP #052). The glance's and the widget's builds first regenerate the annotated copies of
+    the shared rule files (tools\gen_shared.py); see that script for why they exist. For both,
+    -Demo seeds Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
     simulator has no activity history to rebuild. -Project spike is the old name for glance,
-    kept for now. -Device picks another watch model from the glance app's manifest (the
-    friends' kit models, ROADMAP #042); the default is the Vivoactive 5.
+    kept for now. -Device picks another watch model from the app's manifest (the friends' kit
+    models, ROADMAP #042); the default is the Vivoactive 5, or the vivoactive 4 for the widget.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks
@@ -36,12 +37,13 @@
     ./Sim.cmd open -Project glance
     ./Sim.cmd open -Project glance -Demo
     ./Sim.cmd open -Project glance -Demo -Device fenix7x
+    ./Sim.cmd open -Project widget -Demo -Device vivoactive4s
 #>
 param(
     [ValidateSet('open', 'close', 'test', 'build', 'screens')]
     [string]$Action = 'open',
-    # Which app: the data field (default) or the glance app. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'spike')]
+    # Which app: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
+    [ValidateSet('field', 'glance', 'widget', 'spike')]
     [string]$Project = 'field',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
@@ -54,8 +56,9 @@ param(
     # Load what's already in bin\ instead of building.
     [switch]$NoBuild,
     # The watch model to build for and simulate: a product ID from the app's manifest. Other
-    # models than the Vivoactive 5 build into bin\<device>\ (and bin\test\<device>\), so
-    # bin\Tally.prg is always the VA5 build that Deploy-Watch -NoBuild copies.
+    # models than the app's default (the Vivoactive 5, or the widget's vivoactive 4) build into
+    # bin\<device>\ (and bin\test\<device>\), so bin\<name>.prg is always the build that
+    # Deploy-Watch -NoBuild copies.
     [string]$Device = 'vivoactive5'
 )
 
@@ -72,22 +75,30 @@ if ($Project -eq 'spike') {
     $Project = 'glance'
 }
 $IsGlance = $Project -eq 'glance'
+$IsWidget = $Project -eq 'widget'
+# Both compile the generated copies of the rules and can seed the demo week.
+$UsesGlanceSource = $IsGlance -or $IsWidget
+$DefaultDevice = if ($IsWidget) { 'vivoactive4' } else { 'vivoactive5' }
+if (-not $PSBoundParameters.ContainsKey('Device')) {
+    $Device = $DefaultDevice
+}
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
-$DeviceDir = if ($Device -eq 'vivoactive5') { '' } else { "$Device\" }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
+$DeviceDir = if ($Device -eq $DefaultDevice) { '' } else { "$Device\" }
 $Prg = Join-Path $ProjectDir "bin\$DeviceDir$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$DeviceDir$PrgName"
-$SettingsDest = if ($IsGlance) { 'GARMIN\Settings\TALLY-settings.json' } else { 'GARMIN\Settings\POINTTALLY-settings.json' }
+$SettingsDest = 'GARMIN\Settings\' + ($PrgName -replace '\.prg$', '').ToUpper() + '-settings.json'
 # Small-footprint JVM: serial GC and the quick JIT only. If Java still runs out of
 # memory, its crash files go to %TEMP% rather than the repo root.
 $JvmLean = @('-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1',
     "-XX:ErrorFile=$env:TEMP\pointtally_hs_err_%p.log", "-XX:ReplayDataFile=$env:TEMP\pointtally_replay_%p.log")
 
-#! The glance app compiles generated copies of shared\source\*.mc, so they are refreshed before
-#! every glance build. Nothing to do for the field, which compiles shared\source directly.
+#! The glance app and the widget compile generated copies of shared\source\*.mc, so they are
+#! refreshed before every build of either. Nothing to do for the field, which compiles
+#! shared\source directly.
 function Update-GeneratedShared {
-    if (-not $IsGlance) {
+    if (-not $UsesGlanceSource) {
         return
     }
     & py (Join-Path $PSScriptRoot 'gen_shared.py') | Out-Host
@@ -185,11 +196,12 @@ function Invoke-DemoBuild {
     return "$app\bin\PointTally.prg"
 }
 
-#! Builds a copy of the glance app in %TEMP% that seeds its Storage with a demo week when it
-#! starts. The repo is untouched. It shares the real app's ID, so the simulator's stored week is
-#! replaced by the demo's (only in the simulator, never on the watch).
+#! Builds a copy of the glance app (or the widget, which compiles the glance app's source) in
+#! %TEMP% that seeds its Storage with a demo week when it starts. The repo is untouched. It shares
+#! the real app's ID, so the simulator's stored week is replaced by the demo's (only in the
+#! simulator, never on the watch).
 function Invoke-GlanceDemoBuild {
-    $dir = Join-Path $env:TEMP 'PointTally-glance-demo'
+    $dir = Join-Path $env:TEMP "PointTally-$Project-demo"
     if (Test-Path $dir) {
         Remove-Item $dir -Recurse -Force
     }
@@ -198,17 +210,21 @@ function Invoke-GlanceDemoBuild {
     # the repo's layout.
     New-Item -ItemType Directory "$dir\apps\field" | Out-Null
     Copy-Item apps\glance -Destination "$dir\apps" -Recurse
+    if ($IsWidget) {
+        Copy-Item apps\widget -Destination "$dir\apps" -Recurse
+    }
     Copy-Item apps\field\resources -Destination "$dir\apps\field" -Recurse
     Copy-Item shared -Destination $dir -Recurse
-    $app = "$dir\apps\glance"
+    $app = "$dir\apps\$Project"
     Copy-Item tools\glance_demo\GlanceDemo.mc "$app\source\"
     New-Item -ItemType Directory -Force "$app\bin" | Out-Null
 
-    $source = "$app\source\TallyApp.mc"
+    $entry = if ($IsWidget) { 'WidgetApp' } else { 'TallyApp' }
+    $source = "$app\source\$entry.mc"
     $anchor = '    public function onStart(state as Dictionary?) as Void {'
     $text = [IO.File]::ReadAllText($source)
     if (-not $text.Contains($anchor)) {
-        throw 'Demo: the line to patch in TallyApp.onStart() has changed; update tools\sim.ps1.'
+        throw "Demo: the line to patch in $entry.onStart() has changed; update tools\sim.ps1."
     }
     [IO.File]::WriteAllText($source, $text.Replace($anchor, "$anchor`n        GlanceDemo.seed(); // DEMO: seeded week"))
 
@@ -262,7 +278,7 @@ try {
         }
         'open' {
             Close-Simulator
-            if ($Demo -and $IsGlance) {
+            if ($Demo -and $UsesGlanceSource) {
                 $prg = Invoke-GlanceDemoBuild
             } elseif ($Demo) {
                 $prg = Invoke-DemoBuild
@@ -279,13 +295,13 @@ try {
             }
             Open-Simulator
             Invoke-MonkeyDo $prg $extra
-            if ($Demo -and $IsGlance) {
-                Write-Host 'Simulator open with the DEMO week seeded into the glance app.'
+            if ($Demo -and $UsesGlanceSource) {
+                Write-Host "Simulator open with the DEMO week seeded into the $Project app."
             } elseif ($Demo) {
                 $speed = if ($DemoKmh -gt 0) { " at $DemoKmh km/h (sport $DemoSport)" } else { '' }
                 Write-Host "Simulator open with the DEMO field: $DemoHr bpm average for $DemoMinutes min$speed (max HR 190)."
-            } elseif ($IsGlance) {
-                Write-Host 'Simulator open with the glance app. Trigger its background service from'
+            } elseif ($UsesGlanceSource) {
+                Write-Host "Simulator open with the $Project app. Trigger its background service from"
                 Write-Host 'Simulation > Trigger Background Event, and set the birth date from its own menu.'
             } else {
                 Write-Host 'Simulator open with PointTally. Start the timer (and a FIT playback for heart rate) to see the live preview.'

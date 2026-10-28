@@ -2,7 +2,8 @@
 # Builds one app and runs its unit tests in a headless simulator. CI runs this inside the
 # ghcr.io/matco/connectiq-tester image (SDK, device files, simulator and Xvfb), once per app:
 #   docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash <image> tools/ci/monkeyc.sh field
-# The glance app compiles generated copies of the rules: run "python3 tools/gen_shared.py" first.
+# The glance app and the widget compile generated copies of the rules: run
+# "python3 tools/gen_shared.py" first. The widget defaults to the vivoactive 4 (ROADMAP #052).
 # SCREENS=1 (glance only) then captures its screens and compares them with the approved ones
 # (tools/screens/, ROADMAP #041). With SCREENS_RESULT=<file> (CI), the outcome goes to that file
 # and a screens change doesn't fail the script: the Screens job reports it (ROADMAP #045).
@@ -10,13 +11,16 @@
 set -uo pipefail
 
 APP=${1:-field}
-DEVICE=${DEVICE:-vivoactive5}
+DEFAULT_DEVICE=vivoactive5
+[[ $APP == widget ]] && DEFAULT_DEVICE=vivoactive4
+DEVICE=${DEVICE:-$DEFAULT_DEVICE}
 KEY=${KEY:-/key.der}
 # The same PRG names as Sim.cmd (CLAUDE.md explains why they never change).
 case $APP in
     field) PRG=PointTally.prg ;;
     glance) PRG=Tally.prg ;;
-    *) echo "::error::Unknown app '$APP' (field or glance)"; exit 1 ;;
+    widget) PRG=TallyWidget.prg ;;
+    *) echo "::error::Unknown app '$APP' (field, glance or widget)"; exit 1 ;;
 esac
 DIR=apps/$APP
 LOGS=$(mktemp -d)

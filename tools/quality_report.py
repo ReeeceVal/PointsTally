@@ -54,6 +54,9 @@ HEALTH_FIELDS = ["last_wake", "trigger", "wakes", "chunks", "abandons", "store_f
                  "glance_peak", "bg_peak", "bg_ms", "killed", "waiting", "app_peak"]
 # The glance app's file names on the watch: the spike's (kept by a watch that had it) and its own.
 GLANCE_FILE_NAMES = ("RECONSPIKE", "TALLY")
+# PointTally Widget's log (ROADMAP #052). Not read yet: its sessions have a wider band and
+# 2-minute samples, so they must not be calibrated with the glance app's.
+WIDGET_FILE_NAME = "TALLYWIDGET"
 
 
 # ---------------------------------------------------------------- log records
@@ -310,7 +313,8 @@ def glance_log_files(logs):
             # glob would miss it on a case-sensitive file system.
             entries = sorted(os.listdir(p))
             for name in GLANCE_FILE_NAMES:
-                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)]
+                found = [os.path.join(p, e) for e in entries
+                         if e.upper().startswith(name) and not e.upper().startswith(WIDGET_FILE_NAME)]
                 paths += sorted(found, key=lambda f: (not f.upper().endswith(".BAK"), f))
         elif os.path.exists(p):
             paths.append(p)

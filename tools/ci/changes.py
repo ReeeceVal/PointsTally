@@ -4,14 +4,15 @@
     py tools/ci/changes.py docs-only --paths a.md b   # the same, for a list of paths
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths
-    py tools/ci/changes.py ci [field|glance]          # both, as GitHub step outputs
+    py tools/ci/changes.py ci [field|glance|widget]   # both, as GitHub step outputs
 
 A change is docs-only when every changed path is Markdown or under docs/. CI then skips the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
 
-"affected" names the apps whose simulator job a change needs (ROADMAP #041): ["field"],
-["glance"], both, or [] for a docs-only change. A path under one app's folder runs that app;
-shared/, tools/ci/, the workflow and any path this list doesn't know run both.
+"affected" names the apps whose simulator job a change needs (ROADMAP #041): some of
+["field", "glance", "widget"], or [] for a docs-only change. A path under one app's folder runs
+that app, and the glance app's folder runs the widget too, which compiles it (#052); shared/,
+tools/ci/, the workflow and any path this list doesn't know run every app.
 
 "ci" reads the GitHub event and prints "docs-only=..." and "apps=..." for $GITHUB_OUTPUT. A PR
 compares its base and head, a push to main its before and after commits. A manual run, or a
@@ -28,13 +29,16 @@ import sys
 
 DOCS_DIRS = ("docs/",)
 DOCS_SUFFIXES = (".md",)
-APPS = ("field", "glance")
-# Paths that only one app builds. Everything else (shared/, tools/ci/, the workflow, a new
-# folder) is assumed to reach both.
-APP_PATHS = {
-    "field": ("apps/field/",),
-    "glance": ("apps/glance/", "tools/glance_demo/", "tools/screens/", "tools/gen_shared.py"),
-}
+APPS = ("field", "glance", "widget")
+# Paths that only some apps build, first match wins. The widget compiles the glance app's
+# source, generated rules and demo (ROADMAP #052), but not its screens tour. Everything else
+# (shared/, tools/ci/, the workflow, a new folder) is assumed to reach every app.
+APP_PATHS = (
+    (("apps/field/",), {"field"}),
+    (("apps/widget/",), {"widget"}),
+    (("tools/screens/",), {"glance"}),
+    (("apps/glance/", "tools/glance_demo/", "tools/gen_shared.py"), {"glance", "widget"}),
+)
 
 
 def _normal(path):
@@ -57,14 +61,14 @@ def apps_for_path(path):
     path = _normal(path)
     if is_docs_path(path):
         return set()
-    for app, prefixes in APP_PATHS.items():
+    for prefixes, apps in APP_PATHS:
         if path.startswith(prefixes):
-            return {app}
+            return set(apps)
     return set(APPS)
 
 
 def affected_apps(paths):
-    """The apps a change needs tested, in a fixed order. No paths at all runs both, like
+    """The apps a change needs tested, in a fixed order. No paths at all runs every app, like
     docs-only does: an empty diff is more likely a mistake than a change."""
     paths = [p for p in paths if p.strip()]
     if not paths:

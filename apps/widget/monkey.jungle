@@ -1,0 +1,17 @@
+project.manifest = manifest.xml
+
+# PointTally Widget (ROADMAP #052) compiles the glance app's own source, not a copy: the rebuild,
+# Storage, the week, checks, manual entries, the journal and every screen behind the front one.
+# It leaves out what only the glance app has (its app class, its glance and step notifications),
+# which carry the (:glance_only) annotation, and adds its own app class, front screen and
+# AppTraits from source/. gen/shared is tools/gen_shared.py's annotated copy of the rules, as
+# the glance app uses (run "py tools/gen_shared.py"; Sim.cmd and Deploy-Watch.cmd do it for you).
+#
+# Tests: the rules' own (shared/test) and the widget's (test/). The glance app's tests stay in
+# its own build: they expect its band and sample interval, not the widget's.
+#
+# The vivoactive 4 is a MIP screen, so it takes the glance app's MIP colours.
+base.sourcePath = ../glance/gen/shared;../glance/source;source;test;../../shared/test;../glance/palette/mip
+base.excludeAnnotations = $(base.excludeAnnotations);glance_only
+
+base.resourcePath = resources

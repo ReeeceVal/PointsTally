@@ -60,12 +60,19 @@ app's screens change.
 
 ## Supported watches
 
-| Watch | PointTally app | Workout data field | Model ID |
-|---|---|---|---|
-| Garmin vívoactive 5 | ✓ | ✓ | `vivoactive5` |
-| Garmin Forerunner 165 | ✓ |  | `fr165` |
-| Garmin Forerunner 165 Music | ✓ |  | `fr165m` |
-| Garmin fēnix 7X, tactix 7, quatix 7X Solar, Enduro 2 | ✓ |  | `fenix7x` |
+| Watch | PointTally app | PointTally Widget | Workout data field | Model ID |
+|---|---|---|---|---|
+| Garmin vívoactive 5 | ✓ |  | ✓ | `vivoactive5` |
+| Garmin Forerunner 165 | ✓ |  |  | `fr165` |
+| Garmin Forerunner 165 Music | ✓ |  |  | `fr165m` |
+| Garmin fēnix 7X, tactix 7, quatix 7X Solar, Enduro 2 | ✓ |  |  | `fenix7x` |
+| Garmin vívoactive 4 |  | ✓ |  | `vivoactive4` |
+| Garmin vívoactive 4S |  | ✓ |  | `vivoactive4s` |
+
+The vívoactive 4 has no glances, so it gets PointTally Widget instead: the same week, checks
+and manual entries, shown in the watch's list of widgets. It has no step alerts, because these
+watches can't show them, and it asks about more workouts near a points line, because they keep
+heart rate only every two minutes.
 
 More watches are planned; see the [roadmap](docs/ROADMAP.md).
 
@@ -82,6 +89,8 @@ Otherwise it needs the developer tools below. A store listing is on the
 ## Using it
 
 1. **Add the glance.** On the watch, scroll the glance loop, choose *Edit*, and add PointTally.
+   On a vívoactive 4, PointTally Widget joins the widget list instead: swipe to it, and tap it
+   for the week.
 2. **Set it up.** Open PointTally, tap the week, and choose *Settings*: your weekly goal and your
    birth date (your maximum heart rate comes from your age). Without a birth date it uses the
    birth year in your Garmin profile.
@@ -105,7 +114,7 @@ Otherwise it needs the developer tools below. A store listing is on the
 
 ## For developers
 
-PointTally is written in Monkey C for Garmin Connect IQ (SDK 9.2.0). The two apps share their
+PointTally is written in Monkey C for Garmin Connect IQ (SDK 9.2.0). The apps share their
 scoring code, and that code is tested on its own, off the watch.
 
 ### Layout
@@ -113,6 +122,7 @@ scoring code, and that code is tested on its own, off the watch.
 | Path | What it holds |
 |---|---|
 | `apps/glance/` | The watch app and its glance: the product |
+| `apps/widget/` | PointTally Widget for watches without glances; it compiles `apps/glance/`'s code and adds its own front screen |
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
@@ -126,10 +136,10 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 
 | Shortcut | What it does |
 |---|---|
-| `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week) |
+| `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week); `-Project widget` for the widget |
 | `Sim.cmd test -Project glance` | Run the unit tests in the simulator |
 | `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
-| `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds both apps' tests) |
+| `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\`: the app for every supported watch, the installer and the how-to |

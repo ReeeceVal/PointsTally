@@ -156,7 +156,7 @@ class ParseGlanceLogTest(unittest.TestCase):
 
     def test_log_files_are_the_glance_apps_bak_first(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ("ReconSpike.TXT", "ReconSpike.BAK", "TALLY.TXT", "PointTally.TXT"):
+            for name in ("ReconSpike.TXT", "ReconSpike.BAK", "TALLY.TXT", "PointTally.TXT", "TALLYWIDGET.TXT"):
                 open(os.path.join(tmp, name), "w").close()
             names = [os.path.basename(p) for p in qr.glance_log_files([tmp])]
             self.assertEqual(names, ["ReconSpike.BAK", "ReconSpike.TXT", "TALLY.TXT"])

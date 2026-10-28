@@ -9,6 +9,12 @@ module AppTraits {
 
     //! Step notifications (#043): the toggle in Settings, and the notification itself.
     const STEP_ALERTS = true;
+    //! The rebuilt HR band (D-036) as a percentage of PointsConfig's, which was measured on this
+    //! app's watches.
+    const BAND_PERCENT = 100;
+    //! Seconds between the watch's HR history samples: every watch this app is built for keeps
+    //! one a minute (DEVICE_SUPPORT.md). The rebuild's coverage test counts against it.
+    const HR_SAMPLE_SEC = 60;
 
     //! Shows a step notification: "sent", or "fail" when the watch refuses or lacks the API
     //! (below Connect IQ 5.1). It lives here because naming Toybox.Notifications needs the

@@ -48,7 +48,7 @@ module Confirm {
     //! heart rate at all.
     function rebuiltWindow(row as Array<Number>, maxHr as Number) as Array<Number> {
         var avgX10 = row[Store.S_AVG_X10];
-        var band = Classifier.rebuiltBand(row[Store.S_DURATION] / 60);
+        var band = Rebuild.band(row[Store.S_DURATION] / 60);
         if (row[Store.S_HR_SOURCE] == Store.HR_NONE || avgX10 < 0) {
             return [FLOOR_BPM, maxHr] as Array<Number>;
         }

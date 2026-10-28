@@ -1,11 +1,12 @@
 <#
-Copies a built app onto the Vivoactive 5 over USB (MTP), into GARMIN\Apps. The watch installs it
+Copies a built app onto a vivoactive over USB (MTP), into GARMIN\Apps. The watch installs it
 when it's unplugged, and the .prg then disappears from Apps.
 
 Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd                     build the field, then copy
     Deploy-Watch.cmd -NoBuild            copy what's already in apps\field\bin\
     Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
+    Deploy-Watch.cmd -Project widget     PointTally Widget (apps\widget), for a vivoactive 4
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
@@ -15,8 +16,8 @@ installer (ROADMAP #042).
 #>
 param(
     [switch]$NoBuild,
-    # Which app to deploy: the data field (default) or the glance app. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'spike')]
+    # Which app to deploy: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
+    [ValidateSet('field', 'glance', 'widget', 'spike')]
     [string]$Project = 'field'
 )
 $ErrorActionPreference = 'Stop'
@@ -27,10 +28,10 @@ if ($Project -eq 'spike') {
     $Project = 'glance'
 }
 $IsGlance = $Project -eq 'glance'
-$PrgName = if ($IsGlance) { 'Tally.prg' } else { 'PointTally.prg' }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
-$LogName = if ($IsGlance) { 'TALLY.TXT' } else { 'POINTTALLY.TXT' }
+$LogName = $PrgBase.ToUpper() + '.TXT'
 $Prg = Join-Path $Root "apps\$Project\bin\$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
@@ -40,7 +41,7 @@ $shell = New-Object -ComObject Shell.Application
 
 $device = $shell.NameSpace(17).Items() | Where-Object { $_.Name -like '*voactive*' } | Select-Object -First 1
 if (-not $device) {
-    Write-Host 'Watch not found. Plug the Vivoactive 5 in with its USB cable, wait for it to show'
+    Write-Host 'Watch not found. Plug the watch in with its USB cable, wait for it to show'
     Write-Host 'in File Explorer (This PC), then try again.'
     exit 2
 }

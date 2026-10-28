@@ -1,0 +1,9 @@
+<properties>
+    <!-- The glance app's settings, less Step alerts (ROADMAP #052: no notifications on these
+         watches). The same keys, so the shared MaxHr and Settings menu work unchanged. -->
+    <property id="weeklyGoal" type="number">600</property>
+    <property id="maxHrOverride" type="number">0</property>
+    <property id="birthYear" type="number">0</property>
+    <property id="birthMonth" type="number">0</property>
+    <property id="birthDay" type="number">0</property>
+</properties>
