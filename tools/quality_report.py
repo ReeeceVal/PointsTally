@@ -1,7 +1,8 @@
 """Quality report (ROADMAP #032): is the glance app's rebuild of each session right?
 
-Reads the watch's FIT files, the glance app's log (ReconSpike.TXT or TALLY.TXT) and, where it
-ran, the field's POINTTALLY log. It matches them by start time and keeps a ledger of every rebuilt
+Reads the watch's FIT files, the glance app's log (ReconSpike.TXT or TALLY.TXT) or, on a
+vivoactive 4, PointTally Widget's (TALLYWIDGET.TXT, #052, measured against its own wider band),
+and, where it ran, the field's POINTTALLY log. It matches them by start time and keeps a ledger of every rebuilt
 session in watch_data/quality/sessions.csv. The watch's log rotates, so the ledger is what lets
 the evidence build up across pulls. Then it reports:
 
@@ -52,11 +53,18 @@ TRIGGERS = ["an activity", "the hourly wake", "the app opening", "a steps event"
 # Health.H_*, in order, after the HEALTH line's own time. Part B of #032 appends the last three.
 HEALTH_FIELDS = ["last_wake", "trigger", "wakes", "chunks", "abandons", "store_fails", "newest",
                  "glance_peak", "bg_peak", "bg_ms", "killed", "waiting", "app_peak"]
-# The glance app's file names on the watch: the spike's (kept by a watch that had it) and its own.
-GLANCE_FILE_NAMES = ("RECONSPIKE", "TALLY")
-# PointTally Widget's log (ROADMAP #052). Not read yet: its sessions have a wider band and
-# 2-minute samples, so they must not be calibrated with the glance app's.
-WIDGET_FILE_NAME = "TALLYWIDGET"
+# Per app: its log file names on the watch, the AppTraits.mc that holds its BAND_PERCENT, and how
+# CIQ_LOG names it. The glance app's are the spike's (kept by a watch that had it) and its own.
+# PointTally Widget's (ROADMAP #052) sessions have a wider band and 2-minute samples, so they are
+# calibrated apart from the glance app's: each ledger row says which app rebuilt it.
+APPS = {
+    "glance": {"files": ("RECONSPIKE", "TALLY"),
+               "traits": os.path.join(REPO_ROOT, "apps", "glance", "source", "AppTraits.mc"),
+               "crash_apps": ("Recon Spike",), "title": "the glance app"},
+    "widget": {"files": ("TALLYWIDGET",),
+               "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
+               "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
+}
 
 
 # ---------------------------------------------------------------- log records
@@ -281,7 +289,7 @@ def parse_glance_log(lines):
     return log
 
 
-def parse_crash_log(lines, files=GLANCE_FILE_NAMES, apps=("Recon Spike",)):
+def parse_crash_log(lines, files=APPS["glance"]["files"], apps=APPS["glance"]["crash_apps"]):
     """(time, error, first function) for each crash in a CIQ_LOG file that came from the glance
     app: matched by its file name (the field shares the app name PointTally), or by the spike's
     app name."""
@@ -303,29 +311,59 @@ def parse_crash_log(lines, files=GLANCE_FILE_NAMES, apps=("Recon Spike",)):
     return crashes
 
 
-def glance_log_files(logs):
-    """The glance app's log files: RECONSPIKE (its name on a watch that had the spike) before
-    TALLY, and within each a rotated .BAK before the live .TXT (as check_sessions does)."""
+def log_owner(path):
+    """The app whose log file this is, by the longest of APPS' names it starts with (so
+    TALLYWIDGET.TXT is the widget's, not the glance app's TALLY), or None. The watch writes
+    mixed case (ReconSpike.TXT), so the match ignores case."""
+    name = os.path.basename(path).upper()
+    owners = [(len(n), app) for app, a in APPS.items() for n in a["files"] if name.startswith(n)]
+    return max(owners)[1] if owners else None
+
+
+def app_log_files(logs, app="glance"):
+    """The app's log files: in each folder its names in APPS' order (for the glance app
+    RECONSPIKE, its name on a watch that had the spike, before TALLY), and within each a rotated
+    .BAK before the live .TXT (as check_sessions does). A file given by name is read whatever it
+    is called."""
     paths = []
     for p in logs:
         if os.path.isdir(p):
-            # The watch writes mixed case (ReconSpike.TXT), so match without regard to case: a
-            # glob would miss it on a case-sensitive file system.
-            entries = sorted(os.listdir(p))
-            for name in GLANCE_FILE_NAMES:
-                found = [os.path.join(p, e) for e in entries
-                         if e.upper().startswith(name) and not e.upper().startswith(WIDGET_FILE_NAME)]
+            entries = [e for e in sorted(os.listdir(p)) if log_owner(e) == app]
+            for name in APPS[app]["files"]:
+                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)]
                 paths += sorted(found, key=lambda f: (not f.upper().endswith(".BAK"), f))
         elif os.path.exists(p):
             paths.append(p)
     return paths
 
 
+def detect_app(logs):
+    """Which app's logs these are, from the folders' files and any file given by name: the
+    widget's when only its log is there (a vivoactive 4 has no glance app), else the glance
+    app's."""
+    owners = set()
+    for p in logs:
+        names = os.listdir(p) if os.path.isdir(p) else [p] if os.path.exists(p) else []
+        owners.update(log_owner(n) for n in names)
+    return "widget" if "widget" in owners and "glance" not in owners else "glance"
+
+
 # ---------------------------------------------------------------- the bands, from PointsConfig
 
-def read_bands(path=POINTS_CONFIG):
-    """[(from_minutes, band_bpm)], longest first, as Classifier.rebuiltBand looks them up. Read
-    from the source, so the report always measures the bands the app actually uses."""
+def band_percent(app="glance"):
+    """The app's AppTraits.BAND_PERCENT: how much wider than PointsConfig's its band is."""
+    path = APPS[app]["traits"]
+    with open(path, encoding="utf-8") as f:
+        m = re.search(r"BAND_PERCENT\s*=\s*(\d+)", f.read())
+    if not m:
+        raise ValueError(f"BAND_PERCENT not found in {path}")
+    return int(m.group(1))
+
+
+def read_bands(path=POINTS_CONFIG, percent=100):
+    """[(from_minutes, band_bpm)], longest first, as Classifier.rebuiltBand looks them up, scaled
+    by percent and rounded up as Rebuild.band does. Read from the source, so the report always
+    measures the bands the app actually uses."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
 
@@ -335,7 +373,8 @@ def read_bands(path=POINTS_CONFIG):
             raise ValueError(f"{name} not found in {path}")
         return [int(v) for v in m.group(1).split(",")]
 
-    pairs = list(zip(array("REBUILT_BAND_FROM_MINUTES"), array("REBUILT_BAND_BPM")))
+    pairs = list(zip(array("REBUILT_BAND_FROM_MINUTES"),
+                     [(bpm * percent + 99) // 100 for bpm in array("REBUILT_BAND_BPM")]))
     return sorted(pairs, reverse=True)
 
 
@@ -444,17 +483,29 @@ def match(activities, log, sessions, want_records=True):
 
 # ---------------------------------------------------------------- the ledger
 
-LEDGER_FIELDS = ["start", "when", "sport", "minutes", "samples", "rebuilt_avg", "fit_avg",
+LEDGER_FIELDS = ["start", "app", "when", "sport", "minutes", "samples", "rebuilt_avg", "fit_avg",
                  "fit_record_mean", "field_avg", "field_points", "error", "band", "inside_band",
                  "low", "points", "high", "reason", "fit_scores", "answer", "first_seen", "last_seen"]
 
 
-def ledger_row(row, bands, today):
+def ledger_app(entry):
+    """The app that rebuilt a ledger entry: rows from before the widget have none, and were all
+    the glance app's."""
+    return entry.get("app") or "glance"
+
+
+def app_entries(ledger, app):
+    """The ledger entries the app rebuilt, keyed by start as the ledger is."""
+    return {k: e for k, e in ledger.items() if ledger_app(e) == app}
+
+
+def ledger_row(row, bands, today, app="glance"):
     recon = row.recon
     error = row.error()
     band = band_for(recon.minutes, bands)
     return {
         "start": recon.start,
+        "app": app,
         "when": f"{local(row.start):%Y-%m-%d %H:%M}",
         "sport": row.fit.sport,
         "minutes": recon.minutes,
@@ -485,14 +536,14 @@ def read_ledger(path):
         return {int(r["start"]): r for r in csv.DictReader(f) if maybe_int(r.get("start", ""))}
 
 
-def update_ledger(ledger, rows, bands, today):
-    """Upserts one entry per rebuilt session in this pull. A pull's newer facts replace older
-    ones, an empty value never overwrites a known one, first_seen is kept, and entries that have
-    rotated out of the log stay. Returns the ledger."""
+def update_ledger(ledger, rows, bands, today, app="glance"):
+    """Upserts one entry per rebuilt session in this pull, labelled with the app that rebuilt it.
+    A pull's newer facts replace older ones, an empty value never overwrites a known one,
+    first_seen is kept, and entries that have rotated out of the log stay. Returns the ledger."""
     for row in rows:
         if row.recon is None:
             continue
-        new = ledger_row(row, bands, today)
+        new = ledger_row(row, bands, today, app)
         old = ledger.get(new["start"])
         if old is not None:
             for key, value in old.items():
@@ -555,8 +606,9 @@ def session_block(row, bands):
 
 
 def calibration_rows(ledger, bands):
-    """Per length bucket: (from_minutes, n, mean error, worst |error|, covered, band now,
-    narrowest band that covered every session)."""
+    """Per length bucket, over the given ledger entries (one app's, from app_entries):
+    (from_minutes, n, mean error, worst |error|, covered, band now, narrowest band that covered
+    every session)."""
     out = []
     for from_minutes, band in sorted(bands):
         errors = []
@@ -572,16 +624,18 @@ def calibration_rows(ledger, bands):
     return out
 
 
-def calibration_report(ledger, bands):
-    out = section(f"Calibration, over the ledger ({len(ledger)} sessions)")
+def calibration_report(ledger, bands, app="glance"):
+    own = app_entries(ledger, app)
+    out = section(f"Calibration, over the ledger ({len(own)} sessions from {APPS[app]['title']})")
     out.append("  Error is rebuilt minus FIT average HR, in bpm; negative reads low.")
     out.append(f"    {'length':<14}{'n':>4}{'bias':>8}{'worst':>8}{'covered':>10}{'band':>7}{'needed':>8}")
     all_errors = []
-    for from_minutes, n, bias, worst, covered, band, needed in calibration_rows(ledger, bands):
+    rows = calibration_rows(own, bands)
+    for from_minutes, n, bias, worst, covered, band, needed in rows:
         out.append(f"    {bucket_label(from_minutes, bands):<14}{n:>4}{fmt(bias, 1, '-'):>8}"
                    f"{fmt(worst, 1, '-'):>8}{f'{covered}/{n}':>10}{f'+/-{band}':>7}"
                    f"{('+/-' + str(needed)) if needed is not None else '-':>8}")
-    for from_minutes, n, bias, worst, covered, band, needed in calibration_rows(ledger, bands):
+    for from_minutes, n, bias, worst, covered, band, needed in rows:
         label = bucket_label(from_minutes, bands)
         if covered < n:
             out.append(f"  {label}: {n - covered} session(s) OUTSIDE the +/-{band} band. Review D-036 now.")
@@ -591,7 +645,7 @@ def calibration_report(ledger, bands):
             out.append(f"  {label}: {n} sessions, enough to revisit D-036: {change} (now +/-{band}).")
         else:
             out.append(f"  {label}: {EVIDENCE_BAR - n} more session(s) before revisiting D-036.")
-    for entry in ledger.values():
+    for entry in own.values():
         if entry.get("error", "") != "":
             all_errors.append(float(entry["error"]))
     if all_errors:
@@ -756,7 +810,7 @@ def health_report(log, state):
         out.append(f"  CRASHES in CIQ_LOG: {len(log.crashes)}: "
                    + "; ".join(f"{c[0]} {c[1]} in {c[2]}" for c in log.crashes[:5]))
     else:
-        out.append("  No crash from the glance app in CIQ_LOG.")
+        out.append("  No crash from the app in CIQ_LOG.")
     if log.store_failures:
         kinds = {}
         for _, which in log.store_failures:
@@ -765,18 +819,19 @@ def health_report(log, state):
     return out
 
 
-def report(rows, log, ledger, bands, state):
+def report(rows, log, ledger, bands, state, app="glance"):
     rebuilt = [r for r in rows if r.recon is not None]
-    out = ["Quality report (ROADMAP #032)",
+    own = app_entries(ledger, app)
+    out = [f"Quality report (ROADMAP #032), {APPS[app]['title']}",
            f"  {len(rows)} watch activities, {len(rebuilt)} rebuilt in this pull's log, "
-           f"{len(ledger)} in the ledger"]
+           f"{len(own)} in the ledger"]
     out += section("Sessions in this pull")
     if not rebuilt:
         out.append("  None.")
     for row in rebuilt:
         out += session_block(row, bands)
-    out += calibration_report(ledger, bands)
-    out += capture_report(rows, log, ledger)
+    out += calibration_report(ledger, bands, app)
+    out += capture_report(rows, log, own)
     out += answers_report(rows, log)
     out += weeks_report(log)
     out += step_report(log)
@@ -823,14 +878,17 @@ def main(argv=None):
     ap.add_argument("--ledger", help="the ledger CSV (default: <data>/quality/sessions.csv)")
     ap.add_argument("--no-records", action="store_true",
                     help="skip decoding the FIT per-second samples (faster)")
+    ap.add_argument("--app", choices=sorted(APPS),
+                    help="whose log to read (default: the widget's when only its log is there)")
     args = ap.parse_args(argv)
 
     logs = args.log or [os.path.join(args.data, "logs")]
+    app = args.app or detect_app(logs)
     field_lines, glance_lines = [], []
     for path in log_files(logs):
         with open(path, encoding="utf-8", errors="replace") as f:
             field_lines += f.readlines()
-    for path in glance_log_files(logs):
+    for path in app_log_files(logs, app):
         with open(path, encoding="utf-8", errors="replace") as f:
             glance_lines += f.readlines()
     sessions, _ = parse_log(field_lines)
@@ -838,7 +896,7 @@ def main(argv=None):
     for folder in [p for p in logs if os.path.isdir(p)]:
         for path in sorted(glob.glob(os.path.join(folder, "CIQ_LOG*"))):
             with open(path, encoding="utf-8", errors="replace") as f:
-                log.crashes += parse_crash_log(f.readlines())
+                log.crashes += parse_crash_log(f.readlines(), APPS[app]["files"], APPS[app]["crash_apps"])
 
     activities = []
     for path in fit_files(args.fit or [os.path.join(args.data, "fit")]):
@@ -849,11 +907,11 @@ def main(argv=None):
     quality_dir = os.path.join(args.data, "quality")
     ledger_path = args.ledger or os.path.join(quality_dir, "sessions.csv")
     state_path = os.path.join(os.path.dirname(ledger_path), "state.txt")
-    bands = read_bands()
+    bands = read_bands(percent=band_percent(app))
     rows = match(activities, log, sessions, want_records=not args.no_records)
-    ledger = update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat())
+    ledger = update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app)
     state = read_state(state_path)
-    text = "\n".join(report(rows, log, ledger, bands, state))
+    text = "\n".join(report(rows, log, ledger, bands, state, app))
     print(text)
     write_ledger(ledger_path, ledger)
     write_state(state_path, next_state(state, log))

@@ -1,6 +1,7 @@
 <#
 The friends' kit installer (ROADMAP #042): one small window that finds a Garmin watch plugged in
-over USB, copies the Tally.prg built for its model into GARMIN\Apps, checks the copy, turns
+over USB, copies the Tally.prg (TallyWidget.prg on a vivoactive 4) built for its model into
+GARMIN\Apps, checks the copy, turns
 logging on, and says "Done. Unplug the watch now."
 
 Install-Tally.cmd at the kit's root starts it; it lives in the kit's kit\ folder beside
@@ -50,8 +51,6 @@ try {
 Import-Module (Join-Path $PSScriptRoot 'Kit.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'Watch.psm1') -Force
 
-$PrgName = 'Tally.prg'
-$LogName = 'TALLY.TXT'
 $Staging = Join-Path $env:TEMP 'Tally-install'
 $Version = 'dev'
 try { $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.txt') -TotalCount 1).Trim() } catch { $Version = 'dev' }
@@ -275,10 +274,11 @@ function Install-Tally {
     $step = 'install'
     try {
         $model = $Found.Model
-        Set-Screen 'Installing...' @("Copying Tally to your $($model.name).", 'Keep the watch plugged in.')
+        $app = Get-KitApp $model
+        Set-Screen 'Installing...' @("Copying $($app.Name) to your $($model.name).", 'Keep the watch plugged in.')
         $btnMain.Visible = $false
         $btnClose.Enabled = $false
-        $prg = Join-Path $KitRoot "watches\$($model.folder)\$PrgName"
+        $prg = Join-Path $KitRoot "watches\$($model.folder)\$($app.Prg)"
         if (-not (Test-Path -LiteralPath $prg)) {
             $script:Busy = $false
             Fail 1 $step "Missing: $prg"
@@ -287,19 +287,19 @@ function Install-Tally {
         $step = 'open'
         $apps = Get-SubFolder $Found.Garmin 'Apps'
         $step = 'move aside'
-        $moved = Move-OldCopy $apps $PrgName $Staging
+        $moved = Move-OldCopy $apps $app.Prg $Staging
         if ($moved) { Remove-Item -LiteralPath $moved -Force -ErrorAction SilentlyContinue }
         $step = 'copy'
         Copy-ToWatch $apps $prg $Staging
         $step = 'log'
         # On a watch that had the app under its old name, the log is ReconSpike.TXT (#032).
-        $lines = @('Your watch installs Tally by itself, within a minute of unplugging.',
-                   "Then add it to your glances: $($model.glanceStep)")
+        $lines = @("Your watch installs $($app.Name) by itself, within a minute of unplugging.",
+                   "Then, on the watch: $($model.glanceStep)")
         # Tally works without its log, so this isn't a problem screen, but its report and a line
         # on Done say so: otherwise the friend's log pulls would just come back empty.
-        if ((New-WatchLog $apps $LogName @('TALLY*', 'ReconSpike*') $Staging) -eq 'failed') {
-            Save-Report 0 $step "Couldn't create $LogName in GARMIN\Apps\LOGS, so Tally won't log."
-            $lines += "Tally works, but couldn't turn on its notes for me: if you can, send me the file `"$ReportName`" from your Desktop."
+        if ((New-WatchLog $apps $app.Log $app.LogPatterns $Staging) -eq 'failed') {
+            Save-Report 0 $step "Couldn't create $($app.Log) in GARMIN\Apps\LOGS, so $($app.Name) won't log."
+            $lines += "$($app.Name) works, but couldn't turn on its notes for me: if you can, send me the file `"$ReportName`" from your Desktop."
         }
         $script:Busy = $false
         Set-Screen 'Done. Unplug the watch now.' $lines 0 '' 22
@@ -318,8 +318,8 @@ function Show-Sample([string]$Which) {
     $sample = $Models | Select-Object -First 1
     switch -Regex ($Which) {
         '^ready$' { Set-Screen "Found your $($sample.name)" @('Click Install. It takes about a minute.', 'Keep the watch plugged in until this window says Done.') 0 'install'; break }
-        '^installing$' { Set-Screen 'Installing...' @("Copying Tally to your $($sample.name).", 'Keep the watch plugged in.'); $btnMain.Visible = $false; break }
-        '^done$' { Set-Screen 'Done. Unplug the watch now.' @('Your watch installs Tally by itself, within a minute of unplugging.', "Then add it to your glances: $($sample.glanceStep)") 0 '' 22; break }
+        '^installing$' { Set-Screen 'Installing...' @("Copying $((Get-KitApp $sample).Name) to your $($sample.name).", 'Keep the watch plugged in.'); $btnMain.Visible = $false; break }
+        '^done$' { Set-Screen 'Done. Unplug the watch now.' @("Your watch installs $((Get-KitApp $sample).Name) by itself, within a minute of unplugging.", "Then, on the watch: $($sample.glanceStep)") 0 '' 22; break }
         '^2$' { $Found.Names = @('iPhone'); Show-Problem 2 @((Get-SeenLine), 'I keep looking, and carry on by myself when your watch appears.'); break }
         '^4$' { Show-Problem 4 @('Your watch says it is: Forerunner 255', (Get-KitList)); break }
         '^([1-9]|1[01])$' { Show-Problem ([int]$Which); break }

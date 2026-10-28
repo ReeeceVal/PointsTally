@@ -11,7 +11,7 @@ files also work by double-click.
 | `./Sim.cmd test` | Build and run the unit tests |
 | `./Sim.cmd build` | Only build `apps\field\bin\PointTally.prg` |
 | `./Deploy-Watch.cmd` | Build and copy to the watch (`-NoBuild` skips the build). Unplug to install |
-| `./Check-Watch.cmd` | Copy logs and FIT files off the watch, report missed sessions and weekly totals, then the glance app's quality report |
+| `./Check-Watch.cmd` | Copy logs and FIT files off the watch, report missed sessions and weekly totals, then the glance app's quality report. A vívoactive 4 with PointTally Widget goes into `watch_data\widget\` and gets only the quality report |
 | `py tools/fit_session.py <file.fit>` | Show a FIT file's session: start, elapsed, avg HR, sport, distance, avg speed |
 | `py tools/test_check_sessions.py` | Tests for the missed-workout check |
 | `./Sim.cmd test -Project glance` | Build and run the glance app's unit tests (its own and the shared rules') |
@@ -21,15 +21,15 @@ files also work by double-click.
 | `./Sim.cmd screens -Project glance -Device fenix7x` | Capture every screen of the screens tour on this PC into `tools\screens\bin\<device>\`, to look at another watch by hand (CI compares only the Vivoactive 5's) |
 | `./Deploy-Watch.cmd -Project glance` | Put the glance app on the watch, alongside the field, and create its `TALLY.TXT` log (on a watch that had the spike, it logs to `ReconSpike.TXT` instead). Unplug to install |
 | `py tools/gen_shared.py` | Regenerate the glance app's annotated copies of `shared/source/*.mc` (the builds do this) |
-| `py tools/quality_report.py` | Quality report (#032): rebuilt sessions against the FIT files, the calibration ledger (`watch_data\quality\sessions.csv`), capture and health (reads `RECONSPIKE*` and `TALLY*`) |
+| `py tools/quality_report.py` | Quality report (#032): rebuilt sessions against the FIT files, the calibration ledger (`watch_data\quality\sessions.csv`), capture and health (reads `RECONSPIKE*` and `TALLY*`, or `TALLYWIDGET*` with the widget's wider band when that's the only log; `--app glance\|widget` overrides). Ledger rows say which app rebuilt them, and each app is calibrated apart |
 | `py tools/test_quality_report.py` | Tests for the quality report and the generated shared files |
 | `./Check-Repo.cmd` | Run the CI checks locally, with a compile of the Monkey C the branch touches (`-MonkeyC` runs both apps' simulator unit tests instead) |
 | `py tools/ci/compile_check.py local` | Just the compile: the strict test build of each app the branch touches, the screens build, and the glance app's other watch models, with no simulator (`all` for both apps) |
 | `./Approve-Screens.cmd` | After a red Screens run: download its screens, list the changes, open the contact sheet, approve and commit (`-Yes -NoOpen` for agents after a look, `-Run <id>`) |
-| `./Build-Kit.cmd` | Build the friends' kit (#042) into `dist\Tally-kit-<date>-<commit>.zip`: `Tally.prg` per watch in `tools\kit\models.json`, the installer, and *How to install.html*. Only from a clean commit on `origin/main`; `-Draft` builds anyway to try it out |
+| `./Build-Kit.cmd` | Build the friends' kit (#042) into `dist\Tally-kit-<date>-<commit>.zip`: `Tally.prg` per watch in `tools\kit\models.json` (`TallyWidget.prg` for a model whose `app` is `widget`), the installer, and *How to install.html*. Only from a clean commit on `origin/main`; `-Draft` builds anyway to try it out |
 | `dist\Tally-kit-...\Install-Tally.cmd -Show 4` | Draw one installer screen without a watch (`1`–`10`, `ready`, `installing`, `done`); add `-ReportDir <folder>` when trying a real failure, so the report doesn't land on the Desktop |
 | `py tools/kit/capture_screens.py` | Capture the installer's screens into `tools\kit\howto\`, for the how-to (after changing their words) |
-| `powershell -NoProfile -File tools\kit\test_kit.ps1` | Tests for the installer's logic: model matching, the unzipped check, the report, the problem words |
+| `powershell -NoProfile -File tools\kit\test_kit.ps1` | Tests for the installer's logic: model matching, each model's app, the unzipped check, the report, the problem words |
 | `./Check-Repo.cmd -InstallHooks` | Turn on the Git hooks (`commit-msg`, `pre-push`), once per clone |
 | `./New-Branch.cmd feat on-watch-settings` | Start `feat/on-watch-settings` from `origin/main` (`-Worktree` for a separate worktree) |
 | `./Spec.cmd` | Show a feature spec as a read-only page in the browser: this worktree's spec, else pick from the specs in progress (`Spec.cmd 048` or `Spec.cmd install-cutoff` for one, `--list`, `--no-open` to only print the page's path) |

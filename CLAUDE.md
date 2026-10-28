@@ -348,7 +348,8 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
 - To validate against past workouts, replay FIT files in the simulator (Simulation → FIT Data →
   Playback File). It's the fastest end-to-end check of classification.
 - **Friends' kit (#042):** `Build-Kit.cmd` (`tools\kit\build_kit.ps1`) zips the glance app for
-  every watch in `tools\kit\models.json` with the installer (`tools\kit\install.ps1`,
+  every watch in `tools\kit\models.json` (PointTally Widget, `TallyWidget.prg`, for a model whose
+  `app` is `widget`: the vívoactive 4 and 4S, #052) with the installer (`tools\kit\install.ps1`,
   `Install-Tally.cmd`) and `How to install.html` (`tools\kit\howto\`). The installer's words and
   model matching are in `Kit.psm1` (tested by `test_kit.ps1`); the USB steps are in `Watch.psm1`,
   which `deploy_watch.ps1` shares. Every failure is a numbered problem screen, never a raw error.
@@ -399,3 +400,6 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   `watch_data\quality\sessions.csv`, which outlives the watch's log rotation. Its calibration
   table measures the D-036 bands (read from `PointsConfig.mc`), and its health section checks the
   journal's sequence numbers for lost lines. Tests: `py tools\test_quality_report.py`.
+  A vívoactive 4 running PointTally Widget (#052), told apart by its part number as the kit
+  installer does, is pulled into `watch_data\widget\` (exit code 3, or 4 on an error) and gets only the quality report, which reads `TALLYWIDGET*`, scales the bands by the
+  widget's `AppTraits.BAND_PERCENT`, and labels its ledger rows `app=widget`.
