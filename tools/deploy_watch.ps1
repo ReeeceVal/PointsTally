@@ -7,6 +7,7 @@ Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd -NoBuild            copy what's already in apps\field\bin\
     Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
     Deploy-Watch.cmd -Project widget     PointTally Widget (apps\widget), for a vivoactive 4
+    Deploy-Watch.cmd -Project widget -Device vivoactive4s    the same, for a vivoactive 4S
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
@@ -18,7 +19,11 @@ param(
     [switch]$NoBuild,
     # Which app to deploy: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
     [ValidateSet('field', 'glance', 'widget', 'spike')]
-    [string]$Project = 'field'
+    [string]$Project = 'field',
+    # The watch model to build for, as Sim.cmd takes it: a product ID from the app's manifest.
+    # The default is the Vivoactive 5, or the vivoactive 4 for the widget (-Device vivoactive4s
+    # for the small one).
+    [string]$Device = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -32,7 +37,13 @@ $PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
 $LogName = $PrgBase.ToUpper() + '.TXT'
-$Prg = Join-Path $Root "apps\$Project\bin\$PrgName"
+$DefaultDevice = if ($Project -eq 'widget') { 'vivoactive4' } else { 'vivoactive5' }
+if (-not $Device) {
+    $Device = $DefaultDevice
+}
+# Sim.cmd builds other models than the default into bin\<device>\.
+$DeviceDir = if ($Device -eq $DefaultDevice) { '' } else { "$Device\" }
+$Prg = Join-Path $Root "apps\$Project\bin\$DeviceDir$PrgName"
 $Work = Join-Path $Root 'watch_data'
 $Staging = Join-Path $Work '.deploy_staging'
 
@@ -48,7 +59,7 @@ if (-not $device) {
 
 try {
     if (-not $NoBuild) {
-        & (Join-Path $PSScriptRoot 'sim.ps1') build -Project $Project
+        & (Join-Path $PSScriptRoot 'sim.ps1') build -Project $Project -Device $Device
         if ($LASTEXITCODE -ne 0) { throw 'Build failed, so nothing was copied.' }
     }
     if (-not (Test-Path -LiteralPath $Prg)) {

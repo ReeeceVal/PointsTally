@@ -85,7 +85,7 @@ class QuestionView extends WatchUi.View {
             line(dc, h * 50 / 100, Graphics.FONT_TINY, "The watch kept no", Graphics.COLOR_WHITE);
             line(dc, h * 58 / 100, Graphics.FONT_TINY, "heart rate for it", Palette.PENDING);
         } else {
-            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Classifier.rebuiltBand(minutes));
+            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Rebuild.band(minutes));
             line(dc, h * 67 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
         }
         buttons(dc, h * 72 / 100, q);

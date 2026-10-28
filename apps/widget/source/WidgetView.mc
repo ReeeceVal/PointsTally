@@ -1,5 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 //! The widget's front screen (ROADMAP #052), the one the watch shows in its widget list: the
@@ -11,6 +13,9 @@ import Toybox.WatchUi;
 //! burst plays on the week view, not here, so swiping past doesn't spend it.
 class WidgetView extends WeekView {
 
+    //! The glance's TallyGlance.STALE_SEC, which this build leaves out.
+    const STALE_SEC = 6 * 3600;
+
     public function initialize() {
         WeekView.initialize(0);
     }
@@ -21,6 +26,17 @@ class WidgetView extends WeekView {
         Refresh.reset();
         data = new WeekData(0);
         recordAppPeak();
+    }
+
+    //! "This week", or "since 14:05" once the rebuild hasn't run for 6 hours, as the glance
+    //! says it: the week view's "Not updated since 14:05" is wider than the 4S's ring there.
+    function title() as String {
+        var week = Store.week();
+        if (week != null && Clock.now().value() - week[Store.W_WHEN] >= STALE_SEC) {
+            var info = Gregorian.info(new Time.Moment(week[Store.W_WHEN]), Time.FORMAT_SHORT);
+            return "since " + info.hour.format("%02d") + ":" + info.min.format("%02d");
+        }
+        return "This week";
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
