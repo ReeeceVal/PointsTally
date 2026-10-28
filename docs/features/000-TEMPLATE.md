@@ -1,7 +1,8 @@
 <!--
-Copy to docs/features/NNN-short-slug.md, where NNN is the roadmap number. Write it just before
-implementation, then open it for the user: py tools/spec.py NNN (Spec.cmd). Spec 050 is a
-worked example.
+Copy to docs/features/<id>.md, where <id> is the item's name on the roadmap: two to four
+lowercase words joined by hyphens, never changed once given (install-cutoff). Items 001-053 keep
+their numbers. Write it just before implementation, then open it for the user:
+py tools/spec.py <id> (Spec.cmd). Spec 050 is a worked example.
 
 Two halves, for two readers.
 
@@ -35,10 +36,10 @@ Status is one word plus a date: draft, agreed, building or shipped. Progress goe
 Verification, not on the Status line. Delete a section only when it has nothing to say.
 -->
 
-# NNN — <Feature name>
+# <id> — <Feature name>
 
 **Status:** draft
-**Roadmap:** #NNN · **Area:** capture | ui | rules | tooling | ci/cd | platform | docs · **Branch:** `<type>-<slug>`
+**Roadmap:** `<id>` · **Area:** capture | ui | rules | tooling | ci/cd | platform | docs · **Branch:** `<type>-<slug>`
 
 ## In short
 

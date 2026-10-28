@@ -1,7 +1,7 @@
 # Roadmap
 
 Shallow on purpose. One or two lines per item, and this is the **only** file that changes when
-priorities shift. Depth lives in `docs/features/NNN-*.md`, written just before implementation.
+priorities shift. Depth lives in `docs/features/<id>.md`, written just before implementation.
 Direction lives in [VISION.md](VISION.md); the choices already made, in [DECISIONS.md](DECISIONS.md);
 what the platform allows, in [PLATFORM.md](PLATFORM.md).
 
@@ -12,24 +12,29 @@ is smaller than that, it is part of another item, not a row.
 "we should probably…", or a decision deferred to later, stop and offer to add it here as an
 `idea` row. Do not let it live only in the transcript.
 
+**ID:** a short name for a new item, never the next number: two to four lowercase words joined
+by hyphens, at most 24 characters (`install-cutoff`), never changed once given. Items 001–053
+keep their numbers ([D-038](DECISIONS.md)). In prose write `` `install-cutoff` ``, not `#`; in
+commit titles, `[install-cutoff]`.
+
 **Status:** `done` · `now` (in flight) · `next` · `planned` · `idea` · `parked`
 **Area:** `capture` · `ui` · `rules` · `tooling` · `ci/cd` · `platform` · `docs`
 
 ## Now / next
 
-| # | Status | Area | Item |
+| ID | Status | Area | Item |
 |---|---|---|---|
 | 047 | now | ui | **UI refresh corrections.** After a day of wear (14 Oct), #040's `✓ +200` on the glance and `+200 on the second lap` on the week view read as today's points, though they were the points past the goal. The glance goes back to its original line (total a size larger than the goal, the amber doubt, `points` or `since 14:20`) over taller, rounded 50-point tiles with pending outlined; the week view says `✓ Goal reached (650)`; blocks are rounded; the pre-#040 colours return except the purple glance panel; the day view loses `✓ COUNTS`; the this-week list titles name the kind of activity (`Steps`, `Run`, `Gym`) under a smaller `This week`. Spec: [047](features/047-ui-refresh-corrections.md). Merged 14 Oct in #47; the glance line fits on the VA5 (18 Oct). Left: the rounded tiles and blocks, and the old colours beside the purple panel, on the watch. |
 | 040 | now | ui | **UI refresh.** Agreed in the 12 Oct design rounds (mock-ups at Vivoactive 5 scale). Keep the current launcher icon. A brighter colour system based on the Okabe–Ito colour-blind-safe set, where colour is never the only cue (pending blocks outlined, today underlined, the counted item marked `✓ COUNTS` in words). The glance "Sharpened" (bold total, small goal, 50-point tiles with today lighter and pending outlined), over the watch's own glance panel, uncut and purple. The Ring style was cut on 13 Oct for glance memory (#045). The day view with the number first, what it could become if checked, a colour bar per source and a check button. The check question with the HR line as the headline, a small strip showing the watch's estimate against it, and Yes/No on screen with what each earns. The this-week menu as an **achievement log**: today first, one row per day with a source icon, the achievement that earned the points (11,240 steps, a 42-minute run at 78% of max HR, a gym class), the tier it reached, and for today a bar towards the next step tier; it no longer repeats the week view's columns. A "Tally burst" goal-reached animation, once a week on the first open after the goal. Spec: [040](features/040-ui-refresh.md), agreed 12 Oct. On the VA5 by 18 Oct: the purple panel and the Tally burst are confirmed; the Yes/No buttons and swiping the day list are still to check. |
 | 023 | now | docs | **Public-repo readiness.** Licence, an unaffiliated / no-warranty disclaimer, a README written for strangers, and a history scan for anything predating the brand-word hook. Gates 021. The README's screenshots update themselves: a gallery linking the approved screens (#041) and a hero strip that `approve.py` regenerates and the repo checks keep fresh. Licence chosen 13 Oct: GPL-3.0-only. The history scan found the brand words in the first commit's diff and a university email on the first 10 commits; rewriting is the user's call. Spec: [023](features/023-public-repo-readiness.md), agreed 13 Oct. Licence, disclaimer, README and hero merged 13 Oct in #36. **Waiting on the user:** whether to rewrite history before going public. |
 | 045 | now | ci/cd | **CI reliability.** About a third of PRs since 1 Oct had a red run, mostly from process gaps: squash bodies turning `main` red after merging (fixed 13 Oct in #41: blank squash body, header-only check on `main`), UI PRs that always fail on screens CI alone can capture, a Monkey C type error `pre-push` never compiled, a Windows/Linux filename-case bug, and a capture race. Next: a separate Screens check, a one-command `Approve-Screens.cmd`, a 16 s compile gate in `pre-push`, case-sensitive Python tests, stable captures, a warning at 95% of the glance's memory budget, and a failure tally by class. Raised 13 Oct. Spec: [045](features/045-ci-reliability.md), agreed 13 Oct. Merged: the compile gate and `Approve-Screens.cmd` (#43), then the separate Screens check, stable captures and the memory warning (#45, 23 Oct). Left: case-sensitive Python tests, cloud branch names, and the failure tally. |
 | 052 | next | platform | **vívoactive 4 support, as a widget.** **Priority: the user wants it built soon.** The VA4 (and 4S) has no glance, but its swipe-through list of widgets (steps, calories, …) is its equivalent: PointTally appears there with the week total and today's points, and opens the week view, days, checks and manual entries. Feasible (researched 28 Oct): API 3.3.1 has activity history, the activity-completed and steps wakes, HR history and step history; the background budget is 64 KB as on the VA5, the widget's 512 KB. A scratch build of the glance app as a `widget` compiled for both after the 9-argument `Schema` fix. Lost: notifications (a widget can't ask for them on API 3, and the manifest is rejected if it does), probably the field (32 KB), and widgets time out to the watch face mid-flow. Accuracy: HR history is one sample every 2 min, kept 6 h, so the D-036 band needs widening and more sessions are tentative, until measured against VA4 FIT files (#032). **To decide in the spec:** a separate app (its own ID, manifest and listing, same shared source) or one integrated app, and whether that changes the VA5 app's type before #021; who wears a VA4 for testing. Decided 28 Oct: a separate app, **PointTally Widget**, sharing the glance app's source; VA4 and 4S; a ring front screen; no step alerts or field; a 1.4× band; a friend tests it. Spec: [052](features/052-va4-widget.md), agreed 28 Oct. |
-| 053 | next | tooling | **Name IDs for roadmap items.** New items get a short frozen name as their ID (`install-cutoff`) instead of the next number, which parallel sessions can't allocate safely: two rows became 052 on 24 and 28 Oct. Numbers 001–053 stay as legacy IDs forever; a repo check rejects duplicates and new numbers; the spec viewer opens specs by name; commit titles end `[name]`. The last number issued. Raised 28 Oct. Spec: [053](features/053-name-ids.md), agreed 28 Oct. |
+| 053 | now | tooling | **Name IDs for roadmap items.** New items get a short frozen name as their ID (`install-cutoff`) instead of the next number, which parallel sessions can't allocate safely: two rows became 052 on 24 and 28 Oct. Numbers 001–053 stay as legacy IDs forever; a repo check rejects duplicates and new numbers; the spec viewer opens specs by name; commit titles end `[name]`. The last number issued. Raised 28 Oct. Spec: [053](features/053-name-ids.md), agreed 28 Oct. |
 | 050 | next | tooling | **Readable specs.** Specs open with a one-screen summary in plain words (what you get, your choices with defaults, what's left out, how you'll know it works), with the builder's detail below. `Spec.cmd` shows a spec as a read-only page in the browser: the current worktree's spec, or a picker across all worktrees. Agents open it for the user after each change. Spec: [050](features/050-readable-specs.md), agreed 23 Oct. |
 
 ## Planned
 
-| # | Status | Area | Item |
+| ID | Status | Area | Item |
 |---|---|---|---|
 | 010 | planned | rules | **Profile-coverage check.** Less critical since D-032: the glance app rebuilds activities from every profile. Still useful: tell the user which profiles lack the field, so the live view is there when they want it. **Some profiles can't take a Connect IQ field at all** (Soccer on the VA5, found 1 Oct), so: list which ones, never tell the user to add the field where it's impossible, and fix `check_sessions.py`'s MISSING advice, which currently says to add it to the soccer profile. |
 | 011 | planned | rules | **Multisport legs.** Currently scored as one session. Confirm what the programme does and match it. |
@@ -41,7 +46,7 @@ is smaller than that, it is part of another item, not a row.
 
 ## Later
 
-| # | Status | Area | Item |
+| ID | Status | Area | Item |
 |---|---|---|---|
 | 035 | idea | rules | **Dynamic weekly goal.** The programme moves the goal up or down from recent weeks' performance, between the published caps. Rule unknown: the user is finding out. Once known, add it to `PointsConfig` and work out the goal from the stored past weeks (D-035) instead of the setting. The goal moved from 600 to 650 by 11 Oct; the user is pulling the goal history to work out the algorithm. |
 | 036 | idea | rules | **Re-score stored sessions when max HR changes.** Today a change to the birth date or the max HR override affects only sessions rebuilt afterwards: rebuilt rows keep the points scored at the time, so the open week can be scored against two different max HRs. Re-score the editable weeks' rebuilt rows from their stored average and band. (Rows with a #029 answer already re-score: the answer is a window of bpm, which `Confirm.reapply` applies with the current max HR, and asks again if it no longer settles them.) Raised in #029. |
@@ -54,12 +59,12 @@ is smaller than that, it is part of another item, not a row.
 | 048 | idea | ui | **Pace line on the glance.** An optional marker over the glance's tiles showing where the week's total should be by now to reach the goal, so the user can try to stay ahead of it all week. It moves from 0 at Saturday 00:00 to the goal at Friday midnight; ahead or behind is read from whether the filled tiles reach past it, so colour is never the only cue. Off by default, with a Pace line setting. Open: a smooth line or a step per day, hiding it once the goal is reached, and the glance's memory. Raised 14 Oct. Spec: [048](features/048-glance-pace-line.md), draft. |
 | 049 | idea | ui | **Ring glance style.** A second glance style chosen in Settings: a small progress ring with the tally mark inside, the total beside it, and a status under it (`+100? to check`, `Goal ✓ +50`, `150 to go`). Built and measured in #040, then cut: about 1.4 KB of glance code, taking the capture build's glance to 39.2 KB of the 40 KB budget (#016). Worth it only once the glance has room, for example after trimming what the glance loads, or if the budget is revisited for #022's smaller watches. |
 | 051 | idea | tooling | **Screens harness as its own repo.** Pull the simulator screenshot harness (#041, #045) out into a repo of its own that any future Connect IQ app can use: the Xvfb framebuffer, `simrun.py`'s fast launch, the magenta calibration and still-frame wait, pixel-for-pixel comparison with diff images and a contact sheet, approving, and the separate Screens check. Each app keeps only its own tour (the states and screens it shows) and a fixed clock, and talks to the harness through the `CALIBRATE` / `SCREEN` / `SCREENS` lines it prints. Likely built in the new repo rather than here, and best once a second app needs it, so its options (more devices, rectangular screens, apps without a glance, data fields) come from real use rather than guesses. Open: a Monkey C barrel, a Python CLI and a reusable GitHub Action, or offering it upstream to the `connectiq-tester` image instead; and the undocumented simulator protocol `simrun.py` relies on, which a public tool would have to keep up with across SDK versions. Raised 23 Oct. |
-| 052 | idea | capture | **Install-week cutoff.** On a fresh install the glance app rebuilds only activities from the install week's Saturday on, so a new user isn't asked about last week's sessions (the first friend was, 24 Oct, #042). This week's steps all count: the watch keeps 7 days of them. This week's activities are all listed, but their HR history only reaches back 48 h on the VA5 and 6 h on the FR165 and fenix 7X. Older sessions can still earn speed points (run, swim, ride); anything else shows `+?` and is asked about as usual (chosen 24 Oct over not asking). Small: the rebuild's cutoff becomes the later of 8 days ago and that Saturday, from the install time the app already stores. Raised 24 Oct. |
+| install-cutoff | idea | capture | **Install-week cutoff.** (Listed as 052 by mistake until 28 Oct; its idea PR is #59.) On a fresh install the glance app rebuilds only activities from the install week's Saturday on, so a new user isn't asked about last week's sessions (the first friend was, 24 Oct, #042). This week's steps all count: the watch keeps 7 days of them. This week's activities are all listed, but their HR history only reaches back 48 h on the VA5 and 6 h on the FR165 and fenix 7X. Older sessions can still earn speed points (run, swim, ride); anything else shows `+?` and is asked about as usual (chosen 24 Oct over not asking). Small: the rebuild's cutoff becomes the later of 8 days ago and that Saturday, from the install time the app already stores. Raised 24 Oct. |
 | 026 | idea | rules | **Duration rounding (HIGHLY QUESTIONABLE, to be confirmed).** Raised alongside 024: does the programme also round duration in the user's favour, so 29 min 40 s counts as 30 min? No evidence yet. The user will check it against the official tally before anything is built. We floor to whole minutes today. |
 
 ## Parked
 
-| # | Status | Area | Item |
+| ID | Status | Area | Item |
 |---|---|---|---|
 | 017 | parked | platform | **Cross-app storage bridge.** Ruled out: data fields can't publish complications and device apps can't subscribe to them, and there is no other on-device channel (D-026). #027 tests the alternative, rebuilding sessions without the field. Revisit only if Garmin adds a channel a data field can write and a device app can read. |
 | — | parked | platform | **Recording workouts inside our own app.** Rejected by the user: Garmin's own activity profiles are non-negotiable (D-030). |
@@ -68,7 +73,7 @@ is smaller than that, it is part of another item, not a row.
 
 ## Done
 
-| # | Status | Area | Item |
+| ID | Status | Area | Item |
 |---|---|---|---|
 | 001 | done | capture | **Session capture data field.** Captures elapsed time and average HR during an activity, classifies against the tier table, stores the session and logs it as CSV. Verified against the watch's own FIT files. |
 | 002 | done | ui | **Live points preview.** In-activity display of `total/goal`, session gain, avg HR, an HR scale with tier ticks, and time to the next tier. |
@@ -97,4 +102,4 @@ is smaller than that, it is part of another item, not a row.
 
 Items 001–004 predate this process; their build notes live in the frozen
 [NEXT_FEATURES.md](NEXT_FEATURES.md). Everything from 008 onward gets a spec in
-`docs/features/` before it is built.
+`docs/features/` before it is built: `NNN-slug.md` for numbered items, `<id>.md` for named ones.

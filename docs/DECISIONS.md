@@ -450,6 +450,21 @@ commit is a floor, not a second opinion. The `SESSION` line gains a `commit` col
 (`stop` | `reset`) so the two are distinguishable in the log, and a `stop` with no `reset`
 becomes the visible fingerprint of the bug that motivated this.
 
+### D-038 — Roadmap items are named, not numbered
+
+**Status:** confirmed by the user, 2026-10-28 (#053).
+Numbers came from "the highest in my checkout, plus one", and agents add roadmap rows in
+parallel sessions, each shipped as its own PR, so nothing allocated them: two rows became 052
+within four days. Roadmap numbers also shared `#` with pull request numbers in commit titles.
+From #053 on, an item's ID is a short name that never changes (`install-cutoff`), tagged
+`[install-cutoff]` in commit titles. Two sessions rarely pick the same name for different ideas,
+and the repo checks catch it when they do. Items 001–053 keep their numbers, because hundreds of
+references in code comments and commits on `main` can't be rewritten. Rejected: GitHub issues as
+IDs (a network call per idea and a second place to keep current, though worth revisiting once
+strangers file bugs on the public repo), random IDs (meaningless in conversation), and numbers
+with a duplicate check (two open PRs still clash). Decision numbers stay as they are: decisions
+are written one at a time.
+
 ## Rejected
 
 Do not revisit these without a new reason.

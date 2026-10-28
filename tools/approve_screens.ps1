@@ -21,7 +21,8 @@ param(
     [long]$Run = 0,
     [switch]$Yes,
     [switch]$NoOpen,
-    # The roadmap number for the commit subject; by default the last one in this branch's commits.
+    # The roadmap ID for the commit subject, a legacy number (045) or a name (pace-line); by
+    # default the last one in this branch's commits.
     [string]$Roadmap = ''
 )
 
@@ -100,18 +101,24 @@ if ($LASTEXITCODE -eq 0) {
     exit 0
 }
 
-if (-not $Roadmap) {
+# A legacy item is tagged "(#045)" at the end of a subject, a named one "[pace-line]" (#053).
+$tag = ''
+if ($Roadmap -match '^\d+$') {
+    $tag = '(#{0:D3})' -f [int]$Roadmap
+} elseif ($Roadmap) {
+    $tag = "[$Roadmap]"
+} else {
     $subjects = git log origin/main..HEAD --format=%s
     foreach ($subject in $subjects) {
-        if ($subject -match '\(#(\d{3})\)$') {
-            $Roadmap = $Matches[1]
+        if ($subject -match '(\(#\d{3}\)|\[[a-z0-9-]+\])$') {
+            $tag = $Matches[1]
             break
         }
     }
 }
 $subject = 'test(glance): approve the screens'
-if ($Roadmap) {
-    $subject += " (#$Roadmap)"
+if ($tag) {
+    $subject += " $tag"
 }
 git commit --quiet -m $subject -m "From CI run $Run, after a look at the contact sheet and the diffs."
 if ($LASTEXITCODE -ne 0) {

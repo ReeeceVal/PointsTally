@@ -1,6 +1,6 @@
 # 053 — Name IDs for roadmap items
 
-**Status:** agreed (28 Oct 2026)
+**Status:** building (28 Oct 2026)
 **Roadmap:** #053 · **Area:** tooling · **Branch:** `chore-name-ids`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: agreed, ready to build
+- Stage: built, waiting for your review
 - Needs first: nothing
 - Affects: every new roadmap item, spec and commit title
-- Next: an agent builds it in its own worktree
+- Next: you review the PR, then merge
 
 ## Changes
 
@@ -73,47 +73,47 @@ the last number issued.
 
 **The convention**
 
-- [ ] ID rule: `[a-z][a-z0-9]*(-[a-z0-9]+){1,3}`, at most 24 characters, unique across the
+- [x] ID rule: `[a-z][a-z0-9]*(-[a-z0-9]+){1,3}`, at most 24 characters, unique across the
       roadmap, never reused or changed. Numeric IDs `001`–`053` remain valid as legacy IDs; no
       new numeric ID may be added.
-- [ ] `docs/ROADMAP.md`: the `#` column becomes `ID`. Header text says how to choose a name and
+- [x] `docs/ROADMAP.md`: the `#` column becomes `ID`. Header text says how to choose a name and
       that numbers are legacy. The closing note ("Everything from 008 onward…") says specs are
       `docs/features/<id>.md` for named items.
-- [ ] The install-week cutoff row becomes `install-cutoff`, with "(was listed as 052 by mistake;
+- [x] The install-week cutoff row becomes `install-cutoff`, with "(was listed as 052 by mistake;
       its idea PR is #59)" so the old commit still resolves. The VA4 widget keeps `052`.
-- [ ] In prose, a named item is written in backticks (`` `install-cutoff` ``), never with `#`.
+- [x] In prose, a named item is written in backticks (`` `install-cutoff` ``), never with `#`.
       Legacy items keep `#052`. Spec summaries still name things in words (the template rule).
-- [ ] Commit and PR titles tag a named item as ` [install-cutoff]` at the end; legacy items
+- [x] Commit and PR titles tag a named item as ` [install-cutoff]` at the end; legacy items
       keep `(#052)`.
 
 **Tools**
 
-- [ ] `tools/spec.py`: `load_specs` reads `NNN-*.md` and `<id>.md` (skipping `000-TEMPLATE.md`,
+- [x] `tools/spec.py`: `load_specs` reads `NNN-*.md` and `<id>.md` (skipping `000-TEMPLATE.md`,
       `README.md`); `Spec.number` becomes `Spec.id` (the number for legacy files, the name
       otherwise); `pick_copy` matches either (`spec.py 048`, `spec.py 48`, `spec.py
       install-cutoff`); the title regex accepts `# <id> — Title`; the picker accepts a name; the
       page file is `<id>.html`; the summary warning also flags `` `<id>` `` and `[<id>]` (already
       caught as code) — no new rule needed beyond tests.
-- [ ] `tools/ci/repo_checks.py`, new check `roadmap_ids`: parses every ROADMAP table row;
+- [x] `tools/ci/repo_checks.py`, new check `roadmap_ids`: parses every ROADMAP table row;
       fails on a duplicate ID (the `—` placeholder for parked rows is exempt), on a numeric ID
       above 053, on a name breaking the ID rule, and on a `docs/features/*.md` (other than
       `000-TEMPLATE.md`, `README.md`) whose ID has no roadmap row. Message names the line.
-- [ ] `tools/approve_screens.ps1`: picks up `[<id>]` as well as `(#NNN)` from this branch's
+- [x] `tools/approve_screens.ps1`: picks up `[<id>]` as well as `(#NNN)` from this branch's
       subjects and appends the same form.
-- [ ] `tools/ci/conventions.py`: unchanged behaviour, but a test proves a 72-character header
+- [x] `tools/ci/conventions.py`: unchanged behaviour, but a test proves a 72-character header
       ending ` [install-cutoff]` passes and one at 73 fails (the tag counts, as `(#038)` does).
-- [ ] Tests: `tools/test_spec.py` (named file found, opened by name, by number, legacy title),
+- [x] Tests: `tools/test_spec.py` (named file found, opened by name, by number, legacy title),
       `tools/ci/test_ci.py` (the roadmap check: duplicate, new number, bad name, orphan spec,
       the current roadmap passes after the rename). `ruff check tools` passes.
 
 **Docs**
 
-- [ ] `docs/features/000-TEMPLATE.md`: copy to `docs/features/<id>.md`; header
+- [x] `docs/features/000-TEMPLATE.md`: copy to `docs/features/<id>.md`; header
       `# <id> — <Feature name>`, `**Roadmap:** <id>`; the comment says how to choose an ID.
-- [ ] `CLAUDE.md` (Planning process, Standing instruction), `CONTRIBUTING.md` (subject rule,
+- [x] `CLAUDE.md` (Planning process, Standing instruction), `CONTRIBUTING.md` (subject rule,
       line 80), `COMMANDS.md` (Spec row) and the README's developers' half if it mentions
       numbers: `py tools/spec.py <id>`, `[<id>]` in titles, `docs/features/<id>.md`.
-- [ ] A short decision entry in `docs/DECISIONS.md`: names, not numbers, and why (the clash).
+- [x] A short decision entry in `docs/DECISIONS.md`: names, not numbers, and why (the clash).
 
 ### Approach
 
@@ -142,3 +142,16 @@ the last number issued.
   CI fails after the first merges, once it is rebased; rename it then.
 
 ### Verification
+
+- 28 Oct: the new `roadmap ids` repo check, run before the rename, failed on exactly the clash:
+  `docs/ROADMAP.md:57: 052 is already used on line 26`. After renaming the cutoff to
+  `install-cutoff`, `py tools/ci/repo_checks.py` passes all 12 checks.
+- 28 Oct: `py tools/test_spec.py` (38 tests) and `py tools/ci/test_ci.py` (55 tests) pass,
+  including the new ones: named spec files, the ID rule, opening by name in any case, the
+  picker's wider ID column, the roadmap check's five failure kinds, the real roadmap passing,
+  and a 72-character header ending `[install-cutoff]` passing where 73 fails. `ruff check
+  tools` passes.
+- 28 Oct: `Approve-Screens.cmd`'s tag logic tried on its own: `-Roadmap 45` and `045` give
+  `(#045)`, `pace-line` gives `[pace-line]`, and the branch's subjects yield either tag.
+  Not run end to end: no screens change to approve.
+- 28 Oct: the decision entry is D-038.

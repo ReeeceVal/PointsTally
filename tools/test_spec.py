@@ -88,13 +88,31 @@ class ParseTest(unittest.TestCase):
 
     def test_reads_number_title_status_and_branch(self):
         spec = spec_in(self.tmp.name, "050-readable-specs.md", NEW_SHAPE, checkout(self.tmp.name))
-        self.assertEqual((spec.number, spec.title, spec.status), ("050", "Readable specs", "agreed"))
+        self.assertEqual((spec.id, spec.title, spec.status), ("050", "Readable specs", "agreed"))
         self.assertEqual(spec.branches, ["feat-readable-specs"])
 
     def test_reads_every_branch_on_the_line(self):
         text = "# 032 — Q\n\n**Status:** shipped\n**Branch:** `chore-quality-report` (A), then `feat-health-screen`\n"
         spec = spec_in(self.tmp.name, "032-q.md", text, checkout(self.tmp.name))
         self.assertEqual(spec.branches, ["chore-quality-report", "feat-health-screen"])
+
+    def test_reads_a_named_spec(self):
+        text = NEW_SHAPE.replace("# 050 — Readable specs", "# install-cutoff — Install-week cutoff")
+        spec = spec_in(self.tmp.name, "install-cutoff.md", text, checkout(self.tmp.name))
+        self.assertEqual((spec.id, spec.title), ("install-cutoff", "Install-week cutoff"))
+
+    def test_spec_ids_from_file_names(self):
+        self.assertEqual(sv.spec_id("048-glance-pace-line.md"), "048")
+        self.assertEqual(sv.spec_id("install-cutoff.md"), "install-cutoff")
+        for name in ("000-TEMPLATE.md", "README.md", "cutoff.md", "Install-Cutoff.md", "notes.txt"):
+            self.assertIsNone(sv.spec_id(name), name)
+
+    def test_id_rule(self):
+        for ok in ("001", "053", "install-cutoff", "va4-widget", "pace-line-on-glance"):
+            self.assertIsNone(sv.id_problem(ok), ok)
+        for bad in ("054", "999", "cutoff", "Install-cutoff", "a-b-c-d-e", "install_cutoff",
+                    "a-very-long-name-indeed-yes"):
+            self.assertIsNotNone(sv.id_problem(bad), bad)
 
     def test_worktree_list(self):
         main, wt = os.path.join(self.tmp.name, "main"), os.path.join(self.tmp.name, "wt")
@@ -119,13 +137,14 @@ class FindTest(unittest.TestCase):
             spec_in(folder, "000-TEMPLATE.md", "# NNN — <Feature name>\n", co)
             spec_in(folder, "050-readable-specs.md", NEW_SHAPE, co)
             spec_in(folder, "016-glance-app-v1.md", OLD_SHAPE, co)
+            spec_in(folder, "README.md", "# Feature specs\n", co)
         # The other worktree was made last, so its copies are the newest files.
         for name in os.listdir(os.path.join(self.other.path, sv.FEATURES)):
             os.utime(os.path.join(self.other.path, sv.FEATURES, name), (2e9, 2e9))
         self.specs = sv.load_specs([self.main, self.wt, self.other])
 
     def test_skips_the_template(self):
-        self.assertNotIn("000", {s.number for s in self.specs})
+        self.assertNotIn("000", {s.id for s in self.specs})
         self.assertEqual(len(self.specs), 6)
 
     def test_branch_names_match_in_every_form(self):
@@ -134,7 +153,7 @@ class FindTest(unittest.TestCase):
 
     def test_a_worktree_opens_its_own_copy_of_its_spec(self):
         spec = sv.spec_for_branch(self.specs, self.wt)
-        self.assertEqual((spec.number, spec.checkout.path), ("050", self.wt.path))
+        self.assertEqual((spec.id, spec.checkout.path), ("050", self.wt.path))
 
     def test_a_renamed_branch_matches_by_worktree_folder(self):
         renamed = checkout(os.path.join(self.tmp.name, "feat-readable-specs"), "feat-readable-specs-v2")
@@ -153,17 +172,26 @@ class FindTest(unittest.TestCase):
         self.assertIsNone(sv.spec_for_branch(self.specs, self.other))
 
     def test_the_building_worktree_beats_newer_files(self):
-        best = {s.number: s for s in sv.best_copies(self.specs)}
+        best = {s.id: s for s in sv.best_copies(self.specs)}
         self.assertEqual(best["050"].checkout.path, self.wt.path)
         self.assertEqual(best["016"].checkout.path, self.main.path)
 
     def test_open_specs_leave_out_shipped_ones(self):
-        self.assertEqual([s.number for s in sv.open_specs(self.specs)], ["050"])
+        self.assertEqual([s.id for s in sv.open_specs(self.specs)], ["050"])
 
     def test_a_number_prefers_this_checkout(self):
         self.assertEqual(sv.pick_copy(self.specs, "50", self.other).checkout.path, self.other.path)
         self.assertEqual(sv.pick_copy(self.specs, "050", None).checkout.path, self.wt.path)
         self.assertIsNone(sv.pick_copy(self.specs, "999", None))
+
+    def test_a_named_spec_opens_by_name(self):
+        text = NEW_SHAPE.replace("# 050 — Readable specs", "# install-cutoff — Install-week cutoff")
+        spec_in(os.path.join(self.main.path, sv.FEATURES), "install-cutoff.md", text, self.main)
+        specs = sv.load_specs([self.main])
+        self.assertEqual(sv.pick_copy(specs, "Install-Cutoff", None).title, "Install-week cutoff")
+        with mock.patch("builtins.input", return_value="install-cutoff"), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(sv.choose(sv.open_specs(specs)).id, "install-cutoff")
+        self.assertIn("  050             Readable specs", out.getvalue())
 
     def test_checkout_for_a_folder_inside_it(self):
         nested = checkout(os.path.join(self.main.path, ".claude", "worktrees", "wt"), "x")
@@ -178,7 +206,7 @@ class FindTest(unittest.TestCase):
 
     def test_the_picker_opens_the_number_typed(self):
         with mock.patch("builtins.input", return_value="050"), redirect_stdout(io.StringIO()):
-            self.assertEqual(sv.choose(sv.open_specs(self.specs)).number, "050")
+            self.assertEqual(sv.choose(sv.open_specs(self.specs)).id, "050")
 
 
 class ShapeTest(unittest.TestCase):
@@ -303,7 +331,7 @@ class RealSpecsTest(unittest.TestCase):
     def test_every_spec_in_the_repo_renders(self):
         co = checkout(sv.ROOT, "", True)
         for spec in sv.load_specs([co]):
-            with self.subTest(spec=spec.number):
+            with self.subTest(spec=spec.id):
                 self.assertIn("<h1>", sv.render_page(spec))
 
 
