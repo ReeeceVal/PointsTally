@@ -43,7 +43,7 @@ pull request you agree that your contribution is licensed under the same terms.
 
 New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Write a
 spec from `docs/features/000-TEMPLATE.md` (a plain bullet summary, then For the builder) and
-check it reads right with `./Spec.cmd NNN`. Edit the docs in any checkout (even `main`), then:
+check it reads right with `./Spec.cmd <id>`. Edit the docs in any checkout (even `main`), then:
 
 ```powershell
 ./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"
@@ -76,8 +76,9 @@ pushes nothing.
 ```
 
 - **Subject:** imperative ("add", not "added" or "adds"), lower case (acronyms such as FIT are
-  fine), no full stop, and the whole header fits in 72 characters. A roadmap number at the
-  end, such as `(#038)`, counts. GitHub's ` (#NN)` merge suffix doesn't.
+  fine), no full stop, and the whole header fits in 72 characters. A roadmap ID at the
+  end counts: `[install-cutoff]` for a named item, `(#038)` for one of the numbered items
+  001–053. GitHub's ` (#NN)` merge suffix doesn't.
 - **Scope:** optional, but when present it must come from the table below.
 - **Breaking change** (for example a Storage format the old build can't read): add `!`, as in
   `refactor(log)!: store sessions as one array`, and explain the migration in the body.

@@ -1,14 +1,15 @@
 # Feature specs
 
-One file per roadmap item that gets built, named `NNN-short-slug.md` with the number from
-[ROADMAP.md](../ROADMAP.md). Start from [000-TEMPLATE.md](000-TEMPLATE.md).
+One file per roadmap item that gets built, named `<id>.md` after its ID in
+[ROADMAP.md](../ROADMAP.md), such as `install-cutoff.md`. Items 001–053 have numbers instead,
+so their specs are `NNN-short-slug.md`. Start from [000-TEMPLATE.md](000-TEMPLATE.md).
 
 Each spec has two halves. The **summary** on top is short plain bullets for agreeing the spec:
 what changes, the choices with their defaults, the risks and where it sits. **For the builder**
 below holds the acceptance criteria, approach, rollback and the verification log. Specs from
 before #050 have the older single-part shape.
 
-To read one, double-click `Spec.cmd` in the repo root (or `Spec.cmd 048`): it opens the spec as
+To read one, double-click `Spec.cmd` in the repo root (or `Spec.cmd 048`, `Spec.cmd install-cutoff`): it opens the spec as
 a read-only page in the browser, from whichever worktree is building it.
 
 Check [../DECISIONS.md](../DECISIONS.md) while drafting: if a spec contradicts an entry there,

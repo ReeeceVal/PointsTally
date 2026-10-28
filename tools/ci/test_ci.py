@@ -73,6 +73,13 @@ class HeaderTest(unittest.TestCase):
             "the header is 74 characters; keep it to 72"])
         self.assertEqual(c.check_message("docs: " + "x" * 66 + " (#43)", merged=True), [])
 
+    def test_a_trailing_roadmap_name_counts(self):
+        # Named items (#053) end a subject with "[name]", which counts like "(#038)" does.
+        self.assertEqual(c.check_message("docs: " + "x" * 49 + " [install-cutoff]"), [])
+        self.assertEqual(c.check_message("docs: " + "x" * 50 + " [install-cutoff]"),
+                         ["the header is 73 characters; keep it to 72"])
+        self.assertEqual(c.main(["pr-title", "feat(glance): add the install-week cutoff [install-cutoff]"]), 0)
+
 
 class MessageTest(unittest.TestCase):
     def test_body_and_comments(self):
@@ -164,6 +171,29 @@ class RepoChecksTest(unittest.TestCase):
         self.assertIn("README.md: Supported watches is missing fenix7x, which apps/glance/manifest.xml builds", problems)
         self.assertEqual(r.check_readme_watches({"README.md": open(os.path.join(r.ROOT, "README.md"), encoding="utf-8").read()}), [])
         self.assertEqual(r.check_readme_watches({"README.md": "# x"}), ["README.md: no Supported watches table"])
+
+    def test_roadmap_ids(self):
+        roadmap = ("| ID | Status | Area | Item |\n|---|---|---|---|\n"
+                   "| 052 | next | platform | **Widget.** |\n| install-cutoff | idea | capture | **Cutoff.** |\n"
+                   "| — | parked | platform | **Rejected.** |\n| — | parked | platform | **Also rejected.** |\n"
+                   "| 052 | idea | capture | **Clash.** |\n| 054 | idea | ui | **Numbered.** |\n"
+                   "| Pace_Line | idea | ui | **Badly named.** |\n")
+        files = [r.ROADMAP, "docs/features/052-va4-widget.md", "docs/features/install-cutoff.md",
+                 "docs/features/orphan-spec.md", "docs/features/Notes.md", "docs/features/000-TEMPLATE.md",
+                 "docs/features/README.md", "docs/features/images/x.md"]
+        problems = r.check_roadmap_ids(files, {r.ROADMAP: roadmap})
+        self.assertEqual(problems, [
+            f"{r.ROADMAP}:7: 052 is already used on line 3; pick another name",
+            f"{r.ROADMAP}:8: new items get a name, not a number (054)",
+            f"{r.ROADMAP}:9: Pace_Line isn't two to four lowercase words joined by hyphens",
+            "docs/features/orphan-spec.md: orphan-spec has no row in docs/ROADMAP.md",
+            "docs/features/Notes.md: name a spec <id>.md after its roadmap ID",
+        ])
+
+    def test_the_real_roadmap_ids_pass(self):
+        files = r.tracked_files()
+        texts = {p: r.read_text(p) for p in files if p.startswith("docs/")}
+        self.assertEqual(r.check_roadmap_ids(files, texts), [])
 
 
 class ChangesTest(unittest.TestCase):

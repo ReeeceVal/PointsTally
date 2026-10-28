@@ -47,13 +47,20 @@ Three documents, deliberately layered. Read them in this order before non-trivia
 2. **`docs/ROADMAP.md`** — the whole feature list, one or two lines each, with a status and an
    area. The **only** file touched when priorities shift. An item earns a row if it is worth its
    own worktree and PR.
-3. **`docs/features/NNN-slug.md`** — the real spec, written **just before implementation** from
+3. **`docs/features/<id>.md`** — the real spec, written **just before implementation** from
    `docs/features/000-TEMPLATE.md`, agreed with the user, then filled in as the work happens.
    The user reads only its summary (short plain bullets; the template's comment has the rules)
    and agrees it from there; everything technical goes under **For the builder**. **After
-   writing or changing a spec, open it for the user** with `py tools/spec.py NNN` (it prints any
+   writing or changing a spec, open it for the user** with `py tools/spec.py <id>` (it prints any
    summary lines that break the rules: fix them). The user asks for changes rather than editing
    it. In a cloud session, say the spec is ready instead.
+
+**Roadmap IDs (D-038, #053).** A new item's ID is a short name, never the next number: two to
+four lowercase words joined by hyphens, at most 24 characters (`install-cutoff`, `pace-line`),
+the noun not the verb, and the branch's slug when there is one. It never changes, even when the
+title does. Items 001–053 keep their numbers. Write a named item as `` `install-cutoff` `` in
+prose, never with `#`; commit and PR titles end with `[install-cutoff]` (legacy items keep
+`(#045)`). The repo checks reject duplicate IDs, new numbers and specs without a row.
 
 Alongside them, **`docs/DECISIONS.md`** holds the durable choices and their reasoning — platform
 constraints, rule semantics and rejected approaches. Consult it before proposing anything that

@@ -11,6 +11,7 @@
 - readme hero: docs/images/readme-hero.png matches the approved screens (tools/screens/hero.py)
 - readme images: every image README.md shows is a tracked file (a renamed screen breaks the gallery)
 - readme watches: the README's Supported watches table matches the products in each app's manifest
+- roadmap ids: every roadmap ID is unique, new ones are names not numbers, and every spec has a row
 
 Stdlib only. Exit code 0 means clean, 1 lists every problem.
 """
@@ -25,7 +26,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "screens"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 import hero  # noqa: E402
+import spec  # noqa: E402  (the roadmap ID rule, shared with the spec viewer)
 
 # The programme's brand names, which must appear in no tracked file, commit message or PR title.
 # They're split so that this file doesn't contain them either.
@@ -225,6 +228,47 @@ def check_readme_watches(texts):
     return problems
 
 
+ROADMAP = "docs/ROADMAP.md"
+FEATURES = "docs/features/"
+# Rows with no item of their own (rejected approaches) and the table headers.
+ROADMAP_NO_ID = ("—", "#", "ID")
+
+
+def roadmap_ids(text):
+    """[(line number, ID)] from the first cell of every roadmap table row."""
+    ids = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        if not line.startswith("|"):
+            continue
+        cell = line.strip("|").split("|", 1)[0].strip()
+        if cell not in ROADMAP_NO_ID and not re.fullmatch(r"[\s:-]*", cell):
+            ids.append((n, cell))
+    return ids
+
+
+def check_roadmap_ids(files, texts):
+    """Roadmap IDs (#053): unique, names for every item after 053, and a row for every spec."""
+    problems, seen = [], {}
+    for n, item_id in roadmap_ids(texts.get(ROADMAP) or ""):
+        if item_id in seen:
+            problems.append(f"{ROADMAP}:{n}: {item_id} is already used on line {seen[item_id]}; pick another name")
+        seen.setdefault(item_id, n)
+        problem = spec.id_problem(item_id)
+        if problem:
+            problems.append(f"{ROADMAP}:{n}: {problem}")
+    for path in files:
+        name = path.removeprefix(FEATURES)
+        if not path.startswith(FEATURES) or "/" in name or not name.endswith(".md") \
+                or name in ("000-TEMPLATE.md", "README.md"):
+            continue
+        item_id = spec.spec_id(name)
+        if not item_id:
+            problems.append(f"{path}: name a spec <id>.md after its roadmap ID")
+        elif item_id not in seen:
+            problems.append(f"{path}: {item_id} has no row in {ROADMAP}")
+    return problems
+
+
 def check_hero():
     problem = hero.stale()
     return [problem] if problem else []
@@ -245,6 +289,7 @@ def main():
         "readme hero": check_hero(),
         "readme images": check_readme_images(files, texts),
         "readme watches": check_readme_watches(texts),
+        "roadmap ids": check_roadmap_ids(files, texts),
     }
     failed = 0
     for name, problems in checks.items():

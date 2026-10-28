@@ -1,16 +1,17 @@
 """Spec viewer (ROADMAP #050): show a feature spec as a read-only page in the browser.
 
     py tools/spec.py                 # this worktree's spec, else pick from the open ones
-    py tools/spec.py 048             # one spec by number
+    py tools/spec.py 048             # one spec by its ID: a legacy number or a name (#053)
+    py tools/spec.py install-cutoff  #   such as this one
     py tools/spec.py 048 --no-open   # write the page and print its path (agents, tests)
     py tools/spec.py --list          # the open specs across every worktree
 
 Spec.cmd in the repo root is the double-click wrapper.
 
-It reads docs/features/NNN-*.md in every checkout of the repo (git worktree list), so a spec
+It reads docs/features/<id>.md and the older NNN-*.md in every checkout of the repo (git worktree list), so a spec
 being built in a worktree is found from the main folder too. A spec in the new shape
 (000-TEMPLATE.md) shows its summary as cards and folds "For the builder" away; an older spec is
-shown whole. The page is written to <temp>/pointtally-specs/NNN.html and loads nothing from the
+shown whole. The page is written to <temp>/pointtally-specs/<id>.html and loads nothing from the
 network. Summary lines that break the template's rules are listed on the page and printed here.
 
 Stdlib only, like the other tools.
@@ -38,6 +39,31 @@ OPEN = ("draft", "agreed", "building", "built", "in progress")
 WIDE = ("your call", "done when")
 MAX_WORDS = 14
 MAX_SUMMARY_LINES = 35
+# Roadmap IDs (#053): items up to LAST_NUMBER keep their numbers; every later one is a name of
+# two to four lowercase words, never changed once given.
+LAST_NUMBER = 53
+NAME_ID = r"[a-z][a-z0-9]*(?:-[a-z0-9]+){1,3}"
+MAX_NAME_ID = 24
+SPEC_FILE_RE = re.compile(rf"(\d{{3}})-.+\.md|({NAME_ID})\.md")
+
+
+def id_problem(item_id):
+    """Why a roadmap ID breaks the rule, or None. Numbers above LAST_NUMBER are never issued."""
+    if re.fullmatch(r"\d{3}", item_id):
+        return None if int(item_id) <= LAST_NUMBER else f"new items get a name, not a number ({item_id})"
+    if not re.fullmatch(NAME_ID, item_id):
+        return f"{item_id} isn't two to four lowercase words joined by hyphens"
+    if len(item_id) > MAX_NAME_ID:
+        return f"{item_id} is {len(item_id)} characters; keep a name to {MAX_NAME_ID}"
+    return None
+
+
+def spec_id(file_name):
+    """The roadmap ID a spec file is named for, or None for anything else (the template, README)."""
+    match = SPEC_FILE_RE.fullmatch(file_name)
+    if not match or file_name.startswith("000"):
+        return None
+    return match.group(1) or match.group(2)
 
 
 @dataclass
@@ -49,7 +75,7 @@ class Checkout:
 
 @dataclass
 class Spec:
-    number: str
+    id: str  # a legacy number such as "048", or a name such as "install-cutoff"
     title: str
     status: str  # the first word of the Status line, lower case
     branches: list
@@ -98,12 +124,13 @@ def parse_spec(path, checkout):
     with open(path, encoding="utf-8") as f:
         text = f.read()
     name = os.path.basename(path)
-    title_match = re.search(r"^# +(?:\d{3}\s*[—–-]\s*)?(.+)$", text, re.M)
+    title_match = re.search(rf"^# +(?:(?:\d{{3}}|{NAME_ID})\s*[—–-]\s*)?(.+)$", text, re.M)
     status_match = re.search(r"^\*\*Status:\*\*\s*(in progress|[A-Za-z]+)", text, re.M | re.I)
     branch_match = re.search(r"\*\*Branch:\*\*(.*)$", text, re.M)
+    item_id = spec_id(name) or name[:-3]
     return Spec(
-        number=name[:3],
-        title=title_match.group(1).strip() if title_match else name[4:-3],
+        id=item_id,
+        title=title_match.group(1).strip() if title_match else name[:-3].removeprefix(item_id + "-"),
         status=status_match.group(1).lower() if status_match else "",
         branches=re.findall(r"`([^`]+)`", branch_match.group(1)) if branch_match else [],
         path=path,
@@ -120,7 +147,7 @@ def load_specs(checkouts):
         if not os.path.isdir(folder):
             continue
         for name in sorted(os.listdir(folder)):
-            if re.fullmatch(r"\d{3}-.+\.md", name) and not name.startswith("000"):
+            if spec_id(name):
                 specs.append(parse_spec(os.path.join(folder, name), checkout))
     return specs
 
@@ -154,17 +181,19 @@ def best_copy(copies):
 
 
 def best_copies(specs):
-    numbers = sorted({s.number for s in specs})
-    return [best_copy([s for s in specs if s.number == n]) for n in numbers]
+    ids = sorted({s.id for s in specs})
+    return [best_copy([s for s in specs if s.id == i]) for i in ids]
 
 
 def open_specs(specs):
     return [s for s in best_copies(specs) if s.status in OPEN]
 
 
-def pick_copy(specs, number, here):
-    """A spec by number: this checkout's copy when it has one, else the best copy."""
-    copies = [s for s in specs if s.number == number.zfill(3)]
+def pick_copy(specs, item_id, here):
+    """A spec by ID ("48", "048" or a name): this checkout's copy when it has one, else the best."""
+    item_id = item_id.strip().lower()
+    item_id = item_id.zfill(3) if item_id.isdigit() else item_id
+    copies = [s for s in specs if s.id == item_id]
     for spec in copies:
         if here and spec.checkout.path == here.path:
             return spec
@@ -548,9 +577,9 @@ def render_page(spec):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{esc(spec.number)} {esc(spec.title)}</title><style>{CSS}</style></head>
+<title>{esc(spec.id)} {esc(spec.title)}</title><style>{CSS}</style></head>
 <body><main>
-<div class="top"><span class="num">{esc(spec.number)}</span><h1>{esc(spec.title)}</h1></div>
+<div class="top"><span class="num">{esc(spec.id)}</span><h1>{esc(spec.title)}</h1></div>
 {"".join(parts)}
 <p class="foot">{esc(where(spec.checkout))} · changed {esc(changed)} · {esc(rel)} · read-only: ask the agent to change it</p>
 </main></body></html>
@@ -560,7 +589,7 @@ def render_page(spec):
 def write_page(spec, out_dir=None):
     out_dir = out_dir or os.path.join(tempfile.gettempdir(), "pointtally-specs")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, f"{spec.number}.html")
+    path = os.path.join(out_dir, f"{spec.id}.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(render_page(spec))
     return path
@@ -570,22 +599,23 @@ def write_page(spec, out_dir=None):
 
 def list_rows(specs):
     rows = []
+    width = max([3] + [len(s.id) for s in specs])
     for spec in specs:
         waiting = open_calls(spec.text)
         calls = f"{waiting} for you" if waiting else ""
-        rows.append(f"  {spec.number}  {spec.title[:40]:<40}  {spec.status:<11} {calls:<10} {where(spec.checkout)}")
+        rows.append(f"  {spec.id:<{width}}  {spec.title[:40]:<40}  {spec.status:<11} {calls:<10} {where(spec.checkout)}")
     return rows
 
 
 def choose(specs):
-    """Ask for a number; None when nothing was picked or there's no one to ask."""
+    """Ask for an ID; None when nothing was picked or there's no one to ask."""
     print("Specs in progress:" if specs else "No specs in progress.")
     print("\n".join(list_rows(specs)))
     try:
-        answer = input("\nNumber to open (Enter to quit): ").strip()
+        answer = input("\nID to open (Enter to quit): ").strip()
     except EOFError:
         return None
-    spec = pick_copy(specs, answer, None) if answer.isdigit() else None
+    spec = pick_copy(specs, answer, None) if answer else None
     if answer and not spec:
         print(f"{answer} isn't in the list.")
     return spec
@@ -597,7 +627,7 @@ def main(argv=None):
     except (AttributeError, ValueError):
         pass
     parser = argparse.ArgumentParser(description="Show a feature spec as a read-only page.")
-    parser.add_argument("number", nargs="?", help="spec number, e.g. 048")
+    parser.add_argument("id", nargs="?", help="spec ID: a number such as 048, or a name")
     parser.add_argument("--list", action="store_true", help="list the open specs and stop")
     parser.add_argument("--no-open", action="store_true", help="write the page and print its path")
     args = parser.parse_args(argv)
@@ -609,10 +639,10 @@ def main(argv=None):
     if args.list:
         print("\n".join(list_rows(open_specs(specs))) or "No specs in progress.")
         return 0
-    if args.number:
-        spec = pick_copy(specs, args.number, here)
+    if args.id:
+        spec = pick_copy(specs, args.id, here)
         if not spec:
-            print(f"No spec numbered {args.number} in docs/features.", file=sys.stderr)
+            print(f"No spec {args.id} in docs/features.", file=sys.stderr)
             return 1
     else:
         spec = spec_for_branch(specs, here) if here else None
@@ -622,7 +652,7 @@ def main(argv=None):
                 return 0
 
     path = write_page(spec)
-    print(f"{spec.number} {spec.title} ({where(spec.checkout)}): {path}")
+    print(f"{spec.id} {spec.title} ({where(spec.checkout)}): {path}")
     for warning in summary_warnings(spec.text):
         print(f"  summary: {warning}")
     if not args.no_open:
