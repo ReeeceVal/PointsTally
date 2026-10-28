@@ -151,7 +151,9 @@ class QuestionView extends WatchUi.View {
         var name = dayName(day);
         var tries = [more + name + " " + dayNumber(day) + " · " + session, more + name + " · " + session,
                      name + " · " + session, session] as Array<String>;
-        var room = chord(dc, y);
+        // The screen's full width there, less 4 px a side: the line's own 90% margin would cut
+        // the vivoactive 5's "TUE 6 · WALK 45 MIN", which fits.
+        var room = chord(dc, y).toNumber() - 8;
         var text = tries[tries.size() - 1].toUpper();
         for (var i = 0; i < tries.size(); i++) {
             var upper = tries[i].toUpper();
@@ -163,18 +165,18 @@ class QuestionView extends WatchUi.View {
         line(dc, y, Graphics.FONT_XTINY, text, Palette.DIM);
     }
 
-    //! The round screen's width at `y`, less a margin.
-    function chord(dc as Graphics.Dc, y as Number) as Number {
+    //! The round screen's width at `y`.
+    function chord(dc as Graphics.Dc, y as Number) as Float {
         var r = dc.getWidth() / 2;
         var dy = (y - dc.getHeight() / 2).abs();
-        return dy < r ? (2 * Math.sqrt(r * r - dy * dy) * 0.9).toNumber() : 0;
+        return dy < r ? (2 * Math.sqrt(r * r - dy * dy)).toFloat() : 0.0;
     }
 
-    //! Centred text at `y`, dropped to the smallest font when it's wider than the round
+    //! Centred text at `y`, dropped to the smallest font when it's wider than 90% of the round
     //! screen's chord there.
     function line(dc as Graphics.Dc, y as Number, font as Graphics.FontType, text as String, color as Number) as Void {
         var r = dc.getWidth() / 2;
-        if (dc.getTextWidthInPixels(text, font) > chord(dc, y)) {
+        if (dc.getTextWidthInPixels(text, font) > (chord(dc, y) * 0.9).toNumber()) {
             font = Graphics.FONT_XTINY;
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
