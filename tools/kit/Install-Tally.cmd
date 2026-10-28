@@ -66,8 +66,11 @@ exit /b 11
 
 rem The report on the Desktop for the problems shown here: the number, the kit and Windows
 rem versions, PowerShell's language mode, and its error text with the user name masked.
+rem The values are read with !...! inside the block: a %...% value is pasted in before the block
+rem is parsed, so the ) of "(none)" would end it early and send the rest to the console.
 :report
 if not exist "%USERPROFILE%\Desktop" exit /b 0
+setlocal EnableDelayedExpansion
 set "VERSION=(none)"
 if exist "kit\version.txt" set /p VERSION=<"kit\version.txt"
 set "MODE=(none)"
@@ -77,12 +80,13 @@ for /f "usebackq delims=" %%m in (`powershell -NoProfile -Command "$ExecutionCon
     echo.
     echo Problem: %1
     echo Step: start
-    echo Kit version: %VERSION%
+    echo Kit version: !VERSION!
     ver
-    echo Language mode: %MODE%
+    echo Language mode: !MODE!
     echo Error:
     if exist "%ERRORS%" call :masked "%ERRORS%"
 )
+endlocal
 exit /b 0
 
 rem Prints the file %1 with the user name replaced by %USERNAME%, as the window's report does.

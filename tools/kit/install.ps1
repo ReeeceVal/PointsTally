@@ -43,6 +43,10 @@ try {
     # The .cmd sees the exit code and shows problem 9 in its console.
     exit 9
 }
+# An error inside one of the window's handlers never reaches the catch around ShowDialog: WinForms
+# takes it, and would show its own raw error box. The handler that turns it into problem 10 is
+# added below; this mode has to be set before the window exists.
+[Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::CatchException)
 Import-Module (Join-Path $PSScriptRoot 'Kit.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'Watch.psm1') -Force
 
@@ -202,14 +206,20 @@ function Search-Watch {
     $timer.Stop()
     # Reading the model waits with DoEvents, so a click on the last screen's Try again would
     # start a second search inside this one and empty the staging folder it is reading from.
+    # For the same reason it can't be closed mid-search: the search would carry on drawing into a
+    # window that's gone.
     if ($script:Searching) { return }
     $script:Searching = $true
+    $script:Busy = $true
     $btnMain.Enabled = $false
+    $btnClose.Enabled = $false
     try {
         Search-WatchOnce
     } finally {
         $script:Searching = $false
+        $script:Busy = $false
         $btnMain.Enabled = $true
+        $btnClose.Enabled = $true
     }
 }
 
@@ -346,6 +356,22 @@ $form.Add_Shown({
     Search-Watch
 })
 
+# An error that escapes a handler: problem 10 on the window, or in a message box if the window
+# can't show it. Either way the window can be closed again.
+[Windows.Forms.Application]::add_ThreadException({
+    $text = $_.Exception.ToString()
+    $script:Busy = $false
+    $script:Searching = $false
+    $timer.Stop()
+    try {
+        Fail 10 'window' $text
+    } catch {
+        Save-Report 10 'window' $text
+        [void][Windows.Forms.MessageBox]::Show(
+            "Something unexpected happened.`r`n`r`nProblem 10`r`n`r`n$StillStuck", 'Install Tally')
+        $form.Close()
+    }
+})
 Set-WaitHook { [Windows.Forms.Application]::DoEvents() }
 try {
     if ($Show) { Show-Sample $Show }
