@@ -63,7 +63,7 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
         :pattern => [new SettingNumberFactory(range)],
         :defaults => [range.indexOf(value)]
     };
-    if (AppTraits.PICKER_OWN_OK) {
+    if (AppTraits.PICKER_OWN_CONTROLS) {
         options[:confirm] = new WatchUi.Text({
             :text => "OK",
             :font => Graphics.FONT_SMALL,
@@ -71,9 +71,37 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
             :locX => WatchUi.LAYOUT_HALIGN_CENTER,
             :locY => WatchUi.LAYOUT_VALIGN_CENTER
         });
+        // The picker draws the next arrow above the value and the previous one below.
+        options[:nextArrow] = new PickerArrow(true);
+        options[:previousArrow] = new PickerArrow(false);
     }
     var picker = new WatchUi.Picker(options);
     WatchUi.pushView(picker, new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
+}
+
+//! A picker's up or down arrow in AppTraits.PICKER_TEXT, for watches whose own arrows don't
+//! show on their picker's background (the vivoactive 4, ROADMAP #052). The picker places it.
+class PickerArrow extends WatchUi.Drawable {
+
+    const W = 28;
+    const H = 14;
+    private var _up as Boolean;
+
+    public function initialize(up as Boolean) {
+        Drawable.initialize({:width => W, :height => H});
+        _up = up;
+    }
+
+    public function draw(dc as Graphics.Dc) as Void {
+        var x = locX;
+        var y = locY;
+        dc.setColor(AppTraits.PICKER_TEXT, Graphics.COLOR_TRANSPARENT);
+        if (_up) {
+            dc.fillPolygon([[x, y + H], [x + W, y + H], [x + W / 2, y]] as Array<[Numeric, Numeric]>);
+        } else {
+            dc.fillPolygon([[x, y], [x + W, y], [x + W / 2, y + H]] as Array<[Numeric, Numeric]>);
+        }
+    }
 }
 
 class SettingNumberFactory extends WatchUi.PickerFactory {

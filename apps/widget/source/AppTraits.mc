@@ -14,8 +14,8 @@ module AppTraits {
     const HR_SAMPLE_SEC = 120;
     //! The vivoactive 4 draws pickers on white: white text vanished there (seen 28 Oct).
     const PICKER_TEXT = 0x000000;
-    //! Its own "OK" is white on that white too.
-    const PICKER_OWN_OK = true;
+    //! Its own "OK" and arrows are white on that white too.
+    const PICKER_OWN_CONTROLS = true;
 
     //! Never shows anything; StepAlert journals the tier as "off".
     function notify(title as String, subtitle as String) as String {
