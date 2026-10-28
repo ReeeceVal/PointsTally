@@ -16,15 +16,22 @@ class WidgetView extends WeekView {
     //! The glance's TallyGlance.STALE_SEC, which this build leaves out.
     const STALE_SEC = 6 * 3600;
 
+    //! Whether the view has been shown, so the week built in initialize isn't built again for
+    //! the first show.
+    private var _shown as Boolean = false;
+
     public function initialize() {
         WeekView.initialize(0);
     }
 
-    //! A fresh week every time the widget comes into view: back from the week view, an answer
-    //! or a manual entry may have changed it.
+    //! A fresh week every time the widget comes back into view: back from the week view, an
+    //! answer or a manual entry may have changed it.
     public function onShow() as Void {
         Refresh.reset();
-        data = new WeekData(0);
+        if (_shown) {
+            data = new WeekData(0);
+        }
+        _shown = true;
         recordAppPeak();
     }
 
@@ -90,7 +97,9 @@ class WidgetDelegate extends WatchUi.BehaviorDelegate {
         BehaviorDelegate.initialize();
     }
 
+    //! The opening rebuild runs here, not as the widget starts (WidgetApp says why).
     public function onSelect() as Boolean {
+        Lifecycle.opened();
         var view = new WeekView(0);
         WatchUi.pushView(view, new WeekDelegate(view), WatchUi.SLIDE_LEFT);
         return true;
