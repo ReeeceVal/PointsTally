@@ -5,7 +5,7 @@ in short plain bullets; the part below is the agent's.
 
 # 050 — Readable specs
 
-**Status:** building (23 Oct 2026)
+**Status:** shipped (merged 23 Oct 2026, #57)
 **Roadmap:** #050 · **Area:** tooling · **Branch:** `feat-readable-specs`
 
 ## In short
@@ -14,10 +14,10 @@ in short plain bullets; the part below is the agent's.
 
 ## Where it sits
 
-- Stage: built, waiting for your review
+- Stage: shipped 23 Oct
 - Needs first: nothing
 - Affects: every spec from now on
-- Next: you try Spec, then merge
+- Next: nothing; done
 
 ## Changes
 

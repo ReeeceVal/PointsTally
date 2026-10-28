@@ -1,6 +1,6 @@
 # 047 — UI refresh corrections
 
-**Status:** built (14 Oct 2026), on-watch check open
+**Status:** shipped (merged 14 Oct 2026, #47; closed 28 Oct with the rounded tiles and blocks and the old colours still to check on the watch)
 **Roadmap:** ROADMAP.md #047 · **Area:** ui
 **Branch:** `fix-ui-refresh-corrections`
 

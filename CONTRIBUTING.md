@@ -35,7 +35,11 @@ pull request you agree that your contribution is licensed under the same terms.
    gh pr merge --squash --delete-branch
    ```
 
-6. **Tidy up:** `git switch main; git pull --ff-only`, then delete the local branch
+6. **Close out:** each PR keeps its roadmap row and spec in step (row `now`, spec `building`,
+   the criteria it meets ticked). After an item's last merge, the author decides whether it is
+   done; if so, a Ship-Docs PR marks the spec `shipped`, moves the row to **Done**, and gives any
+   leftover work its own `idea` row.
+7. **Tidy up:** `git switch main; git pull --ff-only`, then delete the local branch
    (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
    (`git worktree remove .claude/worktrees/<dir>`).
 
