@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: agreed 28 Oct, being built
+- Stage: merged 29 Oct (#75, fix #76), not yet released
 - Needs first: nothing
 - Affects: the friends' kit, the README, and later the store listing
-- Next: the build PR, then you check the version on the watch
+- Next: the first real release, then you check the version on the watch
 
 ## Changes
 
@@ -68,48 +68,48 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 **One source**
-- [ ] The version lives only in `shared/source/Version.mc` as `const VERSION = "1.0.0-b1";`
+- [x] The version lives only in `shared/source/Version.mc` as `const VERSION = "1.0.0-b1";`
       in a `Version` module, and `tools/version.py` reads it (regex, stdlib only). No other file
       in the repo holds the number by hand. Repo check.
-- [ ] The format is `MAJOR.MINOR.PATCH` with an optional `-bN` (N ≥ 1, no leading zero),
+- [x] The format is `MAJOR.MINOR.PATCH` with an optional `-bN` (N ≥ 1, no leading zero),
       for example `1.0.0-b3`. Repo check rejects anything else (unit test in `tools/ci/`).
-- [ ] Until #021 ships, the version must carry `-bN`: the repo check rejects a plain
+- [x] Until #021 ships, the version must carry `-bN`: the repo check rejects a plain
       version while `docs/ROADMAP.md`'s 021 row isn't `done`. Unit test.
 
 **On the watch** (glance app and widget, which share `Settings.mc` and `HealthView.mc`)
-- [ ] Settings' last item is `Version` with the number as its sublabel; selecting it does
+- [x] Settings' last item is `Version` with the number as its sublabel; selecting it does
       nothing. Simulator, and both apps' screens tours (approve the new screens).
-- [ ] The health screen's last row is `Version` / the number. Simulator and screens.
-- [ ] `HEALTH` lines end with the version as their last column (appended, so old parsers that
+- [x] The health screen's last row is `Version` / the number. Simulator and screens.
+- [x] `HEALTH` lines end with the version as their last column (appended, so old parsers that
       read by position still work). Unit test on `Health.line()`.
-- [ ] The field prints `VERSION,1.0.0-b1` once before its `SESSION` CSV header. Unit test or
+- [x] The field prints `VERSION,1.0.0-b1` once before its `SESSION` CSV header. Unit test or
       simulator log; `check_sessions.py` still passes its tests.
-- [ ] Glance memory stays under the 95% warning (#045). Screens check.
+- [x] Glance memory stays under the 95% warning (#045). Screens check.
 
 **PC tools**
-- [ ] `quality_report.py` reads the version from `HEALTH` / `VERSION` lines and adds a
+- [x] `quality_report.py` reads the version from `HEALTH` / `VERSION` lines and adds a
       `version` column to the ledger (appended, blank for old rows). `test_quality_report.py`.
-- [ ] `check_sessions.py` ignores `VERSION` lines and prints the versions seen. Its tests.
-- [ ] `build_kit.ps1` names the kit `Tally-kit-<version>` and writes it to `version.txt`, so
+- [x] `check_sessions.py` ignores `VERSION` lines and prints the versions seen. Its tests.
+- [x] `build_kit.ps1` names the kit `Tally-kit-<version>` and writes it to `version.txt`, so
       the installer window and the Desktop report show it. Without `-Draft` it refuses unless
       `HEAD` carries the tag `v<version>`; with `-Draft` the name is
       `<version>-<commit>-DRAFT`. `test_kit.ps1`.
 
 **Release command**
-- [ ] `Release.cmd -Beta` (`tools/release.ps1`): the next beta of the same version
+- [x] `Release.cmd -Beta` (`tools/release.ps1`): the next beta of the same version
       (`1.0.0-b2` → `1.0.0-b3`). From a plain version it needs `-Patch|-Minor|-Major`
       too, and starts that version's `b1` (`1.0.0` + `-Minor` → `1.1.0-b1`).
       `Release.cmd -Final` drops the suffix (`1.0.0-b3` → `1.0.0`); refused while the
       #021 rule above applies. Unit-test the bump logic in `tools/test_version.py`.
-- [ ] Each of those, from a clean checkout, bumps `Version.mc` and the README line on a `release/v<new>` branch from `origin/main` in a
+- [x] Each of those, from a clean checkout, bumps `Version.mc` and the README line on a `release/v<new>` branch from `origin/main` in a
       temporary worktree (as `ship_docs.ps1` does), commits `release: v<new>`, pushes, opens
       the PR, prints the next step. `-DryRun` stops before pushing.
 - [ ] `Release.cmd -Tag`, after the user merges: tags `main`'s squash commit `v<version>` and
       pushes the tag only. Refuses if `main`'s `Version.mc` doesn't match or the tag exists.
-- [ ] Never pushes a branch to `main`, never merges.
+- [x] Never pushes a branch to `main`, never merges.
 
 **README**
-- [ ] One line under the badges: `Current release: 1.0.0-b1`. The repo check fails when it
+- [x] One line under the badges: `Current release: 1.0.0-b1`. The repo check fails when it
       differs from `Version.mc`.
 
 ### Approach

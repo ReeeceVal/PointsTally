@@ -27,7 +27,7 @@ VERSION_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-b([1-9]\d*
 CONST_RE = re.compile(r'(const\s+VERSION\s*=\s*")([^"]*)(")')
 # The README's line under the badges, kept equal to Version.mc by the repo checks.
 # Spaces and a CR only at the end: \s would eat the newline and the blank line after it.
-README_RE = re.compile(r"^Current release: `?([^`\s]+)`?[ \t\r]*$", re.MULTILINE)
+README_RE = re.compile(r"^Current release: `?([^`\s]+)`?([ \t\r]*)$", re.MULTILINE)
 STORE_ROW_RE = re.compile(r"^\|\s*021\s*\|\s*(\w+)\s*\|", re.MULTILINE)
 
 
@@ -111,11 +111,9 @@ def readme_version(readme_text):
 
 
 def set_readme(readme_text, version):
-    """Swaps only the version, so the line's ending and the lines around it stay as they were."""
-    m = README_RE.search(readme_text)
-    if not m:
-        return readme_text
-    return readme_text[:m.start(1)] + version + readme_text[m.end(1):]
+    """Rewrites the line with the version in backticks; its ending and the lines around it stay."""
+    return README_RE.sub(lambda m: f"Current release: `{version}`" + m.group(2), readme_text,
+                         count=1)
 
 
 def main(argv=None):
@@ -149,10 +147,13 @@ def main(argv=None):
         if parse(args.version) is None:
             print(f"{args.version!r} isn't a version (1.0.0-b3)", file=sys.stderr)
             return 1
-        write(args.version)
         readme = os.path.join(REPO_ROOT, "README.md")
         with open(readme, encoding="utf-8", newline="") as f:
             body = f.read()
+        if readme_version(body) is None:
+            print("README.md has no 'Current release: `X`' line to update", file=sys.stderr)
+            return 1
+        write(args.version)
         with open(readme, "w", encoding="utf-8", newline="") as f:
             f.write(set_readme(body, args.version))
         print(args.version)
