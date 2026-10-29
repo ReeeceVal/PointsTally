@@ -123,12 +123,34 @@ function health_textReadsPlainly(logger as Logger) as Boolean {
     Test.assertEqual(items[5][1], "31% of 128 KB");
     Test.assertEqual(items[6][1], "50% of 64 KB");
     Test.assertEqual(items[7][1], "Not measured yet");
+    Test.assertEqual(items[8][0], "Version");
+    Test.assertEqual(items[8][1], Version.VERSION);
 
     values[Health.H_KILLED] = 0;
     Test.assertEqual(HealthText.items(values, now, 0, 0, 0)[4][1], "1 save failure");
     Test.assertEqual(HealthText.ago(30), "Just now");
     Test.assertEqual(HealthText.ago(5 * 3600), "5 h ago");
     Test.assertEqual(HealthText.ago(3 * 86400), "3 days ago");
+    return true;
+}
+
+//! The version is the HEALTH line's last column (#046), after every counter.
+(:test)
+function health_lineEndsWithTheVersion(logger as Logger) as Boolean {
+    Health._values = null;
+    var line = Health.line();
+    var commas = 0;
+    var chars = line.toCharArray();
+    for (var i = 0; i < chars.size(); i++) {
+        if (chars[i] == ',') {
+            commas++;
+        }
+    }
+    var suffix = "," + Version.VERSION;
+    var at = line.length() - suffix.length();
+    Test.assertMessage(at > 0 && suffix.equals(line.substring(at, line.length())), "the line should end with the version");
+    // HEALTH, the time, H_SIZE counters, then the version.
+    Test.assertEqual(commas, Health.H_SIZE + 2);
     return true;
 }
 

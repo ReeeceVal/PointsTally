@@ -1,6 +1,6 @@
 # 046 — Visible version numbers
 
-**Status:** draft
+**Status:** building (agreed 28 Oct 2026)
 **Roadmap:** `046` · **Area:** tooling · **Branch:** `feat-version-numbers`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: draft, waiting for you to agree
+- Stage: agreed 28 Oct, being built
 - Needs first: nothing
 - Affects: the friends' kit, the README, and later the store listing
-- Next: you agree the summary, then an agent builds it
+- Next: the build PR, then you check the version on the watch
 
 ## Changes
 
@@ -32,12 +32,12 @@
 2. Who bumps it? **Decided (28 Oct):** a release command, not every change
 3. Beta builds marked as betas? **Decided (28 Oct):** yes, every release until the store
 4. Where on the watch? **Decided (28 Oct):** Settings and the health screen
-5. What is today's build called? **Default:** 1.0.0-b1; the store release is 1.0.0
-6. What does each part mean? **Default:** after the store, last digit fixes, middle features
-7. Betas after the store too, before each release? **Default:** yes, same way
-8. Mark each release in the history, so any version's code can be found? **Default:** yes
-9. Kit builds only from a release, never from loose changes? **Default:** yes, unless marked draft
-10. A build from unreleased changes, on your own watch? **Default:** last beta's number, unmarked
+5. What is today's build called? **Decided (28 Oct):** 1.0.0-b1; the store release is 1.0.0
+6. What does each part mean? **Decided (28 Oct):** after the store, last digit fixes, middle features
+7. Betas after the store too, before each release? **Decided (28 Oct):** yes, same way
+8. Mark each release in the history, so any version's code can be found? **Decided (28 Oct):** yes
+9. Kit builds only from a release, never from loose changes? **Decided (28 Oct):** yes, unless marked draft
+10. A build from unreleased changes, on your own watch? **Decided (28 Oct):** last beta's number, unmarked
 
 ## Not doing
 
@@ -153,3 +153,13 @@ Everything below is for the agent building this; the user doesn't need to read i
   logs still read. Tags can stay.
 
 ### Verification
+
+- 28 Oct: every app and watch model compiles (`compile_check.py local`, 11 builds).
+- 28 Oct: `Check-Repo.cmd -MonkeyC` passed: the field's, glance app's and widget's simulator
+  tests (including `health_lineEndsWithTheVersion`, `health_textReadsPlainly`'s Version row and
+  `sessionLog_versionLineNamesTheBuild`), the Python tests (`test_version.py` new) and the kit
+  tests (`Get-KitVersion`).
+- 28 Oct: PR #75's CI green. The Screens check passed unchanged: the screens tour shows neither
+  Settings nor the health screen, so the new Version rows are checked by the unit tests only.
+- To do: `Release.cmd -Tag` after merging (tags `v1.0.0-b1`), a `Release.cmd -Beta -DryRun`
+  against the merged `main`, and Settings → Version and the health screen on the VA5.

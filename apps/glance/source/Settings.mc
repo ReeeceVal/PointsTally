@@ -176,6 +176,8 @@ class SettingsMenu extends WatchUi.Menu2 {
         }
         addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
         addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
+        // Which build is installed (ROADMAP #046). Picking it does nothing.
+        addItem(new WatchUi.MenuItem("Version", Version.VERSION, "version", null));
     }
 
     public function refresh() as Void {
@@ -201,6 +203,9 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as MenuItem) as Void {
         var id = item.getId() as String;
+        if (id.equals("version")) {
+            return;
+        }
         if (id.equals("health")) {
             WatchUi.pushView(new HealthMenu(), new HealthDelegate(), WatchUi.SLIDE_LEFT);
             return;

@@ -4,16 +4,16 @@
     without glances (#052), for every watch in tools\kit\models.json, the installer, and the how-to.
 
 .DESCRIPTION
-    Writes dist\Tally-kit-<yyyy-mm-dd>-<commit>.zip (dist\ is gitignored):
+    Writes dist\Tally-kit-<version>.zip (dist\ is gitignored), named by the apps' version (#046):
 
         Install-Tally.cmd
         How to install.html
         kit\install.ps1, Kit.psm1, Watch.psm1, models.json, version.txt
         watches\<model folder>\Tally.prg (or TallyWidget.prg)
 
-    It refuses a dirty tree, and a commit that isn't on origin/main, so every kit matches a
-    merged commit. -Draft builds anyway, for trying the kit out, and marks it DRAFT in its name
-    and version. Each .prg is signed with the developer key outside the repo, as every
+    It refuses a dirty tree, a commit that isn't on origin/main, and one without its release tag
+    (v<version>, from Release.cmd -Tag), so every kit is a release. -Draft builds anyway, for
+    trying the kit out, and adds the commit and DRAFT to its name and version. Each .prg is signed with the developer key outside the repo, as every
     build is, so an update keeps a friend's data. The kit is checked for the programme's brand
     names and for anything personal before it is zipped.
 
@@ -49,8 +49,12 @@ if (-not $Draft) {
     if (-not $merged) { Stop-Kit "HEAD isn't on origin/main, so the kit wouldn't match a merged commit. Switch to main and pull, or use -Draft." }
 }
 $commit = (git rev-parse --short=7 HEAD).Trim()
-$Version = (Get-Date).ToString('yyyy-MM-dd') + "-$commit"
-if ($Draft) { $Version += '-DRAFT' }
+# The apps' version (#046). A kit is a release: HEAD must carry its v<version> tag, which
+# Release.cmd -Tag adds once the release PR is merged.
+$appVersion = "$(py tools/version.py)".Trim()
+if ($LASTEXITCODE -ne 0 -or -not $appVersion) { Stop-Kit "couldn't read the version from shared\source\Version.mc." }
+$Version = Get-KitVersion $appVersion $commit @(git tag --points-at HEAD) -Draft:$Draft
+if (-not $Version) { Stop-Kit "HEAD isn't tagged v$appVersion, so it isn't a release. Release it first (Release.cmd), or use -Draft." }
 $Name = "Tally-kit-$Version"
 Write-Host "Building $Name ..."
 

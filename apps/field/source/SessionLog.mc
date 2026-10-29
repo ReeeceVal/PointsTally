@@ -19,10 +19,16 @@ module SessionLog {
     //! checker keeps the last line per start epoch.
     function commit(session as SessionSummary, subSport as Number?, maxHr as Number, result as ClassifyResult,
                     schema as Schema, stage as String) as Void {
-        // On device this goes to /GARMIN/APPS/LOGS/<PRGNAME>.TXT if that file exists.
+        // On device this goes to /GARMIN/APPS/LOGS/<PRGNAME>.TXT if that file exists. The
+        // VERSION line says which build wrote the session (ROADMAP #046).
+        System.println(versionLine());
         System.println(CSV_HEADER);
         System.println(toCsv(session, maxHr, result, schema, stage)
             + captureCsv(session, subSport, Classifier.avgSpeedMph(session, schema)));
+    }
+
+    function versionLine() as String {
+        return "VERSION," + Version.VERSION;
     }
 
     //! "SESSION,start,timer,elapsed,avg_hr,hr_pct_x10,max_hr,points,reason,schema,commit",

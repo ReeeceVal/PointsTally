@@ -33,7 +33,9 @@ module HealthText {
             ["Problems", problems],
             ["App memory", memory(values[Health.H_APP_PEAK], appLimit)],
             ["Glance memory", memory(values[Health.H_GLANCE_PEAK], GLANCE_LIMIT)],
-            ["Background memory", memory(values[Health.H_BG_PEAK], BACKGROUND_LIMIT)]
+            ["Background memory", memory(values[Health.H_BG_PEAK], BACKGROUND_LIMIT)],
+            // Last, so whatever is read out from the screen says which build it was (#046).
+            ["Version", Version.VERSION]
         ] as Array<Array<String>>;
     }
 
