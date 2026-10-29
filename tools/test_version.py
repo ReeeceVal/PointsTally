@@ -1,8 +1,11 @@
 """Tests for version.py, the apps' version:  py tools/test_version.py"""
+import contextlib
+import io
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import version as v  # noqa: E402
@@ -81,6 +84,36 @@ class Files(unittest.TestCase):
         self.assertEqual(v.readme_version(readme), "1.0.0-b1")
         self.assertEqual(v.readme_version(v.set_readme(readme, "1.0.0-b2")), "1.0.0-b2")
         self.assertIsNone(v.readme_version("# PointTally\n"))
+
+    def test_replacing_the_readme_line_changes_nothing_else(self):
+        for eol in ("\n", "\r\n"):
+            for line in ("Current release: `1.0.0-b1`", "Current release: `1.0.0-b1` \t"):
+                with self.subTest(eol=eol, line=line):
+                    readme = eol.join(["[badge]", "", line, "", "![hero]", ""])
+                    self.assertEqual(v.set_readme(readme, "1.0.0-b2"),
+                                     readme.replace("1.0.0-b1", "1.0.0-b2"))
+
+    def test_replacing_the_readme_line_puts_back_its_backticks(self):
+        for line in ("Current release: 1.0.0-b1", "Current release: `1.0.0-b1"):
+            with self.subTest(line=line):
+                self.assertEqual(v.set_readme(f"# PointTally\n\n{line}\n", "1.0.0-b2"),
+                                 "# PointTally\n\nCurrent release: `1.0.0-b2`\n")
+
+    def test_the_readme_line_can_end_the_file(self):
+        for eol in ("", "\r"):
+            with self.subTest(eol=eol):
+                readme = "# PointTally\n\nCurrent release: `1.0.0-b1`" + eol
+                self.assertEqual(v.set_readme(readme, "1.0.0-b2"),
+                                 "# PointTally\n\nCurrent release: `1.0.0-b2`" + eol)
+
+    def test_set_refuses_a_readme_without_the_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "README.md"), "w", encoding="utf-8") as f:
+                f.write("# PointTally\n")
+            with mock.patch.object(v, "REPO_ROOT", tmp), mock.patch.object(v, "write") as write, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(v.main(["set", "1.0.0-b2"]), 1)
+            write.assert_not_called()
 
 
 if __name__ == "__main__":
