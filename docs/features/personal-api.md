@@ -1,6 +1,6 @@
 # personal-api — Exact heart rate from the Personal API: the PC check
 
-**Status:** draft
+**Status:** agreed 29 Oct
 **Roadmap:** `personal-api` · **Area:** capture · **Branch:** `chore-personal-api`
 
 ## In short
@@ -10,10 +10,10 @@
 
 ## Where it sits
 
-- Stage: draft, waiting for you to agree
+- Stage: agreed 29 Oct, ready to build
 - Needs first: you make a Personal API key in Garmin Connect
 - Affects: the quality report gains an exact heart-rate column
-- Next: a written verdict; the watch test only if it passes
+- Next: you make the key; the agent builds the script
 
 ## Changes
 
@@ -25,11 +25,11 @@
 
 ## Your call
 
-1. Pass mark? **Default:** API matches FIT to the bpm, 10 of 10 sessions
-2. Arrival pass mark? **Default:** within 15 minutes of saving, 3 of 3 times
-3. Where the key lives? **Default:** a file in your home folder, beside the developer key
-4. Keep the API column after the verdict? **Default:** yes, even if the watch idea dies
-5. Time box? **Default:** two weeks from agreeing, then the verdict
+1. Pass mark? **Decided (29 Oct):** API matches FIT to the bpm, 10 of 10 sessions
+2. Arrival pass mark? **Decided (29 Oct):** within 15 minutes of saving, 3 of 3 times
+3. Where the key lives? **Decided (29 Oct):** a file in your home folder, beside the developer key
+4. Keep the API column after the verdict? **Decided (29 Oct):** yes, even if the watch idea dies
+5. Time box? **Decided (29 Oct):** two weeks from agreeing, then the verdict
 
 ## Not doing
 
