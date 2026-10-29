@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: merged 29 Oct (#75, fix #76), not yet released
+- Stage: merged 29 Oct; first release 1.0.0-b2 the same day
 - Needs first: nothing
 - Affects: the friends' kit, the README, and later the store listing
-- Next: the first real release, then you check the version on the watch
+- Next: a log pull showing the version, then a kit from the release
 
 ## Changes
 
@@ -104,7 +104,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [x] Each of those, from a clean checkout, bumps `Version.mc` and the README line on a `release/v<new>` branch from `origin/main` in a
       temporary worktree (as `ship_docs.ps1` does), commits `release: v<new>`, pushes, opens
       the PR, prints the next step. `-DryRun` stops before pushing.
-- [ ] `Release.cmd -Tag`, after the user merges: tags `main`'s squash commit `v<version>` and
+- [x] `Release.cmd -Tag`, after the user merges: tags `main`'s squash commit `v<version>` and
       pushes the tag only. Refuses if `main`'s `Version.mc` doesn't match or the tag exists.
 - [x] Never pushes a branch to `main`, never merges.
 
