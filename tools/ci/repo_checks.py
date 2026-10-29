@@ -188,6 +188,32 @@ def check_demo(files, texts):
             and any(marker in (texts[p] or "") for marker in DEMO_MARKERS)]
 
 
+# AppBase methods every process runs: the app, the glance and the background (docs/PLATFORM.md).
+EVERY_PROCESS_RE = re.compile(r"\bfunction\s+(onStart|onStop)\s*\(")
+
+
+def check_every_process(files, texts):
+    """No typecheck escape on onStart / onStop: it hid a call into foreground-only code that
+    crashed every glance and background start on 29 Oct (PR #81)."""
+    problems = []
+    for path in files:
+        if not (path.startswith("apps/") and path.endswith(".mc")):
+            continue
+        lines = (texts[path] or "").splitlines()
+        for n, line in enumerate(lines):
+            match = EVERY_PROCESS_RE.search(line)
+            if not match:
+                continue
+            # The annotations and doc comments just above the function.
+            above = n - 1
+            while above >= 0 and lines[above].strip().startswith(("(:", "//")):
+                if "typecheck" in lines[above] and lines[above].strip().startswith("(:"):
+                    problems.append(f"{path}:{above + 1}: {match.group(1)} runs in the glance and "
+                                    "background too, so keep their type checks on")
+                above -= 1
+    return problems
+
+
 README_IMAGE_RE = re.compile(r'<img src="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)')
 
 
@@ -310,6 +336,7 @@ def main():
         "xml": check_xml(files),
         "rules": check_rules(),
         "demo": check_demo(files, texts),
+        "every-process code": check_every_process(files, texts),
         "readme hero": check_hero(),
         "readme images": check_readme_images(files, texts),
         "readme watches": check_readme_watches(texts),
