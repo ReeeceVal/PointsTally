@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_sessions import (DEFAULT_DATA, REPO_ROOT, START_TOLERANCE_S, fit_files, fmt_dur,  # noqa: E402
                             local, log_files, parse_log, read_fit, week_start)
 from fit_session import FIT_EPOCH, INVALID_U8, RECORD, parse  # noqa: E402
+import version as app_version  # noqa: E402
 
 # The estimator the production app logs. The spike logged four; their lines still parse.
 ESTIMATOR = "SH-M"
@@ -86,6 +87,7 @@ class Recon:
     low: "int | None" = None   # the points at the ends of the band (D-033); None on spike lines
     high: "int | None" = None
     flags: int = 0
+    version: str = ""          # the build that printed it: its print's HEALTH line says (#046)
 
     @property
     def minutes(self):
@@ -161,6 +163,7 @@ class GlanceLog:
     steps: list = field(default_factory=list)
     weeks: list = field(default_factory=list)          # Week, in log order
     health: list = field(default_factory=list)         # dicts of HEALTH_FIELDS, in log order
+    versions: list = field(default_factory=list)       # the HEALTH lines' versions, each once (#046)
     journal: list = field(default_factory=list)        # Journal, in log order
     abandoned: list = field(default_factory=list)      # (start, samples read) given up on
     store_failures: list = field(default_factory=list)  # (when, which Storage write threw)
@@ -236,6 +239,9 @@ def parse_glance_log(lines):
     HEALTH lines are kept every time: their repeats are the record of each print."""
     log = GlanceLog()
     seen = set()
+    # RECON lines waiting for a version: the HEALTH line that ends each print names the build
+    # that printed them (#046). A line reprinted by Write log was counted at its first print.
+    unversioned = []
     for raw in lines:
         text = raw.strip().strip("\x00")
         if text.startswith("BUF,"):
@@ -261,6 +267,7 @@ def parse_glance_log(lines):
                 upper_bpm=bpm_x10(numbers[11]) if numbers[11] else None,
                 low=numbers[12] if extra else None, high=numbers[13] if extra else None,
                 flags=numbers[14] if extra else 0))
+            unversioned.append(log.recon[-1])
         elif kind == "CONFIRM" and len(parts) >= 13 and None not in numbers[:2] + numbers[3:12]:
             log.confirms.append(Confirm(
                 when=numbers[0], start=numbers[1], kind=parts[3], line=unknown_to_none(numbers[3]),
@@ -277,6 +284,14 @@ def parse_glance_log(lines):
         elif kind == "HEALTH" and len(parts) >= 3 and numbers[0] is not None:
             values = {"when": numbers[0]}
             values.update(zip(HEALTH_FIELDS, numbers[1:]))
+            # The version is the last column, after every counter; lines before #046 have none.
+            if app_version.parse(parts[-1]):
+                values["version"] = parts[-1]
+                if parts[-1] not in log.versions:
+                    log.versions.append(parts[-1])
+                for recon in unversioned:
+                    recon.version = parts[-1]
+                unversioned = []
             log.health.append(values)
         elif kind == "JOURNAL" and len(parts) >= 5 and None not in numbers[:4]:
             log.journal.append(Journal(*numbers[:4]))
@@ -485,7 +500,8 @@ def match(activities, log, sessions, want_records=True):
 
 LEDGER_FIELDS = ["start", "app", "when", "sport", "minutes", "samples", "rebuilt_avg", "fit_avg",
                  "fit_record_mean", "field_avg", "field_points", "error", "band", "inside_band",
-                 "low", "points", "high", "reason", "fit_scores", "answer", "first_seen", "last_seen"]
+                 "low", "points", "high", "reason", "fit_scores", "answer", "first_seen", "last_seen",
+                 "version"]
 
 
 def ledger_app(entry):
@@ -526,6 +542,7 @@ def ledger_row(row, bands, today, app="glance"):
         "answer": row.confirm.window() if row.confirm else "",
         "first_seen": today,
         "last_seen": today,
+        "version": recon.version,
     }
 
 
@@ -550,6 +567,8 @@ def update_ledger(ledger, rows, bands, today, app="glance"):
                 if key in new and new[key] in ("", None) and value not in ("", None):
                     new[key] = value
             new["first_seen"] = old.get("first_seen") or today
+            # The build that first printed it, not one that reprinted it after an upgrade.
+            new["version"] = old.get("version") or new["version"]
         ledger[new["start"]] = {k: str(v) for k, v in new.items()}
     return ledger
 
@@ -767,6 +786,8 @@ def journal_breaks(journal, previous_last=None):
 
 def health_report(log, state):
     out = section("Health")
+    if log.versions:
+        out.append(f"  Version {', '.join(log.versions)}")
     if log.health:
         h = log.health[-1]
         trigger = h.get("trigger")

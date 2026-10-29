@@ -229,12 +229,15 @@ module Health {
         }
     }
 
+    //! The counters, then the version (ROADMAP #046) last, so a counter appended later still
+    //! lands at its index and the version stays the last column.
     function line() as String {
         var values = values();
         var text = "HEALTH," + Clock.now().value();
         for (var i = 0; i < values.size(); i++) {
             text += "," + values[i];
         }
+        text += "," + Version.VERSION;
         return text;
     }
 }

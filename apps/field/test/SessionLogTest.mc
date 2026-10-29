@@ -30,3 +30,10 @@ function sessionLog_csvCarriesSpeedColumns(logger as Logger) as Boolean {
     Test.assertEqual(SessionLog.captureCsv(unknown, null, Classifier.avgSpeedMph(unknown, testSchema())), ",-1,-1,-1,-1");
     return true;
 }
+
+//! The version line printed before each session's header (#046), for check_sessions.py.
+(:test)
+function sessionLog_versionLineNamesTheBuild(logger as Logger) as Boolean {
+    Test.assertEqual(SessionLog.versionLine(), "VERSION," + Version.VERSION);
+    return true;
+}

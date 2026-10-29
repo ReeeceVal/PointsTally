@@ -5,7 +5,7 @@ import unittest
 from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_sessions import FitActivity, LogSession, match, parse_log, report, week_start, week_total  # noqa: E402
+from check_sessions import FitActivity, LogSession, log_versions, match, parse_log, report, week_start, week_total  # noqa: E402
 
 T0 = int(datetime(2026, 9, 11, 14, 46, 52).timestamp())  # a Friday
 
@@ -76,6 +76,13 @@ class ParseLogTest(unittest.TestCase):
         sessions, _ = parse_log([session_line(commit="reset"),
                                  session_line(start=T0 + 7200, commit="reset")])
         self.assertEqual(len(sessions), 2)
+
+    def test_version_lines_are_listed_once_and_skipped_as_sessions(self):
+        lines = ["VERSION,1.0.0-b1", session_line(commit="stop"), "VERSION,1.0.0-b1",
+                 session_line(commit="reset"), "VERSION,1.0.0-b2", session_line(start=T0 + 7200)]
+        self.assertEqual(log_versions(lines), ["1.0.0-b1", "1.0.0-b2"])
+        self.assertEqual(len(parse_log(lines)[0]), 2)
+        self.assertEqual(log_versions([session_line()]), [])
 
 
 class MatchTest(unittest.TestCase):

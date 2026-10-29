@@ -81,7 +81,7 @@ try {
 # --- The report -------------------------------------------------------------------------------
 
 $report = Format-InstallReport @{
-    'Problem' = 7; 'Step' = 'copy'; 'Kit version' = '2026-10-23-abc1234'
+    'Problem' = 7; 'Step' = 'copy'; 'Kit version' = '1.0.0-b1'
     'What Windows can see' = @('vivoactive 5', 'iPhone')
     'Error' = 'Could not find C:\Users\Jo.Smith\AppData\Local\Temp\x and c:\users\JO.SMITH\Desktop'
 } 'Jo.Smith'
@@ -89,10 +89,22 @@ Test-That 'report: the user name is masked in every path, in any case' {
     $report -notmatch 'Jo\.Smith' -and ([regex]::Matches($report, '%USERNAME%')).Count -eq 2
 }
 Test-That 'report: it carries the problem, step, version and what Windows saw' {
-    $report -match 'Problem: 7' -and $report -match 'Step: copy' -and $report -match 'Kit version: 2026-10-23-abc1234' -and
+    $report -match 'Problem: 7' -and $report -match 'Step: copy' -and $report -match 'Kit version: 1.0.0-b1' -and
         $report -match 'What Windows can see: vivoactive 5; iPhone'
 }
 Test-That 'report: a missing fact says so' { $report -match 'Watch model read: \(none\)' }
+
+# --- The kit's version (#046) -----------------------------------------------------------------
+
+Test-That 'version: a release tag names the kit by the version' {
+    (Get-KitVersion '1.0.0-b2' 'abc1234' @('v1.0.0-b2')) -eq '1.0.0-b2'
+}
+Test-That 'version: an untagged commit is refused' {
+    $null -eq (Get-KitVersion '1.0.0-b2' 'abc1234' @('v1.0.0-b1')) -and $null -eq (Get-KitVersion '1.0.0-b2' 'abc1234' @())
+}
+Test-That 'version: a draft adds the commit and DRAFT' {
+    (Get-KitVersion '1.0.0-b2' 'abc1234' @() -Draft) -eq '1.0.0-b2-abc1234-DRAFT'
+}
 
 # --- The problem screens' words ---------------------------------------------------------------
 

@@ -7,6 +7,8 @@ up a day or two later.
 [![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
+Current release: `1.0.0-b1`
+
 ![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
 ## What it does
@@ -93,7 +95,8 @@ Otherwise it needs the developer tools below. A store listing is on the
    for the week.
 2. **Set it up.** Open PointTally, tap the week, and choose *Settings*: your weekly goal and your
    birth date (your maximum heart rate comes from your age). Without a birth date it uses the
-   birth year in your Garmin profile.
+   birth year in your Garmin profile. The last line of *Settings* says which version is
+   installed: `1.0.0-b3` is the third beta, before the store release.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
 4. **Answer a check** when one appears: tap the week, then *To check*. The question says where to
@@ -142,7 +145,8 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
-| `Build-Kit.cmd` | Build the friends' kit zip in `dist\`: the app for every supported watch, the installer and the how-to |
+| `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch, the installer and the how-to |
+| `Release.cmd -Beta` | Release the next version: opens its pull request, and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
 [COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
