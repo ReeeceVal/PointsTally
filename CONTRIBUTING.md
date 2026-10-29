@@ -35,22 +35,69 @@ pull request you agree that your contribution is licensed under the same terms.
    gh pr merge --squash --delete-branch
    ```
 
-6. **Close out:** each PR keeps its roadmap row and spec in step (row `now`, spec `building`,
-   the criteria it meets ticked). After an item's last merge, the author decides whether it is
-   done; if so, a Ship-Docs PR marks the spec `shipped`, moves the row to **Done**, and gives any
-   leftover work its own `idea` row.
+6. **Close out:** each PR names its item's issue (`Part of #91`, never `Closes`) and keeps the
+   item in step: the card on `now` with what's left, the spec `building`, the criteria it meets
+   ticked. After an item's last merge, the author decides whether it is done; if so,
+   `py tools/roadmap.py status <id> done` closes it, a Ship-Docs PR marks the spec `shipped`,
+   and any leftover work becomes its own idea.
 7. **Tidy up:** `git switch main; git pull --ff-only`, then delete the local branch
    (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
    (`git worktree remove .claude/worktrees/<dir>`).
 
+## Roadmap
+
+The roadmap is the [PointTally roadmap board](https://github.com/users/ReeeceVal/projects/2), a
+GitHub Project. Each item is one issue in this repo, and the board's **Status** and **Area**
+fields are the only copy of where it stands (D-039). `docs/ROADMAP-HISTORY.md` is the old
+roadmap file, frozen: the repo checks refuse edits to it.
+
+- **The bar:** an item is worth its own worktree, branch and PR. Anything smaller is part of
+  another item.
+- **The ID** is a short name, the noun not the verb: two to four lowercase words joined by
+  hyphens, at most 24 characters (`install-cutoff`), never changed, even when the title is. It
+  ends the issue's title in square brackets (`Install-week cutoff [install-cutoff]`) and commit
+  titles the same way. Items 001–053 keep their numbers (`[052]`, D-038). In prose write
+  `` `install-cutoff` ``; `#91` means the issue or PR with that number.
+- **Status:** `idea` (worth doing some day) · `planned` (will be built) · `next` · `now` (in
+  flight) · `done` · `parked` (ruled out or superseded, kept for the record). Done and parked
+  items are closed issues.
+- **Area:** `capture` · `ui` · `rules` · `tooling` · `ci/cd` · `platform` · `docs`.
+- **The issue's body** is the item's pre-spec, kept current in place, in these sections:
+  *Summary* (one or two lines), *Known so far* (research and facts, dated, with a source),
+  *Decided* (choices for this item, dated), *Open questions* (numbered), *Left* (once building)
+  and *Links* (the spec, decisions, related items). Long research goes in a dated comment, with
+  one line under *Known so far*. A choice that binds more than one item still becomes a D-entry
+  in `docs/DECISIONS.md`.
+- **The spec** (`docs/features/<id>.md`, below) starts from the issue: its decisions become
+  decided *Your call* items, its findings go under *For the builder*. The issue then keeps only
+  its summary, what's left and a link to the spec, which is the source from then on.
+
+`tools/roadmap.py` does all of it through `gh` (it needs `gh auth refresh -s project`), checking
+the ID and the brand-word rule before anything is posted:
+
+```powershell
+py tools/roadmap.py idea "Pace line on the glance" pace-line ui "A marker showing where the total should be by now."
+py tools/roadmap.py note pace-line "What the research found" --source https://example.test/docs
+py tools/roadmap.py note pace-line --decided "A step per day" --open "Hide it at the goal?"
+py tools/roadmap.py note pace-line --settle 1 "Yes, once the goal is reached"
+py tools/roadmap.py status pace-line now --left "Check it on the watch"
+py tools/roadmap.py show pace-line
+```
+
+On github.com or the GitHub phone app, **New issue → Roadmap item** asks for the same sections.
+The board adds it, then `py tools/roadmap.py tidy` sets its Status and Area from the form and
+sets any issue closed by hand to `done`. An issue can't be blocked the way a commit can, so the
+**Issue check** workflow flags a brand name straight after it's posted, with a comment and the
+`needs-fix` label.
+
 ## Docs-only changes: Ship-Docs
 
-New ideas, roadmap rows and feature specs go through the same PR flow, in one command. Write a
+Feature specs, decisions and other docs go through the same PR flow, in one command. Write a
 spec from `docs/features/000-TEMPLATE.md` (a plain bullet summary, then For the builder) and
 check it reads right with `./Spec.cmd <id>`. Edit the docs in any checkout (even `main`), then:
 
 ```powershell
-./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"
+./Ship-Docs.cmd spec-pace-line "write the spec for the pace line [pace-line]"
 ./Ship-Docs.cmd spec-033 "write the spec for the cut-down field" -Scope field
 ```
 

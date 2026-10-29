@@ -1,6 +1,6 @@
 # Vision
 
-> Read this before designing anything on the [roadmap](ROADMAP.md). It holds only things that
+> Read this before designing anything on the [roadmap](https://github.com/users/ReeeceVal/projects/2). It holds only things that
 > should still be true in a year. Status, dates and progress live in the roadmap, never here.
 
 ## The product

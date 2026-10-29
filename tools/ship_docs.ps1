@@ -19,7 +19,7 @@
     shows it, and removes it again without pushing.
 
 .EXAMPLE
-    ./Ship-Docs.cmd roadmap-step-points "add the step-points idea to the roadmap"
+    ./Ship-Docs.cmd spec-pace-line "write the spec for the pace line [pace-line]"
     ./Ship-Docs.cmd spec-033 "write the spec for the cut-down field" -Scope field
     ./Ship-Docs.cmd vision-typos "fix typos in the vision" -DryRun
 #>

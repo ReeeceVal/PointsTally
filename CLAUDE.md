@@ -16,7 +16,7 @@ notifications (#043), quality monitoring (#032) and the UI refresh (#040, #047) 
 and in use on the watch, and the glance app matched the official tally for all three weeks
 compared (#008). The friends' kit (#042) and the public-repo work (#023) are merged too. In
 flight: PointTally Widget for the vívoactive 4 (#052), merged and waiting on a friend's week of
-wear. The backlog is in `docs/ROADMAP.md`.
+wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.md Roadmap).
 
 ### Hard rules
 
@@ -44,23 +44,29 @@ Three documents, deliberately layered. Read them in this order before non-trivia
 
 1. **`docs/VISION.md`** — why the product exists and how to judge a design. Read it when
    designing any roadmap item. It holds nothing that can go stale; keep it that way.
-2. **`docs/ROADMAP.md`** — the whole feature list, one or two lines each, with a status and an
-   area. The **only** file touched when priorities shift. An item earns a row if it is worth its
-   own worktree and PR.
+2. **The roadmap board** ([GitHub Project](https://github.com/users/ReeeceVal/projects/2), D-039)
+   — every item as an issue, with Status and Area on the board and its pre-spec (summary, known
+   so far, decided, open questions, left) in the issue's body. The **only** place an item's
+   state lives. Read an item with `py tools/roadmap.py show <id>`; raise, note and move items
+   with the same script, never by hand-editing issues an agent made. CONTRIBUTING.md (Roadmap)
+   has the bar, the ID rule, the statuses and the body layout. `docs/ROADMAP-HISTORY.md` is the
+   old roadmap file, frozen: read it for history, never edit it.
 3. **`docs/features/<id>.md`** — the real spec, written **just before implementation** from
-   `docs/features/000-TEMPLATE.md`, agreed with the user, then filled in as the work happens.
+   `docs/features/000-TEMPLATE.md` and the item's issue (its decisions become decided Your call
+   items, its findings go under For the builder; then cut the issue to Summary, Left and Links),
+   agreed with the user, then filled in as the work happens.
    The user reads only its summary (short plain bullets; the template's comment has the rules)
    and agrees it from there; everything technical goes under **For the builder**. **After
    writing or changing a spec, open it for the user** with `py tools/spec.py <id>` (it prints any
    summary lines that break the rules: fix them). The user asks for changes rather than editing
    it. In a cloud session, say the spec is ready instead.
 
-**Roadmap IDs (D-038, #053).** A new item's ID is a short name, never the next number: two to
-four lowercase words joined by hyphens, at most 24 characters (`install-cutoff`, `pace-line`),
-the noun not the verb, and the branch's slug when there is one. It never changes, even when the
-title does. Items 001–053 keep their numbers. Write a named item as `` `install-cutoff` `` in
-prose, never with `#`; commit and PR titles end with `[install-cutoff]` (legacy items keep
-`(#045)`). The repo checks reject duplicate IDs, new numbers and specs without a row.
+**Roadmap IDs (D-038, #053).** A new item's ID is a short name, never the next number (rules in
+CONTRIBUTING.md, Roadmap), and the branch's slug when there is one. It ends the issue's title as
+`[install-cutoff]`, and commit and PR titles the same way (legacy items keep `(#045)`). Write a
+named item as `` `install-cutoff` `` in prose; `#91` is its issue. `roadmap.py` refuses
+duplicate IDs and new numbers; the repo checks require a named item's spec to carry an
+`**Issue:** #<n>` line.
 
 Alongside them, **`docs/DECISIONS.md`** holds the durable choices and their reasoning — platform
 constraints, rule semantics and rejected approaches. Consult it before proposing anything that
@@ -71,8 +77,11 @@ anything that crosses an app boundary. `PROJECT_BRIEF.md` and `docs/NEXT_FEATURE
 history.
 
 **Standing instruction:** when a conversation surfaces a future feature, a risk, or a decision
-deferred to later, offer to add it to `ROADMAP.md` as an `idea` row before moving on. Judge it by
-the same bar — is it worth a worktree of its own? Never leave it only in the transcript.
+deferred to later, offer to raise it as an idea on the board before moving on
+(`py tools/roadmap.py idea`, no PR), with what the conversation already found as its pre-spec:
+`--known` for research and facts with their source, `--decided` for choices made, `--open` for
+questions. Judge it by the same bar — is it worth a worktree of its own? Add later findings to an
+existing item with `roadmap.py note`. Never leave it only in the transcript.
 
 ## Git workflow
 
@@ -102,26 +111,28 @@ the same bar — is it worth a worktree of its own? Never leave it only in the t
    Without `gh` (cloud sessions use the GitHub API): squash with the PR title as the commit title
    and **no commit body**. The repo's squash default is a blank body, so leave the message out
    rather than passing one.
-7. **Keep the item's status in step, in every PR that builds it.** The roadmap row, the spec's
-   **Status** line, its **Where it sits** bullets and its acceptance-criteria boxes are one
-   status in four places, and nothing else updates them. In the code PR itself: tick the
-   criteria it meets, set the spec to `building`, move the row to `now` and say what's left.
+7. **Keep the item's status in step, in every PR that builds it.** The card's Status on the
+   board is the item's state; the spec's **Status** word and its acceptance-criteria boxes
+   follow it. In the code PR itself: tick the criteria it meets and set the spec to `building`;
+   then `py tools/roadmap.py status <id> now --left "<what's left>"`. The PR description says
+   `Part of #<issue>`, never `Closes` (closing is the user's call, step 8).
 8. **Close out after the merge: ask, never assume.** Once an item's last PR is merged, tell the
    user what is done and what is still open (unticked criteria, watch or friend checks), and ask
-   whether to mark it done. On a yes, ship it with Ship-Docs: the spec's Status `shipped (merged
-   <date>, #<PR>)`, Where it sits updated, the row moved to **Done** with `Closed <date>` and
-   anything left open. Leftover real work gets its own `idea` row rather than holding the item
-   open. On a no, update the row's "Left:" instead. Do the same when the user says an item is
-   finished, and whenever a session notices a merged item whose row still says `now` or `next`.
+   whether to mark it done. On a yes: `roadmap.py status <id> done --left "<anything left open>"`
+   closes it, and a Ship-Docs PR sets the spec's Status to `shipped (merged <date>, #<PR>)`.
+   Leftover real work becomes its own idea rather than holding the item open. On a no, update
+   its Left with `roadmap.py status <id> now --left ...` instead. Do the same when the user says
+   an item is finished, and whenever a session notices a merged item whose card still says
+   `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand.
 
-**Docs-only changes take the Ship-Docs path** (ROADMAP rows, ideas, feature specs, DECISIONS,
-any `*.md` or `docs/` edit). Skip the worktree: edit the files in the current checkout, then run
+**Docs-only changes take the Ship-Docs path** (feature specs, DECISIONS, any `*.md` or `docs/`
+edit; ideas and status go to the board instead, with no PR). Skip the worktree: edit the files in the current checkout, then run
 `powershell -NoProfile -File tools/ship_docs.ps1 <slug> "<subject>" [-Scope <scope>] [-Body "<why + trailers>"]`
 (`Ship-Docs.cmd` is the double-click wrapper; it pauses on failure, so agents call the script).
 It ships only the docs files, refuses staged non-docs, branches `docs/<slug>` from `origin/main`
 in a temporary worktree, commits, pushes, opens the PR, and resets the shipped files locally.
 CI's docs fast path (`tools/ci/changes.py`) skips the simulator, so the PR is green in under a
-minute. Give each idea or spec its own small PR rather than holding it for the next one, and
+minute. Give each spec its own small PR rather than holding it for the next one, and
 still merge only when the user asks. `-DryRun` checks the commit without pushing.
 
 ## Why it's a data field

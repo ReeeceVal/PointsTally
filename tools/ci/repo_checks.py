@@ -12,7 +12,9 @@
 - readme hero: docs/images/readme-hero.png matches the approved screens (tools/screens/hero.py)
 - readme images: every image README.md shows is a tracked file (a renamed screen breaks the gallery)
 - readme watches: the README's Supported watches table matches the products in each app's manifest
-- roadmap ids: every roadmap ID is unique, new ones are names not numbers, and every spec has a row
+- specs: each spec is named for its roadmap ID, and a named item's spec links its issue
+- roadmap history: docs/ROADMAP.md is gone and docs/ROADMAP-HISTORY.md is unchanged (the board
+  holds the roadmap, github-projects)
 - version: shared/source/Version.mc holds a valid version, a beta until the store (#046), and
   the README's Current release line says the same
 
@@ -21,6 +23,7 @@ Stdlib only. Exit code 0 means clean, 1 lists every problem.
 
 import csv
 import fnmatch
+import hashlib
 import os
 import re
 import subprocess
@@ -237,34 +240,19 @@ def check_readme_watches(texts):
     return problems
 
 
-ROADMAP = "docs/ROADMAP.md"
 FEATURES = "docs/features/"
-# Rows with no item of their own (rejected approaches) and the table headers.
-ROADMAP_NO_ID = ("—", "#", "ID")
+# The roadmap lives on the GitHub Project board (github-projects). The file it replaced is kept,
+# frozen, for the history it holds: this is the SHA-256 of its text with LF line endings.
+OLD_ROADMAP = "docs/ROADMAP.md"
+ROADMAP_HISTORY = "docs/ROADMAP-HISTORY.md"
+ROADMAP_HISTORY_SHA256 = "2b43589e8f7e4efb92609269166135974c64026036edc448c951d1aa2e93bfbb"
+SPEC_ISSUE_RE = re.compile(r"^\*\*Issue:\*\* #\d+\b", re.MULTILINE)
 
 
-def roadmap_ids(text):
-    """[(line number, ID)] from the first cell of every roadmap table row."""
-    ids = []
-    for n, line in enumerate(text.splitlines(), start=1):
-        if not line.startswith("|"):
-            continue
-        cell = line.strip("|").split("|", 1)[0].strip()
-        if cell not in ROADMAP_NO_ID and not re.fullmatch(r"[\s:-]*", cell):
-            ids.append((n, cell))
-    return ids
-
-
-def check_roadmap_ids(files, texts):
-    """Roadmap IDs (#053): unique, names for every item after 053, and a row for every spec."""
-    problems, seen = [], {}
-    for n, item_id in roadmap_ids(texts.get(ROADMAP) or ""):
-        if item_id in seen:
-            problems.append(f"{ROADMAP}:{n}: {item_id} is already used on line {seen[item_id]}; pick another name")
-        seen.setdefault(item_id, n)
-        problem = spec.id_problem(item_id)
-        if problem:
-            problems.append(f"{ROADMAP}:{n}: {problem}")
+def check_specs(files, texts):
+    """Spec files (#053, github-projects): named for their item's ID, and a named item's spec
+    links its issue. Legacy numbered specs predate the board and need no link."""
+    problems = []
     for path in files:
         name = path.removeprefix(FEATURES)
         if not path.startswith(FEATURES) or "/" in name or not name.endswith(".md") \
@@ -273,8 +261,27 @@ def check_roadmap_ids(files, texts):
         item_id = spec.spec_id(name)
         if not item_id:
             problems.append(f"{path}: name a spec <id>.md after its roadmap ID")
-        elif item_id not in seen:
-            problems.append(f"{path}: {item_id} has no row in {ROADMAP}")
+        elif not item_id.isdigit() and not SPEC_ISSUE_RE.search(texts.get(path) or ""):
+            problems.append(f"{path}: add an '**Issue:** #<n>' line for its issue on the board "
+                            f"(py tools/roadmap.py show {item_id})")
+    return problems
+
+
+def history_sha256(text):
+    return hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def check_roadmap_history(files, texts):
+    """The old roadmap file is frozen: the board holds the roadmap now."""
+    problems = []
+    if OLD_ROADMAP in files:
+        problems.append(f"{OLD_ROADMAP}: the roadmap is on the board now; raise items with "
+                        "py tools/roadmap.py (CONTRIBUTING.md, Roadmap)")
+    if ROADMAP_HISTORY not in files:
+        problems.append(f"{ROADMAP_HISTORY}: missing; it keeps the roadmap's history")
+    elif history_sha256(texts.get(ROADMAP_HISTORY) or "") != ROADMAP_HISTORY_SHA256:
+        problems.append(f"{ROADMAP_HISTORY}: frozen, but it has changed; change the item on the "
+                        "board instead (py tools/roadmap.py)")
     return problems
 
 
@@ -284,7 +291,7 @@ def check_version(texts):
     except (OSError, ValueError) as e:
         return [str(e)]
     problems = [f"{os.path.relpath(version.VERSION_MC, ROOT)}: {p}"
-                for p in version.problems(current, texts.get(ROADMAP) or "")]
+                for p in version.problems(current)]
     shown = version.readme_version(texts.get("README.md") or "")
     if shown is None:
         problems.append(f"README.md: no 'Current release: `{current}`' line")
@@ -313,7 +320,8 @@ def main():
         "readme hero": check_hero(),
         "readme images": check_readme_images(files, texts),
         "readme watches": check_readme_watches(texts),
-        "roadmap ids": check_roadmap_ids(files, texts),
+        "specs": check_specs(files, texts),
+        "roadmap history": check_roadmap_history(files, texts),
         "version": check_version(texts),
     }
     failed = 0

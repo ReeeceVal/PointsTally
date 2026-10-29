@@ -1,0 +1,33 @@
+# The brand-word rule for issues (github-projects). An issue can't be blocked the way a commit
+# can, so this flags it straight after it's posted: a comment that never quotes the word, and the
+# needs-fix label, which it takes off again once the issue is fixed. tools/roadmap.py checks
+# before posting, so this matters for issues raised on github.com or the phone.
+name: Issue check
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-check-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  brand:
+    name: Brand names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the title and body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Exit 1 marks the run red as well as labelling the issue.
+        run: python3 tools/roadmap.py check-issue --event "$GITHUB_EVENT_PATH"

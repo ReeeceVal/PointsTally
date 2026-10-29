@@ -10,8 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import version as v  # noqa: E402
 
-BEFORE_STORE = "| 021 | planned | platform | **Store publication.** |\n"
-AFTER_STORE = "| 021 | done | platform | **Store publication.** |\n"
+BEFORE_STORE, AFTER_STORE = False, True  # STORE_RELEASED before and after the store (#021)
 
 
 class Format(unittest.TestCase):
@@ -30,8 +29,7 @@ class Format(unittest.TestCase):
                          ["0.9.9", "1.0.0-b9", "1.0.0-b10", "1.0.0", "1.1.0-b1"])
 
     def test_the_repo_holds_a_valid_version(self):
-        with open(v.ROADMAP, encoding="utf-8") as f:
-            self.assertEqual(v.problems(v.read(), f.read()), [])
+        self.assertEqual(v.problems(v.read()), [])
 
 
 class BeforeTheStore(unittest.TestCase):
@@ -39,7 +37,7 @@ class BeforeTheStore(unittest.TestCase):
     def test_a_beta_is_fine(self):
         self.assertEqual(v.problems("1.0.0-b4", BEFORE_STORE), [])
 
-    def test_a_plain_version_is_refused_until_the_store_row_is_done(self):
+    def test_a_plain_version_is_refused_until_the_store_release(self):
         self.assertTrue(v.problems("1.0.0", BEFORE_STORE))
         self.assertEqual(v.problems("1.0.0", AFTER_STORE), [])
 

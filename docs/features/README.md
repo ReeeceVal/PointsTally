@@ -1,7 +1,8 @@
 # Feature specs
 
-One file per roadmap item that gets built, named `<id>.md` after its ID in
-[ROADMAP.md](../ROADMAP.md), such as `install-cutoff.md`. Items 001–053 have numbers instead,
+One file per roadmap item that gets built, named `<id>.md` after its ID on the
+[roadmap board](https://github.com/users/ReeeceVal/projects/2), such as `install-cutoff.md`, and starting from what its issue
+already holds. A named item's spec carries an `**Issue:** #<n>` line. Items 001–053 have numbers instead,
 so their specs are `NNN-short-slug.md`. Start from [000-TEMPLATE.md](000-TEMPLATE.md).
 
 Each spec has two halves. The **summary** on top is short plain bullets for agreeing the spec:

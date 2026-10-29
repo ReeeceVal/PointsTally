@@ -1,0 +1,44 @@
+# A roadmap item: an idea, or anything worth its own worktree, branch and PR (CONTRIBUTING.md,
+# Roadmap). The sections match the layout tools/roadmap.py writes; its tidy command moves the
+# Area onto the board and fills in any blank sections.
+name: Roadmap item
+description: An idea or a planned piece of work, for the roadmap board.
+title: "Short title [short-id]"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        End the title with the item's ID in square brackets: two to four lowercase words joined
+        by hyphens, at most 24 characters, never changed once given (`[install-cutoff]`).
+        Say "the wellness rewards programme", never its brand names.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two lines. What it is and why it matters.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [capture, ui, rules, tooling, ci/cd, platform, docs]
+    validations:
+      required: true
+  - type: textarea
+    id: known
+    attributes:
+      label: Known so far
+      description: Research and facts, one bullet each, dated, with a source.
+      placeholder: "- (29 Oct) The VA5 keeps 48 h of heart-rate history. Source: ..."
+  - type: textarea
+    id: decided
+    attributes:
+      label: Decided
+      description: Choices already made for this item, dated.
+      placeholder: "- (29 Oct) Off by default, with a setting."
+  - type: textarea
+    id: open
+    attributes:
+      label: Open questions
+      placeholder: "1. Hide it once the goal is reached?"

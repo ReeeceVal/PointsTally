@@ -1,6 +1,7 @@
 # github-projects — The roadmap as GitHub issues on a Project board
 
-**Status:** draft
+**Status:** building 29 Oct
+**Issue:** #88
 **Roadmap:** `github-projects` · **Area:** tooling · **Branch:** `chore-github-projects`
 
 ## In short
@@ -10,10 +11,10 @@
 
 ## Where it sits
 
-- Stage: draft, waiting for you to agree
-- Needs first: you give the GitHub login access to Projects
+- Stage: building; the board and its 30 items are live
+- Needs first: nothing; the GitHub login has Projects access
 - Affects: how every item is raised, tracked and closed
-- Next: you agree it; the agent builds it
+- Next: you set up the board's views and auto-add on github.com
 
 ## Changes
 
@@ -28,14 +29,14 @@
 
 ## Your call
 
-1. Bring over finished items? **Default:** no, they stay in the frozen file
-2. Close an item when its last change merges? **Default:** no, you still say when
-3. Keep short names as the item's ID? **Default:** yes, in the issue title
-4. Brand names in issues? **Default:** checked by the issue script and a GitHub check
-5. Track area as? **Default:** a board field, not labels
-6. Trim the other long docs too? **Default:** no, its own item later
-7. Where pre-spec notes live? **Default:** the issue, kept current; comments for detail
-8. Where the roadmap's own rules go? **Default:** the contributing guide and agent notes
+1. Bring over finished items? **Decided (29 Oct):** no, they stay in the frozen file
+2. Close an item when its last change merges? **Decided (29 Oct):** no, you still say when
+3. Keep short names as the item's ID? **Decided (29 Oct):** yes, in the issue title
+4. Brand names in issues? **Decided (29 Oct):** checked by the issue script and a GitHub check
+5. Track area as? **Decided (29 Oct):** a board field, not labels
+6. Trim the other long docs too? **Decided (29 Oct):** no, its own item later
+7. Where pre-spec notes live? **Decided (29 Oct):** the issue, kept current; comments for detail
+8. Where the roadmap's own rules go? **Decided (29 Oct):** the contributing guide and agent notes
 
 ## Not doing
 
@@ -68,45 +69,48 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 **Setup**
-- [ ] The user has run `gh auth refresh -s project`; `gh auth status` lists the `project` scope (PC).
-- [ ] A user-owned Project (v2) named `PointTally roadmap`, linked to `ReeeceVal/PointsTally`, with
-  fields Status (single select: idea, planned, next, now, done, parked) and Area (single select:
-  capture, ui, rules, tooling, ci/cd, platform, docs), and three views: Board (by Status), Table,
-  and Ideas (Status = idea) (checked on github.com).
-- [ ] The built-in workflows: item added → Status unchanged; item closed → Status = done. The
-  "pull request merged" workflow stays off (Your call 2) (github.com).
+- [x] The user has run `gh auth refresh -s project`; `gh auth status` lists the `project` scope (PC).
+- [x] A user-owned Project (v2) named `PointTally roadmap` (number 2), linked to
+  `ReeeceVal/PointsTally`, with fields Status (single select: idea, planned, next, now, done,
+  parked) and Area (single select: capture, ui, rules, tooling, ci/cd, platform, docs) (gh).
+- [ ] Three views, made by the user on github.com because the API can't create views: Board
+  (by Status), Table (Status and Area columns), and Ideas (filter `status:idea`) (github.com).
+- [ ] The built-in workflows, set by the user on github.com (no API either): **Auto-add to
+  project** on, for `is:issue` from this repo; **Item added**, **Item closed** and **Pull request
+  merged** off. Item closed would mark a parked item done, and Item added would race the script
+  setting a status; `roadmap.py status` and `tidy` set them instead (Your call 2) (github.com).
 
 **Migration**
-- [ ] `py tools/roadmap.py migrate --dry-run` lists one issue per non-done, non-parked roadmap row
+- [x] `py tools/roadmap.py migrate --dry-run` lists one issue per non-done, non-parked roadmap row
   with its title, ID, status and area; without `--dry-run` it creates them and adds them to the
   board, and a second run creates nothing (idempotent by `[id]` in the title) (unit test on the
   parser, then PC).
-- [ ] Each issue's title is `<title> [<id>]` (legacy items `[052]`), its body in the layout under
+- [x] Each issue's title is `<title> [<id>]` (legacy items `[052]`), its body in the layout under
   **The issue body**: the row's first one or two sentences as Summary, its "Decided <date>:"
   clauses as Decided, its "Open:" clauses as Open questions, its "Left:" as Left, the rest as
   Known so far, and the spec under Links. The parse is checked by hand on the dry run's output
   before anything is created (PC).
-- [ ] Parked rows become closed issues with Status = parked, so the rejected approaches stay
+- [x] Parked rows become closed issues with Status = parked, so the rejected approaches stay
   findable; the `—` rows get names (`own-recording`, `rejected-sources`) (PC).
-- [ ] `docs/ROADMAP.md` becomes `docs/ROADMAP-HISTORY.md`: a header saying it is frozen and where
+- [x] `docs/ROADMAP.md` becomes `docs/ROADMAP-HISTORY.md`: a header saying it is frozen and where
   the board is, then the tables as they stood. The repo checks refuse edits to it after this PR
   (unit test).
 
 **Day to day**
-- [ ] `py tools/roadmap.py idea "<title>" <id> <area> "<summary>"` runs the brand-word and ID
+- [x] `py tools/roadmap.py idea "<title>" <id> <area> "<summary>"` runs the brand-word and ID
   checks, then opens the issue on the board as `idea`. It refuses a duplicate or malformed ID,
   checking open and closed issues (unit test with `gh` faked).
-- [ ] `py tools/roadmap.py status <id> <status> [--left "<text>"]` moves the card and updates the
+- [x] `py tools/roadmap.py status <id> <status> [--left "<text>"]` moves the card and updates the
   `Left:` line; `done` also closes the issue (unit test, faked `gh`).
-- [ ] A GitHub Action on issues `opened`/`edited` runs `repo_checks.brand_problems` on the title
+- [ ] A GitHub Action on issues `opened`/`edited` runs `roadmap.py check-issue` (the repo checks' brand rule) on the title
   and body and, on a hit, comments (without quoting the word) and adds a `needs-fix` label (CI,
   with a test issue that is then deleted).
 
 **Pre-spec notes**
-- [ ] Every item issue's body follows the layout under **The issue body** below; `roadmap.py idea`
+- [x] Every item issue's body follows the layout under **The issue body** below; `roadmap.py idea`
   writes it, with `--decided`, `--known` and `--open` options for bullets known at raise time
   (unit test).
-- [ ] `py tools/roadmap.py note <id> "<text>" [--source <url>]` adds a dated comment (research
+- [x] `py tools/roadmap.py note <id> "<text>" [--source <url>]` adds a dated comment (research
   findings), and `--decided "<text>"` / `--known "<text>"` / `--open "<text>"` append a dated
   bullet to that section of the body in place; `--settle <n> "<answer>"` moves open question n
   to Decided. The body is fetched, edited and written back, never rebuilt from scratch, so the
@@ -121,23 +125,23 @@ Everything below is for the agent building this; the user doesn't need to read i
   source from then on (review, first spec written after this ships).
 
 **Where the roadmap's rules go**
-- [ ] CONTRIBUTING.md gains a **Roadmap** section: the board's link, the bar for an item (worth
+- [x] CONTRIBUTING.md gains a **Roadmap** section: the board's link, the bar for an item (worth
   its own worktree, branch and PR), the ID rule (D-038), what each status and area means, and
   the issue body layout (review).
-- [ ] CLAUDE.md's planning process names the board in the roadmap's place, keeps its standing
+- [x] CLAUDE.md's planning process names the board in the roadmap's place, keeps its standing
   instruction (now: offer to raise an idea issue, with what is already known as pre-spec notes),
   and points to CONTRIBUTING.md for the rest instead of repeating it (review).
-- [ ] The Status and Area field options on the board are exactly the lists CONTRIBUTING.md gives;
+- [x] The Status and Area field options on the board are exactly the lists CONTRIBUTING.md gives;
   `roadmap.py` reads them from the board, never from a second copy in code (unit test).
 
 **Specs and checks**
-- [ ] The template's header gains `**Issue:** #<n>`; its Status line stays (draft, agreed,
+- [x] The template's header gains `**Issue:** #<n>`; its Status line stays (draft, agreed,
   building, shipped) but "Where it sits" drops the stage, which the board now holds (review).
-- [ ] `check_roadmap_ids` is replaced: a spec named for a new ID must carry an `Issue:` line;
+- [x] `check_roadmap_ids` is replaced: a spec named for a new ID must carry an `Issue:` line;
   numbers stay forbidden for new IDs; the spec viewer's ID rule is unchanged (unit test).
-- [ ] `version.store_released` no longer reads the roadmap: a `STORE_RELEASED = False` constant in
+- [x] `version.store_released` no longer reads the roadmap: a `STORE_RELEASED = False` constant in
   `tools/version.py`, flipped by #021's own PR (unit test).
-- [ ] CLAUDE.md (planning process, standing instruction, git workflow steps 7 and 8),
+- [x] CLAUDE.md (planning process, standing instruction, git workflow steps 7 and 8),
   CONTRIBUTING.md, `docs/features/000-TEMPLATE.md`, `Ship-Docs` usage and the README's developers'
   half say the board, not the roadmap file (review).
 - [ ] Repo checks pass (CI).
@@ -171,7 +175,9 @@ The body is the item's current state, edited in place, and reads on its own with
 comments. Comments are the dated research log underneath, append-only.
 
 ```markdown
-**Summary:** one or two lines: what it is and why it matters.
+### Summary
+
+One or two lines: what it is and why it matters.
 
 ### Known so far
 - (29 Oct) Finding, with its source. Each bullet a fact, not a thought.
@@ -189,7 +195,8 @@ comments. Comments are the dated research log underneath, append-only.
 - Spec: docs/features/<id>.md · Decisions: D-0NN · Related: [other-id]
 ```
 
-- **Summary** replaces the roadmap row. Keep it to two lines; the board's table shows the title
+- **Summary** replaces the roadmap row. It's a heading, not a bold label, because that's what
+  the issue form writes. Keep it to two lines; the board's table shows the title
   only, and the body opens in the side panel.
 - **Known so far** is the pre-spec: research results, measurements, platform facts. Anything
   over a screen goes in a comment, summarised here in one bullet that links to it.
@@ -208,3 +215,14 @@ Revert the PR and rename `ROADMAP-HISTORY.md` back; the issues and board can sta
 Nothing on the watch or in the kit depends on this.
 
 ### Verification
+
+- 29 Oct: Project 2 created and linked; Status options replaced with the six statuses through
+  the GraphQL `updateProjectV2Field` mutation (the CLI can't edit options); Area added.
+- 29 Oct: `py tools/test_roadmap.py`, 23 tests with `gh` faked, pass; `test_ci.py`,
+  `test_version.py`, `test_spec.py` and ruff pass.
+- 29 Oct: the migration dry run was read through, then run: 30 issues (#85–#114), 26 open and 4
+  parked and closed as not planned. That includes `wake-peak-memory`, whose row was only on
+  PR #82, folded in so it isn't lost. `roadmap.py tidy --dry-run` then found nothing to change,
+  so the board's Status and Area read back as set. `needs-fix` label created.
+- Still to check after merge: the Issue check workflow and the issue form, which GitHub runs
+  only from the default branch.
