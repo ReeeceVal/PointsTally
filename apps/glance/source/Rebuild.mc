@@ -34,8 +34,7 @@ module Rebuild {
     const MAX_TRIES = 2;
     //! Spike rows migrated per wake, so the first wake stays well inside the watchdog.
     const MIGRATE_PER_WAKE = 4;
-    //! Minutes between wakes: normally, and while a rebuild is pending.
-    const TEMPORAL_MINUTES = 60;
+    //! Minutes between wakes while a rebuild is pending (normally Registration.TEMPORAL_MINUTES).
     const JOB_MINUTES = 5;
     //! How far either side of the average the tier-boundary probe looks.
     const BOUNDARY_SEARCH_BPM = 40;
@@ -384,7 +383,7 @@ module Rebuild {
     //! registration itself, not a stored copy: the spike's copy went stale when a registration
     //! was lost, and then a pending job waited an hour.
     function scheduleNext(pending as Boolean) as Void {
-        var seconds = (pending ? JOB_MINUTES : TEMPORAL_MINUTES) * 60;
+        var seconds = (pending ? JOB_MINUTES : Registration.TEMPORAL_MINUTES) * 60;
         try {
             var registered = Background.getTemporalEventRegisteredTime();
             if (registered instanceof Time.Duration && registered.value() == seconds) {

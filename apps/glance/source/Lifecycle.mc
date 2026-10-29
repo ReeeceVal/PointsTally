@@ -4,16 +4,23 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
 
-//! What the app does as it starts and opens, kept out of TallyApp so the widget built from the
-//! same source (ROADMAP #052), which has its own app class, does exactly the same.
-module Lifecycle {
+//! What the app does as it starts, in every process: the watch calls onStart in the glance and
+//! the background service too, not only the app. So this module is (:background, :glance), and
+//! the app classes' onStart keeps the type checker on, so it can't call code a process lacks.
+//! On 29 Oct the call into Lifecycle (foreground only) crashed every glance and background start
+//! with "Failed invoking <symbol>", which blanked the glance.
+(:background, :glance)
+module Registration {
 
-    //! Registering is idempotent and cheap, and has to happen from the foreground.
+    //! Minutes between wakes normally (Rebuild.JOB_MINUTES while a rebuild is pending).
+    const TEMPORAL_MINUTES = 60;
+
+    //! Registering is idempotent and cheap.
     function register() as Void {
         try {
             Background.registerForActivityCompletedEvent();
             if (Background.getTemporalEventRegisteredTime() == null) {
-                Background.registerForTemporalEvent(new Time.Duration(Rebuild.TEMPORAL_MINUTES * 60));
+                Background.registerForTemporalEvent(new Time.Duration(TEMPORAL_MINUTES * 60));
             }
             // Every 1,000 steps, so a step notification comes as the tier is reached (#043).
             if ((Background has :registerForStepsEvent) && !Background.getStepsEventRegistered()) {
@@ -25,6 +32,11 @@ module Lifecycle {
             Journal.flush();
         }
     }
+}
+
+//! What the app does as it opens, kept out of TallyApp so the widget built from the same source
+//! (ROADMAP #052), which has its own app class, does exactly the same. Foreground only.
+module Lifecycle {
 
     //! Opening the app rebuilds at once (one bounded chunk) instead of waiting for the next
     //! wake, keeps the background's copies of the max HR and the Step alerts setting current,

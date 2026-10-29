@@ -22,9 +22,9 @@ class WidgetApp extends Application.AppBase {
         AppBase.initialize();
     }
 
-    (:typecheck(disableBackgroundCheck))
+    //! Runs in the background process too, so it stays type-checked there (Registration).
     public function onStart(state as Dictionary?) as Void {
-        Lifecycle.register();
+        Registration.register();
     }
 
     (:typecheck(disableBackgroundCheck))
