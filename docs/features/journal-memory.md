@@ -1,6 +1,6 @@
 # journal-memory — Keep the journal's writes small
 
-**Status:** agreed (29 Oct 2026)
+**Status:** building (29 Oct 2026)
 **Roadmap:** `journal-memory` · **Area:** capture · **Branch:** `fix-journal-memory`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: agreed 29 Oct, being built
+- Stage: built 29 Oct, the fix PR open
 - Needs first: nothing; separate from the app-start crash fix
 - Affects: every background wake, the health screen, log pulls
-- Next: the fix PR, then a few days' wear on the watch
+- Next: you merge it, install it, and wear it for three days
 
 ## Changes
 
@@ -112,16 +112,16 @@ budget, where `trim` copies nothing).
 
 ### Acceptance criteria
 
-- [ ] No stored journal value is ever over `PAGE_CHARS` plus one line, however many lines are
-      flushed (unit test).
-- [ ] A flush with a full journal loads one page: the memory it holds is under 4 KB, measured
-      with `usedMemory` around the load (unit test).
-- [ ] Print gives every stored line once, in sequence order, across a page wrap; the oldest
+- [x] No stored journal value is ever over `PAGE_CHARS` plus one line, however many lines are
+      flushed (unit test, `journal_pagesStayUnderTheirBudget`).
+- [x] A flush with a full journal loads one page: the memory it holds is under 4 KB, measured
+      with `usedMemory` around the load (unit test, `journal_flushHoldsOnePage`).
+- [x] Print gives every stored line once, in sequence order, across a page wrap; the oldest
       page goes first when the ring is full, and the `JOURNAL` line's evicted count matches
-      (unit test).
-- [ ] An old single-key journal is printed, then deleted, and the background never reads it
-      (unit test).
-- [ ] The existing journal tests (`RebuildTest`, `ConfirmTest`, `HealthTest`) pass with the
+      (unit test, `journal_printsEveryStoredLineInOrder`).
+- [x] An old single-key journal is printed, then deleted, and the background never reads it
+      (unit test, `journal_oldSingleValueIsPrintedThenDeleted`).
+- [x] The existing journal tests (`RebuildTest`, `ConfirmTest`, `HealthTest`) pass with the
       pages; `trim`'s test is replaced (simulator, CI).
 - [ ] On the watch: the killed counter doesn't rise over three days' wear, and the next log pull's
       quality report finds no lost journal lines.
@@ -136,3 +136,5 @@ differently.
 
 - 29 Oct: crash stack and `HEALTH` counters read from the 29 Oct pull; journal load measured in
   the simulator (table above).
+- 29 Oct: built. The glance app's 103 unit tests pass in the simulator, the 5 journal tests
+  among them; the widget compiles. Left: the watch (killed wakes over three days, a log pull).

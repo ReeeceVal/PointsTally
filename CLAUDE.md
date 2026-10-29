@@ -252,8 +252,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     steps event (every 1,000 steps) calls `StepAlert.onSteps`, which runs a full wake only at a
     new tier (`STEPSWAKE`) and otherwise stops at once. It marks silently while the app is open
     or the Step alerts setting is off, and journals `NOTIFY` lines. Tests send to `StepAlert.sentForTest`; the simulator dismisses real ones.
-  - `Journal.mc`: the log lives in Storage (6 KB, tiered eviction: diagnostics, then problems,
-    then results) because background `println` never reaches the file. The glance and the app
+  - `Journal.mc`: the log lives in Storage (four 1,500-char pages, oldest page dropped whole;
+    a flush loads only the newest, since writing it all back as one value ran the background out
+    of memory, `journal-memory`) because background `println` never reaches the file. The glance and the app
     print only new lines, then `HEALTH` and `JOURNAL` lines; Settings → Write log reprints it
     all before a pull. `Health` keeps counters (wakes, abandons, store failures, peak memory,
     and from #032 part B killed wakes, activities waiting and the app's peak, appended so old

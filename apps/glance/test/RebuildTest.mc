@@ -1,11 +1,12 @@
 import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Test;
 import Toybox.Time;
 
 // The glance app's own logic (ROADMAP #016): rebuild jobs that survive being killed, migration
-// from the spike, the journal's eviction order, and the day model. These run in the simulator
+// from the spike, the journal's pages, and the day model. These run in the simulator
 // against its Storage, so each test starts by clearing the app's keys.
 
 //! HR samples one a minute at `bpm`, from five minutes before `start` to `end`, and a source
@@ -51,7 +52,8 @@ class FakeSource extends HrSource {
 }
 
 const TEST_KEYS = ["sessions", "job", "thisweek", "weeks", "daysteps", "manual", "health", "jnl", "jseq",
-                   "jprinted", "jevicted", "results", "done", "v", "installed", "answers",
+                   "jprinted", "jevicted", "jpage", "jnl0", "jnl1", "jnl2", "jnl3", "results", "done", "v",
+                   "installed", "answers",
                    "stepalert", "stepalertson", "waking"] as Array<String>;
 
 //! A clean app with max HR 190, and one history entry: a walk that started 2 hours ago.
@@ -227,22 +229,122 @@ function rebuild_migratesTheSpikesRows(logger as Logger) as Boolean {
     return true;
 }
 
+//! Flushes `count` journal lines of about 40 characters, `perWake` at a time, as wakes would.
+function journalFill(count as Number, perWake as Number) as Void {
+    for (var i = 1; i <= count; i++) {
+        Journal.result("RECON,1792584642,SH-M,61,1142,3618," + i);
+        if (i % perWake == 0 || i == count) {
+            Journal.flush();
+        }
+    }
+}
+
+//! The characters in a stored page.
+function journalPageChars(p as Number) as Number {
+    var entries = Journal.page(p);
+    var chars = 0;
+    for (var i = 0; i < entries.size(); i++) {
+        chars += entries[i].length();
+    }
+    return chars;
+}
+
 (:test)
-function journal_evictsDiagnosticsFirst(logger as Logger) as Boolean {
-    var entries = ["31|CHUNK,aaaa", "12|RECON,bbbb", "23|ABANDON,cc", "34|CHUNK,dddd", "15|RECON,eeee"] as Array<String>;
-    // 13 characters each, 65 in all.
-    var kept = Journal.trim(entries, 65);
-    Test.assertEqual(kept.size(), 5);
-    kept = Journal.trim(entries, 40);  // both CHUNK lines go
-    Test.assertEqual(kept.size(), 3);
-    Test.assertEqual(kept[0], "12|RECON,bbbb");
-    Test.assertEqual(kept[1], "23|ABANDON,cc");
-    kept = Journal.trim(entries, 26);  // then the problem
-    Test.assertEqual(kept.size(), 2);
-    Test.assertEqual(kept[1], "15|RECON,eeee");
-    kept = Journal.trim(entries, 13);  // then the oldest result
-    Test.assertEqual(kept.size(), 1);
-    Test.assertEqual(kept[0], "15|RECON,eeee");
+function journal_pagesStayUnderTheirBudget(logger as Logger) as Boolean {
+    rebuildSetup(40);
+    journalFill(500, 7);  // about 20,000 characters, the ring three times over
+    var sizes = [] as Array<Number>;
+    for (var p = 0; p < Journal.PAGES; p++) {
+        sizes.add(journalPageChars(p));
+    }
+    var newest = Store.number(Journal.KEY_PAGE, -1);
+    // One wake with more lines than a page holds fills pages in turn.
+    Journal._pending = [] as Array<String>;
+    journalFill(100, 100);
+    var big = 0;
+    for (var p = 0; p < Journal.PAGES; p++) {
+        big = journalPageChars(p) > big ? journalPageChars(p) : big;
+    }
+    var old = Storage.getValue(Journal.KEY);
+    rebuildTeardown();
+    for (var p = 0; p < sizes.size(); p++) {
+        Test.assertMessage(sizes[p] > 0 && sizes[p] <= Journal.PAGE_CHARS, "page " + p + " holds " + sizes[p]);
+    }
+    Test.assertMessage(newest >= Journal.PAGES, "the ring should have wrapped: newest page " + newest);
+    Test.assertMessage(big <= Journal.PAGE_CHARS, "a big wake made a page of " + big);
+    Test.assertMessage(old == null, "nothing should write the old single value");
+    return true;
+}
+
+(:test)
+function journal_flushHoldsOnePage(logger as Logger) as Boolean {
+    rebuildSetup(40);
+    journalFill(300, 5);  // a full ring
+    var n = Store.number(Journal.KEY_PAGE, 0);
+    var before = System.getSystemStats().usedMemory;
+    var entries = Journal.page(n);
+    var held = System.getSystemStats().usedMemory - before;
+    var size = entries.size();
+    entries = null;
+    rebuildTeardown();
+    // The single value it replaces held about 9.9 KB when full (measured 29 Oct).
+    Test.assertMessage(size > 0 && held < 4096, "a page of " + size + " lines held " + held + " bytes");
+    return true;
+}
+
+(:test)
+function journal_printsEveryStoredLineInOrder(logger as Logger) as Boolean {
+    rebuildSetup(40);
+    journalFill(300, 3);
+    var printed = [] as Array<String>;
+    Journal.printedForTest = printed;
+    Journal.printAll();
+    Journal.printedForTest = null;
+    var stored = 0;
+    for (var p = 0; p < Journal.PAGES; p++) {
+        stored += Journal.page(p).size();
+    }
+    rebuildTeardown();
+    // The lines, then HEALTH and JOURNAL.
+    var lines = printed.size() - 2;
+    Test.assertEqual(lines, stored);
+    var first = 300 - stored + 1;  // the oldest pages went first, whole
+    for (var i = 0; i < lines; i++) {
+        Test.assertEqual(printed[i], "RECON,1792584642,SH-M,61,1142,3618," + (first + i));
+    }
+    var journal = printed[lines + 1];
+    var tail = "," + first + ",300," + (300 - stored);
+    Test.assertMessage(journal.find("JOURNAL,") == 0
+        && Journal.part(journal, journal.length() - tail.length(), journal.length()).equals(tail),
+        "JOURNAL line " + journal + " should end " + tail);
+    return true;
+}
+
+(:test)
+function journal_oldSingleValueIsPrintedThenDeleted(logger as Logger) as Boolean {
+    rebuildSetup(40);
+    Storage.setValue(Journal.KEY, ["11|RECON,a", "32|CHUNK,b", "13|RECON,c"] as Array<Storage.ValueType>);
+    Storage.setValue(Journal.KEY_SEQ, 3);
+    Storage.setValue(Journal.KEY_PRINTED, 1);
+    Storage.setValue(Journal.KEY_EVICTED, 0);
+    // A background wake adds a line without touching the old value.
+    Journal.result("RECON,d");
+    Journal.flush();
+    var kept = Storage.getValue(Journal.KEY);
+    var printed = [] as Array<String>;
+    Journal.printedForTest = printed;
+    Journal.printNew();
+    Journal.printedForTest = null;
+    var gone = Storage.getValue(Journal.KEY) == null && Storage.getValue(Journal.KEY_EVICTED) == null;
+    var watermark = Store.number(Journal.KEY_PRINTED, 0);
+    rebuildTeardown();
+    Test.assertMessage(kept != null && (kept as Array).size() == 3, "the flush changed the old value");
+    Test.assertEqual(printed.size(), 5);  // CHUNK,b, RECON,c, RECON,d, HEALTH, JOURNAL
+    Test.assertEqual(printed[0], "CHUNK,b");
+    Test.assertEqual(printed[1], "RECON,c");
+    Test.assertEqual(printed[2], "RECON,d");
+    Test.assertMessage(gone, "the old value should be deleted once printed");
+    Test.assertEqual(watermark, 4);
     return true;
 }
 
