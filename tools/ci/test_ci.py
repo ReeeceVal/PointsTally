@@ -155,6 +155,16 @@ class RepoChecksTest(unittest.TestCase):
                  "tools/sim.ps1": field + glance}
         self.assertEqual(len(r.check_demo(list(texts), texts)), 2)
 
+    def test_every_process_code_keeps_its_type_checks(self):
+        bad = ("class A {\n    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))\n"
+               "    //! Starts.\n    public function onStart(state as Dictionary?) as Void {\n")
+        fine = ("class A {\n    //! Not (:typecheck) here.\n    public function onStart(state) as Void {\n"
+                "    (:typecheck(disableGlanceCheck))\n    public function getInitialView() {\n")
+        texts = {"apps/glance/source/A.mc": bad, "apps/widget/source/B.mc": fine, "tools/x.mc": bad}
+        self.assertEqual(r.check_every_process(list(texts), texts),
+                         ["apps/glance/source/A.mc:2: onStart runs in the glance and background too, "
+                          "so keep their type checks on"])
+
     def test_readme_images(self):
         texts = {"README.md": '![hero](docs/hero.png) <img src="a/b.png" width="9"> '
                               '![CI](https://x/badge.svg) <img src="gone.png">'}
