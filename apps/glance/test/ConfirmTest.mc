@@ -62,10 +62,12 @@ function expectRow(start as Number, low as Number, high as Number, source as Num
 
 //! Whether the stored journal has a line containing `text`.
 function journalHas(text as String) as Boolean {
-    var entries = Journal.load();
-    for (var i = 0; i < entries.size(); i++) {
-        if (entries[i].find(text) != null) {
-            return true;
+    for (var p = 0; p < Journal.PAGES; p++) {
+        var entries = Journal.page(p);
+        for (var i = 0; i < entries.size(); i++) {
+            if (entries[i].find(text) != null) {
+                return true;
+            }
         }
     }
     return false;
