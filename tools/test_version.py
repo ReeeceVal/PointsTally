@@ -82,6 +82,11 @@ class Files(unittest.TestCase):
         self.assertEqual(v.readme_version(v.set_readme(readme, "1.0.0-b2")), "1.0.0-b2")
         self.assertIsNone(v.readme_version("# PointTally\n"))
 
+    def test_replacing_the_readme_line_changes_nothing_else(self):
+        for eol in ("\n", "\r\n"):
+            readme = eol.join(["[badge]", "", "Current release: `1.0.0-b1`", "", "![hero]", ""])
+            self.assertEqual(v.set_readme(readme, "1.0.0-b2"), readme.replace("1.0.0-b1", "1.0.0-b2"))
+
 
 if __name__ == "__main__":
     unittest.main()
