@@ -1,11 +1,28 @@
 import Toybox.Activity;
 import Toybox.Application;
+import Toybox.Background;
 import Toybox.Lang;
 import Toybox.Test;
 import Toybox.Time;
 
 // The health screen and its counters (ROADMAP #032 part B): killed wakes, activities waiting to
 // be rebuilt, old counter arrays, and the screen's words. journalHas is in ConfirmTest.mc.
+
+//! What the app's start registers. The crash this guards against (29 Oct) was a process that
+//! couldn't load the code at all, which only the type checker sees: TallyApp.onStart keeps it on.
+(:test)
+function health_startRegistersTheWakes(logger as Logger) as Boolean {
+    rebuildSetup(40);
+    Background.deleteTemporalEvent();
+    Registration.register();
+    var registered = Background.getTemporalEventRegisteredTime();
+    var problem = journalHas("|REGISTER_FAIL,");
+    rebuildTeardown();
+    Test.assertMessage(registered instanceof Time.Duration
+        && registered.value() == Registration.TEMPORAL_MINUTES * 60, "temporal wake: " + registered);
+    Test.assertMessage(!problem, "registering failed");
+    return true;
+}
 
 (:test)
 function health_killedWakeIsCounted(logger as Logger) as Boolean {

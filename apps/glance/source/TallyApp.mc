@@ -19,9 +19,10 @@ class TallyApp extends Application.AppBase {
         AppBase.initialize();
     }
 
-    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
+    //! Runs in every process, the glance and the background included, so it stays type-checked
+    //! in all three scopes (Registration explains the 29 Oct crash).
     public function onStart(state as Dictionary?) as Void {
-        Lifecycle.register();
+        Registration.register();
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
