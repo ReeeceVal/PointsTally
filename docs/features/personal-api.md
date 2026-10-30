@@ -1,6 +1,7 @@
 # personal-api — Exact heart rate from the Personal API: the PC check
 
 **Status:** agreed 29 Oct
+**Issue:** #107
 **Roadmap:** `personal-api` · **Area:** capture · **Branch:** `chore-personal-api`
 
 ## In short

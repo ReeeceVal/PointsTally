@@ -8,7 +8,7 @@ Extracted from `PROJECT_BRIEF.md`, which is kept frozen as the origination docum
 
 **Scope.** Decisions and reasoning only. Rule *values* live in `source/PointsConfig.mc` and
 `reference/*.csv`; how the code is arranged lives in `CLAUDE.md`; what is built and what is next
-lives in [ROADMAP.md](ROADMAP.md); why the product exists lives in [VISION.md](VISION.md).
+lives on the [roadmap board](https://github.com/users/ReeeceVal/projects/2); why the product exists lives in [VISION.md](VISION.md).
 
 **Status vocabulary.** `confirmed` — checked against the programme's own rules or observed on the
 device. `assumed` — chosen deliberately without confirmation; the app behaves this way until
@@ -464,6 +464,24 @@ IDs (a network call per idea and a second place to keep current, though worth re
 strangers file bugs on the public repo), random IDs (meaningless in conversation), and numbers
 with a duplicate check (two open PRs still clash). Decision numbers stay as they are: decisions
 are written one at a time.
+
+### D-039 — The roadmap lives on a GitHub Project board
+
+**Status:** confirmed by the user, 2026-10-29 (`github-projects`). Supersedes the planning
+process's "ROADMAP.md is the only file that changes when priorities shift".
+Each item is one issue, titled `<title> [<id>]`, on a free GitHub Project board whose Status and
+Area fields are the only copy of its state. The issue's body is the item's pre-spec (summary,
+what's known, what's decided, open questions, what's left), edited in place; comments are the
+dated research log. Specs, decisions, the vision and platform notes stay as files, because they
+are reviewed in PRs and sit beside the code. `docs/ROADMAP.md` became the frozen
+`docs/ROADMAP-HISTORY.md`. Why: an item's status was kept by hand in four places, every idea
+cost a PR, and rows had grown into specs. This keeps D-038's names as IDs: issue numbers share
+their space with PRs and are only links. D-038's objection to issues ("a second place to keep
+current") falls away because the board is now the only place. Rejected: Notion (a connector in
+every session and a sync for the repo checks), a two-way sync between markdown and a board (two
+masters), a pre-spec file per item in the repo (the bookkeeping this removes), and the board's
+own text fields for the pre-spec (single-line, no formatting). The cost: the brand-word rule
+can't block an issue, only flag it after it's posted (the Issue check workflow).
 
 ## Rejected
 

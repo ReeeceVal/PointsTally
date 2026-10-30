@@ -1,6 +1,7 @@
 # journal-memory — Keep the journal's writes small
 
 **Status:** building (29 Oct 2026)
+**Issue:** #85
 **Roadmap:** `journal-memory` · **Area:** capture · **Branch:** `fix-journal-memory`
 
 ## In short

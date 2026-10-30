@@ -9,7 +9,7 @@
 
 The only copy of the number is shared/source/Version.mc, which all three apps compile. It is
 MAJOR.MINOR.PATCH with an optional -bN for a beta (1.0.0-b3). Every release before the store
-(#021) is a beta of 1.0.0, so a plain version is refused until the roadmap's 021 row is done.
+(#021) is a beta of 1.0.0, so a plain version is refused until STORE_RELEASED is True.
 
 Stdlib only, like the other tools.
 """
@@ -21,14 +21,14 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION_MC = os.path.join(REPO_ROOT, "shared", "source", "Version.mc")
-ROADMAP = os.path.join(REPO_ROOT, "docs", "ROADMAP.md")
+# The store release (#021) flips this in its own PR; until then every version is a beta.
+STORE_RELEASED = False
 
 VERSION_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-b([1-9]\d*))?")
 CONST_RE = re.compile(r'(const\s+VERSION\s*=\s*")([^"]*)(")')
 # The README's line under the badges, kept equal to Version.mc by the repo checks.
 # Spaces and a CR only at the end: \s would eat the newline and the blank line after it.
 README_RE = re.compile(r"^Current release: `?([^`\s]+)`?([ \t\r]*)$", re.MULTILINE)
-STORE_ROW_RE = re.compile(r"^\|\s*021\s*\|\s*(\w+)\s*\|", re.MULTILINE)
 
 
 def parse(text):
@@ -66,18 +66,14 @@ def write(version, path=VERSION_MC):
         f.write(CONST_RE.sub(lambda m: m.group(1) + version + m.group(3), source, count=1))
 
 
-def store_released(roadmap_text):
-    """Whether the store release (#021) is done, by its roadmap row's status."""
-    m = STORE_ROW_RE.search(roadmap_text or "")
-    return bool(m) and m.group(1) == "done"
-
-
-def problems(version, roadmap_text):
+def problems(version, store_released=None):
     """What's wrong with the version as Version.mc holds it: [] when it's fine."""
+    if store_released is None:
+        store_released = STORE_RELEASED
     parts = parse(version)
     if parts is None:
         return [f"version {version!r} isn't MAJOR.MINOR.PATCH with an optional -bN (1.0.0-b3)"]
-    if parts[3] is None and not store_released(roadmap_text):
+    if parts[3] is None and not store_released:
         return [f"version {version} is a plain release, but every release before the store "
                 f"(021) is a beta: 1.0.0-bN"]
     return []
@@ -131,8 +127,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.command == "check":
-        with open(ROADMAP, encoding="utf-8") as f:
-            found = problems(read(), f.read())
+        found = problems(read())
         for p in found:
             print(p, file=sys.stderr)
         return 1 if found else 0

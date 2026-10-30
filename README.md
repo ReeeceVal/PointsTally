@@ -76,7 +76,7 @@ and manual entries, shown in the watch's list of widgets. It has no step alerts,
 watches can't show them, and it asks about more workouts near a points line, because they keep
 heart rate only every two minutes.
 
-More watches are planned; see the [roadmap](docs/ROADMAP.md).
+More watches are planned; see the [roadmap](https://github.com/users/ReeeceVal/projects/2).
 
 ## Install
 
@@ -86,7 +86,7 @@ watch from a PC (sideloading). If you were sent a Tally kit (a zip), unzip it an
 A school or work laptop may block the installer; the how-to also shows how to copy the app by
 hand.
 Otherwise it needs the developer tools below. A store listing is on the
-[roadmap](docs/ROADMAP.md).
+[roadmap](https://github.com/users/ReeeceVal/projects/2).
 
 ## Using it
 
@@ -130,7 +130,7 @@ scoring code, and that code is tested on its own, off the watch.
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
 | `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots |
-| `docs/` | Vision, roadmap, decisions, platform notes and feature specs |
+| `docs/` | Vision, decisions, platform notes, feature specs and the old roadmap's history |
 
 ### Build and test
 
@@ -165,7 +165,8 @@ products in each app's `manifest.xml`, so adding a watch to an app means adding 
 ### Docs
 
 - [VISION.md](docs/VISION.md): what the product is for, and how to judge a design.
-- [ROADMAP.md](docs/ROADMAP.md): every feature, with its status.
+- [The roadmap board](https://github.com/users/ReeeceVal/projects/2): every feature as an issue, with its status and what's known
+  about it. `tools/roadmap.py` raises, notes and moves items ([CONTRIBUTING.md](CONTRIBUTING.md#roadmap)).
 - [features/](docs/features/): the spec for each feature, agreed before it's built.
   `Spec.cmd` shows one as a page in the browser, from whichever worktree is building it.
 - [DECISIONS.md](docs/DECISIONS.md): the choices behind the design, and why.

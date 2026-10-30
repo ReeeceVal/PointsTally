@@ -1,24 +1,14 @@
-# Roadmap
+# Roadmap history
 
-Shallow on purpose. One or two lines per item, and this is the **only** file that changes when
-priorities shift. Depth lives in `docs/features/<id>.md`, written just before implementation.
-Direction lives in [VISION.md](VISION.md); the choices already made, in [DECISIONS.md](DECISIONS.md);
-what the platform allows, in [PLATFORM.md](PLATFORM.md).
-
-**Bar for an entry:** an item earns a row if it is worth its own worktree, branch and PR. If it
-is smaller than that, it is part of another item, not a row.
-
-**Working rule for agents:** whenever a conversation surfaces a future feature, a risk, a
-"we should probably…", or a decision deferred to later, stop and offer to add it here as an
-`idea` row. Do not let it live only in the transcript.
-
-**ID:** a short name for a new item, never the next number: two to four lowercase words joined
-by hyphens, at most 24 characters (`install-cutoff`), never changed once given. Items 001–053
-keep their numbers ([D-038](DECISIONS.md)). In prose write `` `install-cutoff` ``, not `#`; in
-commit titles, `[install-cutoff]`.
-
-**Status:** `done` · `now` (in flight) · `next` · `planned` · `idea` · `parked`
-**Area:** `capture` · `ui` · `rules` · `tooling` · `ci/cd` · `platform` · `docs`
+> **Frozen on 29 Oct 2026. Don't edit this file: the repo checks refuse any change to it.**
+> The roadmap is now the [PointTally roadmap board](https://github.com/users/ReeeceVal/projects/2),
+> one issue per item ([D-039](DECISIONS.md)). Every row below that wasn't done became an issue
+> titled `<title> [<id>]`, and the parked rows are closed issues. The rules this file used to
+> hold (the bar for an item, IDs, statuses and areas) are in
+> [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap).
+>
+> It is kept for the **Done** rows, whose notes live only here, and so that the code comments
+> citing `ROADMAP #045` and the like still lead somewhere.
 
 ## Now / next
 
@@ -27,6 +17,7 @@ commit titles, `[install-cutoff]`.
 | journal-memory | now | capture | **Keep the journal's writes small.** Background wakes have crashed with Out Of Memory in `Journal.flush` since about 22 Oct, writing the whole journal back as one Storage value (killed wakes 13 on 23 Oct, 50 on 29 Oct), and a crashed wake loses its lines, a `RECON` among them. Measured 29 Oct: loading the journal costs about 1.65 bytes a character, ~10 KB when full, before the write's own buffer. The fix: four pages of 1,500 characters, the oldest dropped whole, so a wake touches one page. Spec: [journal-memory](features/journal-memory.md), agreed 29 Oct. Built 29 Oct. Left: three days' wear with no new killed wakes, and a log pull with no lost lines. |
 | 052 | now | platform | **vívoactive 4 support, as a widget.** The VA4 (and 4S) has no glance, but its swipe-through list of widgets (steps, calories, …) is its equivalent: PointTally appears there with the week total and today's points, and opens the week view, days, checks and manual entries. Feasible (researched 28 Oct): API 3.3.1 has activity history, the activity-completed and steps wakes, HR history and step history; the background budget is 64 KB as on the VA5, the widget's 512 KB. A scratch build of the glance app as a `widget` compiled for both after the 9-argument `Schema` fix. Lost: notifications (a widget can't ask for them on API 3, and the manifest is rejected if it does), probably the field (32 KB), and widgets time out to the watch face mid-flow. Accuracy: HR history is one sample every 2 min, kept 6 h, so the D-036 band needs widening and more sessions are tentative, until measured against VA4 FIT files (#032). **To decide in the spec:** a separate app (its own ID, manifest and listing, same shared source) or one integrated app, and whether that changes the VA5 app's type before #021; who wears a VA4 for testing. Decided 28 Oct: a separate app, **PointTally Widget**, sharing the glance app's source; VA4 and 4S; a ring front screen; no step alerts or field; a 1.4× band; a friend tests it. Spec: [052](features/052-va4-widget.md), agreed 28 Oct. Merged 28 Oct (#68, #69), in the kit. Left: a friend wears it (install, rebuilds, time-outs, a week against the official tally). |
 | 046 | now | tooling | **Visible version numbers, with betas.** Each app gets a real version (for example `1.2.0`, and `1.3.0-beta.2` for builds sideloaded to try out), kept in one obvious place in the repo that the build reads, so there's never a second copy to forget. **Most important: the watch shows it**, so it's always clear which build is installed (for example under Settings, and on the health screen). The log's `HEALTH` lines carry it too, so a log pull says which build wrote it. The README shows the current release, kept fresh by the repo checks rather than by hand. Open: where the version lives, who bumps it (a script, or each release PR), how a beta is marked, and how it fits the store's own versioning (#021) and the friends' kit (#042). Raised 14 Oct. Decided 28 Oct: one number for all three apps, in `shared/source/Version.mc`; a release command bumps it; every release before the store is a beta (`1.0.0-bN`); shown in Settings and on the health screen. Spec: [046](features/046-version-numbers.md), agreed 28 Oct. Merged 29 Oct (#75), with a fix for the README line on a bump (#76). First release 29 Oct: `1.0.0-b2` (#77), tagged `v1.0.0-b2`. Seen on the VA5 the same day. Left: a log pull showing it on the `HEALTH` lines, and a kit built from the tag. |
+| github-projects | now | tooling | **The roadmap as GitHub issues on a Project board.** One issue per open item on a free Project board (status and area as fields, a board and a table view), so status lives in one place and an idea is one command instead of a PR. Specs, decisions and the vision stay in the repo; this file is frozen as history. Raised 29 Oct, after Notion was weighed and set aside. Spec: [github-projects](features/github-projects.md), draft. |
 
 ## Planned
 
@@ -57,8 +48,8 @@ commit titles, `[install-cutoff]`.
 | install-cutoff | idea | capture | **Install-week cutoff.** (Listed as 052 by mistake until 28 Oct; its idea PR is #59.) On a fresh install the glance app rebuilds only activities from the install week's Saturday on, so a new user isn't asked about last week's sessions (the first friend was, 24 Oct, #042). This week's steps all count: the watch keeps 7 days of them. This week's activities are all listed, but their HR history only reaches back 48 h on the VA5 and 6 h on the FR165 and fenix 7X. Older sessions can still earn speed points (run, swim, ride); anything else shows `+?` and is asked about as usual (chosen 24 Oct over not asking). Small: the rebuild's cutoff becomes the later of 8 days ago and that Saturday, from the install time the app already stores. Raised 24 Oct. |
 | personal-api | idea | capture | **Exact heart rate from the Personal API.** Garmin opened a free, read-only Personal tier of its Connect API in Oct 2026: a key made in Garmin Connect's settings, no application or server, returning each activity's summary and FIT file. The glance app could fetch a tentative session's exact average heart rate through the phone (`makeWebRequest`) once it has synced, and settle it without the #029 questions, which stay as the fallback when the phone or sync is missing. A new reason to revisit D-019 (no backend now, and since D-032 the rebuilt average is an estimate, so it does buy accuracy) and D-021 (it runs after the workout and never replaces a working path). Spike first: getting a long key onto a sideloaded app with no phone settings (the biggest risk), the response's size against background memory, the undocumented field names and rate limits, and the terms (personal key, own tools only; each friend makes and renews their own, 30 days to a year). Optional, never relied on. Spec (the PC check first): [personal-api](features/personal-api.md). |
 | kit-release | idea | ci/cd | **The kit as a GitHub release.** Once the repo is public (#023), host the friends' kit (#042) as a release asset instead of a cloud-drive link, and never commit the zip: binaries bloat history for good and drift from `main`. Pushing a version tag has CI build the kit and attach it to the release, so each kit is tied to the code it came from. The README's Install section links to `releases/latest/download/<kit>.zip`. Open: the asset's file name, whether CI can build it (the kit needs the developer key, so a CI secret), and how it fits version numbers (#046). Raised 28 Oct. |
-| wake-peak-memory | idea | tooling | **A background wake's true peak memory.** The health screen's background peak (31.5 KB on 29 Oct) is read before the wake writes its journal, so it never saw the Out Of Memory crashes in that write (`journal-memory`). Measure the whole wake, the Storage writes included, and add a simulator check that fails when a wake with full Storage (a full journal, a week of sessions, a pending job) comes near the 64 KB background limit, as the Screens check does for the glance's 40 KB. Open: how to read a peak at all (`usedMemory` misses `setValue`'s buffer), and whether the check needs the real background process or a test build with a cut-down heap. Raised 29 Oct; the user wants it later. |
 | 026 | idea | rules | **Duration rounding (HIGHLY QUESTIONABLE, to be confirmed).** Raised alongside 024: does the programme also round duration in the user's favour, so 29 min 40 s counts as 30 min? No evidence yet. The user will check it against the official tally before anything is built. We floor to whole minutes today. |
+| wake-peak-memory | idea | tooling | **A background wake's true peak memory.** The health screen's background peak (31.5 KB on 29 Oct) is read before the wake writes its journal, so it never saw the Out Of Memory crashes in that write (`journal-memory`). Measure the whole wake, the Storage writes included, and add a simulator check that fails when a wake with full Storage (a full journal, a week of sessions, a pending job) comes near the 64 KB background limit, as the Screens check does for the glance's 40 KB. Open: how to read a peak at all (`usedMemory` misses `setValue`'s buffer), and whether the check needs the real background process or a test build with a cut-down heap. Raised 29 Oct; the user wants it later. |
 
 ## Parked
 

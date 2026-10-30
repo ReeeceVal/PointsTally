@@ -63,6 +63,7 @@ jobs:
           python tools/test_quality_report.py
           python tools/test_spec.py
           python tools/test_version.py
+          python tools/test_roadmap.py
           python tools/ci/test_ci.py
 
       - name: Python lint

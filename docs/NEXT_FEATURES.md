@@ -1,4 +1,4 @@
-> **Frozen — historical.** Superseded by [ROADMAP.md](ROADMAP.md) and `docs/features/`.
+> **Frozen — historical.** Superseded by [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md) (then the roadmap board) and `docs/features/`.
 > Kept because it holds the build notes for roadmap items 001–004, which predate the spec
 > process. Do not add new items here.
 
