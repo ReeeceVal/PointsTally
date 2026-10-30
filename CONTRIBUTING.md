@@ -111,6 +111,11 @@ sets any issue closed by hand to `done`. An issue can't be blocked the way a com
 **Issue check** workflow flags a brand name straight after it's posted, with a comment and the
 `needs-fix` label.
 
+**A quick idea from the phone** can also be a blank issue: a title and a line or two, no ID or
+Area. Tidy skips it, so an agent adopts it: it adds an ID to the title, puts the text under
+`### Summary` with an `### Area` section after it, folds in anything the conversation found, and runs
+`py tools/roadmap.py tidy`, which lays out the body and puts the card on the board as an idea.
+
 ## Docs-only changes: Ship-Docs
 
 Feature specs, decisions and other docs go through the same PR flow, in one command. Write a

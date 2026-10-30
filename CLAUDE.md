@@ -123,7 +123,9 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    Leftover real work becomes its own idea rather than holding the item open. On a no, update
    its Left with `roadmap.py status <id> now --left ...` instead. Do the same when the user says
    an item is finished, and whenever a session notices a merged item whose card still says
-   `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand.
+   `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand. A
+   blank issue with no `[id]` (the user's quick idea from the phone) is for an agent to adopt: give it an
+   ID and an Area as CONTRIBUTING.md (Roadmap) says, then tidy.
 
 **Docs-only changes take the Ship-Docs path** (feature specs, DECISIONS, any `*.md` or `docs/`
 edit; ideas and status go to the board instead, with no PR). Skip the worktree: edit the files in the current checkout, then run
