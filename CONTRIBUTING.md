@@ -62,6 +62,16 @@ roadmap file, frozen: the repo checks refuse edits to it.
   flight) · `done` · `parked` (ruled out or superseded, kept for the record). Done and parked
   items are closed issues.
 - **Area:** `capture` · `ui` · `rules` · `tooling` · `ci/cd` · `platform` · `docs`.
+- **Dates:** GitHub keeps each issue's Created, Updated and Closed dates, so don't write
+  "Raised <date>" into a new item. The items moved from the old file keep their Raised lines,
+  because their Created date is the day of the move. Dated bullets in the body still date each
+  finding and decision.
+- **No labels, milestones or sub-issues for roadmap items.** Area is a board field, priority is
+  Status, and an item big enough to split becomes two items. Labels are for kinds of issue the
+  board doesn't track, such as `needs-fix`.
+- **Archiving** a card only hides it from the board's views; the issue and its status stay. Use
+  it to tidy old `done` cards, never in place of `parked`, which records that an approach was
+  ruled out. `roadmap.py tidy` leaves archived cards alone.
 - **The issue's body** is the item's pre-spec, kept current in place, in these sections:
   *Summary* (one or two lines), *Known so far* (research and facts, dated, with a source),
   *Decided* (choices for this item, dated), *Open questions* (numbered), *Left* (once building)
@@ -71,6 +81,17 @@ roadmap file, frozen: the repo checks refuse edits to it.
 - **The spec** (`docs/features/<id>.md`, below) starts from the issue: its decisions become
   decided *Your call* items, its findings go under *For the builder*. The issue then keeps only
   its summary, what's left and a link to the spec, which is the source from then on.
+
+The board's views:
+
+- **Board:** columns by Status, filtered to `-status:done,parked`, so it shows only live work.
+- **Table:** Title, Status, Area and Updated, sorted by Status, then Updated (newest first), so
+  stale items sink to the bottom of their group.
+- **Ideas:** the Table filtered to `status:idea`.
+
+A PR says `Part of #<n>`, which shows in the issue's timeline. It doesn't fill the board's
+Linked pull requests field: only a closing keyword or a Development-sidebar link does that, and
+both close the issue when the PR merges, which is the author's call.
 
 `tools/roadmap.py` does all of it through `gh` (it needs `gh auth refresh -s project`), checking
 the ID and the brand-word rule before anything is posted:

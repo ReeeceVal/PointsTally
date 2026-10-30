@@ -218,6 +218,13 @@ class Tidy(unittest.TestCase):
         self.assertNotIn("#1", out)
         self.assertIn("#3: pace-line is already #2", out)
 
+    def test_an_archived_card_stays_archived(self):
+        # Archived cards aren't in the board's item list; re-adding one would mark a parked item done.
+        fake = FakeGh([issue(9, "Cross-app bridge [017]", r.new_body("Ruled out."), "CLOSED")], [])
+        _, out, _ = run(fake, "tidy")
+        self.assertFalse(fake.made("project", "item-add"))
+        self.assertIn("0 change(s)", out)
+
     def test_issues_that_arent_roadmap_items_are_left_alone(self):
         fake = FakeGh([issue(11, "A bug report", "It broke.")])
         run(fake, "tidy")

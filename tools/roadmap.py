@@ -360,6 +360,8 @@ def cmd_tidy(a):
         form_area = next((lines for h, lines in sections if h == FORM_AREA), None)
         if item_id is None and number not in on_board and form_area is None:
             continue  # not a roadmap item
+        if issue["state"] == "CLOSED" and number not in on_board:
+            continue  # archived from the board (the item list leaves those out): leave it there
         if item_id is None or item_id == FORM_PLACEHOLDER_ID:
             print(f"#{number} {issue['title']}: no [id] at the end of the title; add one")
         else:

@@ -18,14 +18,12 @@
 
 ## Changes
 
-- A board by status, plus a filterable table; drag to reprioritise.
-- Status lives only on the board, not in four places.
+- Status lives only on a board you drag to reprioritise.
 - An idea is one quick issue, not a pull request.
 - You can raise one yourself on github.com or the phone.
 - The issue holds what's known: findings, decisions, open questions.
 - The spec starts from the issue; specs and changes link back.
-- Specs, decisions and the vision stay as files in the repo.
-- The roadmap file is frozen as history, then never edited.
+- Specs and decisions stay as files; the roadmap file is frozen.
 
 ## Your call
 
@@ -37,6 +35,8 @@
 6. Trim the other long docs too? **Decided (29 Oct):** no, its own item later
 7. Where pre-spec notes live? **Decided (29 Oct):** the issue, kept current; comments for detail
 8. Where the roadmap's own rules go? **Decided (29 Oct):** the contributing guide and agent notes
+9. Archive instead of parked? **Decided (30 Oct):** no; archive only tidies old done cards
+10. Labels, milestones, sub-issues? **Decided (30 Oct):** none for roadmap items
 
 ## Not doing
 
@@ -74,7 +74,10 @@ Everything below is for the agent building this; the user doesn't need to read i
   `ReeeceVal/PointsTally`, with fields Status (single select: idea, planned, next, now, done,
   parked) and Area (single select: capture, ui, rules, tooling, ci/cd, platform, docs) (gh).
 - [ ] Three views, made by the user on github.com because the API can't create views: Board
-  (by Status), Table (Status and Area columns), and Ideas (filter `status:idea`) (github.com).
+  (by Status, filtered `-status:done,parked`), Table (Title, Status, Area, Updated; sorted by
+  Status, then Updated newest first), and Ideas (the Table filtered `status:idea`) (github.com).
+- [x] `roadmap.py tidy` leaves archived cards alone: a closed issue missing from the board's item
+  list is skipped, never re-added and marked done (unit test).
 - [ ] The built-in workflows, set by the user on github.com (no API either): **Auto-add to
   project** on, for `is:issue` from this repo; **Item added**, **Item closed** and **Pull request
   merged** off. Item closed would mark a parked item done, and Item added would race the script
@@ -226,3 +229,6 @@ Nothing on the watch or in the kit depends on this.
   so the board's Status and Area read back as set. `needs-fix` label created.
 - Still to check after merge: the Issue check workflow and the issue form, which GitHub runs
   only from the default branch.
+- 30 Oct: confirmed through the GraphQL API that `Part of #88` in #115 shows only as a
+  cross-reference on #88 (`willCloseTarget: false`), not in Linked pull requests; documented in
+  CONTRIBUTING.md rather than worked around. `tidy` skips archived cards (unit test).
