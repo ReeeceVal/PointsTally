@@ -1,6 +1,6 @@
 # github-projects — The roadmap as GitHub issues on a Project board
 
-**Status:** building 29 Oct
+**Status:** shipped (merged 30 Oct, #115)
 **Issue:** #88
 **Roadmap:** `github-projects` · **Area:** tooling · **Branch:** `chore-github-projects`
 
@@ -11,7 +11,7 @@
 
 ## Where it sits
 
-- Stage: building; the board and its 30 items are live
+- Stage: shipped 30 Oct; the board and its items are live
 - Needs first: nothing; the GitHub login has Projects access
 - Affects: how every item is raised, tracked and closed
 - Next: you set up the board's views and auto-add on github.com
@@ -232,3 +232,6 @@ Nothing on the watch or in the kit depends on this.
 - 30 Oct: confirmed through the GraphQL API that `Part of #88` in #115 shows only as a
   cross-reference on #88 (`willCloseTarget: false`), not in Linked pull requests; documented in
   CONTRIBUTING.md rather than worked around. `tidy` skips archived cards (unit test).
+- 30 Oct: merged in #115 and closed on the board as done. Left on the issue: the board's views
+  and workflows (github.com), the form and Issue check on a first real issue, and making the
+  board public with the repo.
