@@ -1,6 +1,6 @@
 # kit-howto-design — Install page redesign
 
-**Status:** building
+**Status:** shipped (merged 2 Nov 2026, #124)
 **Issue:** #122
 **Roadmap:** `kit-howto-design` · **Area:** tooling · **Branch:** `fix-kit-howto-design`
 
@@ -12,7 +12,7 @@
 
 - Needs first: nothing
 - Affects: the How to install page only; the installer and the apps are untouched
-- Next: you look at the new page, then the PR merges
+- Next: nothing; it went out in kit 1.0.0-b4
 
 ## Changes
 
@@ -67,8 +67,8 @@ Everything below is for the agent building this; the user doesn't need to read i
       since `Kit.psm1` and `Install-Tally.cmd` quote them (grep).
 - [x] The step wording is unchanged except where the summary's Your call 3 allows (diff).
 - [x] Print preview fits on at most two A4 pages, with no step split across a page (browser).
-- [ ] `Build-Kit.cmd -Draft` still builds, with no `{{placeholder}}` left (local).
-- [ ] The user has looked at the page on a PC and a phone and approved it.
+- [x] `Build-Kit.cmd -Draft` still builds, with no `{{placeholder}}` left (local).
+- [x] The user has looked at the page on a PC and a phone and approved it.
 
 ### Approach
 
@@ -118,3 +118,5 @@ Everything below is for the agent building this; the user doesn't need to read i
   pictures and no sideways scroll at 1100, 768 and 375 px; checked by eye at each. Step 6's
   list reads one model per line. The glance picture is cropped to its strip (the round crop cut
   it off). Edge's print to PDF: two A4 pages, no step split.
+- 2 Nov 2026: merged (#124); released as 1.0.0-b4 (#125) and the kit built from the
+  `v1.0.0-b4` tag carries the new page. The user approved it and closed the item.
