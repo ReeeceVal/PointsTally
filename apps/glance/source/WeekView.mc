@@ -220,13 +220,20 @@ class WeekView extends WatchUi.View {
         var reached = low >= goal;
         dc.setPenWidth(RING_PEN / 4);
         Marks.arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
+        var colours = goalColours();
         dc.setPenWidth(RING_PEN);
-        Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? Palette.GOAL : Palette.WEEK);
+        Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? colours[0] : Palette.WEEK);
         if (low > goal) {
             dc.setPenWidth(RING_PEN / 2);
-            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, Palette.SECOND_LAP);
+            Marks.arc(dc, cx, cy, r, 0, low - goal, goal, colours[1]);
         }
         dc.setPenWidth(1);
+    }
+
+    //! The ring's first lap once the goal is reached, and its second lap: green here, purple on
+    //! the widget's front screen (goal-met-colour).
+    function goalColours() as Array<Number> {
+        return [Palette.GOAL, Palette.SECOND_LAP] as Array<Number>;
     }
 
     //! Sparks flying off the top of the ring, `k` thousandths of the way out, shrinking as

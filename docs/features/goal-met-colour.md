@@ -1,6 +1,5 @@
 # goal-met-colour — Purple tiles when the goal is met
 
-**Status:** agreed (2 Nov 2026)
 **Issue:** #117
 **Roadmap:** `goal-met-colour` · **Area:** ui · **Branch:** `feat-goal-met-colour`
 
@@ -12,7 +11,7 @@
 
 - Needs first: nothing
 - Affects: the glance's tiles, and the vívoactive 4 widget's ring
-- Next: an agent builds it; you check the screenshots
+- Next: you check the screenshots, then the widget on a vívoactive 4
 
 ## Changes
 
@@ -79,15 +78,14 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Approach
 
-- `apps/glance/source/Palette.mc`: add `const GOAL_MET = MANUAL;` (or the literal `0xAA66FF`
-  if the compiler rejects a const referencing a const), commented as the glance's tiles and the
+- `apps/glance/source/Palette.mc`: add `const GOAL_MET = MANUAL;`, commented as the glance's tiles and the
   widget's ring once the goal is met. Keeping a name rather than using `MANUAL` directly lets
   the two diverge later without hunting call sites. `GOAL_TODAY` stays: the glance's total uses it.
 - `apps/glance/source/TallyGlance.mc` (tile loop, ~line 142): when `reached`, the colour is
   `Palette.GOAL_MET` for every filled tile; drop the `before` split there. Update the class
   comment ("Past the goal the tiles turn green" → purple).
 - Widget ring: `WidgetView extends WeekView` and inherits `drawRing`. Add a small hook in
-  `WeekView`, e.g. `function goalColours() as [Number, Number]` returning `[GOAL, SECOND_LAP]`,
+  `WeekView`, `function goalColours() as Array<Number>` returning `[GOAL, SECOND_LAP]`,
   used by `drawRing` for the first lap when reached and for the second lap; `WidgetView`
   overrides it to return `[GOAL_MET, GOAL_MET]`. Rejected: copying `drawRing` into `WidgetView`
   (duplicates the pending arc and lap logic); a flag on `WeekData` (data, not presentation).
@@ -105,3 +103,5 @@ Everything below is for the agent building this; the user doesn't need to read i
 Revert the PR: three files, no Storage or settings change, so existing installs are unaffected.
 
 ### Verification
+
+- 2 Nov: `compile_check.py local` built the glance app (tests, screens, fr165, fr165m, fenix7x) and the widget (tests, vivoactive4s) in 68 s.

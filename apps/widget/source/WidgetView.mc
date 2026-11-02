@@ -46,6 +46,12 @@ class WidgetView extends WeekView {
         return "This week";
     }
 
+    //! Both laps purple once the goal is met, as the glance's tiles (goal-met-colour); the week
+    //! view behind it keeps its green.
+    function goalColours() as Array<Number> {
+        return [Palette.GOAL_MET, Palette.GOAL_MET] as Array<Number>;
+    }
+
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();

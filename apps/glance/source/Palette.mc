@@ -16,11 +16,15 @@ module Palette {
     //! Today's points: the glance's tiles, and the day list's step hint.
     const TODAY = 0x55BBFF;
     const MANUAL = 0xAA66FF;
+    //! Once the goal is met: the glance's tiles and the widget's ring (goal-met-colour). The
+    //! manual entries' purple, by choice, never shown beside them.
+    const GOAL_MET = MANUAL;
     //! Points still pending an answer (D-033), drawn as outlines, and every other warning:
     //! stale, unknown, "?".
     const PENDING = 0xFFAA00;
+    //! The week view's ring, mark and burst once the goal is reached.
     const GOAL = 0x00AA44;
-    //! Today's part once the goal is reached: the glance's tiles and total.
+    //! The glance's total once the goal is reached.
     const GOAL_TODAY = 0x55DD88;
     //! Past the goal: the ring's second lap, and the week view's total and line once reached.
     const SECOND_LAP = 0x88EEAA;
