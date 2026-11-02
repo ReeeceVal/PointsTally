@@ -27,8 +27,9 @@ FIELDS = {"fields": [
 class FakeGh:
     """Answers gh calls from canned data and records each one."""
 
-    def __init__(self, issues=(), items=(), comments=()):
+    def __init__(self, issues=(), items=(), comments=(), relations=None):
         self.issues, self.items, self.comments, self.calls = list(issues), list(items), list(comments), []
+        self.relations = relations or {}
 
     def __call__(self, args, stdin=None):
         self.calls.append((args, stdin))
@@ -36,7 +37,13 @@ class FakeGh:
         if key == ("issue", "list"):
             return json.dumps(self.issues)
         if key == ("issue", "view"):
-            return json.dumps({"comments": self.comments})
+            number = int(args[2])
+            return json.dumps({"comments": self.comments, "id": f"I_{number}", "number": number,
+                               "title": f"New [{number}]"})
+        if key == ("api", "graphql"):
+            if "repository(" in args[3]:
+                return json.dumps({"data": {"repository": {"issue": self.relations}}})
+            return json.dumps({"data": {}})
         if key == ("issue", "create"):
             number = 100 + len([c for c in self.calls if tuple(c[0][:2]) == key])
             return f"https://github.com/{r.REPO}/issues/{number}\n"
@@ -63,7 +70,7 @@ def run(fake, *argv):
 
 
 def issue(number, title, body="", state="OPEN"):
-    return {"number": number, "title": title, "state": state, "body": body,
+    return {"id": f"I_{number}", "number": number, "title": title, "state": state, "body": body,
             "url": f"https://github.com/{r.REPO}/issues/{number}"}
 
 
@@ -219,6 +226,86 @@ class NoteAndStatus(unittest.TestCase):
         run(fake, "status", "pace-line", "next", "--left", "Wear it")
         self.assertTrue(fake.made("issue", "reopen"))
         self.assertIn("- Wear it", fake.made("issue", "edit")[0][1])
+
+
+class Links(unittest.TestCase):
+
+    def mutations(self, fake):
+        """(mutation name, a, b) for each GraphQL mutation sent."""
+        out = []
+        for args, _ in fake.made("api", "graphql"):
+            if args[3].startswith("query=mutation"):
+                name = args[3].split("{", 1)[1].split("(", 1)[0].strip()
+                out.append((name, args[5].split("=", 1)[1], args[7].split("=", 1)[1]))
+        return out
+
+    def two(self):
+        return FakeGh([issue(7, "Pace line [pace-line]"), issue(8, "Store [store]")])
+
+    def test_each_kind_sends_its_mutation_the_right_way_round(self):
+        for flag, expected in (("--blocked-by", ("addBlockedBy", "I_7", "I_8")),
+                               ("--blocks", ("addBlockedBy", "I_8", "I_7")),
+                               ("--parent", ("addSubIssue", "I_8", "I_7")),
+                               ("--relates", ("addRelatesTo", "I_7", "I_8"))):
+            fake = self.two()
+            code, _, _ = run(fake, "link", "pace-line", flag, "store")
+            self.assertEqual(code, 0)
+            self.assertEqual(self.mutations(fake), [expected], flag)
+
+    def test_remove_sends_the_remove_mutation(self):
+        fake = self.two()
+        run(fake, "link", "pace-line", "--blocked-by", "store", "--remove")
+        self.assertEqual(self.mutations(fake), [("removeBlockedBy", "I_7", "I_8")])
+
+    def test_an_unknown_id_links_nothing(self):
+        fake = self.two()
+        with self.assertRaises(SystemExit):
+            run(fake, "link", "pace-line", "--blocked-by", "store", "--relates", "nope")
+        self.assertEqual(self.mutations(fake), [])
+
+    def test_a_link_with_no_flag_is_refused(self):
+        code, _, err = run(self.two(), "link", "pace-line")
+        self.assertEqual(code, 1)
+        self.assertIn("--blocked-by", err)
+
+    def test_an_idea_can_be_raised_with_links(self):
+        fake = FakeGh([issue(8, "Store [store]")], items=[])
+        code, out, _ = run(fake, "idea", "Pace line", "pace-line", "ui", "A marker.", "--blocks", "store")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.mutations(fake), [("addBlockedBy", "I_8", "I_101")])
+        self.assertIn("blocks #8 Store [store]", out)
+
+    def test_an_idea_with_an_unknown_link_creates_nothing(self):
+        fake = FakeGh([issue(8, "Store [store]")])
+        code, _, err = run(fake, "idea", "Pace line", "pace-line", "ui", "A marker.", "--blocks", "nope")
+        self.assertEqual(code, 1)
+        self.assertFalse(fake.made("issue", "create"))
+
+    def test_show_prints_relationships_and_warns_of_an_open_blocker(self):
+        node = {"number": 8, "title": "Store [store]", "state": "OPEN"}
+        done = {"number": 9, "title": "Old [old]", "state": "CLOSED"}
+        fake = FakeGh([issue(7, "Pace line [pace-line]", r.new_body("A marker."))],
+                      items=[{"content": {"number": 8, "type": "Issue"}, "status": "planned"}],
+                      relations={"parent": node, "subIssues": {"nodes": []},
+                                 "blockedBy": {"nodes": [node, done]}, "blocking": {"nodes": []},
+                                 "relatesTo": {"nodes": [done]}})
+        _, out, _ = run(fake, "show", "pace-line")
+        self.assertIn("### Relationships", out)
+        self.assertIn("- Parent: #8 Store [store] (planned, open)", out)
+        self.assertIn("- Blocked by: #9 Old [old] (?, closed)", out)
+        self.assertIn("- Relates to: #9 Old [old]", out)
+        self.assertIn("**Blocked** by #8: ask the user", out)
+
+    def test_show_without_relationships_says_so(self):
+        fake = FakeGh([issue(7, "Pace line [pace-line]", r.new_body("A marker."))])
+        _, out, _ = run(fake, "show", "pace-line")
+        self.assertIn(f"### Relationships\n\n{r.EMPTY}", out)
+
+    def test_closing_an_item_says_what_it_unblocks(self):
+        fake = FakeGh([issue(7, "Pace line [pace-line]")],
+                      relations={"blocking": {"nodes": [{"number": 8, "title": "Store [store]", "state": "OPEN"}]}})
+        _, out, _ = run(fake, "status", "pace-line", "done")
+        self.assertIn("unblocks #8 Store [store]", out)
 
 
 class Tidy(unittest.TestCase):

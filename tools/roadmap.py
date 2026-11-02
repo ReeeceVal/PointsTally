@@ -7,7 +7,9 @@
     py tools/roadmap.py note pace-line --settle 1 "Yes, once the goal is reached"
     py tools/roadmap.py status pace-line now [--left "Check it on the watch"]
     py tools/roadmap.py comment pace-line "Built the marker; the colour is still open"
-    py tools/roadmap.py show pace-line      # its number, status, area, body and comments
+    py tools/roadmap.py link pace-line --blocked-by goal-met-colour [--blocks <id>] [--parent <id>]
+        [--relates <id>] [--remove]
+    py tools/roadmap.py show pace-line      # its number, status, area, body, links and comments
     py tools/roadmap.py tidy                # fix up issues raised from the form or closed by hand
     py tools/roadmap.py migrate --dry-run   # once: the old roadmap file's open rows as issues
     py tools/roadmap.py check-issue --event <file>   # the Issue check workflow: brand names
@@ -191,7 +193,7 @@ def title_id(title):
 def issues():
     """Every issue in the repo, open and closed."""
     return gh_json(["issue", "list", "--repo", REPO, "--state", "all", "--limit", "1000",
-                    "--json", "number,title,state,url,body"])
+                    "--json", "id,number,title,state,url,body"])
 
 
 def find(item_id, all_issues=None):
@@ -299,9 +301,96 @@ def cmd_idea(a):
             if value not in board.options(field):
                 print(f"{value} isn't a {field}: {', '.join(board.options(field))}", file=sys.stderr)
                 return 1
+    try:
+        links = link_targets(a, all_issues)
+    except SystemExit as e:
+        print(e, file=sys.stderr)
+        return 1
     body = new_body(a.summary, [dated(k) for k in a.known], [dated(d) for d in a.decided], a.open)
     number, url = create(a.title, a.id, a.status, a.area, body, board)
     print(f"#{number} {a.title} [{a.id}] ({a.status}, {a.area}): {url}")
+    if links:
+        new = gh_json(["issue", "view", str(number), "--repo", REPO, "--json", "id,number,title"])
+        for kind, other in links:
+            add_link(kind, new, other)
+            print(f"  {LINKS[kind][0]} #{other['number']} {other['title']}")
+    return 0
+
+
+# ---------------------------------------------------------------- relationships (issue-links)
+
+# kind: (what show calls it, mutation, its input's two fields, whether this issue is the second)
+LINKS = {
+    "blocked-by": ("blocked by", "BlockedBy", ("issueId", "blockingIssueId"), False),
+    "blocks": ("blocks", "BlockedBy", ("issueId", "blockingIssueId"), True),
+    "parent": ("sub-issue of", "SubIssue", ("issueId", "subIssueId"), True),
+    "relates": ("relates to", "RelatesTo", ("issueId", "relatedIssueId"), False),
+}
+RELATIONS_QUERY = """query($owner: String!, $name: String!, $n: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $n) {
+    parent { number title state }
+    subIssues(first: 50) { nodes { number title state } }
+    blockedBy(first: 50) { nodes { number title state } }
+    blocking(first: 50) { nodes { number title state } }
+    relatesTo(first: 50) { nodes { number title state } }
+  } }
+}"""
+
+
+def graphql(query, **variables):
+    args = ["api", "graphql", "-f", f"query={query}"]
+    for name, value in variables.items():
+        args += ["-F" if isinstance(value, int) else "-f", f"{name}={value}"]
+    return gh_json(args)
+
+
+def link_targets(a, all_issues):
+    """[(kind, other issue)] from the link flags, every ID checked before anything is written."""
+    return [(kind, find(other, all_issues)) for kind in LINKS
+            for other in getattr(a, kind.replace("-", "_")) or []]
+
+
+def add_link(kind, issue, other, remove=False):
+    _, mutation, (first, second), reverse = LINKS[kind]
+    a, b = (other, issue) if reverse else (issue, other)
+    verb = "remove" if remove else "add"
+    graphql(f"mutation($a: ID!, $b: ID!) {{ {verb}{mutation}(input: {{{first}: $a, {second}: $b}}) "
+            "{ clientMutationId } }", a=a["id"], b=b["id"])
+
+
+def relations(number):
+    """The issue's linked issues, by what show calls each link."""
+    issue = ((graphql(RELATIONS_QUERY, owner=OWNER, name=REPO.split("/")[1], n=number) or {})
+             .get("data", {}).get("repository", {}).get("issue")) or {}
+    return {"parent": [issue["parent"]] if issue.get("parent") else [],
+            "sub-issue": (issue.get("subIssues") or {}).get("nodes", []),
+            "blocked by": (issue.get("blockedBy") or {}).get("nodes", []),
+            "blocks": (issue.get("blocking") or {}).get("nodes", []),
+            "relates to": (issue.get("relatesTo") or {}).get("nodes", [])}
+
+
+def render_relations(rel, statuses):
+    def one(i):
+        status = statuses.get(i["number"], {}).get("status") or "?"
+        return f"#{i['number']} {i['title']} ({status}, {i['state'].lower()})"
+    out = [f"- {name.capitalize()}: {one(i)}" for name, items in rel.items() for i in items]
+    open_blockers = [f"#{i['number']}" for i in rel["blocked by"] if i["state"] == "OPEN"]
+    if open_blockers:
+        out += ["", f"**Blocked** by {', '.join(open_blockers)}: ask the user before starting this item."]
+    return "\n".join(out) or EMPTY
+
+
+def cmd_link(a):
+    all_issues = issues()
+    issue = find(a.id, all_issues)
+    links = link_targets(a, all_issues)
+    if not links:
+        print("say what to link: --blocked-by, --blocks, --parent or --relates", file=sys.stderr)
+        return 1
+    for kind, other in links:
+        add_link(kind, issue, other, remove=a.remove)
+        print(f"#{issue['number']} {'no longer ' if a.remove else ''}{LINKS[kind][0]} "
+              f"#{other['number']} {other['title']}")
     return 0
 
 
@@ -374,19 +463,25 @@ def cmd_status(a):
     board.place(issue["url"], a.status)
     set_state(issue, a.status)
     print(f"#{issue['number']} [{a.id}] is {a.status}")
+    if a.status in CLOSED_STATUS:
+        for other in relations(issue["number"])["blocks"]:
+            print(f"  unblocks #{other['number']} {other['title']}")
     return 0
 
 
 def cmd_show(a):
     issue = find(a.id)
-    fields = {}
+    statuses = {}
     try:
-        fields = Board().items().get(issue["number"], {})
+        statuses = Board().items()
     except GhError as e:
         print(f"warning: can't read the board ({e})", file=sys.stderr)
+    fields = statuses.get(issue["number"], {})
     print(f"#{issue['number']} {issue['title']} ({fields.get('status') or '?'}, "
           f"{fields.get('area') or '?'}, {issue['state'].lower()}): {issue['url']}\n")
     print(issue["body"])
+    print("\n### Relationships\n")
+    print(render_relations(relations(issue["number"]), statuses))
     view = gh_json(["issue", "view", str(issue["number"]), "--repo", REPO, "--json", "comments"]) or {}
     comments = view.get("comments") or []
     print(f"\n### Comments ({len(comments)})\n")
@@ -567,7 +662,7 @@ def main(argv=None):
     idea.add_argument("area")
     idea.add_argument("summary", help="one or two lines: what it is and why it matters")
     idea.add_argument("--status", default="idea")
-    for name in ("known", "decided", "open"):
+    for name in ("known", "decided", "open", *LINKS):
         idea.add_argument(f"--{name}", action="append", default=[])
 
     note = sub.add_parser("note", help="add research or a decision to an item")
@@ -587,7 +682,13 @@ def main(argv=None):
     comment.add_argument("id")
     comment.add_argument("text")
 
-    show = sub.add_parser("show", help="print an item, with its comments")
+    link = sub.add_parser("link", help="link items: blocked by, blocks, sub-issue of, relates to")
+    link.add_argument("id")
+    for name in LINKS:
+        link.add_argument(f"--{name}", action="append", default=[], metavar="ID")
+    link.add_argument("--remove", action="store_true", help="remove the links instead")
+
+    show = sub.add_parser("show", help="print an item, with its relationships and comments")
     show.add_argument("id")
 
     tidy = sub.add_parser("tidy", help="fix up issues raised from the form or closed by hand")
@@ -600,7 +701,7 @@ def main(argv=None):
     check.add_argument("--event", required=True)
 
     a = ap.parse_args(argv)
-    commands = {"idea": cmd_idea, "note": cmd_note, "status": cmd_status, "comment": cmd_comment, "show": cmd_show,
+    commands = {"idea": cmd_idea, "note": cmd_note, "status": cmd_status, "comment": cmd_comment, "link": cmd_link, "show": cmd_show,
                 "tidy": cmd_tidy, "migrate": cmd_migrate, "check-issue": cmd_check_issue}
     try:
         return commands[a.command](a)
