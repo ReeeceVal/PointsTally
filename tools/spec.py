@@ -33,9 +33,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEATURES = os.path.join("docs", "features")
 BUILDER = "for the builder"
 STAGES = ("Idea", "Draft", "Agreed", "Building", "Shipped")
-# Status word -> index in STAGES. "built", "in progress" and "closed" are what older specs say.
+# Status word -> index in STAGES. Only older specs have a Status line: "built", "in progress" and
+# "closed" are what the oldest say.
 STAGE_OF = {"draft": 1, "agreed": 2, "building": 3, "built": 3, "in progress": 3, "shipped": 4, "closed": 4}
-OPEN = ("draft", "agreed", "building", "built", "in progress")
+# A spec with an Issue line takes its item's Status from the board instead (lighter-process).
+BOARD_STAGES = ("Idea", "Planned", "Next", "Now", "Done")
+BOARD_STAGE_OF = {"idea": 0, "planned": 1, "next": 2, "now": 3, "done": 4}
+OPEN = ("draft", "agreed", "building", "built", "in progress", "idea", "planned", "next", "now", "")
 WIDE = ("your call", "done when")
 MAX_WORDS = 14
 MAX_SUMMARY_LINES = 35
@@ -77,7 +81,8 @@ class Checkout:
 class Spec:
     id: str  # a legacy number such as "048", or a name such as "install-cutoff"
     title: str
-    status: str  # the first word of the Status line, lower case
+    status: str  # the first word of the Status line, lower case; else the board's, once looked up
+    issue: int  # the **Issue:** line's number, 0 for a legacy spec
     branches: list
     path: str
     checkout: Checkout
@@ -127,11 +132,13 @@ def parse_spec(path, checkout):
     title_match = re.search(rf"^# +(?:(?:\d{{3}}|{NAME_ID})\s*[—–-]\s*)?(.+)$", text, re.M)
     status_match = re.search(r"^\*\*Status:\*\*\s*(in progress|[A-Za-z]+)", text, re.M | re.I)
     branch_match = re.search(r"\*\*Branch:\*\*(.*)$", text, re.M)
+    issue_match = re.search(r"^\*\*Issue:\*\*\s*#(\d+)", text, re.M)
     item_id = spec_id(name) or name[:-3]
     return Spec(
         id=item_id,
         title=title_match.group(1).strip() if title_match else name[:-3].removeprefix(item_id + "-"),
         status=status_match.group(1).lower() if status_match else "",
+        issue=int(issue_match.group(1)) if issue_match else 0,
         branches=re.findall(r"`([^`]+)`", branch_match.group(1)) if branch_match else [],
         path=path,
         checkout=checkout,
@@ -183,6 +190,23 @@ def best_copy(copies):
 def best_copies(specs):
     ids = sorted({s.id for s in specs})
     return [best_copy([s for s in specs if s.id == i]) for i in ids]
+
+
+def apply_board(specs, statuses):
+    """Give each spec with an Issue line its item's Status from the board ({issue: status}),
+    which wins over any Status line it still has: the board is the only place state lives."""
+    for spec in specs:
+        if spec.issue and spec.issue in statuses:
+            spec.status = (statuses[spec.issue] or "").lower()
+
+
+def board_statuses():
+    """{issue number: board Status}, or {} when the board can't be reached (no gh, offline)."""
+    try:
+        import roadmap
+        return {n: f["status"] for n, f in roadmap.Board().items().items() if f.get("status")}
+    except Exception:  # the viewer still works without the board; the track is just left out
+        return {}
 
 
 def open_specs(specs):
@@ -512,11 +536,13 @@ def esc(text):
 
 
 def track(status):
-    stage = STAGE_OF.get(status)
+    stages, stage = STAGES, STAGE_OF.get(status)
+    if stage is None:
+        stages, stage = BOARD_STAGES, BOARD_STAGE_OF.get(status)
     if stage is None:
         return ""
     cells = []
-    for n, name in enumerate(STAGES):
+    for n, name in enumerate(stages):
         cls = "now" if n == stage else "done" if n < stage else ""
         cells.append(f'<span class="{cls}">{name}</span>')
     return f'<div class="track">{"".join(cells)}</div>'
@@ -634,6 +660,8 @@ def main(argv=None):
 
     checkouts = find_checkouts()
     specs = load_specs(checkouts)
+    if any(s.issue for s in specs):
+        apply_board(specs, board_statuses())
     here = checkout_for(os.getcwd(), checkouts)
 
     if args.list:

@@ -146,7 +146,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch, the installer and the how-to |
-| `Release.cmd -Beta` | Release the next version: opens its pull request, and `-Tag` marks it once merged |
+| `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
 [COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
