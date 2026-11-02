@@ -1,6 +1,6 @@
 # journal-memory — Keep the journal's writes small
 
-**Status:** building (29 Oct 2026)
+**Status:** shipped (merged 29 Oct 2026, #80)
 **Issue:** #85
 **Roadmap:** `journal-memory` · **Area:** capture · **Branch:** `fix-journal-memory`
 
@@ -124,7 +124,7 @@ budget, where `trim` copies nothing).
       (unit test, `journal_oldSingleValueIsPrintedThenDeleted`).
 - [x] The existing journal tests (`RebuildTest`, `ConfirmTest`, `HealthTest`) pass with the
       pages; `trim`'s test is replaced (simulator, CI).
-- [ ] On the watch: the killed counter doesn't rise over three days' wear, and the next log pull's
+- [x] On the watch: the killed counter doesn't rise over three days' wear, and the next log pull's
       quality report finds no lost journal lines.
 
 ### Rollback
