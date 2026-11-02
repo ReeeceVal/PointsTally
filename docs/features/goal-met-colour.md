@@ -1,6 +1,5 @@
 # goal-met-colour — Purple tiles when the goal is met
 
-**Status:** agreed (2 Nov 2026)
 **Issue:** #117
 **Roadmap:** `goal-met-colour` · **Area:** ui · **Branch:** `feat-goal-met-colour`
 
@@ -12,7 +11,7 @@
 
 - Needs first: nothing
 - Affects: the glance's tiles, and the vívoactive 4 widget's ring
-- Next: an agent builds it; you check the screenshots
+- Next: you check the screenshots, then the widget on a vívoactive 4
 
 ## Changes
 
@@ -61,33 +60,32 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Glance**
 
-- [ ] Goal reached: every filled tile (earlier days and today) is `Palette.MANUAL` (screens: `goal-glance.png`).
-- [ ] Goal reached: the total stays `Palette.GOAL_TODAY` (screens: `goal-glance.png`).
-- [ ] Goal not reached: tiles unchanged, `WEEK` / `TODAY` (screens: `midweek-glance.png` unchanged).
-- [ ] Pending outlines and the track unchanged in both states (screens).
+- [x] Goal reached: every filled tile (earlier days and today) is `Palette.MANUAL` (screens: `goal-glance.png`).
+- [x] Goal reached: the total stays `Palette.GOAL_TODAY` (screens: `goal-glance.png`).
+- [x] Goal not reached: tiles unchanged, `WEEK` / `TODAY` (screens: `midweek-glance.png` unchanged).
+- [x] Pending outlines and the track unchanged in both states (screens).
 - [ ] The fenix 7X (MIP) capture shows the purple tiles distinct from the panel (`Sim.cmd screens -Project glance -Device fenix7x`).
 
 **Widget (vívoactive 4)**
 
-- [ ] Goal reached: the ring's first lap and its second lap are `Palette.MANUAL` (simulator, `vivoactive4`).
-- [ ] Goal reached: the widget's total stays `SECOND_LAP` and its goal line unchanged (simulator).
-- [ ] The glance app's `WeekView` ring stays `GOAL` / `SECOND_LAP` (screens: `goal-week.png` unchanged).
+- [x] Goal reached: the ring's first lap and its second lap are `Palette.MANUAL` (simulator, `vivoactive4`).
+- [x] Goal reached: the widget's total stays `SECOND_LAP` and its goal line unchanged (simulator).
+- [x] The glance app's `WeekView` ring stays `GOAL` / `SECOND_LAP` (screens: `goal-week.png` unchanged).
 
 **Both**
 
-- [ ] Compiles for every model in `tools/kit/models.json`; `Check-Repo.cmd -MonkeyC` passes; CI's Screens check approved.
+- [x] Compiles for every model in `tools/kit/models.json`; `Check-Repo.cmd -MonkeyC` passes; CI's Screens check approved.
 
 ### Approach
 
-- `apps/glance/source/Palette.mc`: add `const GOAL_MET = MANUAL;` (or the literal `0xAA66FF`
-  if the compiler rejects a const referencing a const), commented as the glance's tiles and the
+- `apps/glance/source/Palette.mc`: add `const GOAL_MET = MANUAL;`, commented as the glance's tiles and the
   widget's ring once the goal is met. Keeping a name rather than using `MANUAL` directly lets
   the two diverge later without hunting call sites. `GOAL_TODAY` stays: the glance's total uses it.
 - `apps/glance/source/TallyGlance.mc` (tile loop, ~line 142): when `reached`, the colour is
   `Palette.GOAL_MET` for every filled tile; drop the `before` split there. Update the class
   comment ("Past the goal the tiles turn green" → purple).
 - Widget ring: `WidgetView extends WeekView` and inherits `drawRing`. Add a small hook in
-  `WeekView`, e.g. `function goalColours() as [Number, Number]` returning `[GOAL, SECOND_LAP]`,
+  `WeekView`, `function goalColours() as Array<Number>` returning `[GOAL, SECOND_LAP]`,
   used by `drawRing` for the first lap when reached and for the second lap; `WidgetView`
   overrides it to return `[GOAL_MET, GOAL_MET]`. Rejected: copying `drawRing` into `WidgetView`
   (duplicates the pending arc and lap logic); a flag on `WeekData` (data, not presentation).
@@ -105,3 +103,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 Revert the PR: three files, no Storage or settings change, so existing installs are unaffected.
 
 ### Verification
+
+- 2 Nov: `compile_check.py local` built the glance app (tests, screens, fr165, fr165m, fenix7x) and the widget (tests, vivoactive4s) in 68 s.
+- 2 Nov: `Sim.cmd test`: glance 104/104, widget 37/37 passed (two earlier runs were cut off when the simulator closed mid-run, no test failed).
+- 2 Nov: widget in the simulator (vivoactive4, demo week of 500 against a temporary 400 goal): ring purple, total green, "Goal reached". The second lap is the same purple, so it doesn't show over the first.
+- 2 Nov: CI's screens: only `goal-glance` changed (purple tiles, green total, clear against the panel); the week screens unchanged; glance peak 36.9 of 40 KB. Approved with the user.
+- Not yet: the fenix 7X capture, and the widget on a real vívoactive 4.

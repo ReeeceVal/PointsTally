@@ -9,7 +9,8 @@ import Toybox.WatchUi;
 
 //! The glance (ROADMAP #040, corrected in #047): the total, "/650" small beside it, the doubt and
 //! "points", over one rounded tile per 50 points up to the goal: earlier days, today lighter,
-//! pending outlined, the rest a thin track. Past the goal the tiles turn green.
+//! pending outlined, the rest a thin track. Past the goal the tiles turn purple, all one shade
+//! (goal-met-colour), and the total green.
 //!
 //! The total counts only the low end of every range; pending points (D-033) are outlined, never
 //! filled, and always carry a "?".
@@ -139,10 +140,7 @@ class TallyGlance extends WatchUi.GlanceView {
             var radius = w >= 2 * corner ? corner : w / 2;
             var from = i * BLOCK;
             if (from < low) {
-                var color = from < before ? Palette.WEEK : Palette.TODAY;
-                if (reached) {
-                    color = from < before ? Palette.GOAL : Palette.GOAL_TODAY;
-                }
+                var color = reached ? Palette.GOAL_MET : (from < before ? Palette.WEEK : Palette.TODAY);
                 dc.setColor(color, Graphics.COLOR_TRANSPARENT);
                 dc.fillRoundedRectangle(x1, barY, w, thick, radius);
             } else if (from < pendingTo) {
