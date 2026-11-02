@@ -1,6 +1,6 @@
 # 046 — Visible version numbers
 
-**Status:** building (agreed 28 Oct 2026)
+**Status:** shipped (merged 29 Oct 2026, #75)
 **Roadmap:** `046` · **Area:** tooling · **Branch:** `feat-version-numbers`
 
 ## In short
@@ -9,10 +9,10 @@
 
 ## Where it sits
 
-- Stage: merged 29 Oct; first release 1.0.0-b2 the same day
+- Stage: shipped; 1.0.0-b3 released and its kit built 2 Nov
 - Needs first: nothing
 - Affects: the friends' kit, the README, and later the store listing
-- Next: a log pull showing the version, then a kit from the release
+- Next: nothing
 
 ## Changes
 
@@ -161,5 +161,9 @@ Everything below is for the agent building this; the user doesn't need to read i
   tests (`Get-KitVersion`).
 - 28 Oct: PR #75's CI green. The Screens check passed unchanged: the screens tour shows neither
   Settings nor the health screen, so the new Version rows are checked by the unit tests only.
-- To do: `Release.cmd -Tag` after merging (tags `v1.0.0-b1`), a `Release.cmd -Beta -DryRun`
-  against the merged `main`, and Settings → Version and the health screen on the VA5.
+- 29 Oct: `1.0.0-b2` released and tagged (#77); Settings → Version and the health screen seen
+  on the VA5.
+- 2 Nov: a VA5 log pull shows `1.0.0-b2` as the `HEALTH` lines' last column, and the quality
+  report reads it. `Release.cmd -Beta` opened #120 (`1.0.0-b3`), merged with CI green, and
+  `Release.cmd -Tag` tagged it. `Build-Kit.cmd` from the tag gave `Tally-kit-1.0.0-b3`: its
+  `version.txt` and all six `.prg` files carry `1.0.0-b3`.
