@@ -13,6 +13,11 @@
          Version.mc v<version> and pushes the tag. Build-Kit.cmd builds only from a tagged
          release. Merge the release PR before anything else that touches Version.mc.
 
+    -Here (lighter-process) does step 1 on the branch you're on instead: it sets the version
+    and commits it there, with no release PR, so the feature's own PR carries the release.
+    Push and merge that PR as usual, then run -Tag: the squash commit is the one that last
+    changed Version.mc, so the tag lands on it.
+
     Until the store release (#021) every release is a beta of 1.0.0: -Beta gives 1.0.0-b2 after
     1.0.0-b1. From a plain version, -Beta needs -Patch, -Minor or -Major to say what its betas
     lead to (1.0.0 -Minor gives 1.1.0-b1). -Final drops the beta (1.0.0-b3 gives 1.0.0), and is
@@ -22,6 +27,7 @@
     ./Release.cmd -Beta
     ./Release.cmd -Tag
     ./Release.cmd -Beta -Minor -DryRun
+    ./Release.cmd -Beta -Here
 #>
 param(
     [switch]$Beta,
@@ -30,6 +36,7 @@ param(
     [switch]$Minor,
     [switch]$Major,
     [switch]$Tag,
+    [switch]$Here,
     [switch]$DryRun
 )
 
@@ -100,6 +107,47 @@ $nextArgs = @('next')
 if ($Beta) { $nextArgs += '--beta' }
 if ($Final) { $nextArgs += '--final' }
 if ($parts.Count) { $nextArgs += '--' + $parts[0][0].Substring(1).ToLower() }
+
+# --- Step 1 on this branch (-Here): the feature's PR carries the release ----------------------
+
+if ($Here) {
+    $onBranch = (git branch --show-current).Trim()
+    if (-not $onBranch -or $onBranch -eq 'main') {
+        Stop-Release 'Run -Here on the branch whose PR should carry the release, not on main or a detached HEAD.'
+    }
+    if (git status --porcelain -- shared/source/Version.mc README.md) {
+        Stop-Release 'Version.mc or README.md has uncommitted changes. Commit or undo them first.'
+    }
+    $next = "$(py tools/version.py @nextArgs)".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $next) {
+        Stop-Release "Can't release from $current (see above)."
+    }
+    py tools/version.py set $next | Out-Null
+    py tools/version.py check
+    if ($LASTEXITCODE -ne 0) {
+        git checkout -- shared/source/Version.mc README.md
+        Stop-Release "$next breaks the version rules (see above)."
+    }
+    Write-Host "Releasing $current -> $next on $onBranch" -ForegroundColor Cyan
+    git add -- shared/source/Version.mc README.md
+    git commit --quiet -m "build(release): set the version to $next" -m "Release $next of the glance app, the widget and the field, in this branch's PR`n(lighter-process). After merging, run Release.cmd -Tag to tag it v$next."
+    if ($LASTEXITCODE -ne 0) {
+        git reset --quiet -- shared/source/Version.mc README.md
+        git checkout -- shared/source/Version.mc README.md
+        Stop-Release 'The commit was rejected (see above). The version is back as it was.'
+    }
+    if ($DryRun) {
+        git show --stat --format='%B' HEAD
+        # Soft, then only the two files: anything else uncommitted in this checkout is kept.
+        git reset --quiet --soft HEAD~1
+        git reset --quiet -- shared/source/Version.mc README.md
+        git checkout -- shared/source/Version.mc README.md
+        Write-Host "Dry run: the commit for $next passed the hooks and was removed again." -ForegroundColor Green
+        exit 0
+    }
+    Write-Host "Committed $next on $onBranch. Say so in its PR; after the merge: Release.cmd -Tag" -ForegroundColor Green
+    exit 0
+}
 
 $branch = ''
 $dir = Join-Path $Root ".claude/worktrees/release-$([guid]::NewGuid().ToString('n').Substring(0, 8))"

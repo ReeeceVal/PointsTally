@@ -26,7 +26,8 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
 - **Build only what has an agreed spec.** D-032 makes a production glance app the product,
   but each roadmap item (#028, #016, #032, #033, #029) is built only once its spec in
-  `docs/features/` is agreed with the user. Rebuilt sessions near a tier line are tentative,
+  `docs/features/` is agreed with the user (a small item's issue is its spec, see
+  [Small items](#planning-process)). Rebuilt sessions near a tier line are tentative,
   never firm (D-033). Complications can't bridge the field to another app (D-026), and workouts
   are never recorded inside our own app (D-030).
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
@@ -54,12 +55,22 @@ Three documents, deliberately layered. Read them in this order before non-trivia
 3. **`docs/features/<id>.md`** — the real spec, written **just before implementation** from
    `docs/features/000-TEMPLATE.md` and the item's issue (its decisions become decided Your call
    items, its findings go under For the builder; then cut the issue to Summary, Left and Links),
-   agreed with the user, then filled in as the work happens.
+   agreed with the user in chat, then filled in as the work happens. Write it **in the branch
+   that builds it**: it ships in the same PR as the code, never in a PR of its own, unless the
+   build is going to wait (then Ship-Docs it so it isn't lost). It has no Status line: the
+   board holds the state, and the viewer reads it from there.
    The user reads only its summary (short plain bullets; the template's comment has the rules)
    and agrees it from there; everything technical goes under **For the builder**. **After
    writing or changing a spec, open it for the user** with `py tools/spec.py <id>` (it prints any
    summary lines that break the rules: fix them). The user asks for changes rather than editing
    it. In a cloud session, say the spec is ready instead.
+
+**Small items: the light path.** An item needs no spec file when it changes no scoring rule, no
+Storage layout and no background code, and is about a day's work or less: most tooling, docs,
+CI and UI fixes. Its issue is the spec: write what will change and how you'll check it under
+Decided (`roadmap.py note <id> --decided ...`), show the user those bullets in chat (short,
+plain, as a spec summary would be), and build once they agree. The PR description carries the
+checks in place of acceptance criteria. When unsure whether an item is small, ask.
 
 **Roadmap IDs (D-038, #053).** A new item's ID is a short name, never the next number (rules in
 CONTRIBUTING.md, Roadmap), and the branch's slug when there is one. It ends the issue's title as
@@ -112,30 +123,38 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    and **no commit body**. The repo's squash default is a blank body, so leave the message out
    rather than passing one.
 7. **Keep the item's status in step, in every PR that builds it.** The card's Status on the
-   board is the item's state; the spec's **Status** word and its acceptance-criteria boxes
-   follow it. In the code PR itself: tick the criteria it meets and set the spec to `building`;
-   then `py tools/roadmap.py status <id> now --left "<what's left>"`. The PR description says
+   board is the item's state, and the only copy of it (specs have no Status line). In the code
+   PR itself: tick the criteria it meets; then
+   `py tools/roadmap.py status <id> now --left "<what's left>"`. The PR description says
    `Part of #<issue>`, never `Closes` (closing is the user's call, step 8).
-8. **Close out after the merge: ask, never assume.** Once an item's last PR is merged, tell the
-   user what is done and what is still open (unticked criteria, watch or friend checks), and ask
-   whether to mark it done. On a yes: `roadmap.py status <id> done --left "<anything left open>"`
-   closes it, and a Ship-Docs PR sets the spec's Status to `shipped (merged <date>, #<PR>)`.
+8. **Close out: ask, never assume, and never with a PR.** Before an item's last PR merges, tell
+   the user what is done and what is still open (unticked criteria, watch or friend checks), and
+   ask whether it's done, so that PR can carry the final ticks and Verification line. On a yes,
+   after the merge: `roadmap.py status <id> done --left "<anything left open>"` closes it. That
+   is the whole close-out: no Ship-Docs PR. If the question only comes up after the merge,
+   still just move the card; a spec's last tick can wait for the next PR that touches it.
    Leftover real work becomes its own idea rather than holding the item open. On a no, update
    its Left with `roadmap.py status <id> now --left ...` instead. Do the same when the user says
    an item is finished, and whenever a session notices a merged item whose card still says
    `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand. A
    blank issue with no `[id]` (the user's quick idea from the phone) is for an agent to adopt: give it an
    ID and an Area as CONTRIBUTING.md (Roadmap) says, then tidy.
+9. **A release rides along.** When the user wants a release (a kit) with a change, run
+   `powershell -NoProfile -File tools/release.ps1 -Beta -Here` on its branch before pushing: it
+   commits the next version there, so the change's own PR carries it. After the merge,
+   `tools/release.ps1 -Tag`, then `Build-Kit.cmd` from the tag. `-Beta` alone (a release PR of
+   its own) is only for a release with nothing else to ship.
 
-**Docs-only changes take the Ship-Docs path** (feature specs, DECISIONS, any `*.md` or `docs/`
-edit; ideas and status go to the board instead, with no PR). Skip the worktree: edit the files in the current checkout, then run
+**Docs-only changes take the Ship-Docs path** (DECISIONS, any `*.md` or `docs/` edit that no
+code change carries; a spec goes with its code, step 3 of Planning process; ideas and status go
+to the board instead, with no PR). Skip the worktree: edit the files in the current checkout, then run
 `powershell -NoProfile -File tools/ship_docs.ps1 <slug> "<subject>" [-Scope <scope>] [-Body "<why + trailers>"]`
 (`Ship-Docs.cmd` is the double-click wrapper; it pauses on failure, so agents call the script).
 It ships only the docs files, refuses staged non-docs, branches `docs/<slug>` from `origin/main`
 in a temporary worktree, commits, pushes, opens the PR, and resets the shipped files locally.
 CI's docs fast path (`tools/ci/changes.py`) skips the simulator, so the PR is green in under a
-minute. Give each spec its own small PR rather than holding it for the next one, and
-still merge only when the user asks. `-DryRun` checks the commit without pushing.
+minute. Fold docs into a PR that's already going when there is one, and still merge only
+when the user asks. `-DryRun` checks the commit without pushing.
 
 ## Why it's a data field
 

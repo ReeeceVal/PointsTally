@@ -483,6 +483,24 @@ masters), a pre-spec file per item in the repo (the bookkeeping this removes), a
 own text fields for the pre-spec (single-line, no formatting). The cost: the brand-word rule
 can't block an issue, only flag it after it's posted (the Issue check workflow).
 
+### D-040 — One PR per change: specs, releases and close-outs ride along
+
+**Status:** confirmed by the user, 2026-11-02 (`lighter-process`). Supersedes "give each spec
+its own small PR", the spec's Status line, and the Ship-Docs PR that marked a spec shipped.
+A small UI fix (`kit-howto-design`) took three PRs: the change, a release PR that only set the
+version, and a docs PR that only changed the spec's Status word. Process, not work, was the
+cost. Now: a spec has no Status line (D-039 already made the board the only copy of an item's
+state; the spec viewer reads the card through the spec's Issue line), so closing an item is a
+board move and never a PR. A spec is written in the branch that builds it and ships in that PR,
+except when the build is going to wait. A small item (no scoring rule, Storage layout or
+background change, about a day's work) needs no spec file: its issue's Decided section is the
+spec. A release can ride in the change's PR (`Release.cmd -Beta -Here`), and `-Tag` finds it
+because it tags the commit that last changed `Version.mc`. Older specs keep their Status lines
+as history; for any spec with an Issue line, the board wins. Rejected: keeping the Status line
+but updating it in the last code PR (still two copies of the state, and it drifts whenever a
+close-out comes after the merge), and tagging releases straight from `main` with no version
+commit (the version lives in `Version.mc`, which the apps compile, so it has to change in a PR).
+
 ## Rejected
 
 Do not revisit these without a new reason.

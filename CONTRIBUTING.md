@@ -36,10 +36,11 @@ pull request you agree that your contribution is licensed under the same terms.
    ```
 
 6. **Close out:** each PR names its item's issue (`Part of #91`, never `Closes`) and keeps the
-   item in step: the card on `now` with what's left, the spec `building`, the criteria it meets
-   ticked. After an item's last merge, the author decides whether it is done; if so,
-   `py tools/roadmap.py status <id> done` closes it, a Ship-Docs PR marks the spec `shipped`,
-   and any leftover work becomes its own idea.
+   item in step: the card on `now` with what's left, the criteria it meets ticked. The card is
+   the item's only state; specs have no Status line. Before an item's last PR merges, the
+   author decides whether it is done, so that PR carries the final ticks; after the merge
+   `py tools/roadmap.py status <id> done` closes it. Closing never needs a PR of its own, and
+   any leftover work becomes its own idea.
 7. **Tidy up:** `git switch main; git pull --ff-only`, then delete the local branch
    (`git branch -D <branch>`; squash merging means Git can't tell it was merged) and any worktree
    (`git worktree remove .claude/worktrees/<dir>`).
@@ -80,7 +81,12 @@ roadmap file, frozen: the repo checks refuse edits to it.
   in `docs/DECISIONS.md`.
 - **The spec** (`docs/features/<id>.md`, below) starts from the issue: its decisions become
   decided *Your call* items, its findings go under *For the builder*. The issue then keeps only
-  its summary, what's left and a link to the spec, which is the source from then on.
+  its summary, what's left and a link to the spec, which is the source from then on. The spec
+  is written in the branch that builds it and ships in that PR, not one of its own.
+- **Small items** need no spec file: no scoring rule, Storage layout or background code
+  changes, and about a day's work or less (most tooling, docs, CI and UI fixes). The issue's
+  *Decided* section says what will change and how it's checked, the author agrees it, and the
+  PR description carries the checks. When in doubt, it isn't small.
 
 The board's views:
 
@@ -118,9 +124,11 @@ Area. Tidy skips it, so an agent adopts it: it adds an ID to the title, puts the
 
 ## Docs-only changes: Ship-Docs
 
-Feature specs, decisions and other docs go through the same PR flow, in one command. Write a
-spec from `docs/features/000-TEMPLATE.md` (a plain bullet summary, then For the builder) and
-check it reads right with `./Spec.cmd <id>`. Edit the docs in any checkout (even `main`), then:
+Decisions and other docs that no code change carries go through the same PR flow, in one
+command. A feature spec normally rides in its code's PR instead (Roadmap, above); Ship-Docs one
+only when its build is going to wait. Write a spec from `docs/features/000-TEMPLATE.md` (a plain
+bullet summary, then For the builder) and check it reads right with `./Spec.cmd <id>`. Edit the
+docs in any checkout (even `main`), then:
 
 ```powershell
 ./Ship-Docs.cmd spec-pace-line "write the spec for the pace line [pace-line]"
@@ -233,9 +241,11 @@ new area appears.
   of 1.0.0 (`1.0.0-b1`, `1.0.0-b2`, …); the repo checks refuse a plain version until then.
 - After the store: patch for fixes, minor for features, each tried as betas first
   (`1.1.0-b1`) before its plain release.
-- Ordinary PRs never touch the version. `Release.cmd -Beta` opens a release PR; once it's
-  merged, `Release.cmd -Tag` tags that commit `v<version>`. The friends' kit builds only from
-  a tagged release.
+- To release with a change, run `Release.cmd -Beta -Here` on its branch: it commits the next
+  version there, so the change's own PR carries the release. With nothing else to ship,
+  `Release.cmd -Beta` opens a release PR of its own. Either way, once merged,
+  `Release.cmd -Tag` tags the commit that set the version `v<version>`. The friends' kit builds
+  only from a tagged release. Other PRs never touch the version.
 - **Claude Code agents:** call `EnterWorktree` with the name `<type>-<slug>`. Claude Code names
   the local branch `worktree-<type>-<slug>`, so push it under its real name:
   `git push -u origin HEAD:<type>/<slug>` (`py tools/ci/conventions.py remote-branch <local>`

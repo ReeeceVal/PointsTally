@@ -327,6 +327,52 @@ class PageTest(unittest.TestCase):
             self.assertIn("Readable specs", f.read())
 
 
+NAMED = """# install-cutoff — Install-week cutoff
+
+**Issue:** #91
+**Roadmap:** `install-cutoff` · **Area:** rules · **Branch:** `feat-install-cutoff`
+
+## In short
+
+- A cutoff.
+"""
+
+
+class BoardStatusTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.co = checkout(self.tmp.name, "main", True)
+
+    def test_reads_the_issue_line(self):
+        spec = spec_in(self.tmp.name, "install-cutoff.md", NAMED, self.co)
+        self.assertEqual((spec.issue, spec.status), (91, ""))
+
+    def test_the_board_gives_a_spec_its_status(self):
+        spec = spec_in(self.tmp.name, "install-cutoff.md", NAMED, self.co)
+        sv.apply_board([spec], {91: "Now"})
+        self.assertEqual(spec.status, "now")
+        self.assertIn('<span class="now">Now</span>', sv.render_page(spec))
+
+    def test_the_board_wins_over_an_old_status_line(self):
+        text = NAMED.replace("**Issue:** #91", "**Status:** building\n**Issue:** #91")
+        spec = spec_in(self.tmp.name, "install-cutoff.md", text, self.co)
+        sv.apply_board([spec], {91: "done"})
+        self.assertEqual(spec.status, "done")
+        self.assertEqual(sv.open_specs([spec]), [])
+
+    def test_without_the_board_the_spec_still_lists_and_renders(self):
+        spec = spec_in(self.tmp.name, "install-cutoff.md", NAMED, self.co)
+        sv.apply_board([spec], {})
+        self.assertEqual(sv.open_specs([spec]), [spec])
+        self.assertNotIn('class="track"', sv.render_page(spec))
+
+    def test_a_legacy_spec_keeps_its_status_line(self):
+        spec = spec_in(self.tmp.name, "050-readable-specs.md", NEW_SHAPE, self.co)
+        sv.apply_board([spec], {0: "done"})
+        self.assertEqual(spec.status, "agreed")
+
+
 class RealSpecsTest(unittest.TestCase):
     def test_every_spec_in_the_repo_renders(self):
         co = checkout(sv.ROOT, "", True)
