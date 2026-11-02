@@ -1,111 +1,109 @@
 <!doctype html>
-<!-- The friends' kit how-to (ROADMAP #042, #052 for the vivoactive 4's widget). tools/kit/build_kit.ps1 fills in the VERSION,
-     MODELS and STEP6 placeholders from models.json, and replaces each img: placeholder with
-     that image inline (tools/kit/howto/ for the installer's screens, tools/screens/approved/ for the
-     watch's), so the kit's How to install.html is one file that opens and prints anywhere. -->
+<!-- The friends' kit how-to (ROADMAP #042, #052 for the vivoactive 4's widget, kit-howto-design for
+     its layout). tools/kit/build_kit.ps1 fills in the VERSION, MODELS and STEP6 placeholders from
+     models.json, and replaces each img: placeholder with that image inline (tools/kit/howto/ for
+     the installer's screens, tools/screens/approved/ for the watch's), so the kit's How to
+     install.html is one file that opens and prints anywhere, offline. The installer quotes the
+     "Without the installer" heading, so keep its words and its by-hand id. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to install Tally</title>
 <style>
-  :root { --ink: #1d1d1f; --dim: #5f6368; --line: #dadce0; --accent: #6b2fb3; --warn: #b45309; }
+  :root { --ink: #1a1a1a; --dim: #555; --line: #e2e2e2; --accent: #1f4e79; --code: #f3f3f3; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #fff; color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  h2 { font-size: 19px; margin: 28px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
-  .note { color: var(--dim); font-size: 13px; margin: 0 0 16px; }
-  .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
-  .steps li { display: grid; grid-template-columns: 38px 1fr; gap: 4px 10px; align-items: start; break-inside: avoid; }
-  .num { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700;
-         display: grid; place-items: center; }
-  .steps p { margin: 0 0 6px; }
-  .pic { grid-column: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .pic img.window { width: 200px; border: 1px solid var(--line); border-radius: 6px; }
-  .pic img.watch { width: 110px; border-radius: 50%; background: #000; }
-  .pic svg { width: 120px; height: 70px; }
-  .small { font-size: 13px; color: var(--dim); }
-  ul.models { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
-  td:first-child { font-weight: 700; width: 28px; color: var(--warn); }
-  code { font: 13px Consolas, monospace; background: #f1f3f4; padding: 1px 4px; border-radius: 3px; }
-  footer { margin-top: 24px; color: var(--dim); font-size: 12px; }
-  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+  h2 { font-size: 20px; color: var(--accent); margin: 40px 0 16px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 20px 0 4px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--accent); }
+  .lead { font-size: 17px; }
+  .meta { color: var(--dim); }
+  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+  ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2em minmax(0, 1fr);
+                  column-gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); break-inside: avoid; }
+  ol.steps > li:first-child { border-top: 0; padding-top: 0; }
+  ol.steps > li::before { content: counter(step); font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--accent); }
+  ol.steps > li > * { grid-column: 2; }
+  ol.steps p:last-child { margin-bottom: 0; }
+  ul.models { margin: 4px 0 0; padding-left: 20px; }
+  ul.models li { margin: 4px 0; }
+  .pics { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .pics img { display: block; max-width: 100%; height: auto; }
+  img.window { width: 500px; border: 1px solid var(--line); }
+  img.watch { width: 150px; border-radius: 50%; }
+  /* The glance fills only the top of its watch-face capture: show that strip. */
+  img.glance { width: 260px; aspect-ratio: 390 / 150; object-fit: cover; object-position: top; border-radius: 14px; }
+  code { font: 14px Consolas, "SF Mono", monospace; background: var(--code); padding: 1px 4px; border-radius: 3px; }
+  .about { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+  @page { size: A4; margin: 12mm 14mm; }
   @media print {
-    body { font-size: 12px; }
-    main { padding: 0; max-width: none; }
-    h1 { font-size: 22px; }
-    h2 { font-size: 15px; margin-top: 14px; }
-    .pic img.window { width: 150px; }
-    .pic img.watch { width: 80px; }
-    .pic svg { width: 90px; height: 52px; }
+    body { font-size: 10pt; line-height: 1.35; }
+    main { max-width: none; padding: 0; }
+    h1 { font-size: 18pt; margin-bottom: 6px; }
+    h2 { font-size: 13pt; margin: 14px 0 6px; break-after: avoid; }
+    h3 { font-size: 10pt; margin: 8px 0 2px; break-after: avoid; }
+    p { margin-bottom: 6px; }
+    ol.steps > li { padding: 5px 0; }
+    ul.models li { margin: 1px 0; }
+    .pics { margin-top: 6px; }
+    img.window { width: 230px; }
+    img.watch { width: 80px; }
+    img.glance { width: 160px; }
+    .about { margin-top: 16px; }
+    a { color: inherit; text-decoration: none; }
   }
 </style>
 </head>
 <body>
 <main>
-<h1>Tally, for your Garmin watch</h1>
-<p class="note">Tally estimates your weekly points for the wellness rewards programme from its published
-rules. It is not made by or connected with the programme or with Garmin, it comes with no
-warranty, and the programme's own app is always right. It assumes you are 18 to 64. You need a
-Windows PC to install it; a Mac works too, see "Without the installer". Kit {{VERSION}}, for:
-{{MODELS}}.</p>
-<p class="note">On a school or work laptop, or if the installer says <b>Problem 11</b>, the installer
-can't run: copy the app by hand instead, as in <a href="#by-hand">Without the installer</a>.</p>
+<h1>How to install Tally</h1>
+<p class="lead">Tally estimates your weekly points for the wellness rewards programme on your Garmin
+watch, from the programme's published rules.</p>
+<p class="meta">Kit {{VERSION}}, for: {{MODELS}}. You need a Windows PC to install it; a Mac works
+too, see <a href="#by-hand">Without the installer</a>.</p>
+<p>On a school or work laptop, or if the installer says <b>Problem 11</b>, the installer can't run:
+copy the app by hand instead, as in <a href="#by-hand">Without the installer</a>.</p>
 
 <h2>Install it</h2>
 <ol class="steps">
-  <li><span class="num">1</span><div><p><b>Download</b> the zip from the link, then <b>unzip it</b>:
-    right-click it and choose <i>Extract All</i>.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="A zip file becomes a folder"><rect x="6" y="12" width="34" height="46" rx="3" fill="#f1f3f4" stroke="#5f6368"/><path d="M23 12v46" stroke="#5f6368" stroke-dasharray="3 3"/><path d="M50 35h18m-6-6 6 6-6 6" stroke="#6b2fb3" stroke-width="3" fill="none"/><path d="M76 20h14l5 6h19v32H76z" fill="#fde68a" stroke="#b45309"/></svg></div></li>
-  <li><span class="num">2</span><div><p><b>Plug your watch in</b> to the PC with its charging cable, and
-    wait about 10 seconds.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="A watch on a cable to a laptop"><circle cx="22" cy="35" r="16" fill="#000" stroke="#5f6368" stroke-width="3"/><path d="M38 35c20 0 20 18 40 18" stroke="#5f6368" stroke-width="3" fill="none"/><rect x="74" y="14" width="40" height="28" rx="2" fill="#f1f3f4" stroke="#5f6368"/><path d="M68 46h52" stroke="#5f6368" stroke-width="4"/></svg></div></li>
-  <li><span class="num">3</span><div><p>Open the new folder and <b>double-click <code>Install-Tally</code></b>.
-    If Windows asks <i>Are you sure you want to run this software?</i> (from an <i>Unknown
-    Publisher</i>), click <i>Run</i>. If it says <i>Windows protected your PC</i> instead, click
-    <i>More info</i>, then <i>Run anyway</i>.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="Double-click Install-Tally"><rect x="34" y="6" width="40" height="46" rx="3" fill="#f1f3f4" stroke="#5f6368"/><path d="M42 20h24M42 28h24M42 36h16" stroke="#6b2fb3" stroke-width="3"/><text x="54" y="66" font-size="11" text-anchor="middle" fill="#1d1d1f">Install-Tally</text><path d="M86 40l10 14 3-7 7-2z" fill="#1d1d1f"/></svg></div></li>
-  <li><span class="num">4</span><div><p><b>Click Install</b>, and wait for <i>Done. Unplug the watch now.</i>
-    If anything goes wrong, the window says what to try and gives a <b>problem number</b>:
-    send me that number, or a photo of the window.</p></div>
-    <div class="pic"><img class="window" alt="The installer, ready" src="{{img:installer-ready.png}}"><img class="window" alt="The installer, done" src="{{img:installer-done.png}}"></div></li>
-  <li><span class="num">5</span><div><p><b>Unplug the watch.</b> It installs Tally by itself, which takes up
-    to a minute.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="Unplug the cable"><circle cx="22" cy="35" r="16" fill="#000" stroke="#5f6368" stroke-width="3"/><path d="M38 35h22" stroke="#5f6368" stroke-width="3"/><path d="M76 35h34" stroke="#5f6368" stroke-width="3"/><path d="M64 26l8 18M72 26l-8 18" stroke="#b45309" stroke-width="3"/></svg></div></li>
-  <li><span class="num">6</span><div><p><b>Add it to your glances</b> (on a vívoactive 4 or 4S, your
-    widgets). On your watch:</p>
-    <ul class="models">{{STEP6}}</ul></div>
-    <div class="pic"><img class="watch" alt="The Tally glance" src="{{img:midweek-glance.png}}"></div></li>
-  <li><span class="num">7</span><div><p><b>Set it up:</b> open Tally (PointTally Widget on a
-    vívoactive 4 or 4S), tap the week (or press
-    Start), choose <i>Settings</i>, and set your <b>weekly goal</b> to the one in the programme's app, and your
-    <b>birth date</b> (it sets your maximum heart rate).</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="Settings: weekly goal, birth date"><circle cx="60" cy="35" r="33" fill="#000"/><text x="60" y="25" font-size="9" text-anchor="middle" fill="#999">Settings</text><text x="60" y="40" font-size="10" text-anchor="middle" fill="#fff">Weekly goal</text><text x="60" y="54" font-size="10" text-anchor="middle" fill="#fff">Birth date</text></svg></div></li>
-  <li><span class="num">8</span><div><p><b>Check it.</b> After your next workout, open Tally: the workout
-    appears within a few minutes. Compare the week with the programme's app 2 days later, since
-    that one lags.</p></div>
-    <div class="pic"><img class="watch" alt="The week in Tally" src="{{img:midweek-week.png}}"></div></li>
+  <li><p><b>Download</b> the zip from the link, then <b>unzip it</b>: right-click it and choose
+    <i>Extract All</i>.</p></li>
+  <li><p><b>Plug your watch in</b> to the PC with its charging cable, and wait about 10 seconds.</p></li>
+  <li><p>Open the new folder and <b>double-click <code>Install-Tally</code></b>. If Windows asks
+    <i>Are you sure you want to run this software?</i> (from an <i>Unknown Publisher</i>), click
+    <i>Run</i>. If it says <i>Windows protected your PC</i> instead, click <i>More info</i>, then
+    <i>Run anyway</i>.</p></li>
+  <li><p><b>Click Install</b>, and wait for <i>Done. Unplug the watch now.</i> If anything goes
+    wrong, the window says what to try and gives a <b>problem number</b>: send me that number, or a
+    photo of the window.</p>
+    <div class="pics"><img class="window" alt="The installer, ready" src="{{img:installer-ready.png}}"><img class="window" alt="The installer, done" src="{{img:installer-done.png}}"></div></li>
+  <li><p><b>Unplug the watch.</b> It installs Tally by itself, which takes up to a minute.</p></li>
+  <li><p><b>Add it to your glances</b> (on a vívoactive 4 or 4S, your widgets). On your watch:</p>
+    <ul class="models">{{STEP6}}</ul>
+    <div class="pics"><img class="glance" alt="The Tally glance" src="{{img:midweek-glance.png}}"></div></li>
+  <li><p><b>Set it up:</b> open Tally (PointTally Widget on a vívoactive 4 or 4S), tap the week (or
+    press Start), choose <i>Settings</i>, and set your <b>weekly goal</b> to the one in the
+    programme's app, and your <b>birth date</b> (it sets your maximum heart rate).</p></li>
+  <li><p><b>Check it.</b> After your next workout, open Tally: the workout appears within a few
+    minutes. Compare the week with the programme's app 2 days later, since that one lags.</p>
+    <div class="pics"><img class="watch" alt="The week in Tally" src="{{img:midweek-week.png}}"></div></li>
 </ol>
 
 <h2 id="by-hand">Without the installer</h2>
 <p><b>Windows:</b> do steps 1 and 2 above (unzip, plug the watch in), then:</p>
 <ol class="steps">
-  <li><span class="num">1</span><div><p>Open <b>File Explorer</b> and click <b>This PC</b>. Your watch is
-    listed there by its name, like any drive: double-click it.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="This PC, with the watch listed"><rect x="4" y="4" width="112" height="62" rx="3" fill="#fff" stroke="#5f6368"/><text x="10" y="18" font-size="10" font-weight="700" fill="#1d1d1f">This PC</text><rect x="8" y="26" width="104" height="18" rx="2" fill="#efe6fb" stroke="#6b2fb3"/><circle cx="18" cy="35" r="6" fill="#000" stroke="#5f6368" stroke-width="2"/><text x="30" y="39" font-size="10" fill="#1d1d1f">Your watch</text><rect x="8" y="48" width="104" height="14" rx="2" fill="#f1f3f4"/><text x="30" y="58" font-size="9" fill="#5f6368">Local Disk (C:)</text></svg></div></li>
-  <li><span class="num">2</span><div><p>Open <b>Internal Storage</b>, then <b>GARMIN</b>, then
-    <b>Apps</b>. Leave this window open.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="Internal Storage, then GARMIN, then Apps"><rect x="4" y="12" width="112" height="46" rx="3" fill="#fff" stroke="#5f6368"/><text x="12" y="31" font-size="10" fill="#1d1d1f">Internal Storage ›</text><text x="12" y="47" font-size="10" fill="#1d1d1f">GARMIN › <tspan font-weight="700" fill="#6b2fb3">Apps</tspan></text></svg></div></li>
-  <li><span class="num">3</span><div><p>In the kit's folder, open <b><code>watches</code></b>, then the folder
-    named after <b>your watch</b> (the name is under <i>Settings, About</i> on the watch).</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="The kit's watches folder, then your watch's folder"><path d="M8 14h14l4 5h26v28H8z" fill="#fde68a" stroke="#b45309"/><text x="30" y="58" font-size="9" text-anchor="middle" fill="#1d1d1f">watches</text><path d="M58 33h10m-4-4 4 4-4 4" stroke="#6b2fb3" stroke-width="2" fill="none"/><path d="M76 14h14l4 5h20v28H76z" fill="#fde68a" stroke="#b45309"/><text x="95" y="58" font-size="9" text-anchor="middle" fill="#1d1d1f">your watch</text></svg></div></li>
-  <li><span class="num">4</span><div><p><b>Drag <code>Tally.prg</code></b> (on a vívoactive 4 or 4S,
-    <code>TallyWidget.prg</code>) from there into the watch's <b>Apps</b> window, and wait for the
-    copy to finish.</p></div>
-    <div class="pic"><svg viewBox="0 0 120 70" aria-label="Drag Tally.prg into Apps"><rect x="4" y="12" width="44" height="46" rx="3" fill="#fff" stroke="#5f6368"/><rect x="12" y="22" width="28" height="24" rx="2" fill="#f1f3f4" stroke="#5f6368"/><text x="26" y="54" font-size="8" text-anchor="middle" fill="#1d1d1f">Tally.prg</text><path d="M52 35h18m-6-6 6 6-6 6" stroke="#6b2fb3" stroke-width="3" fill="none"/><rect x="74" y="12" width="42" height="46" rx="3" fill="#efe6fb" stroke="#6b2fb3"/><text x="95" y="38" font-size="10" font-weight="700" text-anchor="middle" fill="#6b2fb3">Apps</text></svg></div></li>
+  <li><p>Open <b>File Explorer</b> and click <b>This PC</b>. Your watch is listed there by its
+    name, like any drive: double-click it.</p></li>
+  <li><p>Open <b>Internal Storage</b>, then <b>GARMIN</b>, then <b>Apps</b>. Leave this window
+    open.</p></li>
+  <li><p>In the kit's folder, open <b><code>watches</code></b>, then the folder named after
+    <b>your watch</b> (the name is under <i>Settings, About</i> on the watch).</p></li>
+  <li><p><b>Drag <code>Tally.prg</code></b> (on a vívoactive 4 or 4S, <code>TallyWidget.prg</code>)
+    from there into the watch's <b>Apps</b> window, and wait for the copy to finish.</p></li>
 </ol>
 <p>Then carry on from step 5 above: unplug the watch. The installer also turns on a log I may ask
 for one day; copying by hand skips it, which is fine.</p>
@@ -119,22 +117,28 @@ Then carry on from step 5.</p>
 settings.</p>
 
 <h2>If something goes wrong</h2>
-<table>
-  <tr><td>A</td><td>Tally (PointTally Widget on a vívoactive 4 or 4S) isn't on the watch a few minutes after unplugging. Restart the watch. If it's
-    still missing, send me the watch's model from <i>Settings, About</i>: it was probably the file
-    for another watch.</td></tr>
-  <tr><td>B</td><td>Tally shows no workouts after one. Wait 5 minutes and open it again. If there's still
-    nothing, send me a photo of the Tally screen.</td></tr>
-  <tr><td>C</td><td>(Without the installer) The Mac doesn't show the watch. Install OpenMTP and open it
-    with the watch plugged in.</td></tr>
-  <tr><td>D</td><td>(Without the installer) There's no <i>GARMIN</i> or <i>Apps</i> folder. Open the
-    watch's <i>Internal Storage</i> first: the folders are inside it. If not, send me a screenshot.</td></tr>
-  <tr><td>E</td><td>(Without the installer) <i>A file with this name already exists.</i> Delete the
-    <code>.prg</code> file of that name already in <i>Apps</i>, then copy again.</td></tr>
-</table>
+<h3>Tally isn't on the watch a few minutes after unplugging</h3>
+<p>Restart the watch. If it's still missing, send me the watch's model from <i>Settings,
+About</i>: it was probably the file for another watch. (On a vívoactive 4 or 4S, look for
+PointTally Widget.)</p>
+<h3>Tally shows no workouts after one</h3>
+<p>Wait 5 minutes and open it again. If there's still nothing, send me a photo of the Tally
+screen.</p>
+<h3>The Mac doesn't show the watch</h3>
+<p>Install OpenMTP and open it with the watch plugged in.</p>
+<h3>There's no GARMIN or Apps folder</h3>
+<p>Open the watch's <i>Internal Storage</i> first: the folders are inside it. If not, send me a
+screenshot.</p>
+<h3><i>A file with this name already exists</i></h3>
+<p>Delete the <code>.prg</code> file of that name already in <i>Apps</i>, then copy again.</p>
+<p>When the installer hits a problem, it also saves <code>Tally install report.txt</code> to your
+Desktop: send it along with the problem number.</p>
 
-<footer>Kit {{VERSION}}. The installer saves <code>Tally install report.txt</code> to your Desktop
-when something goes wrong: send it along with the problem number.</footer>
+<div class="about">
+<p>Tally is not made by or connected with the programme or with Garmin, and it comes with no
+warranty. The programme's own app is always right. Tally assumes you are 18 to 64.</p>
+<p>Kit {{VERSION}}.</p>
+</div>
 </main>
 </body>
 </html>
