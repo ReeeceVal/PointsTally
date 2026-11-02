@@ -1,0 +1,217 @@
+# 021 — Store publication
+
+**Issue:** #93
+**Roadmap:** `021` · **Area:** platform · **Branch:** `feat-store-publication`
+
+## In short
+
+- PointTally, the glance app, listed free on the Connect IQ store.
+
+## Where it sits
+
+- Needs first: the install-week cutoff, a backed-up signing key, a public repo
+- Affects: the release steps, the README and the friends' kit
+- Next: a store beta, then the upload; review takes up to two weeks
+
+## Changes
+
+- Anyone with a supported watch installs it from the Connect IQ phone app
+- Goal, birth date and step alerts can be set from the phone too
+- A store page: icon, banner, screenshots and an honest description
+- A short privacy note: nothing leaves the watch
+- One command builds the upload file from a release
+- Friends move from the kit to the store
+
+## Your call
+
+1. Which apps go on the store? **Decided (2 Nov):** the glance app only
+2. Which watches at launch? **Default:** the four the kit supports today
+3. Store name? **Default:** PointTally
+4. Price? **Default:** free, with no donation link
+5. Keep the current app identity, so friends' weeks carry over? **Default:** yes
+6. Add phone settings for goal, birth date and step alerts? **Default:** yes
+7. Try a private store beta before the real upload? **Default:** yes
+8. Whose rules does the page name? **Default:** South Africa's 2026 table, ages 18 to 64
+9. Where does the privacy note live? **Default:** in the repo, made public at launch
+10. Support contact? **Default:** a new email address made for the store
+11. Build the install-week cutoff first? **Default:** yes
+12. A first-open prompt for goal and birth date? **Default:** no; phone settings cover it
+
+## Not doing
+
+- The workout data field, and PointTally Widget for the vívoactive 4
+- More watch models (device breadth is its own item)
+- Paid features, tips or adverts
+- Other countries' or age groups' points tables
+
+## Risks
+
+- Sessions and scoring: none; the app's scoring is unchanged
+- Memory: phone settings add a little; checked on each watch
+- Existing installs: your week could reset on the switch; tried on your watch first
+- Lost signing key: no more updates ever; back it up before uploading
+- Other ages or countries score wrongly; the store page says so
+
+## Done when
+
+- PointTally shows in the Connect IQ store and installs from your phone
+- Changing the goal on the phone changes it on the watch
+- Your week survives the switch from the kit to the store
+- A friend installs it from the store with no PC
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+Research done 2 Nov 2026; sources are listed under [Sources](#sources). The issue's comment of
+the same date summarises it. Decision 1 is the user's comment on #93 (2 Nov): "focus on the
+glance to publish", which narrows D-032's two listings to one for now.
+
+### Acceptance criteria
+
+**Before the upload**
+
+- [ ] `install-cutoff` merged (a stranger's first open asks nothing about earlier weeks).
+- [ ] The developer key is backed up off the PC (two places), and the README's developer half
+      says why. Checked by the user.
+- [ ] `apps/glance/resources/settings/settings.xml` offers weekly goal, the birth date group,
+      max HR override and step alerts, with the same ranges as the on-watch menu; a change made
+      from the phone reaches the glance and the next wake (`onSettingsChanged`). Unit test for
+      the ranges against `NumberRange`; simulator (Trigger App Settings).
+- [ ] Glance and background peaks unchanged within 1 KB on all four products (CI `HEALTH`).
+- [ ] Launcher icons at each product's own size (VA5 56, FR165 54, fenix 7X 40), so the export
+      prints no scaling warning.
+- [ ] `Build-Store.cmd` (`tools/store/build_store.ps1`) builds `Tally.iq` from a release tag
+      with the real key, `-e -r -l 3`, refuses a beta version or a dirty tree, and prints the
+      version to type into the upload form. CI runs the same export with its throwaway key
+      when `apps/glance` or `shared/` changes, so a packaging error fails the PR.
+- [ ] Store assets under `tools/store/assets/`, made by `tools/store/assets.py` from the
+      approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
+      size limits below. Repo checks: no brand words in them or in the listing text.
+- [ ] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
+      paste; reviewed by the user. `PRIVACY.md` at the root.
+- [ ] Repo public (#023 already prepared it); the listing links the source and privacy note.
+
+**Beta (private)**
+
+- [ ] A beta `.iq` with a second app ID (`Build-Store.cmd -Beta`) uploaded with "Beta App"
+      ticked; installed from the phone on the VA5; phone settings change the goal; a workout
+      rebuilds; the log's file name noted.
+
+**Release**
+
+- [ ] `Release.cmd -Final` gives `1.0.0`; tagged; `.iq` built from the tag and uploaded.
+- [ ] While pending, the developer download installs over the kit build on the VA5 and the
+      week survives (or the loss is understood and written into the README's install notes).
+- [ ] Approved and listed; a friend installs from the store without a PC.
+- [ ] README: a store link at the top of the users' half; the kit kept for the widget only.
+
+### Approach
+
+**Upload file.** `monkeyc -e -r -w -l 3 -f apps/glance/monkey.jungle -y <key> -o <dir>/Tally.iq`.
+Tried 2 Nov in CI's image (SDK 9.2.0): builds all seven part numbers of the four products in
+45 s, 530 KB, a 7-zip archive holding `manifest.xml`, `manifest.sig2`, `dev_key.pub` and one
+signed `Tally.prg` plus `debug.xml` per part number. Warnings only: launcher icon scaling
+(fr165, fr165m, fenix7x) and two unreachable statements. The manifest has no `version`
+attribute and needs none: the version is typed into the upload form. Use `Version.mc`'s value.
+`-o` needs a folder part (forum: a bare name fails on some SDKs). The store's minimum SDK for
+uploads is 8.1 (Jul 2025); we are on 9.2.
+
+**Signing key and app ID.** The `.iq` carries `dev_key.pub`, and the store ties the app to it:
+every later upload must be signed with the same key. Losing `~/.garmin/developer_key.der` ends
+updates for good, so back it up before the first upload. Keep the app ID
+`e6b284d17cc5419c80eb12c6145b42e8`: Storage and Properties are per app ID, so the kit installs
+and the author's watch keep their weeks only under the same ID. Whether a store install over a
+sideload keeps Storage is unverified (forum threads cover only the file name), hence the check
+on the VA5 while pending (the developer can download a pending app). A store install takes a
+store-generated `.prg` name, so the log becomes `LOGS/<that name>.TXT`: `pull_watch.ps1` and
+`quality_report.py` must find it (match by the journal's first line, not the name).
+
+**Beta.** Garmin's beta needs a second app ID in the manifest; it is visible only to the
+uploading account, so it tests the phone install and phone settings but not the ID crossover.
+`build_store.ps1 -Beta` swaps the ID in a temporary copy of the manifest (as the screens build
+does with `entry`), never in the repo.
+
+**Phone settings.** Sideloads never had them; store installs get them in the Connect IQ app and
+Garmin Express. Mirror the field's `settings.xml` and add `weeklyGoal` and `stepAlerts`.
+Settings reach the app as Properties; add `TallyApp.onSettingsChanged` to rebuild the glance
+summary (`Week.update`) and refresh open views. The background already reads Properties each
+wake. Strings need titles and descriptions; keep the on-watch menu as the main path.
+
+**Store assets** (brand guidelines, forum-reported limits; check the form on upload):
+
+| Asset | Size | Limit | Source |
+|---|---|---|---|
+| Store icon | 500×500 sRGB, 10 px padding, solid non-black background, no Garmin marks | 300 KB | the launcher icon's tally-mark ring, redrawn large |
+| Hero image | 1440×720 | ~2 MB | a VA5 frame with the glance and the week; no text, so one version serves all languages |
+| Screenshots | square (non-square is stretched) | 150 KB each, PNG | `tools/screens/approved/`: glance, week, a day, the check question, goal reached |
+| On-watch store icon | 128×128 | optional | skip |
+
+**Listing text** must, by the App Review Guidelines (4a, 4b, 1c, 3c, 2b): list every feature and
+limit (supported watches; one country's 2026 table; ages 18–64; a rebuilt score is an
+estimate and may ask a question; heart-rate history depth); state no phone, account or
+internet is needed; say it is not affiliated with Garmin or the programme ("the wellness
+rewards programme", never its name, D-017); say it is not a medical device and is for
+information only; give the support route and its limits; link the privacy note; explain each
+permission (background wakes after workouts, heart-rate history, birth year, notifications).
+The programme's name stays out even though members search for it: people find the app by
+word of mouth and the README, not store search.
+
+**Privacy note** (`PRIVACY.md`, linked from the listing): data processed (activity summaries,
+heart-rate history, steps, birth date, settings), all on the watch; nothing collected, sent or
+shared; deleting the app deletes it; contact address. The guidelines (3c) require a notice of
+the developer's own; GDPR obligations are light because nothing is collected off the device.
+
+**Accounts and policy.** Upload at apps-developer.garmin.com (the developer dashboard moved there,
+Nov 2025). Accept the Connect IQ Developer Agreement; the account name must be a real name or
+an alias that impersonates no one. Trader verification (EU Digital Services Act) is required
+only for apps that ask for money, tips included (announcement, 23 Dec 2024): a free app with no
+donation link needs none. Rejection reasons are emailed to the **app's** contact address, not
+the account's. Reviews are "within 72 hours" officially, but since early Oct 2026 a submission
+backlog has held new apps up to two weeks, with paid merchant accounts ($100 a year) promised
+priority. Plan the upload a fortnight before it's wanted; don't pay for priority.
+
+**Licence.** The store distributes binaries; GPL-3.0 is met by the public source the listing
+links. The user is the only copyright holder, so the Developer Agreement's licence to Garmin
+doesn't conflict.
+
+**Rejected alternatives.** Publishing the field as well (user's call, 2 Nov). Opening up all
+69 tier A watches at launch: each product is a promise of a simulator look (DEVICE_SUPPORT §10);
+that is the device-breadth item. A new app ID for the store: would orphan every existing week.
+A gated or unlisted store page: the store has none; a listing must pass review anyway.
+
+### After launch
+
+- New devices appear only after an SDK device update and a re-upload: a periodic release adds
+  them (DEVICE_SUPPORT §10).
+- Store reviews can't be answered privately; point users to the support address in the
+  description.
+- The kit keeps building for the widget, and for anyone without the phone app.
+
+### Rollback
+
+Before approval: delete the upload in the dashboard; nothing reaches users. After: hide the
+app or upload a fixed version (a new upload can reset popularity stats, forum). Phone settings
+are additive: removing `settings.xml` leaves the on-watch menu working. The `.iq` tooling and
+CI export step are separate files and revert cleanly.
+
+### Sources
+
+- [App Review Guidelines](https://developer.garmin.com/connect-iq/app-review-guidelines/) (last updated 13 Oct 2021, read 2 Nov 2026)
+- [Publishing to the Store](https://developer.garmin.com/connect-iq/core-topics/publishing-to-the-store/) and [Beta Apps](https://developer.garmin.com/connect-iq/core-topics/beta-apps/)
+- [Connect IQ brand guidelines](https://developer.garmin.com/brand-guidelines/connect-iq/): icon and hero sizes
+- [Trader verification](https://forums.garmin.com/developer/connect-iq/b/news-announcements/posts/trader-verification) (23 Dec 2024)
+- [Changes to the Connect IQ Store](https://forums.garmin.com/developer/connect-iq/b/news-announcements/posts/changes-to-the-connect-iq-store) (20 Nov 2025): phone app only, dashboard moved
+- [Minimum SDK 8.1 for uploads](https://forums.garmin.com/developer/connect-iq/f/discussion/414912/in-july-we-will-be-setting-the-minimum-sdk-version-to-8-1-for-uploading-apps-to-the-store) (forum, 2025)
+- [Review delays](https://the5krunner.com/2026/10/16/connect-iq-store-delays/) (16 Oct 2026) and [Notebookcheck](https://www.notebookcheck.net/Garmin-Connect-IQ-Flood-of-AI-apps-causes-delays-Garmin-promises-improvements.1428354.0.html) (19 Oct 2026)
+- [Image size limits](https://forums.garmin.com/developer/connect-iq/f/connect-iq-web-store/427625/i-want-nice-things-reasonable-image-size-limitations) (forum, users not staff)
+- [App approval exceptions](https://forums.garmin.com/developer/connect-iq/w/wiki/10/app-approval-exceptions) (wiki, May 2024): medical wording
+- [Rejection reasons by email](https://forums.garmin.com/developer/connect-iq/f/connect-iq-web-store/426127/reasons-for-an-iq-store-app-to-be-rejected-after-review) (forum)
+- [Sideload and store file names](https://forums.garmin.com/developer/connect-iq/f/discussion/360007/prg-app-names/1751383) (forum)
+
+### Verification
+
+- 2 Nov 2026: `monkeyc -e -r -w -l 3` export of the glance app in CI's image, SDK 9.2.0, with a
+  throwaway key: 7 of 7 builds, `Tally.iq` 530 KB; contents and warnings as in Approach.
