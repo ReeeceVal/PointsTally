@@ -67,16 +67,23 @@ roadmap file, frozen: the repo checks refuse edits to it.
   "Raised <date>" into a new item. The items moved from the old file keep their Raised lines,
   because their Created date is the day of the move. Dated bullets in the body still date each
   finding and decision.
-- **No labels, milestones or sub-issues for roadmap items.** Area is a board field, priority is
-  Status, and an item big enough to split becomes two items. Labels are for kinds of issue the
-  board doesn't track, such as `needs-fix`.
+- **No labels or milestones for roadmap items.** Area is a board field and priority is Status.
+  Labels are for kinds of issue the board doesn't track, such as `needs-fix`.
+- **Relationships** between items are GitHub's own links, never lines in a body, set with
+  `roadmap.py link` (or the same flags on `idea`) and printed by `show`:
+  - *blocked by* / *blocks*: one must be done before the other starts. An agent doesn't start
+    an item with an open blocker without asking the author, and `status ... done` names what
+    it unblocks.
+  - *sub-issue of*: a piece split off a bigger item, worth its own PR. The parent is done only
+    once its pieces are. Usually the parent is also *blocked by* the piece.
+  - *relates to*: worth reading together, with no order between them.
 - **Archiving** a card only hides it from the board's views; the issue and its status stay. Use
   it to tidy old `done` cards, never in place of `parked`, which records that an approach was
   ruled out. `roadmap.py tidy` leaves archived cards alone.
 - **The issue's body** is the item's pre-spec, kept current in place, in these sections:
   *Summary* (one or two lines), *Known so far* (research and facts, dated, with a source),
   *Decided* (choices for this item, dated), *Open questions* (numbered), *Left* (once building)
-  and *Links* (the spec, decisions, related items). Long research goes in a dated comment, with
+  and *Links* (the spec, decisions and outside sources; other items are relationships, below). Long research goes in a dated comment, with
   one line under *Known so far*. A choice that binds more than one item still becomes a D-entry
   in `docs/DECISIONS.md`.
 - **Comments** are the item's conversation: the research log, the author's own remarks and
@@ -118,6 +125,8 @@ py tools/roadmap.py note pace-line --decided "A step per day" --open "Hide it at
 py tools/roadmap.py note pace-line --settle 1 "Yes, once the goal is reached"
 py tools/roadmap.py status pace-line now --left "Check it on the watch"
 py tools/roadmap.py comment pace-line "Agreed in chat: the marker hides once the goal is met"
+py tools/roadmap.py link pace-line --blocked-by goal-met-colour
+py tools/roadmap.py link pace-line --relates install-cutoff --remove
 py tools/roadmap.py show pace-line
 ```
 
