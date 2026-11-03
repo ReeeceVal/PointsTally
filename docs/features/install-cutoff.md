@@ -1,0 +1,94 @@
+# install-cutoff — Start from the install week
+
+**Issue:** #106
+**Roadmap:** `install-cutoff` · **Area:** capture · **Branch:** `feat-install-cutoff`
+
+## In short
+
+- A new install only rebuilds workouts from that week's Saturday on.
+
+## Where it sits
+
+- Needs first: nothing
+- Affects: the first days after installing, on every watch, the widget too
+- Unblocks: the store listing, which lists this as needed first
+- Next: you agree this, then I build it
+
+## Changes
+
+- A new user is never asked about last week's workouts
+- Workouts from before the install week are left out
+- This week's workouts before the install still count
+- This week's steps all count, as now
+- Existing installs see no change
+
+## Your call
+
+1. Workouts before the install week: ignore them? **Decided (24 Oct):** yes
+2. This week's workouts too old for heart rate? **Decided (24 Oct):** asked about, as now
+3. A workout ending just past Friday midnight? **Default:** counts, by its end
+4. Tell the user anything about the cutoff? **Default:** no, nothing on screen
+
+## Not doing
+
+- Asking new users for their goal or birth date
+- Scoring last week, even as a past week
+- Changing how far back existing installs look
+
+## Risks
+
+- Sessions and scoring: only workouts before install week are dropped, by design
+- Memory: none worth measuring; one comparison in the history walk
+- Existing installs: none; their install date is weeks old
+- A reinstall wipes the week anyway, as it does today
+
+## Done when
+
+- A fresh install mid-week lists this week's workouts only
+- No questions about last week's workouts appear
+- An old install keeps rebuilding the last eight days
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### Acceptance criteria
+
+**Cutoff** (unit tests in `apps/glance/test/RebuildTest.mc`, run by both the glance and widget test builds)
+- [ ] With `installed` on a Wednesday, a history entry that started and ended the Friday before is not rebuilt, and isn't counted in `Health`'s waiting count (`unrebuilt`).
+- [ ] An entry from the install week's Saturday, before the install time, is rebuilt.
+- [ ] An entry that starts Friday 23:40 and ends Saturday 00:20 of the install week is rebuilt (Your call 3).
+- [ ] With `installed` 30 days ago (every existing test's setup), the cutoff is still 8 days ago: the existing rebuild tests pass unchanged.
+- [ ] With no `installed` key (before `migrate` has run), the cutoff is 8 days ago.
+
+**Nothing else moves**
+- [ ] `migrate` still reads `Store.KEEP_SEC` back, so a spike's rows carry over (`rebuild_migratesTheSpikesRows` passes).
+- [ ] No new Storage key; the screens tour is unchanged (CI's Screens check passes without approval).
+- [ ] `./Check-Repo.cmd -MonkeyC` passes for both apps (CI: field untouched, glance built and tested).
+
+**On the watch** (after merge, when a friend next installs from the kit)
+- [ ] A fresh install's first open shows no questions about the previous week; the log's `UAH` lines start at or after the install week's Saturday.
+
+### Approach
+
+All in `apps/glance/source/Rebuild.mc`, which the widget compiles too.
+
+- `readHistory(rows, maxAge, keep)` computes `cutoff = now - maxAge` today. `startNextJob` passes `MAX_AGE_SEC` (8 days). Add a function `installCutoff() as Number` returning the install week's Saturday 00:00 (local), or 0 when `Store.KEY_INSTALLED` is missing, and have `startNextJob` pass it as a new `notBefore` argument. In `readHistory`, an entry passes when `start >= now - maxAge` **and** `start + duration >= notBefore` (Your call 3: judged by its end, the same as the day a session counts on, `Schema.sessionDayByEnd`). An entry with an unknown duration (-1) is judged by its start.
+- `migrate` passes 0 for `notBefore`: it runs before `installed` is written and must keep reading `Store.KEEP_SEC` back for the spike's rows.
+- The install week's start, without a new key: `Week.weekStart(Clock.today().value(), schema)` gives this week's Saturday; step back 7 days at a time while it's after `installed`. That's the same day arithmetic `Week` already uses (exact without DST; a DST week shifts it an hour, which the module's header already accepts). The `Schema` is `PointsConfig`'s current one, as in `Week.update`. Rejected: storing the install week's start as a key at install (a Storage layout change, and existing installs would lack it); Gregorian moment arithmetic from the install epoch (more code in the background for the same answer).
+- Existing installs: `installed` is their first v1 wake (spike migration or fresh install), weeks ago, so `notBefore` is older than 8 days and changes nothing. Rows are never deleted by this; only unrebuilt entries are skipped.
+- `Week.updatePastWeek` already skips weeks that ended before the install, so last week never appears as a past week; no change there.
+- Tests: `historyForTest` entries plus `Storage.setValue("installed", …)` set to a known weekday. Use `Week.weekStart` in the test to place entries, so the test doesn't depend on which weekday CI runs.
+- Tooling: `tools/quality_report.py`'s capture check only counts activities that end after the log's first line, so pre-install activities aren't reported as `NOT REBUILT`. No change needed; confirm on the first friend's pull.
+
+Memory: one extra comparison per history entry and a short loop at job start, in the background. Not worth a measurement beyond CI's existing ones.
+
+### Rollback
+
+Revert the PR. Nothing stored changes, so an installed watch running either version reads the same Storage. A session left out under this change would be rebuilt by the reverted build if it is still within 8 days.
+
+### Verification
+
+- (3 Nov) Spec drafted from the issue; the 24 Oct decisions (from the first friend's install, `042`) are Your call 1 and 2.
