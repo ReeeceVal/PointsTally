@@ -122,7 +122,7 @@ module Rebuild {
 
     //! Starts a job for the newest activity that has no row yet. Returns whether one started.
     function startNextJob() as Boolean {
-        var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST);
+        var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST, installCutoff());
         // The health screen's "Waiting", counted here because only the background reads the
         // history. It holds while a job runs, since the job's activity is still waiting.
         Health.set(Health.H_WAITING, unrebuilt);
@@ -262,18 +262,43 @@ module Rebuild {
         return false;
     }
 
-    //! The newest `keep` history entries that started at most `maxAge` ago and have no row in
-    //! `rows`, as [start epoch, duration s, distance m, sport], newest first, with -1 for
-    //! anything the watch didn't give. The iterator is oldest first (measured on the VA5), so
-    //! every entry is walked, up to MAX_HISTORY_WALK.
-    function readHistory(rows as Array<Array<Number>>?, maxAge as Number, keep as Number) as Array<Array<Number>> {
+    //! The start of the week the app was installed in (install-cutoff): a new user isn't asked
+    //! about the weeks before it. 0 (no cutoff) for an install older than MAX_AGE_SEC, which
+    //! cuts off nothing more, and before migrate() has stored the install time.
+    function installCutoff() as Number {
+        var installed = Store.number(Store.KEY_INSTALLED, 0);
+        if (installed <= 0 || Clock.now().value() - installed > MAX_AGE_SEC) {
+            return 0;
+        }
+        var start = Week.weekStart(Clock.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+        while (start > installed) {
+            start -= 7 * Week.DAY;
+        }
+        return start;
+    }
+
+    //! Whether a history entry started at most `maxAge` ago (`cutoff`), ended at or after
+    //! `notBefore` (judged by its end, like the day it counts on; by its start when the
+    //! duration is unknown), and has no row in `rows`.
+    function wanted(rows as Array<Array<Number>>?, start as Number, duration as Number, cutoff as Number,
+                    notBefore as Number) as Boolean {
+        return start >= cutoff && start + (duration > 0 ? duration : 0) >= notBefore
+            && (rows == null || Store.sessionAt(rows, start) == null);
+    }
+
+    //! The newest `keep` history entries that pass wanted(), as [start epoch, duration s,
+    //! distance m, sport], newest first, with -1 for anything the watch didn't give. The
+    //! iterator is oldest first (measured on the VA5), so every entry is walked, up to
+    //! MAX_HISTORY_WALK.
+    function readHistory(rows as Array<Array<Number>>?, maxAge as Number, keep as Number,
+                         notBefore as Number) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
         var cutoff = Clock.now().value() - maxAge;
         unrebuilt = 0;
         var fake = historyForTest;
         if (fake != null) {
             for (var i = 0; i < fake.size(); i++) {
-                if (fake[i][0] >= cutoff && (rows == null || Store.sessionAt(rows, fake[i][0]) == null)) {
+                if (wanted(rows, fake[i][0], fake[i][1], cutoff, notBefore)) {
                     unrebuilt++;
                     keepNewest(kept, fake[i], keep);
                 }
@@ -296,14 +321,15 @@ module Rebuild {
             if (start > 0) {
                 Health.atLeast(Health.H_NEWEST, start);
             }
-            if (start >= cutoff && (rows == null || Store.sessionAt(rows, start) == null)) {
+            var duration = activity.duration;
+            var seconds = duration != null ? duration.value() : -1;
+            if (wanted(rows, start, seconds, cutoff, notBefore)) {
                 unrebuilt++;
-                var duration = activity.duration;
                 var distance = activity.distance;
                 var type = activity.type;
                 keepNewest(kept, [
                     start,
-                    duration != null ? duration.value() : -1,
+                    seconds,
                     distance != null ? distance : -1,
                     type != null ? type : -1
                 ] as Array<Number>, keep);
@@ -412,7 +438,7 @@ module Rebuild {
         var old = Store.get("results") as Array<Array<Number or String>>?;
         if (old != null) {
             var rows = Store.sessions();
-            var entries = readHistory(null, Store.KEEP_SEC, 20);
+            var entries = readHistory(null, Store.KEEP_SEC, 20, 0);
             var written = 0;
             for (var i = 0; i < old.size(); i++) {
                 var start = old[i][0] as Number;
