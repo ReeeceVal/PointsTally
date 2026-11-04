@@ -29,9 +29,11 @@ import png  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_NEW = os.path.join(HERE, "bin", "new")
 DEFAULT_APPROVED = os.path.join(HERE, "approved")
-# Peak memory per screen kind, in bytes. The glance's comes from #016 (its limit is 64 KB);
-# the app views have no budget yet, so only their peak is reported.
-BUDGETS = {"glance": 40 * 1024}
+# Peak memory per screen kind, in bytes. The glance's limit is 64 KB on every supported watch;
+# #016 set 40 KB, raised to 48 (three quarters) when #020's alerts took the glance to 40.2,
+# since the glance loads the background's code too. The app views have no budget yet, so only
+# their peak is reported.
+BUDGETS = {"glance": 48 * 1024}
 # The share of a budget that warns before it fails.
 NEAR = 0.95
 # Pixels that may differ before a screen counts as changed. The simulator draws the same

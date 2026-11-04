@@ -189,3 +189,8 @@ so the toggle's value survives either way.
   `KEY_ALERTS`, the Alerts label and 14 `alerts_*` tests in `apps/glance/test/AlertsTest.mc`.
   `compile_check.py local`: glance (tests, screens, fr165, fr165m, fenix7x) and widget (tests,
   vivoactive4s) built in 57 s. Unit tests run in CI (user's preference, 4 Nov).
+- 4 Nov: CI run 1: glance and widget unit tests passed, the new `alerts_*` included. Screens failed
+  on memory only (0 screens changed): the glance peaked at 40.2 KB against #016's 40 KB budget
+  (36.9 before), because the glance loads the background's code too. The user chose to raise the
+  screens budget to 48 KB, three quarters of the 64 KB limit every supported watch has
+  (`tools/screens/compare.py`).
