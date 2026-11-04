@@ -102,7 +102,7 @@ class TallyGlance extends WatchUi.GlanceView {
         }
 
         dc.setColor(reached ? Palette.GOAL_TODAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(2, textY, TOTAL_FONT, total, vcenter);
+        dc.drawText(0, textY, TOTAL_FONT, total, vcenter);
         var x = dc.getTextWidthInPixels(total, TOTAL_FONT) + GOAL_GAP;
         // Smaller text sits on the total's baseline rather than its middle.
         var drop = (dc.getFontHeight(TOTAL_FONT) - dc.getFontHeight(Graphics.FONT_XTINY)) / 4;
