@@ -460,6 +460,9 @@ class CiTestTest(unittest.TestCase):
         "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z FAILED (passed=103, failed=1, errors=0)",
         "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z STOREFAIL,1793644885,journal",
         "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z ##[error]Unit tests failed (glance)",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z ##[error]FAILED (passed=103, failed=1, errors=0)",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z ##[error]Process completed with exit code 1.",
+        "Build and unit tests (vivoactive5)\tRun\t2026-11-02T18:41:31.2396785Z ##[error]Process completed with exit code 1.",
         "Build and unit tests (field)\tRun\t2026-11-02T18:41:31.2396785Z ERROR: vivoactive5: apps/field/source/A.mc:3,1: no",
         "Build and unit tests (widget)\tRun\t2026-11-02T18:41:31.2396785Z PASSED (passed=37, failed=0, errors=0)",
         "Build and unit tests (glance)\tRun\t2026-11-02T18:41:46.1805344Z SCREENS,13 checked,0 changed,glance peak 36.9 KB of 40",
@@ -486,7 +489,8 @@ class CiTestTest(unittest.TestCase):
 
     def test_summary(self):
         jobs = {"Build and unit tests (widget)": "success", "Build and unit tests (glance)": "failure",
-                "Build and unit tests (field)": "success", "Repo checks": "success", "CI passed": "failure"}
+                "Build and unit tests (field)": "success", "Repo checks": "success", "CI passed": "failure",
+                "Build and unit tests (vivoactive5)": "failure"}
         lines = ct.summary(1, "https://x", jobs, ct.parse_log(self.LOG), "bin/ci/1.log")
         self.assertEqual(lines[1:4], [
             "  field   success  not touched by this change",
@@ -496,6 +500,7 @@ class CiTestTest(unittest.TestCase):
         self.assertIn("      Unit tests failed (glance)", lines)
         self.assertIn("  widget  success  PASSED (passed=37, failed=0, errors=0)", lines)
         self.assertNotIn("  Repo checks: success", lines)
+        self.assertFalse([line for line in lines if "vivoactive5" in line or "exit code" in line], lines)
         self.assertEqual(lines[-2:], ["FAILED (above).", "Full log: bin/ci/1.log"])
 
 

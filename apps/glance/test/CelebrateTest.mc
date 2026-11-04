@@ -27,5 +27,5 @@ function celebrate_notBelowTheGoalNorForPastWeeks(logger as Logger) as Boolean {
     Test.assert(!Celebrate.shouldPlay(0, 550, 600, week, 0));
     Test.assert(!Celebrate.shouldPlay(1, 900, 600, week, 0));
     Test.assert(!Celebrate.shouldPlay(0, 0, 0, week, 0));
-    return false;
+    return true;
 }

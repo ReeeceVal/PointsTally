@@ -40,6 +40,8 @@ PASSED, FAILED, SCREENS_ONLY = 0, 1, 2
 # Jobs whose failure is only the screens (ci.yml): everything else red is a real failure. "CI
 # passed" goes red with them, so it counts as screens-only when nothing else failed.
 SCREENS_JOBS = {"Screens", "CI passed"}
+# Roll-ups that only repeat the app jobs' results: never shown on their own.
+ROLLUP_JOBS = SCREENS_JOBS | {"Build and unit tests (vivoactive5)"}
 APP_JOB_RE = re.compile(r"^Build and unit tests \((?P<app>field|glance|widget)\)$")
 # `gh run view --log` lines: "<job>\t<step>\t<timestamp> <text>".
 LOG_LINE_RE = re.compile(r"^(?P<job>[^\t]*)\t[^\t]*\t(?:\S+Z )?(?P<text>.*)$")
@@ -49,12 +51,17 @@ COMPILER_ERROR_RE = re.compile(r"^ERROR: ")
 ANNOTATION_RE = re.compile(r"^##\[error\](?P<text>.*)$")
 
 
-def gh(*args):
-    """gh's stdout, or exits with its error."""
-    result = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if result.returncode != 0:
-        sys.exit(f"ci-test: gh {' '.join(args[:3])} failed: {result.stderr.strip()}")
-    return result.stdout
+def gh(*args, retries=3):
+    """gh's stdout, or exits with its error. A failure is retried: one TLS timeout ended a
+    20-minute wait on the first try (4 Nov). Starting a run is the one call that isn't."""
+    for attempt in range(retries + 1):
+        result = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode == 0:
+            return result.stdout
+        if attempt < retries:
+            print(f"ci-test: gh {' '.join(args[:2])} failed, retrying: {result.stderr.strip()}", file=sys.stderr)
+            time.sleep(5)
+    sys.exit(f"ci-test: gh {' '.join(args[:3])} failed: {result.stderr.strip()}")
 
 
 def git(*args):
@@ -78,7 +85,10 @@ def parse_log(log):
         elif COMPILER_ERROR_RE.match(text):
             entry["errors"].append(text)
         elif annotation := ANNOTATION_RE.match(text):
-            entry["errors"].append(annotation.group("text"))
+            # Skip the annotations that only repeat the totals or a step's exit code.
+            message = annotation.group("text")
+            if not TOTALS_RE.match(message) and not message.startswith("Process completed with exit code"):
+                entry["errors"].append(message)
         elif text.startswith(("SCREENS,", "CHANGED,", "NEW,", "MISSING,", "NEAR BUDGET,")):
             if text not in entry["screens"]:
                 entry["screens"].append(text)
@@ -107,7 +117,7 @@ def summary(run_id, url, jobs, parsed, log_path):
             # A green app job with no tests is one the change doesn't touch (changes.py).
             result = totals[-1] if totals else "not touched by this change" if conclusion == "success" else "no test results"
             lines.append(f"  {app.group('app'):7} {conclusion:8} {result}")
-        elif conclusion in ("success", "skipped") or name in SCREENS_JOBS:
+        elif conclusion in ("success", "skipped") or name in ROLLUP_JOBS:
             continue
         else:
             lines.append(f"  {name}: {conclusion}")
@@ -163,7 +173,7 @@ def run_for_head(branch, head):
     if run:
         print(f"ci-test: run {run['databaseId']} already tests this commit.")
         return run
-    gh("workflow", "run", WORKFLOW, "--ref", branch)
+    gh("workflow", "run", WORKFLOW, "--ref", branch, retries=0)
     print("ci-test: started a manual CI run.")
     return wait_for(lambda: find_run(branch, head, "workflow_dispatch"), "the manual run")
 
