@@ -65,6 +65,12 @@ module StepAlert {
     //! too, so the steps events after it stay cheap. Never throws: it must not cost a wake its
     //! health counters and journal flush.
     function check(foreground as Boolean) as Void {
+        checkAfter(foreground, false);
+    }
+
+    //! As check, after the points alerts (ROADMAP #020): `taken` means one was already shown this
+    //! wake, so a new tier is only marked, journalled "skipped".
+    function checkAfter(foreground as Boolean, taken as Boolean) as Void {
         try {
             var summary = Store.week();
             var today = Clock.today().value();
@@ -88,6 +94,8 @@ module StepAlert {
                 // A session or manual entry already scored as much: nothing to tell.
             } else if (foreground) {
                 outcome = "silent";
+            } else if (taken && enabled()) {
+                outcome = "skipped";
             } else {
                 outcome = enabled() ? show("+" + gained + " points", thousands(tierSteps(points, schema)) + " steps today") : "off";
             }

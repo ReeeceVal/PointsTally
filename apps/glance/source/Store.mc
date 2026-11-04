@@ -33,6 +33,9 @@ module Store {
     //! the foreground's copy of the Step alerts setting.
     const KEY_STEP_ALERT = "stepalert";
     const KEY_STEP_ALERTS_ON = "stepalertson";
+    //! The points alerts (ROADMAP #020): [goal week, goal-nudge week, recap week, handled
+    //! session starts...] in Alerts.AL_*. Missing means the first wake on that version.
+    const KEY_ALERTS = "alerts";
     //! When the wake under way started, cleared when it ends. A wake that finds it set counts
     //! the one before as killed (ROADMAP #032).
     const KEY_WAKING = "waking";

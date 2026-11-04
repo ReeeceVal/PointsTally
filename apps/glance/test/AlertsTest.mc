@@ -1,0 +1,246 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.Test;
+import Toybox.Time;
+
+// The points alerts (ROADMAP #020). As with step alerts, notifications go to
+// StepAlert.sentForTest. Max HR is 190 (rebuildSetup), the goal 600, and rows are walkRow's
+// 45-minute walks, so a 129 bpm walk scores 100 to 200 across the 132 line (ConfirmTest).
+
+//! A clean app whose alerts have run before (so the first-run marking is out of the way), with
+//! the week's summary: `prevLow`/`prevHigh` before today and no steps. Returns today.
+function alertsSetup(prevLow as Number, prevHigh as Number) as Number {
+    rebuildSetup(30);
+    Rebuild.historyForTest = [] as Array<Array<Number>>;
+    stepAlertSetup();
+    Properties.setValue("weeklyGoal", 600);
+    Storage.setValue(Store.KEY_ALERTS, [0, 0, 0] as Array<Storage.ValueType>);
+    var today = Clock.today().value();
+    alertsWeek(today, prevLow, prevHigh, 0, 0);
+    return today;
+}
+
+//! The glance's summary, with the week starting two days ago (no recap is due).
+function alertsWeek(today as Number, prevLow as Number, prevHigh as Number, todayLow as Number, todayHigh as Number) as Void {
+    Storage.setValue("thisweek", [today - 2 * Week.DAY, prevLow, prevHigh, 0, today, 0, todayLow, todayHigh, 0,
+        Clock.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
+}
+
+function alertsTeardown() as Void {
+    stepAlertTeardown();
+    rebuildTeardown();
+    Storage.deleteValue(Store.KEY_ALERTS);
+}
+
+(:test)
+function alerts_workoutThatRaisesTheDayAlertsOnce(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, ["+100 points", "45 min workout"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_workoutThatAddsNothingIsOnlyMarked(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Storage.setValue(Store.KEY_STEPS, [today, 10000] as Array<Storage.ValueType>);
+    storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String>)
+        && (Storage.getValue(Store.KEY_ALERTS) as Array<Number>).size() == Alerts.AL_STARTS + 1;
+    alertsTeardown();
+    return ok;
+}
+
+//! A walk rebuilt the next morning is judged against its own day, not today.
+(:test)
+function alerts_workoutIsJudgedOnItsOwnDay(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    var yesterday = today - Week.DAY;
+    // Today already has 100 from steps; yesterday has nothing, so the late walk raises it.
+    Storage.setValue(Store.KEY_STEPS, [yesterday, 0, today, 10000] as Array<Storage.ValueType>);
+    storeRows([walkRow(yesterday, 20, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, ["+100 points", "45 min workout"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_unsureWorkoutNudgesOnce(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    storeRows([walkRow(today, 1, 1290, 100, 200, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    // Rewritten (re-rebuilt, or an answer put back): still handled.
+    storeRows([walkRow(today, 1, 1290, 100, 200, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, ["+100 or +200?", "Check your workout"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_workoutWithNoHeartRateNudges(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    storeRows([walkRow(today, 1, -1, 0, 300, Store.HR_NONE, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, ["+0 or +300?", "Check your workout"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_unsureWorkoutThatCantChangeTheDayIsQuiet(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Storage.setValue(Store.KEY_MANUAL, [[today, 300, 0, 1]] as Array<Storage.ValueType>);
+    storeRows([walkRow(today, 1, 1290, 100, 200, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+//! Every session the nudge goes out for is one the to-check list asks about.
+(:test)
+function alerts_nudgedWorkoutIsOnTheToCheckList(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    var yesterday = today - Week.DAY;
+    Week.stepsForTest = [yesterday, 0] as Array<Number>;
+    Storage.setValue(Store.KEY_STEPS, [yesterday, 0] as Array<Storage.ValueType>);
+    var row = walkRow(yesterday, 10, 1290, 100, 200, Store.HR_REBUILT, 0);
+    storeRows([row] as Array<Array<Number>>);
+    Alerts.check(false);
+    var pending = new Checks().pending();
+    var ok = sent.size() == 2 && pending.size() == 1 && pending[0][Store.S_START] == row[Store.S_START];
+    logger.debug("sent " + sent + ", pending " + pending.size());
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_goalReachedOncePerWeek(logger as Logger) as Boolean {
+    var today = alertsSetup(500, 500);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Alerts.check(false);
+    var before = sent.size() == 0;
+    alertsWeek(today, 500, 500, 112, 112);
+    Alerts.check(false);
+    // A higher goal reached again the same week says nothing more.
+    Properties.setValue("weeklyGoal", 700);
+    alertsWeek(today, 600, 600, 112, 112);
+    Alerts.check(false);
+    var ok = before && stepAlertExpect(logger, sent, ["Goal reached", "612 / 600 this week"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_goalOnlyAtTheHighEndNudges(logger as Logger) as Boolean {
+    var today = alertsSetup(450, 650);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Alerts.check(false);
+    Alerts.check(false);
+    // Reaching it for real afterwards still says so.
+    alertsWeek(today, 600, 650, 0, 0);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent,
+        ["Goal in reach", "Check your workouts", "Goal reached", "600 / 600 this week"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+//! One alert a wake: the goal goes out, the workout and the step tier that got it there are
+//! marked, never sent later.
+(:test)
+function alerts_goalWinsOverWorkoutAndSteps(logger as Logger) as Boolean {
+    var today = alertsSetup(500, 500);
+    var sent = StepAlert.sentForTest as Array<String>;
+    storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Storage.setValue("thisweek", [today - 2 * Week.DAY, 500, 500, 0, today, 5200, 100, 100, 0,
+        Clock.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
+    StepAlert.checkAfter(false, Alerts.check(false));
+    StepAlert.checkAfter(false, Alerts.check(false));
+    var ok = stepAlertExpect(logger, sent, ["Goal reached", "600 / 600 this week"] as Array<String>)
+        && StepAlert.announcedOn(today) == 50;
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_appOpenOrOffMarksWithoutShowing(logger as Logger) as Boolean {
+    var today = alertsSetup(600, 600);
+    var sent = StepAlert.sentForTest as Array<String>;
+    storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(true);
+    var silent = sent.size() == 0;
+
+    Storage.setValue(Store.KEY_ALERTS, [0, 0, 0] as Array<Storage.ValueType>);
+    Storage.setValue("stepalertson", false);
+    Alerts.check(false);
+    Storage.setValue("stepalertson", true);
+    Alerts.check(false);
+    var ok = silent && stepAlertExpect(logger, sent, [] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_firstRunMarksEverything(logger as Logger) as Boolean {
+    var today = alertsSetup(700, 700);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Storage.deleteValue(Store.KEY_ALERTS);
+    storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+//! The recap: from 09:00 on the week's first day, once; never at 08:59 or on a later day.
+(:test)
+function alerts_recapOnSaturdayMorning(logger as Logger) as Boolean {
+    var start = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    var last = start - 7 * Week.DAY;
+    Storage.setValue(Store.KEY_WEEKS, [[last, 600, 540, 560, 0, 0]] as Array<Storage.ValueType>);
+    var state = [0, 0, 0] as Array<Number>;
+    Alerts.begin(false);
+    Alerts.recap(state, start, start, start + 9 * 3600 - 60);
+    var early = sent.size() == 0;
+    Alerts.recap(state, start, start + Week.DAY, start + Week.DAY + 10 * 3600);
+    var later = sent.size() == 0;
+    Alerts.recap(state, start, start, start + 9 * 3600);
+    Alerts.begin(false);
+    Alerts.recap(state, start, start, start + 10 * 3600);
+    var ok = early && later && state[Alerts.AL_RECAP] == last
+        && stepAlertExpect(logger, sent, ["Goal missed", "540 / 600"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
+
+(:test)
+function alerts_recapSaysMetAndNeedsARecord(logger as Logger) as Boolean {
+    var start = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    var last = start - 7 * Week.DAY;
+    Alerts.begin(false);
+    Alerts.recap([0, 0, 0] as Array<Number>, start, start, start + 9 * 3600);
+    var none = sent.size() == 0;
+    Storage.setValue(Store.KEY_WEEKS, [[last, 600, 1250, 1250, 0, 0]] as Array<Storage.ValueType>);
+    Alerts.begin(false);
+    Alerts.recap([0, 0, 0] as Array<Number>, start, start, start + 9 * 3600);
+    var ok = none && stepAlertExpect(logger, sent, ["Goal met", "1,250 / 600"] as Array<String>);
+    alertsTeardown();
+    return ok;
+}
