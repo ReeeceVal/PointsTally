@@ -4,6 +4,7 @@ import Toybox.Background;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 
 //! Rebuilds each finished activity from the watch's activity history and heart-rate history,
@@ -72,12 +73,13 @@ module Rebuild {
         Health.bump(Health.H_WAKES);
 
         migrate();
+        var notBefore = installCutoff();
         if (Store.get(Store.KEY_JOB) == null) {
-            startNextJob();
+            startNextJob(notBefore);
         }
         var pending = workOnJob(source);
         if (!pending) {
-            pending = startNextJob();
+            pending = startNextJob(notBefore);
         }
         Week.update();
         StepAlert.check(trigger == TRIGGER_OPENED);
@@ -120,9 +122,10 @@ module Rebuild {
         }
     }
 
-    //! Starts a job for the newest activity that has no row yet. Returns whether one started.
-    function startNextJob() as Boolean {
-        var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST, installCutoff());
+    //! Starts a job for the newest activity that has no row yet and doesn't end before
+    //! `notBefore` (installCutoff). Returns whether one started.
+    function startNextJob(notBefore as Number) as Boolean {
+        var entries = readHistory(Store.sessions(), MAX_AGE_SEC, KEEP_NEWEST, notBefore);
         // The health screen's "Waiting", counted here because only the background reads the
         // history. It holds while a job runs, since the job's activity is still waiting.
         Health.set(Health.H_WAITING, unrebuilt);
@@ -262,27 +265,37 @@ module Rebuild {
         return false;
     }
 
-    //! The start of the week the app was installed in (install-cutoff): a new user isn't asked
-    //! about the weeks before it. 0 (no cutoff) for an install older than MAX_AGE_SEC, which
-    //! cuts off nothing more, and before migrate() has stored the install time.
+    //! The local midnight that starts the week the app was installed in (install-cutoff): a
+    //! new user isn't asked about the weeks before it. 0 (no cutoff) for an install older than
+    //! MAX_AGE_SEC, which cuts off nothing more, for an install time in the future (the clock
+    //! was wrong at the first wake), and before migrate() has stored the install time.
     function installCutoff() as Number {
         var installed = Store.number(Store.KEY_INSTALLED, 0);
-        if (installed <= 0 || Clock.now().value() - installed > MAX_AGE_SEC) {
+        var now = Clock.now().value();
+        if (installed <= 0 || installed > now || now - installed > MAX_AGE_SEC) {
             return 0;
         }
-        var start = Week.weekStart(Clock.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-        while (start > installed) {
-            start -= 7 * Week.DAY;
-        }
-        return start;
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        // From the install day itself, not stepped back from today, so a DST change since the
+        // install can't move it; snapped to midnight in case one fell inside the install week.
+        var installDay = installed - secondsIntoDay(installed);
+        var start = Week.weekStart(installDay, schema);
+        var into = secondsIntoDay(start);
+        return into < Week.DAY / 2 ? start - into : start + Week.DAY - into;
     }
 
-    //! Whether a history entry started at most `maxAge` ago (`cutoff`), ended at or after
-    //! `notBefore` (judged by its end, like the day it counts on; by its start when the
-    //! duration is unknown), and has no row in `rows`.
+    //! Seconds since the local midnight before `epoch`.
+    function secondsIntoDay(epoch as Number) as Number {
+        var info = Gregorian.info(new Time.Moment(epoch), Time.FORMAT_SHORT);
+        return (info.hour as Number) * 3600 + (info.min as Number) * 60 + (info.sec as Number);
+    }
+
+    //! Whether a history entry started at most `maxAge` ago (`cutoff`), counts on a day at or
+    //! after `notBefore` (by its end when `byEnd`, Schema.sessionDayByEnd, else by its start;
+    //! by its start when the duration is unknown), and has no row in `rows`.
     function wanted(rows as Array<Array<Number>>?, start as Number, duration as Number, cutoff as Number,
-                    notBefore as Number) as Boolean {
-        return start >= cutoff && start + (duration > 0 ? duration : 0) >= notBefore
+                    notBefore as Number, byEnd as Boolean) as Boolean {
+        return start >= cutoff && start + (byEnd && duration > 0 ? duration : 0) >= notBefore
             && (rows == null || Store.sessionAt(rows, start) == null);
     }
 
@@ -294,11 +307,13 @@ module Rebuild {
                          notBefore as Number) as Array<Array<Number>> {
         var kept = [] as Array<Array<Number>>;
         var cutoff = Clock.now().value() - maxAge;
+        // The schema only matters, and is only loaded, when there is a cutoff (a new install).
+        var byEnd = notBefore > 0 && PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID).sessionDayByEnd;
         unrebuilt = 0;
         var fake = historyForTest;
         if (fake != null) {
             for (var i = 0; i < fake.size(); i++) {
-                if (wanted(rows, fake[i][0], fake[i][1], cutoff, notBefore)) {
+                if (wanted(rows, fake[i][0], fake[i][1], cutoff, notBefore, byEnd)) {
                     unrebuilt++;
                     keepNewest(kept, fake[i], keep);
                 }
@@ -323,7 +338,7 @@ module Rebuild {
             }
             var duration = activity.duration;
             var seconds = duration != null ? duration.value() : -1;
-            if (wanted(rows, start, seconds, cutoff, notBefore)) {
+            if (wanted(rows, start, seconds, cutoff, notBefore, byEnd)) {
                 unrebuilt++;
                 var distance = activity.distance;
                 var type = activity.type;

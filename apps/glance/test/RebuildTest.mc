@@ -229,17 +229,22 @@ function rebuild_migratesTheSpikesRows(logger as Logger) as Boolean {
     return true;
 }
 
-//! install-cutoff: history entries around this week's Saturday, the install week of an app
-//! installed an hour ago. Returns the starts the history read keeps, oldest first, and leaves
-//! the count of unrebuilt entries in Rebuild.unrebuilt.
+//! install-cutoff: this week's Saturday 00:00, as installCutoff finds it.
+function cutoffSaturday() as Number {
+    return Week.weekStart(Clock.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+}
+
+//! install-cutoff: history entries around this week's Saturday, for an app installed at
+//! `installed` (none when null). Returns the starts the history read keeps, oldest first, and
+//! leaves the count of unrebuilt entries in Rebuild.unrebuilt.
 function cutoffStarts(installed as Number?) as Array<Number> {
     rebuildSetup(40);
     if (installed != null) {
-        Storage.setValue("installed", installed);
+        Storage.setValue(Store.KEY_INSTALLED, installed);
     } else {
-        Storage.deleteValue("installed");
+        Storage.deleteValue(Store.KEY_INSTALLED);
     }
-    var saturday = Week.weekStart(Time.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+    var saturday = cutoffSaturday();
     Rebuild.historyForTest = [
         [saturday - 7200, 3600, 3000, Activity.SPORT_WALKING],   // Friday 22:00-23:00: before
         [saturday - 3600, -1, 3000, Activity.SPORT_WALKING],     // Friday 23:00, no duration
@@ -257,7 +262,10 @@ function cutoffStarts(installed as Number?) as Array<Number> {
 
 (:test)
 function rebuild_newInstallSkipsTheWeekBefore(logger as Logger) as Boolean {
-    var starts = cutoffStarts(Time.now().value() - 3600);
+    // Saturday 00:02, or now when that is still to come: in this week whenever the test runs.
+    var installed = cutoffSaturday() + 120;
+    var now = Clock.now().value();
+    var starts = cutoffStarts(installed < now ? installed : now);
     Test.assertEqual(starts.toString(), [-1200, 60].toString());
     Test.assertEqual(Rebuild.unrebuilt, 2);
     return true;
@@ -266,19 +274,22 @@ function rebuild_newInstallSkipsTheWeekBefore(logger as Logger) as Boolean {
 (:test)
 function rebuild_oldInstallKeepsEightDays(logger as Logger) as Boolean {
     var all = [-7200, -3600, -1200, 60].toString();
-    Test.assertEqual(cutoffStarts(Time.now().value() - 30 * 86400).toString(), all);
+    Test.assertEqual(cutoffStarts(Clock.now().value() - 30 * 86400).toString(), all);
     Test.assertEqual(cutoffStarts(null).toString(), all);
+    // An install time in the future (the clock was wrong at the first wake) cuts nothing.
+    Test.assertEqual(cutoffStarts(Clock.now().value() + 3600).toString(), all);
     return true;
 }
 
 (:test)
 function rebuild_installCutoffIsTheInstallWeeksSaturday(logger as Logger) as Boolean {
-    var saturday = Week.weekStart(Time.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
-    Storage.setValue("installed", saturday - 43200);       // Friday noon, the week before
+    rebuildSetup(40);
+    var saturday = cutoffSaturday();
+    Storage.setValue(Store.KEY_INSTALLED, saturday - 43200);   // Friday noon, the week before
     var lastWeek = Rebuild.installCutoff();
-    Storage.setValue("installed", saturday);              // Saturday 00:00 itself
+    Storage.setValue(Store.KEY_INSTALLED, saturday);           // Saturday 00:00 itself
     var thisWeek = Rebuild.installCutoff();
-    Storage.deleteValue("installed");
+    rebuildTeardown();
     Test.assertEqual(lastWeek, saturday - 7 * 86400);
     Test.assertEqual(thisWeek, saturday);
     return true;
