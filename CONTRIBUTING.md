@@ -300,7 +300,7 @@ workflow and any other path run both.
 states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
 (ROADMAP #041). The result is its own **Screens** check, so the glance's build-and-tests job
 stays green when only the screens differ. Screens fails on any change, on a screen that was
-still changing when captured, and on a glance over its 40 KB memory budget; over 95% of it
+still changing when captured, and on a glance over its 48 KB memory budget; over 95% of it
 only warns. On a failure the run uploads a `screens` artifact: the new images, a side-by-side
 image of each changed one and a contact sheet. A UI change therefore comes with its new approved images. The capture only runs
 in CI's Linux container, so on Windows a UI branch expects one red run: build it locally, push

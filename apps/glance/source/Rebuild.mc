@@ -82,7 +82,8 @@ module Rebuild {
             pending = startNextJob(notBefore);
         }
         Week.update();
-        StepAlert.check(trigger == TRIGGER_OPENED);
+        var opened = trigger == TRIGGER_OPENED;
+        StepAlert.checkAfter(opened, Alerts.check(opened));
 
         if (trigger != TRIGGER_OPENED) {
             Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);

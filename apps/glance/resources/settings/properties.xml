@@ -8,6 +8,7 @@
     <property id="birthYear" type="number">0</property>
     <property id="birthMonth" type="number">0</property>
     <property id="birthDay" type="number">0</property>
-    <!-- The glance app's own (ROADMAP #043): a notification when steps raise the day's points. -->
+    <!-- The glance app's own (ROADMAP #043): a notification when steps raise the day's points.
+         Shown as "Alerts" since #020, covering every alert; the id stays so the choice carries over. -->
     <property id="stepAlerts" type="boolean">true</property>
 </properties>

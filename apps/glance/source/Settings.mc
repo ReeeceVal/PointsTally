@@ -171,7 +171,9 @@ class SettingsMenu extends WatchUi.Menu2 {
         }
         if (AppTraits.STEP_ALERTS) {
             var alerts = Properties.getValue("stepAlerts");
-            addItem(new WatchUi.ToggleMenuItem("Step alerts", {:enabled => "On", :disabled => "Off"},
+            // "Alerts" since #020 covers every alert; the property keeps its #043 name, so the
+            // choice carries over.
+            addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"},
                 "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
         }
         addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));

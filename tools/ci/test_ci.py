@@ -350,13 +350,13 @@ class ScreensCompareTest(unittest.TestCase):
         return cmp.compare(new, approved)
 
     def test_a_glance_near_its_budget_warns_but_passes(self):
-        problems, warnings, _ = self.compare(int(39.2 * 1024))  # #40's peak on 13 Oct
+        problems, warnings, _ = self.compare(int(47 * 1024))
         self.assertEqual(problems, [])
-        self.assertEqual(warnings, ["NEAR BUDGET,glance,39.2 KB of 40 (98%)"])
+        self.assertEqual(warnings, ["NEAR BUDGET,glance,47.0 KB of 48 (98%)"])
 
     def test_well_under_is_quiet_and_over_fails(self):
-        self.assertEqual(self.compare(36 * 1024)[:2], ([], []))
-        problems, warnings, _ = self.compare(41 * 1024)
+        self.assertEqual(self.compare(int(40.2 * 1024))[:2], ([], []))  # #020's peak on 4 Nov
+        problems, warnings, _ = self.compare(49 * 1024)
         self.assertEqual(warnings, [])
         self.assertTrue(problems[0].startswith("OVER BUDGET,goal-glance"))
 

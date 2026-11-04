@@ -22,7 +22,9 @@ Current release: `1.0.0-b4`
   heart rate and speed, using the programme's published tables.
 - **Asks when it isn't sure.** A workout close to a points line is marked to check, and one
   yes/no question settles it ("was your average heart rate 132 or more?").
-- **Taps you on the wrist** when today's steps earn points.
+- **Taps you on the wrist** when today's steps or a workout earn points, when you reach the
+  week's goal, when a workout needs checking, and on Saturday morning with last week's result.
+  *Settings → Alerts* turns them all off.
 
 The week runs from Saturday to Friday, and the goal is yours to set.
 
@@ -72,7 +74,7 @@ app's screens change.
 | Garmin vívoactive 4S |  | ✓ |  | `vivoactive4s` |
 
 The vívoactive 4 has no glances, so it gets PointTally Widget instead: the same week, checks
-and manual entries, shown in the watch's list of widgets. It has no step alerts, because these
+and manual entries, shown in the watch's list of widgets. It has no alerts, because these
 watches can't show them, and it asks about more workouts near a points line, because they keep
 heart rate only every two minutes.
 
