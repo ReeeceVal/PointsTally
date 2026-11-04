@@ -112,10 +112,14 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
 2. Commit as `<type>(<scope>): <imperative subject>`, with types and scopes from
    `tools/ci/conventions.py`. The body says why, and the attribution trailers go last. Never
    bypass the hooks (`--no-verify`).
-3. Before pushing, run `./Check-Repo.cmd` (add `-MonkeyC` if Monkey C or resources changed).
-   It and `pre-push` compile the Monkey C a change touches (`tools/ci/compile_check.py`, no
-   simulator). A UI change fails CI's Screens check once: push the branch once when ready, then
-   `./Approve-Screens.cmd`, look at `tools/screens/bin/new/contact.png` and the `-diff.png`
+3. Before pushing, run `./Check-Repo.cmd`. It and `pre-push` compile the Monkey C a change
+   touches (`tools/ci/compile_check.py`, no simulator). **Run the unit tests and screens with
+   `py tools/ci/ci_test.py`** (`CI-Test.cmd`, `fast-test-loop`; run it in the background): it
+   pushes, uses or starts the CI run for HEAD, waits, and prints each app's result, the failed
+   tests and the screens line, with the full log in `bin/ci/`. Exit 0 passed, 1 failed, 2 only
+   the screens changed. The Windows simulator takes 25+ min for the glance tests that CI runs in
+   seconds, so `-MonkeyC` / `Sim.cmd test` are only the offline fallback. When only the screens
+   changed, run `./Approve-Screens.cmd`, look at `tools/screens/bin/new/contact.png` and the `-diff.png`
    images, show the user, and approve (`-Yes -NoOpen`) only when they match the intent.
 4. **Before opening any PR (Ship-Docs included), read `README.md` against the change** and fix
    it in the same PR. Mainly contradictions: a command, setting, screen, menu, behaviour or limit
@@ -362,7 +366,8 @@ classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when mem
 
 `Check-Repo.cmd` runs the CI checks locally, with a compile-only build of the apps the branch
 touches (`-MonkeyC` runs `Sim.cmd test` for both apps instead, which
-fails unless the simulator's last line is `PASSED`). CI (`.github/workflows/ci.yml`) runs
+fails unless the simulator's last line is `PASSED`; slow on Windows, so `CI-Test.cmd` runs them
+in CI instead). CI (`.github/workflows/ci.yml`) runs
 `tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` side by side in the pinned
 `ghcr.io/matco/connectiq-tester` image, each only when the change touches that app
 (`tools/ci/changes.py affected`). Cloud sessions run the same script: the session-start hook

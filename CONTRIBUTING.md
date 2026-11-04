@@ -18,8 +18,11 @@ pull request you agree that your contribution is licensed under the same terms.
 
 2. **Commit** using the [message convention](#commit-messages). The `commit-msg` hook checks it.
 3. **Check** locally: `./Check-Repo.cmd`. It compiles the Monkey C the branch touches, with no
-   simulator. Add `-MonkeyC` when `apps/` or `shared/` changed, to run the unit tests in the
-   simulator too.
+   simulator. When `apps/` or `shared/` changed, run the unit tests and screens with
+   `./CI-Test.cmd`: it pushes the branch, uses its PR's CI run (or starts a manual one when there
+   is no PR), waits, and prints each app's result, any failed tests and the screens line. That
+   takes about 3 minutes, against 25+ for the same tests in the Windows simulator, so
+   `Check-Repo.cmd -MonkeyC` is only for working offline.
 4. **Push and open a PR:**
 
    ```powershell
@@ -304,8 +307,8 @@ still changing when captured, and on a glance over its 40 KB memory budget; over
 only warns. On a failure the run uploads a `screens` artifact: the new images, a side-by-side
 image of each changed one and a contact sheet. A UI change therefore comes with its new approved images. The capture only runs
 in CI's Linux container, so on Windows a UI branch expects one red run: build it locally, push
-it **once** when it's ready for a look (not after every small UI commit), and when CI has
-finished run `./Approve-Screens.cmd`. It downloads the run's artifact, lists what changed,
+it **once** when it's ready for a look (not after every small UI commit, `./CI-Test.cmd` does
+the push and the wait), and when CI has finished run `./Approve-Screens.cmd`. It downloads the run's artifact, lists what changed,
 opens the contact sheet and, after a yes, approves and commits; then push. In a cloud session,
 run the glance job with `SCREENS=1` (`COMMANDS.md`) and `python3 tools/screens/approve.py`, and
 commit `tools/screens/approved/`. Approving also rebuilds

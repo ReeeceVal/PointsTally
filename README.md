@@ -141,7 +141,8 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | Shortcut | What it does |
 |---|---|
 | `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week); `-Project widget` for the widget |
-| `Sim.cmd test -Project glance` | Run the unit tests in the simulator |
+| `CI-Test.cmd` | Run every app's unit tests and the screenshots in GitHub's CI for the pushed branch, and print the result |
+| `Sim.cmd test -Project glance` | Run the unit tests in the local simulator (slow; for working offline) |
 | `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |

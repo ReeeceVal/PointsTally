@@ -1,4 +1,4 @@
-"""Tests for conventions.py, repo_checks.py and changes.py:  py tools/ci/test_ci.py"""
+"""Tests for conventions.py, repo_checks.py, changes.py and ci_test.py:  py tools/ci/test_ci.py"""
 import contextlib
 import io
 import os
@@ -10,6 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changes as ch  # noqa: E402
+import ci_test as ct  # noqa: E402
 import compile_check as cc  # noqa: E402
 import simrun as sr  # noqa: E402
 import conventions as c  # noqa: E402
@@ -450,6 +451,52 @@ class HeroTest(unittest.TestCase):
 
     def test_committed_hero_is_current(self):
         self.assertIsNone(hero.stale())
+
+
+class CiTestTest(unittest.TestCase):
+    LOG = "\n".join([
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2379679Z classifier_2026StepTiers                PASS",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2380332Z week_goalMetTurnsPurple                 FAIL",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z FAILED (passed=103, failed=1, errors=0)",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z STOREFAIL,1793644885,journal",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:31.2396785Z ##[error]Unit tests failed (glance)",
+        "Build and unit tests (field)\tRun\t2026-11-02T18:41:31.2396785Z ERROR: vivoactive5: apps/field/source/A.mc:3,1: no",
+        "Build and unit tests (widget)\tRun\t2026-11-02T18:41:31.2396785Z PASSED (passed=37, failed=0, errors=0)",
+        "Build and unit tests (glance)\tRun\t2026-11-02T18:41:46.1805344Z SCREENS,13 checked,0 changed,glance peak 36.9 KB of 40",
+        "Screens\tRun\t2026-11-02T18:43:47.4186841Z SCREENS,13 checked,0 changed,glance peak 36.9 KB of 40",
+    ])
+
+    def test_parse_log(self):
+        jobs = ct.parse_log(self.LOG)
+        glance = jobs["Build and unit tests (glance)"]
+        self.assertEqual(glance["tests"], ["FAILED (passed=103, failed=1, errors=0)"])
+        self.assertEqual(glance["failed"], ["week_goalMetTurnsPurple FAIL"])
+        self.assertEqual(glance["errors"], ["Unit tests failed (glance)"])  # STOREFAIL lines aren't failures
+        self.assertEqual(jobs["Build and unit tests (field)"]["errors"], ["ERROR: vivoactive5: apps/field/source/A.mc:3,1: no"])
+        self.assertEqual(jobs["Screens"]["screens"], ["SCREENS,13 checked,0 changed,glance peak 36.9 KB of 40"])
+
+    def test_outcome(self):
+        green = {"Build and unit tests (glance)": "success", "PowerShell lint": "skipped", "CI passed": "success"}
+        self.assertEqual(ct.outcome(green), ct.PASSED)
+        self.assertEqual(ct.outcome({**green, "Screens": "failure", "CI passed": "failure"}), ct.SCREENS_ONLY)
+        self.assertEqual(ct.outcome({**green, "Screens": "failure", "Repo checks": "failure"}), ct.FAILED)
+        self.assertEqual(ct.outcome({**green, "Build and unit tests (glance)": "failure"}), ct.FAILED)
+        # A red "CI passed" without a red Screens isn't the screens: something else is wrong.
+        self.assertEqual(ct.outcome({**green, "CI passed": "failure"}), ct.FAILED)
+
+    def test_summary(self):
+        jobs = {"Build and unit tests (widget)": "success", "Build and unit tests (glance)": "failure",
+                "Build and unit tests (field)": "success", "Repo checks": "success", "CI passed": "failure"}
+        lines = ct.summary(1, "https://x", jobs, ct.parse_log(self.LOG), "bin/ci/1.log")
+        self.assertEqual(lines[1:4], [
+            "  field   success  not touched by this change",
+            "  glance  failure  FAILED (passed=103, failed=1, errors=0)",
+            "      week_goalMetTurnsPurple FAIL",
+        ])
+        self.assertIn("      Unit tests failed (glance)", lines)
+        self.assertIn("  widget  success  PASSED (passed=37, failed=0, errors=0)", lines)
+        self.assertNotIn("  Repo checks: success", lines)
+        self.assertEqual(lines[-2:], ["FAILED (above).", "Full log: bin/ci/1.log"])
 
 
 if __name__ == "__main__":
