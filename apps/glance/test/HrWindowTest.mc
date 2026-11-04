@@ -211,7 +211,7 @@ function rebuild_runsAgainstTheSimulatorsHistory(logger as Logger) as Boolean {
     Test.assertEqual(source.stream(now, empty, 10), HrHistory.STREAM_DONE);
     Test.assert(empty.mean() == null && empty.timeWeighted() == null);
 
-    Test.assert(Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST) != null);
+    Test.assert(Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST, 0) != null);
     Rebuild.wake(Rebuild.TRIGGER_TEMPORAL);
     Rebuild.wake(Rebuild.TRIGGER_COMPLETED);
     Test.assert(Store.week() != null);

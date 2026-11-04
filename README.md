@@ -110,6 +110,7 @@ Otherwise it needs the developer tools below. A store listing is on the
 - A workout close to a points line shows a range (such as *100–200?*) until you answer its check.
   The week counts the lower number until then.
 - The programme's tally lags a day or two, so PointTally usually knows first.
+- It starts with the week you install it in: earlier workouts that week count, older ones don't.
 - Only the watches listed above are supported, and everyone is assumed to be 18–64, the age group
   the programme's main table covers.
 
