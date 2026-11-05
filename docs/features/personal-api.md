@@ -69,20 +69,20 @@ fails a mark is a no-go, written up in Verification, and the roadmap row moves t
 ### Acceptance criteria
 
 **Access**
-- [ ] `py tools/personal_api.py token` exchanges the key for a token and prints its lifetime
+- [x] `py tools/personal_api.py token` exchanges the key for a token and prints its lifetime
   (from the JWT `exp`) and scopes, never the token or key (PC).
-- [ ] The key is read from `~/.garmin/personal_api_key` (or `GARMIN_PERSONAL_API_KEY`); a
+- [x] The key is read from `~/.garmin/personal_api_key` (or `GARMIN_PERSONAL_API_KEY`); a
   missing key prints how to make one and exits 2 (unit test).
-- [ ] Tokens are cached under `watch_data/personal_api/` (gitignored) and reused while more
+- [x] Tokens are cached under `watch_data/personal_api/` (gitignored) and reused while more
   than an hour is left (unit test).
 
 **Heart rate**
-- [ ] `py tools/personal_api.py fetch` lists activities for the pulled FIT files' date range
+- [x] `py tools/personal_api.py fetch` lists activities for the pulled FIT files' date range
   and stores each summary's JSON under `watch_data/personal_api/activities/` (PC).
-- [ ] `quality_report.py` matches each ledger row to an API activity by start time (±2 s, as
+- [x] `quality_report.py` matches each ledger row to an API activity by start time (±2 s, as
   `check_sessions.py` does) and fills a new `api_avg` column, appended to `LEDGER_FIELDS` so old
   ledgers load; empty when no match (unit test with a stored JSON fixture, no network).
-- [ ] The report prints `api_avg − fit_avg` per session and a count of exact matches (unit test).
+- [x] The report prints `api_avg − fit_avg` per session and a count of exact matches (unit test).
 - [ ] Check-Watch runs `fetch` after the pull when a key exists, and skips it silently when
   none does, so friends' kits and existing users are unaffected (PC).
 
@@ -90,9 +90,9 @@ fails a mark is a no-go, written up in Verification, and the roadmap row moves t
 - [ ] `py tools/personal_api.py watch` polls every 60 s after a save and prints the minutes
   until the newest activity appears, appending each run to `watch_data/personal_api/arrival.csv`
   (PC, three real walks).
-- [ ] For the smallest query that returns one activity with its average HR, record: the
+- [x] For the smallest query that returns one activity with its average HR, record: the
   endpoint, the response size in bytes, and whether the server can trim fields (PC).
-- [ ] Record the key's length and character set, the token exchange call, the token lifetime,
+- [x] Record the key's length and character set, the token exchange call, the token lifetime,
   and how far back the activity list goes (PC).
 - [ ] Repo checks pass; no key, token or watch data is committed (CI).
 
@@ -125,3 +125,25 @@ Delete `tools/personal_api.py`, the `fetch` call in the pull, and the `api_avg` 
 ledger loads without it). Revoke the key in Garmin Connect.
 
 ### Verification
+
+
+**5 Nov 2026, the PC run (pass mark 1 met; arrival still to measure):**
+
+- Heart rate: the API's `averageHR` equals the FIT file's average to the bpm for 15 of 15
+  rebuilt sessions in the ledger and 40 of 40 FIT files pulled (14 Aug to 5 Nov). Pass mark 1
+  (10 of 10) is met.
+- Key: 133 characters of letters, digits and `+ - . _`. Too long to type on the watch, so the
+  watch half needs another way in (the store's phone settings, or none).
+- Token: `POST /personalapitoken-service/personal-api/personal-api-key/token` with
+  `Authorization: ApiKey <key>` returns a bare JWT (1,141 characters) that lasts **24 h**,
+  scopes `CONNECT_READ` and `PERSONAL_API_{FITNESS,NUTRITION,USER,WELLNESS}_READ`. A watch would
+  redo this exchange every day.
+- Smallest query: `GET /activitylist-service/activities/search/activities?start=0&limit=1` is
+  **4,103 bytes** (81 fields); `GET /activity-service/activity/{id}` is 4,761. `fields=`,
+  `select=` and `include=` don't trim it. Against the background's 64 KB (34.7 KB peak now),
+  that's the watch half's main memory question.
+- History: the list goes back to the account's first activity (822 activities, from Nov 2016).
+- Rate limits: 27 calls in one run, none limited.
+- Field names, as the script reads them: `averageHR`, `beginTimestamp` (ms), `startTimeGMT`,
+  `duration` (s), `activityId`.
+- Not yet: `watch`'s arrival times (three walks), and a run through Check-Watch itself.

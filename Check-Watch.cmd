@@ -24,6 +24,9 @@ if errorlevel 2 (
 echo.
 py tools\check_sessions.py %*
 echo.
+rem With a Personal API key saved (ROADMAP personal-api), the quality report sets Garmin's own
+rem average heart rate beside each FIT file's. Without one this does nothing.
+py tools\personal_api.py fetch --if-key
 py tools\quality_report.py
 echo.
 echo These reports are also saved in watch_data\report.txt and watch_data\quality_report.txt
