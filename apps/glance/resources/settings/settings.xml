@@ -1,10 +1,11 @@
 <!-- Phone settings (ROADMAP phone-settings): the same settings as the on-watch menu (Settings.mc),
      writing the same properties. Only store installs see them: Garmin Connect never shows a
-     sideloaded app, so the kit keeps the watch menu. Ranges follow the field's settings.xml;
-     keep them in step with settingRange() in Settings.mc. -->
+     sideloaded app, so the kit keeps the watch menu. A box takes only one min and max, so these
+     are wider than settingRange() in Settings.mc (0 must stay allowed where it means "not
+     set"); snapSettings() brings a value back inside the watch's range on the next open. -->
 <settings>
     <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
-        <settingConfig type="numeric" min="0" max="2100" />
+        <settingConfig type="numeric" min="50" max="2100" />
     </setting>
 
     <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">

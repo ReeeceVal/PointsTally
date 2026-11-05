@@ -32,6 +32,37 @@ function settingRange(key as String) as NumberRange {
     return new NumberRange(0, 2100, 50, null);  // weeklyGoal
 }
 
+//! Brings each setting inside the range the watch menu offers (settingRange). The phone's
+//! boxes (settings.xml) take one min and max, so they accept values the menu never would: a
+//! max HR override of 60 would score every session at the top tier, a birth year still to
+//! come would leave no max HR (ROADMAP phone-settings). A value inside the range is kept as
+//! typed, even off the menu's steps (a goal of 625). Foreground only, as it writes
+//! Properties; Lifecycle runs it on every open and phone change.
+function snapSettings() as Void {
+    for (var i = 0; i < SETTING_KEYS.size(); i++) {
+        var key = SETTING_KEYS[i];
+        try {
+            var value = Properties.getValue(key);
+            if (value instanceof Number) {
+                var range = settingRange(key);
+                var snapped = value;
+                if (range.zeroLabel != null && value <= 0) {
+                    snapped = 0;
+                } else if (value < range.min) {
+                    snapped = range.min;
+                } else if (value > range.max) {
+                    snapped = range.max;
+                }
+                if (snapped != value) {
+                    Properties.setValue(key, snapped);
+                }
+            }
+        } catch (e) {
+            // An unreadable setting is left as it is; MaxHr and the goal have their fallbacks.
+        }
+    }
+}
+
 //! The max HR item shows what the rules would use, which is the number that decides every score.
 function settingSublabel(key as String) as String {
     var value = Properties.getValue(key) as Number;
