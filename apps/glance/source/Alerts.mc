@@ -56,10 +56,16 @@ module Alerts {
             goal(state, summary, start, schema);
             var marked = workouts(rows, handled, today, schema);
 
+            // A mark is kept while its row is: rows past KEEP_SEC are dropped only when the next
+            // row is written, and an aged row without its mark alerted again on every wake.
             var cutoff = Clock.now().value() - Store.KEEP_SEC;
+            var inRows = [] as Array<Number>;
+            for (var i = 0; i < rows.size(); i++) {
+                inRows.add(rows[i][Store.S_START]);
+            }
             var next = [state[AL_GOAL], state[AL_GOAL_NUDGE], state[AL_RECAP]] as Array<Number>;
             for (var i = 0; i < marked.size(); i++) {
-                if (marked[i] >= cutoff) {
+                if (marked[i] >= cutoff || inRows.indexOf(marked[i]) >= 0) {
                     next.add(marked[i]);
                 }
             }

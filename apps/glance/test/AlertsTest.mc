@@ -44,6 +44,23 @@ function alerts_workoutThatRaisesTheDayAlertsOnce(logger as Logger) as Boolean {
     return ok;
 }
 
+//! A row older than KEEP_SEC stays in Storage until the next row is written. Its mark must stay
+//! too, or it alerts again on every wake (found on the VA5, 5 Nov).
+(:test)
+function alerts_agedRowKeepsItsMark(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 0);
+    var sent = StepAlert.sentForTest as Array<String>;
+    var old = walkRow(today - 17 * Week.DAY, 1, 1500, 100, 100, Store.HR_REBUILT, 0);
+    storeRows([old] as Array<Array<Number>>);
+    Storage.setValue(Store.KEY_ALERTS, [0, 0, 0, old[Store.S_START]] as Array<Storage.ValueType>);
+    Alerts.check(false);
+    Alerts.check(false);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String>)
+        && (Storage.getValue(Store.KEY_ALERTS) as Array<Number>).indexOf(old[Store.S_START]) >= 0;
+    alertsTeardown();
+    return ok;
+}
+
 (:test)
 function alerts_workoutThatAddsNothingIsOnlyMarked(logger as Logger) as Boolean {
     var today = alertsSetup(0, 0);
