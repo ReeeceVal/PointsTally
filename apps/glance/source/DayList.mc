@@ -64,7 +64,7 @@ class DayMenu extends WatchUi.CustomMenu {
             hint = thousands(next[0]) + " steps to " + next[1].format("%d");
             bar = model[Week.D_STEPS] * 1000 / next[2];
         }
-        return [achievementText(model, rows, dayStart), when + " · " + rule, pointsText(low, high, unknown),
+        return [achievementText(model, rows, dayStart, today), when + " · " + rule, pointsText(low, high, unknown),
                 low > 0 ? what : Week.C_NONE, high > low || unknown, hint, bar];
     }
 
@@ -102,21 +102,26 @@ class ListRow extends WatchUi.CustomMenuItem {
 
     var texts as Array;
     var kind as Number;
+    //! Whether the focused row gets a box: only without a touch screen. On a touch screen it
+    //! lagged behind the swipe and pointed at nothing (`day-list-tidy`); with buttons alone it
+    //! is the only sign of which row Select opens.
+    var boxed as Boolean;
 
     public function initialize(id as Object, texts as Array, kind as Number) {
         CustomMenuItem.initialize(id, {});
         self.texts = texts;
         self.kind = kind;
+        boxed = !System.getDeviceSettings().isTouchScreen;
     }
 
     public function draw(dc as Graphics.Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        // Wide rows: the focused row sits mid-screen, where the round display is widest.
+        // Wide rows: the middle row sits where the round display is widest.
         var left = w * 8 / 100;
         var right = w - left;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        if (isFocused()) {
+        if (boxed && isFocused()) {
             dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(left - 8, 3, right - left + 16, h - 6, 12);
         }
