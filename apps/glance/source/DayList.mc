@@ -64,7 +64,7 @@ class DayMenu extends WatchUi.CustomMenu {
             hint = thousands(next[0]) + " steps to " + next[1].format("%d");
             bar = model[Week.D_STEPS] * 1000 / next[2];
         }
-        return [achievementText(model, rows, dayStart), when + " · " + rule, pointsText(low, high, unknown),
+        return [achievementText(model, rows, dayStart, today), when + " · " + rule, pointsText(low, high, unknown),
                 low > 0 ? what : Week.C_NONE, high > low || unknown, hint, bar];
     }
 
@@ -112,14 +112,11 @@ class ListRow extends WatchUi.CustomMenuItem {
     public function draw(dc as Graphics.Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        // Wide rows: the focused row sits mid-screen, where the round display is widest.
+        // Wide rows: the middle row sits where the round display is widest. No focus box: on
+        // the touch screen it lagged behind the swipe and pointed at nothing (`day-list-tidy`).
         var left = w * 8 / 100;
         var right = w - left;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        if (isFocused()) {
-            dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(left - 8, 3, right - left + 16, h - 6, 12);
-        }
         if (kind == CHECK) {
             dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);

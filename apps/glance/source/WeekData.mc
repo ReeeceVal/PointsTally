@@ -142,8 +142,14 @@ function sportName(sport as Number) as String {
 }
 
 //! The kind of activity that earned a day its points, the day list's title (ROADMAP #040,
-//! simplified in #047): "Steps", "Run", "Gym". The rule under it says the rest.
-function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
+//! simplified in #047): "Steps", "Run", "Gym". The rule under it says the rest. A past day that
+//! scored nothing, with no range or unknown HR still open, is "-"; today keeps "Steps" until
+//! something beats it, since its row says how far the next step tier is (`day-list-tidy`).
+function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number,
+                         today as Boolean) as String {
+    if (!today && model[Week.D_HIGH] == 0 && model[Week.D_UNKNOWN] == 0) {
+        return "-";
+    }
     var what = model[Week.D_CODE] & 3;
     if (what == Week.C_SESSION) {
         var row = countedSession(model, rows, dayStart);
