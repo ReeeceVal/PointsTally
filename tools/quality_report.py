@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_sessions import (DEFAULT_DATA, REPO_ROOT, START_TOLERANCE_S, fit_files, fmt_dur,  # noqa: E402
                             local, log_files, parse_log, read_fit, week_start)
 from fit_session import FIT_EPOCH, INVALID_U8, RECORD, parse  # noqa: E402
+import personal_api  # noqa: E402  (ROADMAP personal-api: reads only what fetch stored, no network)
 import version as app_version  # noqa: E402
 
 # The estimator the production app logs. The spike logged four; their lines still parse.
@@ -449,6 +450,7 @@ class Row:
     confirm: "Confirm | None" = None  # the user's standing answer (ROADMAP #029)
     latency: "int | None" = None    # seconds from the activity's end to its COMPLETED event
     record_mean: "float | None" = None
+    api_avg: "float | None" = None  # Garmin's Personal API average HR (ROADMAP personal-api)
 
     @property
     def start(self):
@@ -479,14 +481,23 @@ class Row:
             return None
         return not self.confirm.from_bpm <= self.fit.avg_hr <= self.confirm.to_bpm
 
+    def api_error(self):
+        """The Personal API's average HR minus the FIT file's, in bpm. None if either is missing."""
+        if self.api_avg is None or self.fit.avg_hr is None:
+            return None
+        return self.api_avg - self.fit.avg_hr
 
-def match(activities, log, sessions, want_records=True):
-    """One Row per FIT activity, oldest first, with its rebuild and field records attached."""
+
+def match(activities, log, sessions, want_records=True, api=()):
+    """One Row per FIT activity, oldest first, with its rebuild and field records attached, and
+    the Personal API's average HR from api, [(start, avg HR)], matched by start as the field is."""
     rows = []
     for fit in sorted(activities, key=lambda a: a.start):
         row = Row(fit=fit, recon=log.recon_for(fit.start), confirm=log.answer_for(fit.start))
         candidates = [s for s in sessions if abs(s.start - fit.start) <= START_TOLERANCE_S]
         row.session = min(candidates, key=lambda s: abs(s.start - fit.start), default=None)
+        near = [a for a in api if abs(a[0] - fit.start) <= START_TOLERANCE_S]
+        row.api_avg = min(near, key=lambda a: abs(a[0] - fit.start), default=(None, None))[1]
         completed = [c[0] for c in log.completed if c[0] and fit.end <= c[0] <= fit.end + 3600]
         if completed:
             row.latency = int(min(completed) - fit.end)
@@ -501,7 +512,7 @@ def match(activities, log, sessions, want_records=True):
 LEDGER_FIELDS = ["start", "app", "when", "sport", "minutes", "samples", "rebuilt_avg", "fit_avg",
                  "fit_record_mean", "field_avg", "field_points", "error", "band", "inside_band",
                  "low", "points", "high", "reason", "fit_scores", "answer", "first_seen", "last_seen",
-                 "version"]
+                 "version", "api_avg"]
 
 
 def ledger_app(entry):
@@ -543,7 +554,15 @@ def ledger_row(row, bands, today, app="glance"):
         "first_seen": today,
         "last_seen": today,
         "version": recon.version,
+        "api_avg": fmt_bpm(row.api_avg),
     }
+
+
+def fmt_bpm(value):
+    """A heart rate as the API gives it (112.0), written as the FIT file's are (112)."""
+    if value is None:
+        return ""
+    return str(int(value)) if float(value).is_integer() else f"{value:.1f}"
 
 
 def read_ledger(path):
@@ -570,6 +589,18 @@ def update_ledger(ledger, rows, bands, today, app="glance"):
             # The build that first printed it, not one that reprinted it after an upgrade.
             new["version"] = old.get("version") or new["version"]
         ledger[new["start"]] = {k: str(v) for k, v in new.items()}
+    return ledger
+
+
+def fill_api(ledger, api):
+    """Gives entries from earlier pulls the Personal API's average HR, matched by start, where
+    they have none yet. Returns the ledger."""
+    for start, entry in ledger.items():
+        if entry.get("api_avg", "") != "":
+            continue
+        near = [a for a in api if a[1] is not None and abs(a[0] - start) <= START_TOLERANCE_S]
+        if near:
+            entry["api_avg"] = fmt_bpm(min(near, key=lambda a: abs(a[0] - start))[1])
     return ledger
 
 
@@ -601,7 +632,9 @@ def session_block(row, bands):
     out = [f"  {local(row.start):%a %d %b %Y %H:%M}  {fit.sport:<10} {fmt_dur(fit.elapsed):>8}  "
            f"FIT avg HR {fmt(fit.avg_hr)}"
            + (f" (per-second mean {row.record_mean:.1f})" if row.record_mean is not None else "")
-           + (f"  rebuilt {row.latency} s after the end" if row.latency is not None else "")]
+           + (f"  rebuilt {row.latency} s after the end" if row.latency is not None else "")
+           + (f"  API {fmt_bpm(row.api_avg)} ({row.api_error():+g} vs FIT)"
+              if row.api_error() is not None else "")]
     error = row.error()
     band = band_for(recon.minutes, bands)
     inside = "" if error is None else (" inside the band" if abs(error) <= band else "  OUTSIDE THE BAND")
@@ -671,6 +704,33 @@ def calibration_report(ledger, bands, app="glance"):
         low = sum(1 for e in all_errors if e < 0)
         out.append(f"  Overall bias {sum(all_errors) / len(all_errors):+.1f} bpm; {low} of {len(all_errors)} "
                    "read low. Measured, not corrected (#032).")
+    return out
+
+
+def api_report(ledger, rows=()):
+    """ROADMAP personal-api: does the Personal API's average HR equal the FIT file's? Over the
+    given ledger entries (rebuilt sessions, kept across pulls) and over every FIT file in this
+    pull, rebuilt or not; nothing when there's no API average to compare."""
+    pairs = [(e.get("when", "?"), float(e["api_avg"]), float(e["fit_avg"])) for e in ledger.values()
+             if e.get("api_avg", "") != "" and e.get("fit_avg", "") != ""]
+    pulled = [r for r in rows if r.api_error() is not None]
+    if not pairs and not pulled:
+        return []
+    out = section("Personal API against the FIT files (personal-api)")
+    exact = sum(1 for _, api, fit in pairs if api == fit)
+    out.append(f"  Ledger: {exact} of {len(pairs)} rebuilt sessions match the FIT average HR exactly "
+               "(the pass mark is 10 of 10)")
+    for when, api, fit in sorted(pairs):
+        if api != fit:
+            out.append(f"    {when}: API {fmt_bpm(api)}, FIT {fmt_bpm(fit)} ({api - fit:+g})")
+    exact = sum(1 for r in pulled if r.api_error() == 0)
+    unmatched = sum(1 for r in rows if r.fit.avg_hr is not None and r.api_avg is None)
+    out.append(f"  This pull: {exact} of {len(pulled)} FIT files with an average HR match exactly"
+               + (f"; {unmatched} not found in the API" if unmatched else ""))
+    for row in pulled:
+        if row.api_error() != 0:
+            out.append(f"    {local(row.start):%Y-%m-%d %H:%M} {row.fit.sport}: API {fmt_bpm(row.api_avg)}, "
+                       f"FIT {row.fit.avg_hr} ({row.api_error():+g})")
     return out
 
 
@@ -852,6 +912,7 @@ def report(rows, log, ledger, bands, state, app="glance"):
     for row in rebuilt:
         out += session_block(row, bands)
     out += calibration_report(ledger, bands, app)
+    out += api_report(own, rows)
     out += capture_report(rows, log, own)
     out += answers_report(rows, log)
     out += weeks_report(log)
@@ -901,6 +962,8 @@ def main(argv=None):
                     help="skip decoding the FIT per-second samples (faster)")
     ap.add_argument("--app", choices=sorted(APPS),
                     help="whose log to read (default: the widget's when only its log is there)")
+    ap.add_argument("--api", help="the Personal API summaries personal_api.py fetch stored "
+                                  "(default: <data>/personal_api/activities)")
     args = ap.parse_args(argv)
 
     logs = args.log or [os.path.join(args.data, "logs")]
@@ -929,8 +992,9 @@ def main(argv=None):
     ledger_path = args.ledger or os.path.join(quality_dir, "sessions.csv")
     state_path = os.path.join(os.path.dirname(ledger_path), "state.txt")
     bands = read_bands(percent=band_percent(app))
-    rows = match(activities, log, sessions, want_records=not args.no_records)
-    ledger = update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app)
+    api = personal_api.load_api_activities(args.api or os.path.join(args.data, "personal_api", "activities"))
+    rows = match(activities, log, sessions, want_records=not args.no_records, api=api)
+    ledger = fill_api(update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app), api)
     state = read_state(state_path)
     text = "\n".join(report(rows, log, ledger, bands, state, app))
     print(text)
