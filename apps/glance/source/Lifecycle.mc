@@ -3,6 +3,7 @@ import Toybox.Background;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Time;
+import Toybox.WatchUi;
 
 //! What the app does as it starts, in every process: the watch calls onStart in the glance and
 //! the background service too, not only the app. So this module is (:background, :glance), and
@@ -43,6 +44,8 @@ module Lifecycle {
     //! and prints the new journal lines.
     //! Nothing here may throw: the spike crashed at launch on 19 Sep 2026 inside a Storage write.
     function opened() as Void {
+        // First, so the rebuild below already scores with values the watch menu could set.
+        snapSettings();
         StepAlert.storeSetting();
         try {
             Rebuild.wake(Rebuild.TRIGGER_OPENED);
@@ -60,6 +63,27 @@ module Lifecycle {
             Journal.printNew();
         } catch (e) {
             System.println("STOREFAIL," + Clock.now().value() + ",print");
+        }
+    }
+
+    //! Phone settings changed while the app is open (ROADMAP phone-settings): what the watch
+    //! menu does after a change, then the screen on show reloads, since the views keep the goal
+    //! they loaded. Nothing here may throw.
+    function settingsChanged() as Void {
+        snapSettings();
+        StepAlert.storeSetting();
+        storeMaxHr();
+        try {
+            if (WatchUi has :getCurrentView) {
+                var view = WatchUi.getCurrentView()[0];
+                if (view instanceof WeekView) {
+                    view.show(view.data.age);
+                } else if (view instanceof SettingsMenu) {
+                    view.refresh();
+                }
+            }
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",settings");
         }
     }
 }

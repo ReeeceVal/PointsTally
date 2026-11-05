@@ -97,6 +97,13 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Approach
 
+### Existing paths this mirrors
+
+<!-- Each place the app already does what this adds (the watch menu, for phone settings), and
+     everything that path does: what it writes, the Storage copies and views it refreshes, what
+     values it accepts. Then how the new path matches each one, or why it doesn't need to.
+     "None" if nothing is mirrored. -->
+
 ### Rollback
 
 ### Verification

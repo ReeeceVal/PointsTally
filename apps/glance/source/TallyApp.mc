@@ -15,6 +15,10 @@ import Toybox.WatchUi;
 (:background, :glance_only)
 class TallyApp extends Application.AppBase {
 
+    //! True once getInitialView has run, so this process is the app, not the glance or the
+    //! background.
+    private var _foreground as Boolean = false;
+
     public function initialize() {
         AppBase.initialize();
     }
@@ -27,6 +31,7 @@ class TallyApp extends Application.AppBase {
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function getInitialView() as [Views] or [Views, InputDelegates] {
+        _foreground = true;
         Lifecycle.opened();
         var view = new WeekView(0);
         return [view, new WeekDelegate(view)];
@@ -46,6 +51,22 @@ class TallyApp extends Application.AppBase {
     (:typecheck(disableGlanceCheck))
     public function getServiceDelegate() as [System.ServiceDelegate] {
         return [new TallyService()];
+    }
+
+    //! Phone settings changed while the app or glance is open (ROADMAP phone-settings). In the
+    //! app, Lifecycle.settingsChanged() does what the watch menu does after a change; the glance
+    //! reads the goal on every draw, so it only redraws. It may run in the glance's process,
+    //! where the app's code isn't loaded, so the call is made only once getInitialView has run
+    //! (the 29 Oct crash came from calling app code in the glance), and the has-check keeps it
+    //! harmless should the background ever get the call.
+    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
+    public function onSettingsChanged() as Void {
+        if (_foreground) {
+            Lifecycle.settingsChanged();
+        }
+        if (WatchUi has :requestUpdate) {
+            WatchUi.requestUpdate();
+        }
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))

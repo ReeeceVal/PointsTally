@@ -123,9 +123,18 @@ module StepAlert {
         return AppTraits.notify(title, subtitle);
     }
 
-    //! The background reads the foreground's copy of the setting (as it does the max HR), since
-    //! it may not read Properties. Missing means on.
+    //! The setting itself, read fresh so a change made on the phone counts at the next wake
+    //! (ROADMAP phone-settings), with the foreground's copy as the fallback, as Rebuild does
+    //! for the max HR, in case the background can't read Properties. Missing means on.
     function enabled() as Boolean {
+        try {
+            var setting = Properties.getValue("stepAlerts");
+            if (setting instanceof Boolean) {
+                return setting;
+            }
+        } catch (e) {
+            // Fall back to the copy.
+        }
         var value = Store.get(Store.KEY_STEP_ALERTS_ON);
         return !(value instanceof Boolean) || value;
     }
