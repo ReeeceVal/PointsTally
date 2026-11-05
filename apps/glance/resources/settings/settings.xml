@@ -1,0 +1,29 @@
+<!-- Phone settings (ROADMAP phone-settings): the same settings as the on-watch menu (Settings.mc),
+     writing the same properties. Only store installs see them: Garmin Connect never shows a
+     sideloaded app, so the kit keeps the watch menu. Ranges follow the field's settings.xml;
+     keep them in step with settingRange() in Settings.mc. -->
+<settings>
+    <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
+        <settingConfig type="numeric" min="0" max="2100" />
+    </setting>
+
+    <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
+        <setting propertyKey="@Properties.birthYear" title="@Strings.BirthYearTitle">
+            <settingConfig type="numeric" min="0" max="2100" />
+        </setting>
+        <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
+            <settingConfig type="numeric" min="0" max="12" />
+        </setting>
+        <setting propertyKey="@Properties.birthDay" title="@Strings.BirthDayTitle">
+            <settingConfig type="numeric" min="0" max="31" />
+        </setting>
+    </group>
+
+    <setting propertyKey="@Properties.maxHrOverride" title="@Strings.MaxHrOverrideTitle">
+        <settingConfig type="numeric" min="0" max="240" />
+    </setting>
+
+    <setting propertyKey="@Properties.stepAlerts" title="@Strings.AlertsTitle">
+        <settingConfig type="boolean" />
+    </setting>
+</settings>

@@ -48,6 +48,17 @@ class TallyApp extends Application.AppBase {
         return [new TallyService()];
     }
 
+    //! Phone settings changed while the app or glance is open (ROADMAP phone-settings). The goal
+    //! is read fresh on every draw and a new max HR only applies to sessions rebuilt from now
+    //! on, so a redraw is all it takes. It may run in the glance's process, so it stays this small,
+    //! and the has-check keeps it harmless should the background ever get the call.
+    (:typecheck(disableBackgroundCheck))
+    public function onSettingsChanged() as Void {
+        if (WatchUi has :requestUpdate) {
+            WatchUi.requestUpdate();
+        }
+    }
+
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onBackgroundData(data as Application.PersistableType) as Void {
         WatchUi.requestUpdate();

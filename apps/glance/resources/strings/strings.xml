@@ -1,4 +1,14 @@
 <strings>
     <!-- Never name the rewards programme or its provider here; see CLAUDE.md (D-017). -->
     <string id="AppName">PointTally</string>
+
+    <!-- Phone settings (settings.xml). The field has its own copies of the birth date ones. -->
+    <string id="WeeklyGoalTitle">Weekly goal (points)</string>
+    <string id="BirthDateGroupTitle">Birth date</string>
+    <string id="BirthDateGroupDescription">Used to work out your exact age for max heart rate (220 - age).</string>
+    <string id="BirthYearTitle">Year (0 = use Garmin profile)</string>
+    <string id="BirthMonthTitle">Month (1-12)</string>
+    <string id="BirthDayTitle">Day (1-31)</string>
+    <string id="MaxHrOverrideTitle">Max heart rate override (0 = calculate from age)</string>
+    <string id="AlertsTitle">Alerts (steps, workouts, goal, last week)</string>
 </strings>
