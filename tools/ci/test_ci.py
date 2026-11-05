@@ -1,6 +1,7 @@
 """Tests for conventions.py, repo_checks.py, changes.py and ci_test.py:  py tools/ci/test_ci.py"""
 import contextlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -479,13 +480,24 @@ class CiTestTest(unittest.TestCase):
         self.assertEqual(jobs["Screens"]["screens"], ["SCREENS,13 checked,0 changed,glance peak 36.9 KB of 40"])
 
     def test_outcome(self):
+        parsed = ct.parse_log(self.LOG)
         green = {"Build and unit tests (glance)": "success", "PowerShell lint": "skipped", "CI passed": "success"}
-        self.assertEqual(ct.outcome(green), ct.PASSED)
-        self.assertEqual(ct.outcome({**green, "Screens": "failure", "CI passed": "failure"}), ct.SCREENS_ONLY)
-        self.assertEqual(ct.outcome({**green, "Screens": "failure", "Repo checks": "failure"}), ct.FAILED)
-        self.assertEqual(ct.outcome({**green, "Build and unit tests (glance)": "failure"}), ct.FAILED)
+        screens_red = {**green, "Screens": "failure", "CI passed": "failure"}
+        self.assertEqual(ct.outcome(green, parsed), ct.PASSED)
+        self.assertEqual(ct.outcome(screens_red, parsed), ct.SCREENS_ONLY)
+        self.assertEqual(ct.outcome({**green, "Screens": "failure", "Repo checks": "failure"}, parsed), ct.FAILED)
+        self.assertEqual(ct.outcome({**green, "Build and unit tests (glance)": "failure"}, parsed), ct.FAILED)
         # A red "CI passed" without a red Screens isn't the screens: something else is wrong.
-        self.assertEqual(ct.outcome({**green, "CI passed": "failure"}), ct.FAILED)
+        self.assertEqual(ct.outcome({**green, "CI passed": "failure"}, parsed), ct.FAILED)
+        # A red Screens job that never compared (no SCREENS line) is a failed capture.
+        self.assertEqual(ct.outcome(screens_red, {}), ct.FAILED)
+        lines = ct.summary(1, "https://x", screens_red, {}, "bin/ci/1.log")
+        self.assertIn("  Screens: failure, and nothing was compared (the capture failed?)", lines)
+        self.assertIn("FAILED (above).", lines)
+
+    def test_summaryCancelledApp(self):
+        lines = ct.summary(1, "https://x", {"Build and unit tests (glance)": "cancelled"}, {}, "bin/ci/1.log")
+        self.assertEqual(lines[1], "  glance  cancelled cancelled (by a newer push, or by hand)")
 
     def test_summary(self):
         jobs = {"Build and unit tests (widget)": "success", "Build and unit tests (glance)": "failure",
@@ -502,6 +514,70 @@ class CiTestTest(unittest.TestCase):
         self.assertNotIn("  Repo checks: success", lines)
         self.assertFalse([line for line in lines if "vivoactive5" in line or "exit code" in line], lines)
         self.assertEqual(lines[-2:], ["FAILED (above).", "Full log: bin/ci/1.log"])
+
+
+class CiTestRunChoiceTest(unittest.TestCase):
+    """run_for_head's choice of run, with gh faked: {event: [runs, newest first]} and an open PR or not."""
+
+    HEAD = "a" * 40
+
+    def run_choice(self, runs, pr=False, new=False, appear=None):
+        runs = {event: list(rs) for event, rs in runs.items()}
+        calls = []
+
+        def gh(*args, retries=3):
+            calls.append(args[:2])
+            if args[:2] == ("pr", "list"):
+                return "[{\"number\": 7}]" if pr else "[]"
+            if args[:2] == ("workflow", "run"):
+                runs.setdefault("workflow_dispatch", []).insert(0, appear)
+                return ""
+            event = args[args.index("--event") + 1]
+            return json.dumps(runs.get(event, []))
+
+        with mock.patch.object(ct, "gh", gh), mock.patch.object(ct.time, "sleep"), \
+                mock.patch.object(ct, "FIND_TIMEOUT_S", 0), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                return ct.run_for_head("b", self.HEAD, new), calls
+            except SystemExit as e:
+                return e, calls
+
+    def fake_run(self, run_id, conclusion="success", sha=None):
+        return {"databaseId": run_id, "headSha": sha or self.HEAD, "status": "completed", "conclusion": conclusion}
+
+    def started(self, calls):
+        return ("workflow", "run") in calls
+
+    def test_prRunUsed(self):
+        run, calls = self.run_choice({"pull_request": [self.fake_run(5)]}, pr=True)
+        self.assertEqual(run["databaseId"], 5)
+        self.assertFalse(self.started(calls))
+
+    def test_prWithoutRunFallsBackToManual(self):
+        # GitHub starts no pull_request run for a PR with merge conflicts.
+        run, calls = self.run_choice({}, pr=True, appear=self.fake_run(9))
+        self.assertEqual(run["databaseId"], 9)
+        self.assertTrue(self.started(calls))
+
+    def test_earlierManualRunReused(self):
+        run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "failure"), self.fake_run(3, sha="b" * 40)]})
+        self.assertEqual(run["databaseId"], 4)
+        self.assertFalse(self.started(calls))
+
+    def test_cancelledRunNotReused(self):
+        run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "cancelled")]}, appear=self.fake_run(8))
+        self.assertEqual(run["databaseId"], 8)
+        self.assertTrue(self.started(calls))
+
+    def test_newStartsAFreshRun(self):
+        # The earlier run for HEAD is never mistaken for the new one, and the PR isn't asked about.
+        run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4)]}, pr=True, new=True, appear=self.fake_run(8))
+        self.assertEqual(run["databaseId"], 8)
+        self.assertNotIn(("pr", "list"), calls)
+
+    def test_newRunThatNeverShowsExits(self):
+        result, _ = self.run_choice({"workflow_dispatch": [self.fake_run(4)]}, new=True, appear=self.fake_run(4))
+        self.assertIsInstance(result, SystemExit)
 
 
 if __name__ == "__main__":
