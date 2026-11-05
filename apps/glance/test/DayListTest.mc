@@ -91,6 +91,10 @@ function dayList_titleIsTheKindOfActivity(logger as Logger) as Boolean {
     var open = dayListModel(0, Week.C_NONE | Week.F_TENTATIVE, 3410);
     open[Week.D_HIGH] = 100;
     Test.assertEqual(achievementText(open, rows, 0, false), "Steps");
+    // Nor is a session with unknown HR: it shows as +?.
+    var unknown = dayListModel(0, Week.C_NONE | Week.F_UNKNOWN, 3410);
+    unknown[Week.D_UNKNOWN] = 1;
+    Test.assertEqual(achievementText(unknown, rows, 0, false), "Steps");
     return true;
 }
 

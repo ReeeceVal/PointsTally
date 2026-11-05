@@ -102,21 +102,29 @@ class ListRow extends WatchUi.CustomMenuItem {
 
     var texts as Array;
     var kind as Number;
+    //! Whether the focused row gets a box: only without a touch screen. On a touch screen it
+    //! lagged behind the swipe and pointed at nothing (`day-list-tidy`); with buttons alone it
+    //! is the only sign of which row Select opens.
+    var boxed as Boolean;
 
     public function initialize(id as Object, texts as Array, kind as Number) {
         CustomMenuItem.initialize(id, {});
         self.texts = texts;
         self.kind = kind;
+        boxed = !System.getDeviceSettings().isTouchScreen;
     }
 
     public function draw(dc as Graphics.Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        // Wide rows: the middle row sits where the round display is widest. No focus box: on
-        // the touch screen it lagged behind the swipe and pointed at nothing (`day-list-tidy`).
+        // Wide rows: the middle row sits where the round display is widest.
         var left = w * 8 / 100;
         var right = w - left;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        if (boxed && isFocused()) {
+            dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(left - 8, 3, right - left + 16, h - 6, 12);
+        }
         if (kind == CHECK) {
             dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);

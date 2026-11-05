@@ -147,10 +147,11 @@ function sportName(sport as Number) as String {
 //! something beats it, since its row says how far the next step tier is (`day-list-tidy`).
 function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number,
                          today as Boolean) as String {
-    if (!today && model[Week.D_HIGH] == 0 && model[Week.D_UNKNOWN] == 0) {
+    var what = model[Week.D_CODE] & 3;
+    // Same signal as ruleText's "No points", so the title and the rule underneath agree.
+    if (!today && what == Week.C_NONE && model[Week.D_HIGH] == 0 && model[Week.D_UNKNOWN] == 0) {
         return "-";
     }
-    var what = model[Week.D_CODE] & 3;
     if (what == Week.C_SESSION) {
         var row = countedSession(model, rows, dayStart);
         return row != null ? sportName(row[Store.S_SPORT]) : "Workout";
