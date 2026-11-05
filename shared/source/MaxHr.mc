@@ -9,8 +9,9 @@ module MaxHr {
     //! Today's max HR from the settings and the Garmin profile. Reads Properties and
     //! UserProfile, so callers that need it every second should cache it.
     function current(schema as Schema) as Number {
-        var overrideBpm = Properties.getValue("maxHrOverride") as Number;
-        var birthYear = Properties.getValue("birthYear") as Number;
+        // Each a switch plus a box (ROADMAP settings-switches); Switches says which applies.
+        var overrideBpm = Switches.overrideBpm();
+        var birthYear = Switches.birthYear();
         var birthMonth = Properties.getValue("birthMonth") as Number;
         var birthDay = Properties.getValue("birthDay") as Number;
         if (birthYear <= 0) {

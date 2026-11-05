@@ -44,7 +44,10 @@ module Lifecycle {
     //! and prints the new journal lines.
     //! Nothing here may throw: the spike crashed at launch on 19 Sep 2026 inside a Storage write.
     function opened() as Void {
-        // First, so the rebuild below already scores with values the watch menu could set.
+        // First, so the rebuild below already scores with values the watch menu could set:
+        // an old max HR override or birth year into its switch and box (ROADMAP
+        // settings-switches), then anything out of the menu's range.
+        Switches.migrate();
         snapSettings();
         StepAlert.storeSetting();
         try {

@@ -11,4 +11,11 @@
     <!-- The glance app's own (ROADMAP #043): a notification when steps raise the day's points.
          Shown as "Alerts" since #020, covering every alert; the id stays so the choice carries over. -->
     <property id="stepAlerts" type="boolean">true</property>
+    <!-- Each a switch plus a box (ROADMAP settings-switches), so the phone can enforce the box's
+         range. maxHrOverride and birthYear are the old single settings (0 = off or Garmin profile),
+         read until Switches.migrate() moves them across; they stay 0 after that. -->
+    <property id="maxHrOverrideOn" type="boolean">false</property>
+    <property id="maxHrOverrideBpm" type="number">190</property>
+    <property id="birthYearFromProfile" type="boolean">true</property>
+    <property id="birthYearValue" type="number">1990</property>
 </properties>

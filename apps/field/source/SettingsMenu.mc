@@ -37,7 +37,7 @@ class SettingsMenu extends WatchUi.Menu2 {
     }
 
     private function sublabel(key as String) as String {
-        var value = Properties.getValue(key) as Number;
+        var value = Switches.value(key);
         if (key.equals("maxHrOverride") && value <= 0) {
             var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
             return maxHr > 0 ? "Off (" + maxHr.format("%d") + " from age)" : "Off (no birth year)";
@@ -75,7 +75,7 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
     public function onSelect(item as MenuItem) as Void {
         var key = item.getId() as String;
         var range = settingRange(key);
-        var value = Properties.getValue(key) as Number;
+        var value = Switches.value(key);
         if (key.equals("birthYear") && value <= 0) {
             // Start near the likely answer rather than at 1920.
             var profileYear = UserProfile.getProfile().birthYear;
@@ -141,7 +141,7 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 
     public function onAccept(values as Array) as Boolean {
-        Properties.setValue(_key, values[0] as Number);
+        Switches.set(_key, values[0] as Number);
         _menu.refresh();
         var app = Application.getApp();
         if (app instanceof PointTallyApp) {

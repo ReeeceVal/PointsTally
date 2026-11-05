@@ -32,30 +32,28 @@ function settingRange(key as String) as NumberRange {
     return new NumberRange(0, 2100, 50, null);  // weeklyGoal
 }
 
-//! Brings each setting inside the range the watch menu offers (settingRange). The phone's
-//! boxes (settings.xml) take one min and max, so they accept values the menu never would: a
-//! max HR override of 60 would score every session at the top tier, a birth year still to
-//! come would leave no max HR (ROADMAP phone-settings). A value inside the range is kept as
-//! typed, even off the menu's steps (a goal of 625). Foreground only, as it writes
-//! Properties; Lifecycle runs it on every open and phone change.
+//! Brings each setting inside the range the watch menu offers (settingRange). The phone
+//! enforces the max HR and birth year boxes itself since settings-switches; this still catches
+//! a birth year after this year, and month, day or goal values the boxes allow but the menu
+//! doesn't (ROADMAP phone-settings). A value inside the range is kept as typed, even off the
+//! menu's steps (a goal of 625). Foreground only, as it writes Properties; Lifecycle runs it
+//! on every open and phone change.
 function snapSettings() as Void {
     for (var i = 0; i < SETTING_KEYS.size(); i++) {
         var key = SETTING_KEYS[i];
         try {
-            var value = Properties.getValue(key);
-            if (value instanceof Number) {
-                var range = settingRange(key);
-                var snapped = value;
-                if (range.zeroLabel != null && value <= 0) {
-                    snapped = 0;
-                } else if (value < range.min) {
-                    snapped = range.min;
-                } else if (value > range.max) {
-                    snapped = range.max;
-                }
-                if (snapped != value) {
-                    Properties.setValue(key, snapped);
-                }
+            var value = Switches.value(key);
+            var range = settingRange(key);
+            var snapped = value;
+            if (range.zeroLabel != null && value <= 0) {
+                snapped = 0;
+            } else if (value < range.min) {
+                snapped = range.min;
+            } else if (value > range.max) {
+                snapped = range.max;
+            }
+            if (snapped != value) {
+                Switches.set(key, snapped);
             }
         } catch (e) {
             // An unreadable setting is left as it is; MaxHr and the goal have their fallbacks.
@@ -65,7 +63,7 @@ function snapSettings() as Void {
 
 //! The max HR item shows what the rules would use, which is the number that decides every score.
 function settingSublabel(key as String) as String {
-    var value = Properties.getValue(key) as Number;
+    var value = Switches.value(key);
     if (key.equals("maxHrOverride") && value <= 0) {
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
         return maxHr > 0 ? "Off (" + maxHr.format("%d") + " from age)" : "Off (no birth year)";
@@ -75,7 +73,7 @@ function settingSublabel(key as String) as String {
 
 function openSettingPicker(key as String, label as String, menu as SettingsMenu) as Void {
     var range = settingRange(key);
-    var value = Properties.getValue(key) as Number;
+    var value = Switches.value(key);
     if (key.equals("birthYear") && value <= 0) {
         var profileYear = UserProfile.getProfile().birthYear;
         if (profileYear != null) {
@@ -177,7 +175,7 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 
     public function onAccept(values as Array) as Boolean {
-        Properties.setValue(_key, values[0] as Number);
+        Switches.set(_key, values[0] as Number);
         // Keep the background's max HR fallback in step with the change just made.
         storeMaxHr();
         _menu.refresh();

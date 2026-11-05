@@ -1,7 +1,10 @@
 <settings>
     <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
-        <setting propertyKey="@Properties.birthYear" title="@Strings.BirthYearTitle">
-            <settingConfig type="numeric" min="0" max="2100" />
+        <setting propertyKey="@Properties.birthYearFromProfile" title="@Strings.BirthYearFromProfileTitle">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.birthYearValue" title="@Strings.BirthYearTitle">
+            <settingConfig type="numeric" min="1920" max="2010" errorMessage="@Strings.BirthYearError" />
         </setting>
         <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
             <settingConfig type="numeric" min="0" max="12" />
@@ -11,7 +14,10 @@
         </setting>
     </group>
 
-    <setting propertyKey="@Properties.maxHrOverride" title="@Strings.MaxHrOverrideTitle">
-        <settingConfig type="numeric" min="0" max="240" />
+    <setting propertyKey="@Properties.maxHrOverrideOn" title="@Strings.MaxHrOverrideOnTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.maxHrOverrideBpm" title="@Strings.MaxHrOverrideTitle">
+        <settingConfig type="numeric" min="100" max="240" errorMessage="@Strings.MaxHrOverrideError" />
     </setting>
 </settings>

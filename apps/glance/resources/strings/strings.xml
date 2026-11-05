@@ -6,9 +6,13 @@
     <string id="WeeklyGoalTitle">Weekly goal (points)</string>
     <string id="BirthDateGroupTitle">Birth date</string>
     <string id="BirthDateGroupDescription">Used to work out your exact age for max heart rate (220 - age).</string>
-    <string id="BirthYearTitle">Year (0 = use Garmin profile, else 1920 on)</string>
+    <string id="BirthYearFromProfileTitle">Use the birth year in my Garmin profile</string>
+    <string id="BirthYearTitle">Year (1920-2010)</string>
+    <string id="BirthYearError">Enter a year from 1920 to 2010.</string>
     <string id="BirthMonthTitle">Month (1-12, 0 = not set)</string>
     <string id="BirthDayTitle">Day (1-31, 0 = not set)</string>
-    <string id="MaxHrOverrideTitle">Max heart rate override (100-240, 0 = calculate from age)</string>
+    <string id="MaxHrOverrideOnTitle">Use my own max heart rate</string>
+    <string id="MaxHrOverrideTitle">My max heart rate (100-240)</string>
+    <string id="MaxHrOverrideError">Enter 100 to 240 beats per minute.</string>
     <string id="AlertsTitle">Alerts (steps, workouts, goal, last week)</string>
 </strings>
