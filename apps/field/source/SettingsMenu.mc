@@ -46,12 +46,11 @@ class SettingsMenu extends WatchUi.Menu2 {
     }
 }
 
-//! The limits match resources/settings/settings.xml, except birth year stops at this
-//! year and the max HR override starts at 100 bpm.
+//! The limits match the boxes in resources/settings/settings.xml (ROADMAP
+//! settings-switches); "Garmin profile" and "Off" are their switches.
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        var year = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
-        return new NumberRange(1920, year, 1, "Garmin profile");
+        return new NumberRange(1920, 2010, 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");

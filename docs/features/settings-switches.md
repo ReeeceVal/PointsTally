@@ -19,6 +19,7 @@
 - Phone: "Use Garmin profile birth year" switch, then a year box.
 - The phone refuses a value outside the box's range.
 - The watch menus look the same as today.
+- The watch's birth year list now ends at 2010, as the phone's.
 - Existing overrides and birth years carry over on the next open.
 
 ## Your call
@@ -101,7 +102,9 @@ Everything below is for the agent building this; the user doesn't need to read i
   Garmin profile; `set` clears the old key); `migrate()` moves an old key over, idempotent
   because the old key is 0 afterwards, so no flag.
 - `MaxHr.current` reads `Switches`; `resolve` and `ageOn` are unchanged.
-- Box defaults 190 and 1990, so the phone never shows a box outside its range.
+- Box defaults 190 and 1990, so the phone never shows a box outside its range. The watch
+  pickers' birth year list ends at 2010 too (was this year), so a year set on the watch never
+  shows on the phone as one it would refuse (found in review).
 - Migration: `Lifecycle.opened` (glance app and widget), before the snap; the field's
   `getInitialView`. Foreground only: the background may not write Properties.
 - Rejected: MaxHr ignoring out-of-range values (the phone would still accept them silently),

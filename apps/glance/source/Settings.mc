@@ -17,8 +17,9 @@ const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day",
 
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        var year = Gregorian.info(Clock.now(), Time.FORMAT_SHORT).year as Number;
-        return new NumberRange(1920, year, 1, "Garmin profile");
+        // The phone box's range (settings.xml, ROADMAP settings-switches), so a year set on the
+        // watch never shows on the phone as one it would refuse.
+        return new NumberRange(1920, 2010, 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");
@@ -34,8 +35,8 @@ function settingRange(key as String) as NumberRange {
 
 //! Brings each setting inside the range the watch menu offers (settingRange). The phone
 //! enforces the max HR and birth year boxes itself since settings-switches; this still catches
-//! a birth year after this year, and month, day or goal values the boxes allow but the menu
-//! doesn't (ROADMAP phone-settings). A value inside the range is kept as typed, even off the
+//! an old single setting moved across out of range, and month, day or goal values the boxes
+//! allow but the menu doesn't (ROADMAP phone-settings). A value inside the range is kept as typed, even off the
 //! menu's steps (a goal of 625). Foreground only, as it writes Properties; Lifecycle runs it
 //! on every open and phone change.
 function snapSettings() as Void {
