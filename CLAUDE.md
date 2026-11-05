@@ -30,6 +30,11 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
   [Small items](#planning-process)). Rebuilt sessions near a tier line are tentative,
   never firm (D-033). Complications can't bridge the field to another app (D-026), and workouts
   are never recorded inside our own app (D-030).
+- **A new way to do something the app already does mirrors the old one.** Before adding a
+  second path to an existing action (a setting, an entry, a trigger, an app process), read the
+  existing handler, list everything it does after the main write (Storage copies, refreshes,
+  journal lines) and what it accepts, then do the same in the new path or say in the PR why
+  not. Never assume "a redraw is all it takes" without reading it (#145 missed three such steps).
 - Don't revisit the rejected approaches (Garmin Activity API/backend, Strava, watch-side
   internet, intensity-minutes proxy) without a new reason. `docs/DECISIONS.md` D-018 to D-021
   explain why.
@@ -128,6 +133,9 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    restyle it or add minor details. Keep it free of things that go stale on their own (dates,
    status, rule numbers) and of file paths and jargon above "For developers". Say in the PR
    description and in your reply what changed in the README and why, or "README: no change".
+   **Then run `/code-review high` on the branch** (any change with code; Ship-Docs skips it),
+   fix what it finds, and say in the PR description what it found and what you changed, or
+   "Review: nothing found".
 5. Push under the real branch name, not the `worktree-...` one:
    `git push -u origin HEAD:$(py tools/ci/conventions.py remote-branch <local-branch>)`. Then
    `gh pr create`, with a title that follows the convention (it becomes the commit on `main`).

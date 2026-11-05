@@ -185,9 +185,9 @@ function alerts_appOpenOrOffMarksWithoutShowing(logger as Logger) as Boolean {
     var silent = sent.size() == 0;
 
     Storage.setValue(Store.KEY_ALERTS, [0, 0, 0] as Array<Storage.ValueType>);
-    Storage.setValue("stepalertson", false);
+    Properties.setValue("stepAlerts", false);
     Alerts.check(false);
-    Storage.setValue("stepalertson", true);
+    Properties.setValue("stepAlerts", true);
     Alerts.check(false);
     var ok = silent && stepAlertExpect(logger, sent, [] as Array<String>);
     alertsTeardown();

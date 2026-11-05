@@ -18,6 +18,7 @@ function stepAlertSetup() as Array<String> {
 
 function stepAlertTeardown() as Void {
     StepAlert.sentForTest = null;
+    Properties.setValue("stepAlerts", true);
     Storage.deleteValue("stepalert");
     Storage.deleteValue("stepalertson");
     Storage.deleteValue("thisweek");
@@ -135,13 +136,29 @@ function stepAlert_appOpenMarksWithoutShowing(logger as Logger) as Boolean {
 (:test)
 function stepAlert_offMarksWithoutShowing(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
-    Storage.setValue("stepalertson", false);
+    Properties.setValue("stepAlerts", false);
     stepAlertWeek(Clock.today().value(), 6000, 0);
     StepAlert.check(false);
     // Turning it back on doesn't fire the tier passed while it was off.
-    Storage.setValue("stepalertson", true);
+    Properties.setValue("stepAlerts", true);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    stepAlertTeardown();
+    return ok;
+}
+
+//! The setting wins over the foreground's copy, so turning alerts back on from the phone
+//! counts before the app is opened (ROADMAP phone-settings).
+(:test)
+function stepAlert_settingWinsOverTheCopy(logger as Logger) as Boolean {
+    var sent = stepAlertSetup();
+    Storage.setValue("stepalertson", false);
+    Properties.setValue("stepAlerts", true);
+    var today = Clock.today().value();
+    Storage.setValue("stepalert", [today - 86400, 100] as Array<Storage.ValueType>);
+    stepAlertWeek(today, 5000, 0);
+    StepAlert.check(false);
+    var ok = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
     stepAlertTeardown();
     return ok;
 }
@@ -184,8 +201,9 @@ function stepAlert_stepsEventWakesOnlyForANewTier(logger as Logger) as Boolean {
             ok = false;
         }
     }
-    // With the alerts off, no steps event is worth a wake.
-    Storage.setValue("stepalertson", false);
+    // With the alerts off, no steps event is worth a wake. The setting itself is read, not the
+    // copy, so turning them off on the phone counts at the next wake (ROADMAP phone-settings).
+    Properties.setValue("stepAlerts", false);
     ok = ok && !StepAlert.due(5000, 0, schema);
     stepAlertTeardown();
     return ok;
