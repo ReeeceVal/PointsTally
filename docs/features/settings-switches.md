@@ -58,7 +58,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 **Rules**
 - [x] `MaxHr.current` takes the override and birth year from `Switches`: the box when its
       switch says so, else the old key (unit tests, `shared/test/SwitchesTest.mc`, CI).
-- [ ] With the switches at their defaults, every existing MaxHr and Rebuild test passes
+- [x] With the switches at their defaults, every existing MaxHr and Rebuild test passes
       unchanged in all three apps (CI).
 
 **Phone (glance app and field)**
@@ -100,7 +100,11 @@ Everything below is for the agent building this; the user doesn't need to read i
 - `shared/source/Switches.mc`: `overrideBpm()` and `birthYear()` for MaxHr; `value(key)` and
   `set(key, value)` let the watch menus keep one picker keyed by the old key (0 = off or
   Garmin profile; `set` clears the old key); `migrate()` moves an old key over, idempotent
-  because the old key is 0 afterwards, so no flag.
+  because the old key is 0 afterwards, so no flag. A switch already off its default was set
+  on the phone between the update and the first open, so `migrate()` then only clears the old
+  key and the phone's choice stands (found in review).
+- The birth year box's range is `Switches.BIRTH_YEAR_MIN` / `BIRTH_YEAR_MAX`, used by both
+  watch pickers; `settings.xml` can't read a constant, so its two boxes repeat 1920 and 2010.
 - `MaxHr.current` reads `Switches`; `resolve` and `ageOn` are unchanged.
 - Box defaults 190 and 1990, so the phone never shows a box outside its range. The watch
   pickers' birth year list ends at 2010 too (was this year), so a year set on the watch never
@@ -120,3 +124,5 @@ watch. Nothing scores higher by mistake.
 
 - (5 Nov) Spec written and agreed in chat.
 - (5 Nov) Built; `Check-Repo.cmd` passed with every glance, screens, widget and field test build compiled.
+- (5 Nov) CI: field, glance and widget tests passed; screens unchanged.
+- (5 Nov) Review fixes: the move no longer overwrites a phone choice made before the first open.

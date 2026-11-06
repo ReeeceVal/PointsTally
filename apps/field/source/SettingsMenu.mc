@@ -1,8 +1,6 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Time;
-import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
@@ -50,7 +48,7 @@ class SettingsMenu extends WatchUi.Menu2 {
 //! settings-switches); "Garmin profile" and "Off" are their switches.
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        return new NumberRange(1920, 2010, 1, "Garmin profile");
+        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.BIRTH_YEAR_MAX, 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");

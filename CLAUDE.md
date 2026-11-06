@@ -270,9 +270,12 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   rows drop (speed, hint, scale, HR; the points never). On a round screen each row is kept inside
   the circle, using the field's position guessed from the obscurity flags. Colours follow the
   background: black on the watch, white in the simulator.
-- `apps/field/resources/settings/`: a "Birth date" group (`birthYear` /
-  `birthMonth` / `birthDay`; year 0 = Garmin profile, hence the `UserProfile` permission), and
-  `maxHrOverride`.
+- `apps/field/resources/settings/`: a "Birth date" group (`birthYearFromProfile` switch plus
+  `birthYearValue` box, `birthMonth` / `birthDay`; the Garmin profile's year needs the
+  `UserProfile` permission), and the `maxHrOverrideOn` switch plus `maxHrOverrideBpm` box.
+  `shared/source/Switches.mc` reads them (`settings-switches`); the old `birthYear` /
+  `maxHrOverride` keys are read until `Switches.migrate()` moves them, and the watch menus
+  still pick by those old keys through `Switches.value` / `set`.
 - `apps/glance/`: **PointTally**, the glance app and the product (D-032, #016), built as
   `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
   ID as the #027 spike it grew from, and the watch keeps the file name an app was first

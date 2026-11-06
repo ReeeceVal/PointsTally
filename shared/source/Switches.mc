@@ -14,6 +14,11 @@ import Toybox.Lang;
 //! key, with 0 still meaning off or Garmin profile.
 module Switches {
 
+    //! The birth year box's range (settings.xml, both apps), which the watch pickers share so a
+    //! year set on the watch never shows on the phone as one it would refuse.
+    const BIRTH_YEAR_MIN = 1920;
+    const BIRTH_YEAR_MAX = 2010;
+
     //! The override in use, or 0 for none.
     function overrideBpm() as Number {
         if (flag("maxHrOverrideOn", false)) {
@@ -62,17 +67,27 @@ module Switches {
     }
 
     //! Moves an old override or birth year into its switch and box. Safe to run on every
-    //! start: the old key is 0 afterwards. Foreground only, as it writes Properties.
+    //! start: the old key is 0 afterwards. A switch already off its default was set on the
+    //! phone after the update, so that choice stands and the old key is only cleared.
+    //! Foreground only, as it writes Properties.
     function migrate() as Void {
         try {
-            if (number("maxHrOverride") > 0) {
-                set("maxHrOverride", number("maxHrOverride"));
-            }
-            if (number("birthYear") > 0) {
-                set("birthYear", number("birthYear"));
-            }
+            moveOld("maxHrOverride", flag("maxHrOverrideOn", false));
+            moveOld("birthYear", !flag("birthYearFromProfile", true));
         } catch (e) {
             // Left for the next start; the old keys are still read meanwhile.
+        }
+    }
+
+    function moveOld(key as String, switchChanged as Boolean) as Void {
+        var old = number(key);
+        if (old <= 0) {
+            return;
+        }
+        if (switchChanged) {
+            Properties.setValue(key, 0);
+        } else {
+            set(key, old);
         }
     }
 

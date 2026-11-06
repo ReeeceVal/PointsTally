@@ -1,8 +1,6 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Time;
-import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
@@ -19,7 +17,7 @@ function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
         // The phone box's range (settings.xml, ROADMAP settings-switches), so a year set on the
         // watch never shows on the phone as one it would refuse.
-        return new NumberRange(1920, 2010, 1, "Garmin profile");
+        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.BIRTH_YEAR_MAX, 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");

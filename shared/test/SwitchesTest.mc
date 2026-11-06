@@ -82,6 +82,25 @@ function switches_menuValueMapsToTheSwitch(logger as Logger) as Boolean {
     return ok;
 }
 
+//! A switch and box set on the phone after the update, before the app was opened, beat the
+//! old key: the move only clears it.
+(:test)
+function switches_phoneChoiceBeatsTheOldKey(logger as Logger) as Boolean {
+    switchesReset();
+    Properties.setValue("maxHrOverride", 185);
+    Properties.setValue("birthYear", 1980);
+    Properties.setValue("maxHrOverrideOn", true);
+    Properties.setValue("maxHrOverrideBpm", 175);
+    Properties.setValue("birthYearFromProfile", false);
+    Properties.setValue("birthYearValue", 1985);
+    Switches.migrate();
+    var ok = Switches.overrideBpm() == 175 && Switches.birthYear() == 1985
+        && Switches.number("maxHrOverride") == 0 && Switches.number("birthYear") == 0
+        && Switches.flag("maxHrOverrideOn", false) && !Switches.flag("birthYearFromProfile", true);
+    switchesReset();
+    return ok;
+}
+
 //! A box the phone filled while its switch is off isn't used.
 (:test)
 function switches_boxIgnoredWhileSwitchIsOff(logger as Logger) as Boolean {
