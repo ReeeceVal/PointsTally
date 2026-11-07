@@ -26,7 +26,7 @@ function settingRange(key as String) as NumberRange {
         return new NumberRange(1, 31, 1, "Not set");
     }
     if (key.equals("maxHrOverride")) {
-        return new NumberRange(100, 240, 1, "Off");
+        return new NumberRange(Switches.OVERRIDE_MIN, Switches.OVERRIDE_MAX, 1, "Off");
     }
     return new NumberRange(0, 2100, 50, null);  // weeklyGoal
 }
@@ -75,7 +75,9 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
     var value = Switches.value(key);
     if (key.equals("birthYear") && value <= 0) {
         var profileYear = UserProfile.getProfile().birthYear;
-        if (profileYear != null) {
+        // Only a year the list holds: one outside it would open on 2010 or 1920, and OK
+        // would save that in place of the profile's own year.
+        if (profileYear != null && profileYear >= range.min && profileYear <= range.max) {
             value = profileYear;
         }
     }

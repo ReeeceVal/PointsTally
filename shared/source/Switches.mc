@@ -18,6 +18,9 @@ module Switches {
     //! year set on the watch never shows on the phone as one it would refuse.
     const BIRTH_YEAR_MIN = 1920;
     const BIRTH_YEAR_MAX = 2010;
+    //! The max HR box's range, likewise.
+    const OVERRIDE_MIN = 100;
+    const OVERRIDE_MAX = 240;
 
     //! The override in use, or 0 for none.
     function overrideBpm() as Number {
@@ -48,38 +51,42 @@ module Switches {
 
     //! Saves a menu value: 0 turns the switch to off or Garmin profile and leaves the box as
     //! it was; any other value turns it on and fills the box. The old key is cleared.
+    //! The box is written before its switch, and the old key last: a write that fails partway
+    //! never leaves a switch on over the box's default, and the old key still counts until the
+    //! rest is saved.
     function set(key as String, value as Number) as Void {
         if (key.equals("maxHrOverride")) {
-            Properties.setValue("maxHrOverrideOn", value > 0);
             if (value > 0) {
                 Properties.setValue("maxHrOverrideBpm", value);
             }
+            Properties.setValue("maxHrOverrideOn", value > 0);
             Properties.setValue("maxHrOverride", 0);
         } else if (key.equals("birthYear")) {
-            Properties.setValue("birthYearFromProfile", value <= 0);
             if (value > 0) {
                 Properties.setValue("birthYearValue", value);
             }
+            Properties.setValue("birthYearFromProfile", value <= 0);
             Properties.setValue("birthYear", 0);
         } else {
             Properties.setValue(key, value);
         }
     }
 
-    //! Moves an old override or birth year into its switch and box. Safe to run on every
-    //! start: the old key is 0 afterwards. A switch already off its default was set on the
-    //! phone after the update, so that choice stands and the old key is only cleared.
-    //! Foreground only, as it writes Properties.
+    //! Moves an old override or birth year into its switch and box, brought inside the box's
+    //! range (the old boxes allowed an override of 60 or a year to come, and the field has no
+    //! snap of its own). Safe to run on every start: the old key is 0 afterwards. A switch
+    //! already off its default was set on the phone after the update, so that choice stands
+    //! and the old key is only cleared. Foreground only, as it writes Properties.
     function migrate() as Void {
         try {
-            moveOld("maxHrOverride", flag("maxHrOverrideOn", false));
-            moveOld("birthYear", !flag("birthYearFromProfile", true));
+            moveOld("maxHrOverride", flag("maxHrOverrideOn", false), OVERRIDE_MIN, OVERRIDE_MAX);
+            moveOld("birthYear", !flag("birthYearFromProfile", true), BIRTH_YEAR_MIN, BIRTH_YEAR_MAX);
         } catch (e) {
             // Left for the next start; the old keys are still read meanwhile.
         }
     }
 
-    function moveOld(key as String, switchChanged as Boolean) as Void {
+    function moveOld(key as String, switchChanged as Boolean, min as Number, max as Number) as Void {
         var old = number(key);
         if (old <= 0) {
             return;
@@ -87,7 +94,7 @@ module Switches {
         if (switchChanged) {
             Properties.setValue(key, 0);
         } else {
-            set(key, old);
+            set(key, old < min ? min : (old > max ? max : old));
         }
     }
 

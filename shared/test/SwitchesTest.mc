@@ -52,6 +52,25 @@ function switches_migrateMovesOldSettings(logger as Logger) as Boolean {
     return ok;
 }
 
+//! An old value the new boxes would refuse is moved inside their range: the old boxes took an
+//! override of 60 and a year to come, and the field has no snap of its own.
+(:test)
+function switches_migrateClampsToTheBoxRange(logger as Logger) as Boolean {
+    switchesReset();
+    Properties.setValue("maxHrOverride", 60);
+    Properties.setValue("birthYear", 2015);
+    Switches.migrate();
+    var ok = Switches.overrideBpm() == Switches.OVERRIDE_MIN
+        && Switches.birthYear() == Switches.BIRTH_YEAR_MAX
+        && Switches.number("maxHrOverride") == 0 && Switches.number("birthYear") == 0;
+    Properties.setValue("maxHrOverride", 250);
+    Properties.setValue("maxHrOverrideOn", false);
+    Switches.migrate();
+    ok = ok && Switches.overrideBpm() == Switches.OVERRIDE_MAX;
+    switchesReset();
+    return ok;
+}
+
 //! It runs once in effect: turning the override off afterwards stays off.
 (:test)
 function switches_offStaysOffAfterTheMove(logger as Logger) as Boolean {

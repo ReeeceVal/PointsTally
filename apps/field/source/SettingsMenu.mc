@@ -57,7 +57,7 @@ function settingRange(key as String) as NumberRange {
         return new NumberRange(1, 31, 1, "Not set");
     }
     // maxHrOverride
-    return new NumberRange(100, 240, 1, "Off");
+    return new NumberRange(Switches.OVERRIDE_MIN, Switches.OVERRIDE_MAX, 1, "Off");
 }
 
 class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -76,7 +76,9 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (key.equals("birthYear") && value <= 0) {
             // Start near the likely answer rather than at 1920.
             var profileYear = UserProfile.getProfile().birthYear;
-            if (profileYear != null) {
+            // Only a year the list holds: one outside it would open on 2010 or 1920, and OK
+            // would save that in place of the profile's own year.
+            if (profileYear != null && profileYear >= range.min && profileYear <= range.max) {
                 value = profileYear;
             }
         }

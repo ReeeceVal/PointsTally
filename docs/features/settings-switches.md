@@ -102,13 +102,17 @@ Everything below is for the agent building this; the user doesn't need to read i
   Garmin profile; `set` clears the old key); `migrate()` moves an old key over, idempotent
   because the old key is 0 afterwards, so no flag. A switch already off its default was set
   on the phone between the update and the first open, so `migrate()` then only clears the old
-  key and the phone's choice stands (found in review).
+  key and the phone's choice stands (found in review). The moved value is clamped into the
+  box's range (`OVERRIDE_MIN`/`MAX`, `BIRTH_YEAR_MIN`/`MAX`), since the field has no snap.
+  `set` writes the box before the switch and clears the old key last, so a failed write
+  never leaves a switch on over the box's default (found in review).
 - The birth year box's range is `Switches.BIRTH_YEAR_MIN` / `BIRTH_YEAR_MAX`, used by both
   watch pickers; `settings.xml` can't read a constant, so its two boxes repeat 1920 and 2010.
 - `MaxHr.current` reads `Switches`; `resolve` and `ageOn` are unchanged.
 - Box defaults 190 and 1990, so the phone never shows a box outside its range. The watch
   pickers' birth year list ends at 2010 too (was this year), so a year set on the watch never
-  shows on the phone as one it would refuse (found in review).
+  shows on the phone as one it would refuse (found in review). A Garmin profile year outside
+  the list opens the picker on "Garmin profile" rather than on 1920 or 2010.
 - Migration: `Lifecycle.opened` (glance app and widget), before the snap; the field's
   `getInitialView`. Foreground only: the background may not write Properties.
 - Rejected: MaxHr ignoring out-of-range values (the phone would still accept them silently),
@@ -126,3 +130,5 @@ watch. Nothing scores higher by mistake.
 - (5 Nov) Built; `Check-Repo.cmd` passed with every glance, screens, widget and field test build compiled.
 - (5 Nov) CI: field, glance and widget tests passed; screens unchanged.
 - (5 Nov) Review fixes: the move no longer overwrites a phone choice made before the first open.
+- (7 Nov) Review fixes: the move clamps into the box ranges, `set` writes box before switch,
+  and an out-of-range profile year no longer opens the picker on a year it would save.
