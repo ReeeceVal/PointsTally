@@ -14,13 +14,23 @@ import Toybox.Lang;
 //! key, with 0 still meaning off or Garmin profile.
 module Switches {
 
-    //! The birth year box's range (settings.xml, both apps), which the watch pickers share so a
-    //! year set on the watch never shows on the phone as one it would refuse.
+    //! The birth year's range. The watch pickers end BIRTH_YEAR_GAP years before this year, and
+    //! the phone box (settings.xml, both apps) can only take a fixed max, so it stops at
+    //! PHONE_BIRTH_YEAR_MAX: a year the watch offers never shows on the phone as one it would
+    //! refuse until that max is this year - 5. A later year typed on the phone is clamped on the
+    //! next open (the glance app's snap, or the move here).
     const BIRTH_YEAR_MIN = 1920;
-    const BIRTH_YEAR_MAX = 2010;
+    const BIRTH_YEAR_GAP = 5;
+    const PHONE_BIRTH_YEAR_MAX = 2030;
     //! The max HR box's range, likewise.
     const OVERRIDE_MIN = 100;
     const OVERRIDE_MAX = 240;
+
+    //! The latest birth year the watch offers, for the year given (the caller's "now": the
+    //! glance app's Clock, so the screens build can fix it).
+    function birthYearMax(year as Number) as Number {
+        return year - BIRTH_YEAR_GAP;
+    }
 
     //! The override in use, or 0 for none.
     function overrideBpm() as Number {
@@ -76,11 +86,12 @@ module Switches {
     //! range (the old boxes allowed an override of 60 or a year to come, and the field has no
     //! snap of its own). Safe to run on every start: the old key is 0 afterwards. A switch
     //! already off its default was set on the phone after the update, so that choice stands
-    //! and the old key is only cleared. Foreground only, as it writes Properties.
-    function migrate() as Void {
+    //! and the old key is only cleared. Foreground only, as it writes Properties. `year` is this
+    //! year, for the birth year's range.
+    function migrate(year as Number) as Void {
         try {
             moveOld("maxHrOverride", flag("maxHrOverrideOn", false), OVERRIDE_MIN, OVERRIDE_MAX);
-            moveOld("birthYear", !flag("birthYearFromProfile", true), BIRTH_YEAR_MIN, BIRTH_YEAR_MAX);
+            moveOld("birthYear", !flag("birthYearFromProfile", true), BIRTH_YEAR_MIN, birthYearMax(year));
         } catch (e) {
             // Left for the next start; the old keys are still read meanwhile.
         }

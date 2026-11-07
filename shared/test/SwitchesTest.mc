@@ -18,7 +18,7 @@ function switchesReset() as Void {
 (:test)
 function switches_newInstallUsesNeitherBox(logger as Logger) as Boolean {
     switchesReset();
-    Switches.migrate();
+    Switches.migrate(2026);
     var ok = Switches.overrideBpm() == 0 && Switches.birthYear() == 0
         && !Switches.flag("maxHrOverrideOn", true) && Switches.flag("birthYearFromProfile", false);
     switchesReset();
@@ -43,7 +43,7 @@ function switches_migrateMovesOldSettings(logger as Logger) as Boolean {
     switchesReset();
     Properties.setValue("maxHrOverride", 185);
     Properties.setValue("birthYear", 1980);
-    Switches.migrate();
+    Switches.migrate(2026);
     var ok = Switches.flag("maxHrOverrideOn", false) && Switches.number("maxHrOverrideBpm") == 185
         && !Switches.flag("birthYearFromProfile", true) && Switches.number("birthYearValue") == 1980
         && Switches.number("maxHrOverride") == 0 && Switches.number("birthYear") == 0
@@ -55,17 +55,18 @@ function switches_migrateMovesOldSettings(logger as Logger) as Boolean {
 //! An old value the new boxes would refuse is moved inside their range: the old boxes took an
 //! override of 60 and a year to come, and the field has no snap of its own.
 (:test)
+//! (2026 stands for this year throughout, so the birth year's range is fixed: up to 2021.)
 function switches_migrateClampsToTheBoxRange(logger as Logger) as Boolean {
     switchesReset();
     Properties.setValue("maxHrOverride", 60);
-    Properties.setValue("birthYear", 2015);
-    Switches.migrate();
+    Properties.setValue("birthYear", 2024);
+    Switches.migrate(2026);
     var ok = Switches.overrideBpm() == Switches.OVERRIDE_MIN
-        && Switches.birthYear() == Switches.BIRTH_YEAR_MAX
+        && Switches.birthYear() == 2021
         && Switches.number("maxHrOverride") == 0 && Switches.number("birthYear") == 0;
     Properties.setValue("maxHrOverride", 250);
     Properties.setValue("maxHrOverrideOn", false);
-    Switches.migrate();
+    Switches.migrate(2026);
     ok = ok && Switches.overrideBpm() == Switches.OVERRIDE_MAX;
     switchesReset();
     return ok;
@@ -76,9 +77,9 @@ function switches_migrateClampsToTheBoxRange(logger as Logger) as Boolean {
 function switches_offStaysOffAfterTheMove(logger as Logger) as Boolean {
     switchesReset();
     Properties.setValue("maxHrOverride", 185);
-    Switches.migrate();
+    Switches.migrate(2026);
     Switches.set("maxHrOverride", 0);
-    Switches.migrate();
+    Switches.migrate(2026);
     var ok = Switches.overrideBpm() == 0 && !Switches.flag("maxHrOverrideOn", true)
         && Switches.number("maxHrOverrideBpm") == 185;
     switchesReset();
@@ -112,7 +113,7 @@ function switches_phoneChoiceBeatsTheOldKey(logger as Logger) as Boolean {
     Properties.setValue("maxHrOverrideBpm", 175);
     Properties.setValue("birthYearFromProfile", false);
     Properties.setValue("birthYearValue", 1985);
-    Switches.migrate();
+    Switches.migrate(2026);
     var ok = Switches.overrideBpm() == 175 && Switches.birthYear() == 1985
         && Switches.number("maxHrOverride") == 0 && Switches.number("birthYear") == 0
         && Switches.flag("maxHrOverrideOn", false) && !Switches.flag("birthYearFromProfile", true);

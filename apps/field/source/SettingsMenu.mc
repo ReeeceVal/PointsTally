@@ -1,6 +1,8 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
@@ -45,10 +47,11 @@ class SettingsMenu extends WatchUi.Menu2 {
 }
 
 //! The limits match the boxes in resources/settings/settings.xml (ROADMAP
-//! settings-switches); "Garmin profile" and "Off" are their switches.
+//! settings-switches), except birth year stops 5 years before this year (Switches);
+//! "Garmin profile" and "Off" are their switches.
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.BIRTH_YEAR_MAX, 1, "Garmin profile");
+        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.birthYearMax(thisYear()), 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");
@@ -58,6 +61,10 @@ function settingRange(key as String) as NumberRange {
     }
     // maxHrOverride
     return new NumberRange(Switches.OVERRIDE_MIN, Switches.OVERRIDE_MAX, 1, "Off");
+}
+
+function thisYear() as Number {
+    return Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
 }
 
 class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -76,7 +83,7 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (key.equals("birthYear") && value <= 0) {
             // Start near the likely answer rather than at 1920.
             var profileYear = UserProfile.getProfile().birthYear;
-            // Only a year the list holds: one outside it would open on 2010 or 1920, and OK
+            // Only a year the list holds: one outside it would open on its first or last year, and OK
             // would save that in place of the profile's own year.
             if (profileYear != null && profileYear >= range.min && profileYear <= range.max) {
                 value = profileYear;

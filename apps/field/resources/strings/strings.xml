@@ -6,8 +6,8 @@
     <string id="BirthDateGroupTitle">Birth date</string>
     <string id="BirthDateGroupDescription">Used to work out your exact age for max heart rate (220 - age).</string>
     <string id="BirthYearFromProfileTitle">Use the birth year in my Garmin profile</string>
-    <string id="BirthYearTitle">Year (1920-2010)</string>
-    <string id="BirthYearError">Enter a year from 1920 to 2010.</string>
+    <string id="BirthYearTitle">Year (1920 on)</string>
+    <string id="BirthYearError">Enter a year from 1920 to 2030.</string>
     <string id="BirthMonthTitle">Month (1-12, 0 = not set)</string>
     <string id="BirthDayTitle">Day (1-31, 0 = not set)</string>
 

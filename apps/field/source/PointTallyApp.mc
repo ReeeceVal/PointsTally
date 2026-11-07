@@ -13,7 +13,7 @@ class PointTallyApp extends Application.AppBase {
     public function getInitialView() as [Views] or [Views, InputDelegates] {
         // An old max HR override or birth year into its switch and box (ROADMAP
         // settings-switches); a no-op once done.
-        Switches.migrate();
+        Switches.migrate(thisYear());
         var field = new PointTallyField();
         _field = field;
         return [field];

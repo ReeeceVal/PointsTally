@@ -47,7 +47,7 @@ module Lifecycle {
         // First, so the rebuild below already scores with values the watch menu could set:
         // an old max HR override or birth year into its switch and box (ROADMAP
         // settings-switches), then anything out of the menu's range.
-        Switches.migrate();
+        Switches.migrate(thisYear());
         snapSettings();
         StepAlert.storeSetting();
         try {

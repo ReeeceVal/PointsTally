@@ -1,6 +1,8 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
@@ -13,11 +15,16 @@ import Toybox.WatchUi;
 const SETTING_KEYS = ["weeklyGoal", "birthYear", "birthMonth", "birthDay", "maxHrOverride"] as Array<String>;
 const SETTING_TITLES = ["Weekly goal", "Birth year", "Birth month", "Birth day", "Max HR override"] as Array<String>;
 
+//! This year, by Clock, so the screens build's fixed date fixes the birth year list too.
+function thisYear() as Number {
+    return Gregorian.info(Clock.now(), Time.FORMAT_SHORT).year as Number;
+}
+
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        // The phone box's range (settings.xml, ROADMAP settings-switches), so a year set on the
-        // watch never shows on the phone as one it would refuse.
-        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.BIRTH_YEAR_MAX, 1, "Garmin profile");
+        // Up to 5 years before this year (Switches, ROADMAP settings-switches), inside the phone
+        // box's fixed range until 2035.
+        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.birthYearMax(thisYear()), 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");
@@ -75,7 +82,7 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
     var value = Switches.value(key);
     if (key.equals("birthYear") && value <= 0) {
         var profileYear = UserProfile.getProfile().birthYear;
-        // Only a year the list holds: one outside it would open on 2010 or 1920, and OK
+        // Only a year the list holds: one outside it would open on its first or last year, and OK
         // would save that in place of the profile's own year.
         if (profileYear != null && profileYear >= range.min && profileYear <= range.max) {
             value = profileYear;

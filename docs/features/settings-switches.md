@@ -19,12 +19,14 @@
 - Phone: "Use Garmin profile birth year" switch, then a year box.
 - The phone refuses a value outside the box's range.
 - The watch menus look the same as today.
-- The watch's birth year list now ends at 2010, as the phone's.
+- The watch's birth year list ends 5 years before this year.
 - Existing overrides and birth years carry over on the next open.
 
 ## Your call
 
-1. Which birth years can the box take? **Decided (5 Nov):** 1920 to 2010.
+1. Which birth years can the box take? **Decided (7 Nov):** 1920 to this year − 5 on the
+   watch; the phone box takes 1920 to 2030, and the watch clamps later years. (5 Nov: 1920
+   to 2010.)
 2. Does the field get the switches too? **Decided (5 Nov):** yes, it shares the max HR rule.
 3. Keep the watch menus as they are? **Decided (5 Nov):** yes, "Off" still first.
 4. Box values while the switch is off? **Decided (5 Nov):** 190 and 1990, unused.
@@ -63,7 +65,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Phone (glance app and field)**
 - [x] `settings.xml`: `maxHrOverrideOn` boolean then `maxHrOverrideBpm` numeric 100–240;
-      `birthYearFromProfile` boolean then `birthYearValue` numeric 1920–2010; each box has an
+      `birthYearFromProfile` boolean then `birthYearValue` numeric 1920–2030; each box has an
       `errorMessage` (compile; real phone check in 021's private store beta).
 
 **Migration**
@@ -103,16 +105,18 @@ Everything below is for the agent building this; the user doesn't need to read i
   because the old key is 0 afterwards, so no flag. A switch already off its default was set
   on the phone between the update and the first open, so `migrate()` then only clears the old
   key and the phone's choice stands (found in review). The moved value is clamped into the
-  box's range (`OVERRIDE_MIN`/`MAX`, `BIRTH_YEAR_MIN`/`MAX`), since the field has no snap.
+  box's range (`OVERRIDE_MIN`/`MAX`, `BIRTH_YEAR_MIN` to `birthYearMax(year)`), since the field
+  has no snap; `migrate(year)` takes this year from its caller (the glance app's `Clock`).
   `set` writes the box before the switch and clears the old key last, so a failed write
   never leaves a switch on over the box's default (found in review).
-- The birth year box's range is `Switches.BIRTH_YEAR_MIN` / `BIRTH_YEAR_MAX`, used by both
-  watch pickers; `settings.xml` can't read a constant, so its two boxes repeat 1920 and 2010.
+- Both watch pickers' birth year list runs `Switches.BIRTH_YEAR_MIN` to
+  `birthYearMax(thisYear())`, this year − 5. `settings.xml` can't follow the year, so its
+  boxes take 1920 to `PHONE_BIRTH_YEAR_MAX` (2030); a later year typed on the phone is
+  clamped on the next open (snap, or the move). The watch offers a year the phone refuses
+  only from 2036; raise 2030 before then.
 - `MaxHr.current` reads `Switches`; `resolve` and `ageOn` are unchanged.
-- Box defaults 190 and 1990, so the phone never shows a box outside its range. The watch
-  pickers' birth year list ends at 2010 too (was this year), so a year set on the watch never
-  shows on the phone as one it would refuse (found in review). A Garmin profile year outside
-  the list opens the picker on "Garmin profile" rather than on 1920 or 2010.
+- Box defaults 190 and 1990, so the phone never shows a box outside its range. A Garmin profile year outside
+  the list opens the picker on "Garmin profile" rather than on the list's first or last year.
 - Migration: `Lifecycle.opened` (glance app and widget), before the snap; the field's
   `getInitialView`. Foreground only: the background may not write Properties.
 - Rejected: MaxHr ignoring out-of-range values (the phone would still accept them silently),
@@ -132,3 +136,4 @@ watch. Nothing scores higher by mistake.
 - (5 Nov) Review fixes: the move no longer overwrites a phone choice made before the first open.
 - (7 Nov) Review fixes: the move clamps into the box ranges, `set` writes box before switch,
   and an out-of-range profile year no longer opens the picker on a year it would save.
+- (7 Nov) Birth year limit softened to this year − 5 on the watch, 2030 on the phone.

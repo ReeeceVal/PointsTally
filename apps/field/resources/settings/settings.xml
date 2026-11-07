@@ -4,7 +4,7 @@
             <settingConfig type="boolean" />
         </setting>
         <setting propertyKey="@Properties.birthYearValue" title="@Strings.BirthYearTitle">
-            <settingConfig type="numeric" min="1920" max="2010" errorMessage="@Strings.BirthYearError" />
+            <settingConfig type="numeric" min="1920" max="2030" errorMessage="@Strings.BirthYearError" />
         </setting>
         <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
             <settingConfig type="numeric" min="0" max="12" />
