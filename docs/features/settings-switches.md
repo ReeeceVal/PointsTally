@@ -24,7 +24,7 @@
 
 ## Your call
 
-1. Which birth years can the box take? **Decided (7 Nov):** up to this year − 5; phone to 2030.
+1. Which birth years can the box take? **Decided (7 Nov):** to this year − 5.
 2. Does the field get the switches too? **Decided (5 Nov):** yes, it shares the max HR rule.
 3. Keep the watch menus as they are? **Decided (5 Nov):** yes, "Off" still first.
 4. Box values while the switch is off? **Decided (5 Nov):** 190 and 1990, unused.
