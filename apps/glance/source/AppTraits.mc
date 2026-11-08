@@ -31,14 +31,15 @@ module AppTraits {
     //! resources, which the widget's build doesn't have.
     //!
     //! The message goes in the body: the vivoactive 5 never shows a notification's subtitle
-    //! (tested 7 Nov), and keeps the body's line break.
+    //! (tested 7 Nov), and keeps the body's line break. The subtitle carries the message too,
+    //! for any other watch that shows it in place of the body; only the vivoactive 5 is tested.
     function notify(body as String, icon as String) as String {
         if (!(Toybox has :Notifications)) {
             return "fail";
         }
         try {
             // No actions (tap opens the app, swipe dismisses). A new alert replaces an unread one.
-            Notifications.showNotification(TITLE, "", {
+            Notifications.showNotification(TITLE, body, {
                 :body => body,
                 :icon => iconFor(icon),
                 :dismissPrevious => true
@@ -49,7 +50,7 @@ module AppTraits {
             // shown, so a watch that refuses one still gets the message, under the app's icon.
         }
         try {
-            Notifications.showNotification(TITLE, "", {:body => body, :dismissPrevious => true});
+            Notifications.showNotification(TITLE, body, {:body => body, :dismissPrevious => true});
             return "sent";
         } catch (e) {
             return "fail";

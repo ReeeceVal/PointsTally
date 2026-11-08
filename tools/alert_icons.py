@@ -1,14 +1,12 @@
-"""Draw the alert icons (ROADMAP recap-wording) and, with --preview, a sheet of mock alerts.
+"""Draw the alert icons (ROADMAP recap-wording).
 
     py tools/alert_icons.py                 # writes apps/glance/resources/drawables/alert_*.png
-    py tools/alert_icons.py --preview out.png
 
 Each icon is 56x56 with transparency, the size tested on the vivoactive 5 (7 Nov). They are drawn
 at 4x and scaled down, so the edges are smooth. Run by hand on Windows: it needs Pillow and the
 Segoe UI fonts. The PNGs are committed, so nothing else needs either.
 """
 
-import argparse
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -102,52 +100,10 @@ def draw(name):
     return ICONS[name]().resize((SIZE, SIZE), Image.LANCZOS)
 
 
-# The mock alerts, as the spec words them (Your call 2-8).
-PREVIEW = [
-    ("alert_steps", "+50 points\n5,000 steps today", "Steps"),
-    ("alert_workout", "+100 points\n45 min workout", "Workout"),
-    ("alert_nudge", "+50 or +100?\nCheck your workout", "Unsure workout"),
-    ("alert_goal", "Goal reached!\n612 / 600 points", "Goal reached"),
-    ("alert_nudge", "Goal in reach\nCheck your workouts", "Goal in reach"),
-    ("alert_recap_met", "Last week: goal met\n612 / 600 points", "Recap, met"),
-    ("alert_recap_missed", "Last week: missed\n540 / 600 points", "Recap, missed"),
-]
-
-
-def preview(path):
-    """Each alert on a 390 px round screen laid out like the 7 Nov photo: icon, title, body."""
-    screen, gap, cols = 390, 30, 4
-    rows = (len(PREVIEW) + cols - 1) // cols
-    sheet = Image.new("RGB", (cols * (screen + gap) + gap, rows * (screen + 70) + gap), (40, 40, 40))
-    title_font = ImageFont.truetype("segoeui.ttf", 44)
-    body_font = ImageFont.truetype("segoeui.ttf", 34)
-    label_font = ImageFont.truetype("segoeuib.ttf", 26)
-    for i, (icon, body, label) in enumerate(PREVIEW):
-        x = gap + (i % cols) * (screen + gap)
-        y = gap + (i // cols) * (screen + 70)
-        face = Image.new("RGBA", (screen, screen), (0, 0, 0, 0))
-        d = ImageDraw.Draw(face)
-        d.ellipse([0, 0, screen - 1, screen - 1], fill=(0, 0, 0, 255), outline=(90, 90, 90, 255), width=4)
-        face.alpha_composite(draw(icon).resize((70, 70), Image.LANCZOS), ((screen - 70) // 2, 70))
-        d.text((screen // 2, 175), "PointTally", font=title_font, fill=(235, 235, 235), anchor="mm")
-        d.multiline_text((screen // 2, 222), body, font=body_font, fill=(235, 235, 235), anchor="ma",
-                         align="center", spacing=6)
-        d.text((screen // 2, 345), "• • •", font=body_font, fill=(235, 235, 235), anchor="mm")
-        sheet.paste(face, (x, y), face)
-        ImageDraw.Draw(sheet).text((x + screen // 2, y + screen + 30), label, font=label_font,
-                                   fill=(220, 220, 220), anchor="mm")
-    sheet.save(path)
-
-
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--preview", help="also write a sheet of mock alerts to this PNG")
-    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     for name in ICONS:
         draw(name).save(OUT / f"{name}.png")
-    if args.preview:
-        preview(args.preview)
 
 
 if __name__ == "__main__":

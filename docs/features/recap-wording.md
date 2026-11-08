@@ -64,7 +64,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Text and icon**
 
-- [ ] Every alert is sent as `showNotification("PointTally", "", {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
+- [ ] Every alert is sent as `showNotification("PointTally", <message>, {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
       Unit test via `StepAlert.sentForTest`, which records the body and an icon tag instead of title and subtitle.
 - [ ] Bodies, line 1 then `\n` then line 2, exactly as Your call 2–8 (the figures from the same values
       as today: `thousands()` for steps and totals, gain, minutes, low/high, total/goal). Unit test per kind.
@@ -72,7 +72,8 @@ Everything below is for the agent building this; the user doesn't need to read i
       characters, so nothing wraps mid-figure (the VA5 wraps at about 20). Unit test on the longest values.
 - [ ] Icons per kind as Your call 2–8 and 10: steps, workout, nudge (workout and goal), goal, recap met,
       recap missed. Unit test on the tag per kind.
-- [ ] `subTitle` is passed as `""`; nothing relies on it being shown.
+- [ ] `subTitle` carries the message too, for a watch that shows it in place of the body; the VA5 relies
+      only on the body.
 
 **Unchanged**
 
@@ -93,14 +94,13 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Approach
 
 - **One call site.** `AppTraits.notify(title, subtitle)` becomes `notify(body, icon)`, sending the fixed
-  title, `""` and the options above. `StepAlert.show` and `Alerts.offer` pass a body and an icon instead
+  title, the message as `subTitle` too (unproven watches may show that instead) and the options above. `StepAlert.show` and `Alerts.offer` pass a body and an icon instead
   of a title and subtitle. The strings stay built in code (background), as now.
 - **Title** as a constant (`AppTraits.TITLE = "PointTally"`), not `Rez.Strings.AppName`: that string has
   no background scope, and giving it one puts it in every process for one word.
 - **Icons** are background-scoped bitmaps in `apps/glance/resources/drawables/`, passed as
   `Rez.Drawables.*` ids (no `loadResource` in the background; the watch loads them). 56×56 PNG with
-  transparency, the size tested on 7 Nov, drawn by `tools/alert_icons.py` (`--preview` makes a sheet of
-  mock alerts). The alerts name an icon by a string and only the glance app's `AppTraits.iconFor` maps it
+  transparency, the size tested on 7 Nov, drawn by `tools/alert_icons.py`. The alerts name an icon by a string and only the glance app's `AppTraits.iconFor` maps it
   to a resource: the widget compiles `Alerts` and `StepAlert` too but has its own resources.
 - **Test hook.** `sentForTest` records `[body, icon name]` pairs; a separate test holds each name to its
   picture in `iconFor`.
