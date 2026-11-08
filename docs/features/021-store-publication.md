@@ -20,6 +20,7 @@
 - A store page: icon, banner, screenshots and an honest description
 - A short privacy note: nothing leaves the watch
 - One command builds the upload file from a release
+- Every watch on the list is checked automatically on each change
 - Friends move from the kit to the store
 
 ## Your call
@@ -29,18 +30,17 @@
 3. Store name? **Default:** PointTally
 4. Price? **Default:** free, with no donation link
 5. Keep the current app identity, so friends' weeks carry over? **Default:** yes
-6. Add phone settings for goal, birth date and step alerts? **Default:** yes
-7. Try a private store beta before the real upload? **Default:** yes
-8. Whose rules does the page name? **Default:** South Africa's 2026 table, ages 18 to 64
-9. Where does the privacy note live? **Default:** in the repo, made public at launch
-10. Support contact? **Default:** a new email address made for the store
-11. Build the install-week cutoff first? **Default:** yes
-12. A first-open prompt for goal and birth date? **Default:** no; phone settings cover it
+6. Try a private store beta before the real upload? **Default:** yes
+7. Whose rules does the page name? **Default:** South Africa's 2026 table, ages 18 to 64
+8. Where does the privacy note live? **Default:** in the repo, made public at launch
+9. Support contact? **Default:** a new email address made for the store
+10. A first-open prompt for goal and birth date? **Default:** no; phone settings cover it
+11. What must a watch pass to be listed? **Decided (8 Nov):** builds, launches, screens checked
 
 ## Not doing
 
 - The workout data field, and PointTally Widget for the vívoactive 4
-- More watch models (device breadth is its own item)
+- Watches beyond the launch list (wider support is its own item)
 - Paid features, tips or adverts
 - Other countries' or age groups' points tables
 
@@ -80,7 +80,12 @@ glance to publish", which narrows D-032's two listings to one for now.
       max HR override and step alerts, with the same ranges as the on-watch menu; a change made
       from the phone reaches the glance and the next wake (`onSettingsChanged`). Unit test for
       the ranges against `NumberRange`; simulator (Trigger App Settings).
-- [ ] Glance and background peaks unchanged within 1 KB on all four products (CI `HEALTH`).
+- [ ] Every product in the glance manifest builds in CI and launches headless in the simulator
+      with its glance and background peaks within budget (decision 11). A failure on any
+      product fails the PR.
+- [ ] One representative of each screen group on the launch list passes the screens tour in
+      CI against its own approved images, and the user has looked through each new set.
+- [ ] Glance and background peaks unchanged within 1 KB on every listed product (CI `HEALTH`).
 - [ ] Launcher icons at each product's own size (VA5 56, FR165 54, fenix 7X 40), so the export
       prints no scaling warning.
 - [ ] `Build-Store.cmd` (`tools/store/build_store.ps1`) builds `Tally.iq` from a release tag
@@ -118,6 +123,21 @@ signed `Tally.prg` plus `debug.xml` per part number. Warnings only: launcher ico
 attribute and needs none: the version is typed into the upload form. Use `Version.mc`'s value.
 `-o` needs a folder part (forum: a bare name fails on some SDKs). The store's minimum SDK for
 uploads is 8.1 (Jul 2025); we are on 9.2.
+
+**Watch checks (decision 11, moved here from `022` on 8 Nov).** The store offers the app to
+every product in the manifest, whatever the description says, so the manifest is the promise
+and a compile alone doesn't earn a place on it (the Instinct 3 Solar compiled but ran out of
+memory at launch, DEVICE_SUPPORT §2). A screen group is one size, shape and display type; one
+representative passes the tour, as `022` decided, and every product still gets its own build
+and launch. Today only the VA5 meets this: `tools/ci/monkeyc.sh` defaults `DEVICE` to
+`vivoactive5` and CI's matrix is per app, the other kit models are compiled only by pre-push,
+`tools/screens/approved/` holds one VA5 set, and `compare.py`'s `BUDGETS` covers only the
+glance. So: a per-product CI matrix for the launch list, approved images per screen group, and
+a background budget. The background reading is the `HEALTH` peak, which misses the Storage
+write (`wake-peak-memory`, #110); use it as the bar here and leave the whole-wake measure to
+that item. Worn accuracy is separate: the rebuilt average is only measured on the VA5, so the
+listing says "tested on" for worn watches and "also designed for" the rest (wording still to
+be agreed in the listing text).
 
 **Signing key and app ID.** The `.iq` carries `dev_key.pub`, and the store ties the app to it:
 every later upload must be signed with the same key. Losing `~/.garmin/developer_key.der` ends
