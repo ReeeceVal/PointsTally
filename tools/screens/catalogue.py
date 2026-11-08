@@ -45,7 +45,8 @@ def run_for_head(branch, head, new=False):
     runs = runs_for(branch, head)
     earlier = {r["databaseId"] for r in runs}
     if not new:
-        reusable = next((r for r in runs if ci_test.usable(r)), None)
+        # Only a run still going or finished well: a failed one may have nothing to download.
+        reusable = next((r for r in runs if r["status"] != "completed" or r["conclusion"] == "success"), None)
         if reusable:
             print(f"catalogue: run {reusable['databaseId']} already captures this commit (--new starts another).")
             return reusable
@@ -75,10 +76,13 @@ def push_head():
 
 
 def download(run_id, folder):
-    """Replaces folder with the run's capture."""
+    """Replaces folder with the run's capture, keeping the old one if the download fails."""
+    incoming = folder + ".new"
+    shutil.rmtree(incoming, ignore_errors=True)
+    os.makedirs(incoming)
+    ci_test.gh("run", "download", str(run_id), "-n", ARTIFACT, "-D", incoming)
     shutil.rmtree(folder, ignore_errors=True)
-    os.makedirs(folder)
-    ci_test.gh("run", "download", str(run_id), "-n", ARTIFACT, "-D", folder)
+    os.replace(incoming, folder)
 
 
 def main(argv):

@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # The same image as ci.yml: update the tag and digest together with that one.
-  TESTER_IMAGE: ghcr.io/matco/connectiq-tester:v2.10.0@sha256:64958e8fd2925d0c4986d72a9aa9d8e2101297a881354aab0118be2f1dc22105
-
 jobs:
   capture:
     name: Capture the catalogue
@@ -22,6 +18,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # ci.yml pins the image, so an SDK bump there moves this too.
+      - name: Use ci.yml's simulator image
+        run: echo "TESTER_IMAGE=$(sed -n 's/^  TESTER_IMAGE: //p' .github/workflows/ci.yml)" >>"$GITHUB_ENV"
 
       - name: Pull the simulator image, and make a throwaway signing key
         run: |

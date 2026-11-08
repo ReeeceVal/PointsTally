@@ -148,12 +148,16 @@ class Toasts(unittest.TestCase):
 
 class Page(unittest.TestCase):
     def build(self, figures):
+        return self.render(figures)
+
+    def render(self, figures):
         data = {"notifications": [], "notificationRules": "", "states": [
             {"id": "one", "words": "A <day>", "clock": [2026, 10, 4, 15, 0], "expected": EXPECTED}]}
         folder = tempfile.mkdtemp()
         os.mkdir(os.path.join(folder, "vivoactive5"))
-        with open(os.path.join(folder, "vivoactive5", "figures.txt"), "w", encoding="utf-8") as f:
-            f.write(figures)
+        if figures is not None:
+            with open(os.path.join(folder, "vivoactive5", "figures.txt"), "w", encoding="utf-8") as f:
+                f.write(figures)
         with open(os.path.join(folder, "vivoactive5", "one-week.png"), "wb") as f:
             f.write(b"x")
         return page.render(folder, data, "test")
@@ -173,6 +177,11 @@ class Page(unittest.TestCase):
         self.assertIn("one-week@vivoactive5", text)
         self.assertIn('src="vivoactive5/one-week.png"', text)
         self.assertIn("not captured", text)  # the glance, day list and day have no file here
+
+    def test_a_watch_that_printed_nothing_is_not_a_match(self):
+        text = self.render(None)
+        self.assertIn('class="state wrong"', text)
+        self.assertNotIn("situations match", text)
 
     def test_words_are_escaped(self):
         self.assertIn("A &lt;day&gt;", self.build(FIGURES))

@@ -81,7 +81,7 @@ def scan_toasts(source_dir=SOURCE_DIR):
         with open(os.path.join(source_dir, name), encoding="utf-8") as f:
             for line in f:
                 match = TOAST_RE.search(line)
-                if match and "function toast" not in line:
+                if match:
                     found += [(text, name) for text in toast_texts(match.group(1))]
     unique, seen = [], set()
     for text, name in found:
@@ -173,10 +173,9 @@ def screen_block(state_id, screen, devices, folder):
 def state_section(state, devices, figures, folder):
     by_watch = {}
     for device in devices:
-        if device in figures:
-            found = differences(state["expected"], figures[device].get(state["id"]))
-            if found:
-                by_watch[device] = found
+        found = differences(state["expected"], figures.get(device, {}).get(state["id"]))
+        if found:
+            by_watch[device] = found
     wrong = bool(by_watch)
     badge = '<span class="badge bad">differs</span>' if wrong else '<span class="badge ok">matches</span>'
     screens = "".join(screen_block(state["id"], screen, devices, folder)
@@ -212,7 +211,7 @@ h1{margin:0;font-size:20px}header p{margin:2px 0 8px;color:var(--muted);font-siz
 button[aria-pressed=true]{border-color:var(--link);color:var(--link)}
 main{padding:0 16px 40px;max-width:1400px;margin:0 auto}a{color:var(--link)}
 .problems{border:1px solid var(--bad);border-radius:8px;padding:8px 12px;margin-top:16px}
-nav{margin:16px 0;font-size:13px;line-height:2}nav a{margin-right:10px;white-space:nowrap}nav a.wrong{color:var(--bad);font-weight:600}
+.note{color:var(--muted);font-size:13px}nav{margin:16px 0;font-size:13px;line-height:2}nav a{margin-right:10px;white-space:nowrap}nav a.wrong{color:var(--bad);font-weight:600}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:16px 0;scroll-margin-top:110px}
 section.wrong{border-color:var(--bad)}h2{margin:0 0 8px;font-size:18px}h3{font-size:15px;margin:16px 0 6px}h4{margin:12px 0 6px;font-size:13px;color:var(--muted)}
 .badge{font-size:11px;font-weight:600;border-radius:10px;padding:2px 8px;vertical-align:middle;margin-left:6px}.ok{color:var(--good);border:1px solid var(--good)}.bad{color:#fff;background:var(--bad)}
@@ -265,6 +264,7 @@ def render(folder, data, label=""):
 <button id="only-wrong" aria-pressed="false">Only what differs</button></div></header>
 <main>{f'<div class="problems">{notice}</div>' if notice else ''}
 <nav>{links} <a href="#notifications">notifications</a></nav>
+<p class="note">Settings, Health, To check and Manual entries are system menus: the simulator draws them on white, and on a watch they follow the watch's own look. Judge their words here, not their colours.</p>
 {"".join(sections)}{notifications_section(data, devices, figures)}</main>
 <script>{SCRIPT}</script></body></html>
 """

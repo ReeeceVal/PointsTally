@@ -7,7 +7,7 @@ on $DISPLAY writing its framebuffer to $SCREENS_FBDIR. It runs the screens build
 app and then as a glance (the simulator only switches between them when it restarts), and at
 each SCREEN line the build prints it crops the watch face out of the framebuffer into
 <out>/<state>-<screen>.png. <out>/screens.csv lists them with the memory each one used.
-tools/screens/compare.py checks them; tools/screens/ScreenTour.mc says what they show.
+tools/screens/compare.py checks them; tools/screens/StandardTour.mc says what they show.
 
 It also runs on Windows, to look at other watch models by hand (ROADMAP #042): Sim.cmd screens
 -Project glance -Device fenix7x builds the screens build and calls it. There it restarts the

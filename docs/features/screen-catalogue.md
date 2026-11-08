@@ -68,34 +68,34 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 **The catalogue build**
-- [ ] A catalogue build of the glance app (`tools/screens/catalogue.jungle`) seeds each state
+- [x] A catalogue build of the glance app (`tools/screens/catalogue.jungle`) seeds each state
   in `states.json` and shows its screens; `tools/screens/approved/` is untouched and the catalogue
   code is annotated out of `screens.jungle`, so the Screens check is unchanged (CI: the Screens
   job on this PR passes as before).
-- [ ] Each state prints its real day and week figures (`DAYS,<state>,…`) and the notifications
+- [x] Each state prints its real day and week figures (`DAYS,<state>,…`) and the notifications
   the real `Alerts` / `StepAlert` would send at that clock (`NOTIFY,<state>,<title>|<subtitle>`),
   through their test hooks, never the watch's notifications (simulator).
-- [ ] The release build is byte-for-byte what it was: nothing catalogue-only lands in
+- [x] The release build is byte-for-byte what it was: nothing catalogue-only lands in
   `apps/glance/source/` except test hooks that already exist or are mirrored (compile check).
 
 **CI**
 - [ ] `.github/workflows/catalogue.yml` runs only on `workflow_dispatch`, captures every glance-app
   product in `apps/glance/manifest.xml` in one job, and uploads `catalogue`. It is not in
   `CI passed`'s needs (CI, after merge: see Verification).
-- [ ] A device the image can't build is reported on the page, not a failed run.
+- [x] A device the image can't build is reported on the page, not a failed run.
 
 **The page**
 - [ ] `Catalogue.cmd` (`py tools/screens/catalogue.py`) pushes HEAD if needed, starts the
   workflow on the branch, waits, downloads into `tools/screens/bin/catalogue/`, writes
   `index.html` and opens it. `--from <dir>` builds the page from a capture already on the PC, `--run <id>` from a given run.
-- [ ] Each state shows its words, the expected numbers from `states.json`, and each screen per
+- [x] Each state shows its words, the expected numbers from `states.json`, and each screen per
   watch, labelled `<state>-<screen>@<device>`. Real figures that differ from expected are red,
   with both values shown.
-- [ ] A notifications section lists each state's `NOTIFY` lines and every `toast("…")` literal
+- [x] A notifications section lists each state's `NOTIFY` lines and every `toast("…")` literal
   in `apps/glance/source/`, with the `when` text from `states.json`.
-- [ ] `py tools/screens/test_catalogue.py` covers the generator, the expected-vs-real check and
+- [x] `py tools/screens/test_catalogue.py` covers the generator, the expected-vs-real check and
   the toast scan (unit test, run by CI's repo job).
-- [ ] `bin/` keeps everything generated out of git; `repo_checks.py` passes.
+- [x] `bin/` keeps everything generated out of git; `repo_checks.py` passes.
 
 ### Approach
 
@@ -170,3 +170,10 @@ goes red on that PR: fix it there rather than approving.
 ### Verification
 
 - (7 Nov) Spec written from #155.
+- (8 Nov) CI capture (temporary push trigger, run 42483331808): 76 screenshots on each of the four
+  watches, all 17 situations matching their hand-worked numbers, every notification as expected,
+  the 900-goal glance showing /900.
+- (8 Nov) `page.py` built the page from that run with `--run`. A wrong number shows red (unit test,
+  `test_a_wrong_number_marks_the_state`), and so does a watch that printed nothing.
+- (8 Nov) Still to check after merge: `Catalogue.cmd` end to end, starting the workflow by
+  `workflow_dispatch`, which GitHub only allows once the file is on `main`.

@@ -328,8 +328,11 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,
   `compare.py` checks the crops against `approved/` and the glance's memory, `approve.py`
   accepts them. The simulator wipes Storage when it restarts, which it must do to switch
-  between app and glance, so the glance's summaries are a table in `ScreenTour.mc` that the
-  app run checks against the real `Week.update`.
+  between app and glance, so the glance's summaries are a table in `StandardTour.mc` that the
+  app run checks against the real `Week.update`. `ScreenTour.mc` is the tour's engine; its states
+  come from `StandardTour.mc` here, or for the screen catalogue (`Catalogue.cmd`, CI on request
+  only) from `catalogue/states.json` through `CatalogueTour.mc`, each kept out of the other's
+  build by an annotation.
 - `apps/field/source/SettingsMenu.mc`: the on-watch settings (`getSettingsView`, API 3.2.0+), opened from
   the activity's Connect IQ settings. A Menu2 of the same four properties, each opening a Picker
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
