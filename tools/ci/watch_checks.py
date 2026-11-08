@@ -150,6 +150,7 @@ def check_watch(device, release, screens):
 
 
 def main():
+    cmp.BUDGETS["glance"] = 30 * 1024
     started = time.monotonic()
     devices = listed_watches()
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
