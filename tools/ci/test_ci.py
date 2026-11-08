@@ -20,6 +20,7 @@ import hero  # noqa: E402  (tools/screens, on the path through repo_checks)
 import png  # noqa: E402
 import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
+import watch_checks as wc  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -457,6 +458,39 @@ class HeroTest(unittest.TestCase):
 
     def test_committed_hero_is_current(self):
         self.assertIsNone(hero.stale())
+
+
+class WatchChecksTest(unittest.TestCase):
+    def test_listed_watches_leave_out_the_vivoactive5(self):
+        watches = wc.listed_watches()
+        self.assertNotIn("vivoactive5", watches)
+        self.assertIn("fr165", watches)
+
+    def test_launch_problem(self):
+        self.assertIsNone(wc.launch_problem(3, ["HEALTH,1,2"]))  # still running at the timeout
+        self.assertIn("didn't start", wc.launch_problem(sr.NOT_STARTED, []))
+        self.assertIn("ended", wc.launch_problem(0, []))
+        self.assertIn("Out Of Memory", wc.launch_problem(3, ["Error: Out Of Memory Error"]))
+        self.assertIn("Out Of Memory", wc.launch_problem(sr.NOT_STARTED, ["Out Of Memory Error"]))
+
+    def test_check_memory(self):
+        rows = lambda used: [{"state": "goal", "screen": "glance", "used": str(used)},  # noqa: E731
+                             {"state": "goal", "screen": "week", "used": str(90 * 1024)}]
+        self.assertEqual(wc.check_memory(rows(40 * 1024)), ([], [], {"glance": 40 * 1024, "app": 90 * 1024}))
+        problems, warnings, _ = wc.check_memory(rows(47 * 1024))
+        self.assertEqual((problems, warnings), ([], ["glance peak 47.0 KB of 48 (98%)"]))
+        problems, warnings, _ = wc.check_memory(rows(49 * 1024))
+        self.assertEqual((problems, warnings), (["goal-glance used 49.0 KB of 48"], []))
+
+    def test_background_peak_reads_the_last_health_line(self):
+        health = "HEALTH,1,2,3,4,0,0,0,0,0,{},4,0,0,0,1.0.0-b4"
+        self.assertEqual(wc.background_peak([health.format(100), "OTHER", health.format(200)]), 200)
+        self.assertIsNone(wc.background_peak(["OTHER"]))
+
+    def test_report_line(self):
+        line = wc.report_line("fr165", [], {"glance": 43 * 1024, "app": 89 * 1024}, None, 5.2, 14.8)
+        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 48,app peak 89.0 KB,background: no reading")
+        self.assertTrue(wc.report_line("fr165", ["bad"], {}, 2048, 1, 0).startswith("WATCH,fr165,FAILED"))
 
 
 class CiTestTest(unittest.TestCase):
