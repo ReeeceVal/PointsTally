@@ -55,6 +55,9 @@ SETTLE_MAX_S = 1.5
 # without a wait every capture there was the screen before (found 23 Oct). The tour holds each
 # screen for one 250 ms tick after printing it (ScreenTour.mc).
 WINDOWS_WAIT_S = 0.2
+# How long one launch may take. The catalogue shows about 60 screens at 0.75 s each.
+TOUR_TIMEOUT_S = 30
+CATALOGUE_TIMEOUT_S = 180
 # What the catalogue build prints about each state, for the page (CatalogueTour.mc).
 FIGURE_LINES = ("DAYS,", "PAST,", "NOTIFY,")
 
@@ -203,7 +206,8 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None)
 
     for _ in range(3):
         start_simulator(glance)
-        status = simrun.run(prg, device, simrun.app_id(MANIFEST), timeout=30, on_text=on_text,
+        status = simrun.run(prg, device, simrun.app_id(MANIFEST), timeout=TOUR_TIMEOUT_S if catalogue is None else CATALOGUE_TIMEOUT_S,
+                            on_text=on_text,
                             start_timeout=3)
         if status != simrun.NOT_STARTED:
             break

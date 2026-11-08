@@ -149,6 +149,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
+| `Catalogue.cmd` | Capture every screen on every watch in GitHub's CI and open one page showing each with the numbers it should show |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch, the installer and the how-to |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
