@@ -20,9 +20,20 @@ module StepAlert {
         A_ANNOUNCED    // the step points already announced (or marked) that day
     }
 
-    //! Tests only: when not null, notifications are added here as [body, icon] instead of
-    //! being shown, because the simulator dismisses real ones at once.
-    var sentForTest as Array<String>? = null;
+    //! Which picture an alert carries. AppTraits.iconFor lists them in this order; a number
+    //! because the widget, which has no pictures, compiles these alerts too.
+    enum {
+        ICON_STEPS,
+        ICON_WORKOUT,
+        ICON_NUDGE,
+        ICON_GOAL,
+        ICON_RECAP_MET,
+        ICON_RECAP_MISSED
+    }
+
+    //! Tests only: when not null, notifications are added here as body, icon instead of being
+    //! shown, because the simulator dismisses real ones at once.
+    var sentForTest as Array<String or Number>? = null;
 
     //! The points to announce, or 0. A tier counts only above the day's best session or manual
     //! entry and above what was already announced today.
@@ -97,7 +108,7 @@ module StepAlert {
             } else if (taken && enabled()) {
                 outcome = "skipped";
             } else {
-                outcome = enabled() ? show("+" + gained + " points\n" + thousands(tierSteps(points, schema)) + " steps today", "steps") : "off";
+                outcome = enabled() ? show("+" + gained + " points\n" + thousands(tierSteps(points, schema)) + " steps today", ICON_STEPS) : "off";
             }
             var line = "NOTIFY," + Clock.now().value() + "," + today + "," + steps + "," + points + "," + gained + "," + outcome;
             if (outcome.equals("fail")) {
@@ -113,8 +124,8 @@ module StepAlert {
     }
 
     //! "sent", or "fail" when the watch refuses or lacks the API (below Connect IQ 5.1).
-    //! `body` is the message, two lines joined by "\n"; `icon` names its picture (AppTraits.iconFor).
-    function show(body as String, icon as String) as String {
+    //! `body` is the message, two lines joined by "\n"; `icon` is its ICON_*.
+    function show(body as String, icon as Number) as String {
         var sent = sentForTest;
         if (sent != null) {
             sent.add(body);

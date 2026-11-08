@@ -64,27 +64,31 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Text and icon**
 
-- [x] Every alert is sent as `showNotification("PointTally", <message>, {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
-      Unit test via `StepAlert.sentForTest`, which records the body and an icon tag instead of title and subtitle.
+- [x] Every alert is sent as `showNotification("PointTally", <first line>, {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
+      Unit test via `StepAlert.sentForTest`, which records the body and an icon number instead of title and subtitle.
 - [x] Bodies, line 1 then `\n` then line 2, exactly as Your call 2–8 (the figures from the same values
       as today: `thousands()` for steps and totals, gain, minutes, low/high, total/goal). Unit test per kind.
 - [x] Each line of every body at its longest realistic value (5-digit steps, 4-digit totals) is at most 20
       characters, so nothing wraps mid-figure (the VA5 wraps at about 20). Unit test on the longest values.
 - [x] Icons per kind as Your call 2–8 and 10: steps, workout, nudge (workout and goal), goal, recap met,
       recap missed. Unit test on the tag per kind.
-- [x] `subTitle` carries the message too, for a watch that shows it in place of the body; the VA5 relies
-      only on the body.
+- [x] `subTitle` carries the message's first line, for a watch that shows it in place of the body; a watch
+      that shows both repeats one line, not the whole message. The VA5 relies only on the body.
 
 **Unchanged**
 
 - [x] When each alert fires, its once-only marks, the one-per-wake rule, the foreground and Alerts-off rules,
       and the `NOTIFY` journal lines are as before. The existing `alerts_*` and step-alert tests pass with
-      only their expected text changed.
+      only their expected text changed. One addition: the points alerts now write their marks just before
+      showing, as the step alert does, so a wake killed by the new icon can't repeat it. Unit test.
 - [x] The widget (`AppTraits.STEP_ALERTS` false) still sends nothing; its build and tests pass.
 
 **On the watch and other models**
 
 - [ ] Each of the six kinds seen on the VA5 during a week's wear, icon included. On the watch.
+- [ ] The longest line, a four-figure total against a four-figure goal, fits on one line on the VA5
+      (the unit test only counts characters; the font is proportional). On the watch.
+- [ ] One alert seen on the fr165 and the fēnix 7X, to see which of the subtitle and body they show.
 - [ ] Background peak (`H_BG_PEAK`, Settings → Health) after a week stays near today's 54% of 64 KB;
       recorded in Verification.
 - [ ] Icons look right on the fr165 and the fēnix 7X (MIP) in the simulator; a MIP copy if the colours
@@ -94,18 +98,18 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Approach
 
 - **One call site.** `AppTraits.notify(title, subtitle)` becomes `notify(body, icon)`, sending the fixed
-  title, the message as `subTitle` too (unproven watches may show that instead) and the options above. `StepAlert.show` and `Alerts.offer` pass a body and an icon instead
+  title, the message's first line as `subTitle` (unproven watches may show that instead) and the options above. `StepAlert.show` and `Alerts.offer` pass a body and an icon instead
   of a title and subtitle. The strings stay built in code (background), as now.
 - **Title** as a constant (`AppTraits.TITLE = "PointTally"`), not `Rez.Strings.AppName`: that string has
   no background scope, and giving it one puts it in every process for one word.
 - **Icons** are background-scoped bitmaps in `apps/glance/resources/drawables/`, passed as
   `Rez.Drawables.*` ids (no `loadResource` in the background; the watch loads them). 56×56 PNG with
-  transparency, the size tested on 7 Nov, drawn by `tools/alert_icons.py`. The alerts name an icon by a string and only the glance app's `AppTraits.iconFor` maps it
+  transparency, the size tested on 7 Nov, drawn by `tools/alert_icons.py`. The alerts name an icon by a `StepAlert.ICON_*` number (cheaper in the background than a string, and a wrong name won't compile) and only the glance app's `AppTraits.iconFor` maps it
   to a resource: the widget compiles `Alerts` and `StepAlert` too but has its own resources.
-- **Test hook.** `sentForTest` records `[body, icon name]` pairs; a separate test holds each name to its
+- **Test hook.** `sentForTest` records `[body, icon number]` pairs; a separate test holds each number to its
   picture in `iconFor`.
-- **A refused icon.** `notify` retries without `:icon`, because an alert is marked before it's shown and
-  icons are proven only on the VA5.
+- **A refused icon.** `notify` journals a `NOTIFY_FAIL,<epoch>,icon,<error>` line and retries without `:icon`,
+  because an alert is marked before it's shown and icons are proven only on the VA5.
 - **Recap wording** says "last week" in the body, so it can't be read as this week's goal alert.
 - **README:** the alerts line, if it quotes any alert text.
 

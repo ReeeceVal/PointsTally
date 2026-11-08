@@ -18,7 +18,7 @@ module AppTraits {
     const PICKER_OWN_CONTROLS = true;
 
     //! Never shows anything; StepAlert journals the tier as "off".
-    function notify(body as String, icon as String) as String {
+    function notify(body as String, icon as Number) as String {
         return "off";
     }
 }

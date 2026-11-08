@@ -31,45 +31,48 @@ module AppTraits {
     //! resources, which the widget's build doesn't have.
     //!
     //! The message goes in the body: the vivoactive 5 never shows a notification's subtitle
-    //! (tested 7 Nov), and keeps the body's line break. The subtitle carries the message too,
-    //! for any other watch that shows it in place of the body; only the vivoactive 5 is tested.
-    function notify(body as String, icon as String) as String {
+    //! (tested 7 Nov), and keeps the body's line break. The subtitle carries only the first
+    //! line: a watch that shows it instead of the body still gets the headline, and one that
+    //! shows both repeats a line rather than the whole message. Only the vivoactive 5 is tested.
+    function notify(body as String, icon as Number) as String {
         if (!(Toybox has :Notifications)) {
             return "fail";
         }
         try {
-            // No actions (tap opens the app, swipe dismisses). A new alert replaces an unread one.
-            Notifications.showNotification(TITLE, body, {
-                :body => body,
-                :icon => iconFor(icon),
-                :dismissPrevious => true
-            });
+            send(body, iconFor(icon));
             return "sent";
         } catch (e) {
             // Icons are proven only on the vivoactive 5, and an alert is marked before it's
             // shown, so a watch that refuses one still gets the message, under the app's icon.
+            // Journalled, because the alert itself still counts as sent.
+            Journal.problem("NOTIFY_FAIL," + Clock.now().value() + ",icon," + e.getErrorMessage());
         }
         try {
-            Notifications.showNotification(TITLE, body, {:body => body, :dismissPrevious => true});
+            send(body, null);
             return "sent";
         } catch (e) {
             return "fail";
         }
     }
 
-    //! The picture for each kind of alert (drawn by tools/alert_icons.py).
-    function iconFor(icon as String) as ResourceId {
-        if (icon.equals("steps")) {
-            return Rez.Drawables.AlertSteps;
-        } else if (icon.equals("workout")) {
-            return Rez.Drawables.AlertWorkout;
-        } else if (icon.equals("goal")) {
-            return Rez.Drawables.AlertGoal;
-        } else if (icon.equals("recapmet")) {
-            return Rez.Drawables.AlertRecapMet;
-        } else if (icon.equals("recapmissed")) {
-            return Rez.Drawables.AlertRecapMissed;
+    //! No actions (tap opens the app, swipe dismisses). A new alert replaces an unread one.
+    function send(body as String, icon as ResourceId?) as Void {
+        var options = {:body => body, :dismissPrevious => true} as Notifications.ShowNotificationOptions;
+        if (icon != null) {
+            options[:icon] = icon;
         }
-        return Rez.Drawables.AlertNudge;
+        Notifications.showNotification(TITLE, body.substring(0, body.find("\n")) as String, options);
+    }
+
+    //! The picture for each StepAlert.ICON_* (drawn by tools/alert_icons.py), in that order.
+    function iconFor(icon as Number) as ResourceId {
+        return ([
+            Rez.Drawables.AlertSteps,
+            Rez.Drawables.AlertWorkout,
+            Rez.Drawables.AlertNudge,
+            Rez.Drawables.AlertGoal,
+            Rez.Drawables.AlertRecapMet,
+            Rez.Drawables.AlertRecapMissed
+        ] as Array<ResourceId>)[icon];
     }
 }
