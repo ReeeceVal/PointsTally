@@ -15,6 +15,7 @@ Stdlib only, like the other CI scripts. Needs git and gh (logged in).
 import argparse
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -107,7 +108,7 @@ def main(argv):
     path = page.build(folder, label)
     print(f"catalogue: {path}")
     if not args.no_open:
-        webbrowser.open(f"file:///{path}")
+        webbrowser.open(pathlib.Path(path).as_uri())
     return 0
 
 

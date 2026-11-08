@@ -5,8 +5,6 @@ name: Catalogue
 
 on:
   workflow_dispatch:
-  push:
-    branches: [chore/screen-catalogue]
 
 permissions:
   contents: read
