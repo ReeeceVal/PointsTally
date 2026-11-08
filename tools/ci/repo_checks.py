@@ -44,6 +44,7 @@ BRAND_RE = re.compile(r"\b(?:" + "|".join(BRAND_WORDS) + r")\b", re.IGNORECASE)
 
 PRIVATE_PATTERNS = [
     "*.der", "*.pem", "*.p12", "*.pfx", "*.key",   # signing keys
+    "*personal_api_key*", "token.json",            # the Personal API key and its cached token
     "*.prg", "*.iq", "*.prg.debug.xml",            # build output
     "*.fit", "*.set", "*.dat",                     # copied off the watch (matched case-insensitively)
     "pointtally*.txt", "tally*.txt",               # on-watch logs: the field's, the glance app's,

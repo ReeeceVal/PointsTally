@@ -315,6 +315,49 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(ledger[T0]["app"], "widget")
 
 
+class PersonalApiTest(unittest.TestCase):
+    """ROADMAP personal-api: the API's average HR beside the FIT file's, from stored summaries."""
+
+    def api_rows(self, api):
+        activities = [fit(), fit(start=T0 + DAY, avg_hr=150)]
+        log = qr.parse_glance_log([recon_line(start=a.start) for a in activities])
+        return qr.match(activities, log, [], want_records=False, api=api)
+
+    def test_api_average_is_matched_by_start_within_two_seconds(self):
+        rows = self.api_rows([(T0 + 2, 143.0), (T0 + DAY + 3, 150.0)])
+        self.assertEqual(rows[0].api_avg, 143.0)
+        self.assertIsNone(rows[1].api_avg)            # 3 s out: another activity
+        self.assertEqual(rows[0].api_error(), 0)
+
+    def test_api_average_goes_in_the_ledger_written_as_fit_averages_are(self):
+        rows = self.api_rows([(T0, 143.0), (T0 + DAY, 151.5)])
+        ledger = qr.update_ledger({}, rows, BANDS, "2026-11-05")
+        self.assertEqual((ledger[T0]["api_avg"], ledger[T0 + DAY]["api_avg"]), ("143", "151.5"))
+        self.assertEqual(qr.LEDGER_FIELDS[-1], "api_avg")   # appended, so old ledgers load
+
+    def test_an_old_ledger_without_the_column_loads_and_is_filled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sessions.csv")
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write("start,fit_avg\n" f"{T0},143\n")
+            ledger = qr.fill_api(qr.read_ledger(path), [(T0 + 1, 143.0)])
+        self.assertEqual(ledger[T0]["api_avg"], "143")
+
+    def test_report_counts_exact_matches_and_lists_the_rest(self):
+        rows = self.api_rows([(T0, 143.0), (T0 + DAY, 152.0)])
+        ledger = qr.update_ledger({}, rows, BANDS, "2026-11-05")
+        text = "\n".join(qr.api_report(ledger, rows))
+        self.assertIn("Ledger: 1 of 2 rebuilt sessions match", text)
+        self.assertIn("This pull: 1 of 2 FIT files", text)
+        self.assertIn("API 152, FIT 150 (+2)", text)
+        self.assertIn("API 152 (+2 vs FIT)", "\n".join(qr.session_block(rows[1], BANDS)))
+
+    def test_no_api_data_adds_nothing(self):
+        rows = self.api_rows([])
+        self.assertEqual(qr.api_report(qr.update_ledger({}, rows, BANDS, "2026-11-05"), rows), [])
+        self.assertEqual(qr.update_ledger({}, rows, BANDS, "2026-11-05")[T0]["api_avg"], "")
+
+
 class CalibrationTest(unittest.TestCase):
     def ledger(self, errors_by_minutes):
         """{start: entry} from [(minutes, error)]."""
