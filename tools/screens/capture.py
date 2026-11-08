@@ -213,10 +213,8 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None)
 
 
 def write_lines(path, lines):
-    with open(path, "w", encoding="utf-8", newline="
-") as f:
-        f.write("".join(line + "
-" for line in lines))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(line + "\n" for line in lines))
 
 
 def main(argv):
