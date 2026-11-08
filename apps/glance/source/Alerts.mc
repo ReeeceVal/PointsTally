@@ -115,8 +115,10 @@ module Alerts {
             if (week[Store.P_WEEK_START] == last) {
                 var low = week[Store.P_LOW];
                 var target = week[Store.P_GOAL];
-                offer("recap", last, low, target, low >= target ? "Goal met" : "Goal missed",
-                    thousands(low) + " / " + thousands(target));
+                var met = low >= target;
+                offer("recap", last, low, target,
+                    (met ? "Last week: goal met\n" : "Last week: missed\n") + total(low, target),
+                    met ? "recapmet" : "recapmissed");
                 return;
             }
         }
@@ -133,13 +135,13 @@ module Alerts {
                 state[AL_GOAL] = start;
                 // The nudge is moot once the goal is reached.
                 state[AL_GOAL_NUDGE] = start;
-                offer("goal", start, low, target, "Goal reached", thousands(low) + " / " + thousands(target) + " this week");
+                offer("goal", start, low, target, "Goal reached!\n" + total(low, target), "goal");
             }
             return;
         }
         if (state[AL_GOAL_NUDGE] != start && weekTotal(summary, true, schema) >= target) {
             state[AL_GOAL_NUDGE] = start;
-            offer("goalnudge", start, low, target, "Goal in reach", "Check your workouts");
+            offer("goalnudge", start, low, target, "Goal in reach\nCheck your workouts", "nudge");
         }
     }
 
@@ -170,7 +172,7 @@ module Alerts {
                 // Answering can only raise the day: its low end is already counted.
                 if (row[Store.S_HIGH] > dayLow) {
                     offer("nudge", start, row[Store.S_LOW], row[Store.S_HIGH],
-                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?", "Check your workout");
+                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?\nCheck your workout", "nudge");
                 } else {
                     journal("nudge", start, row[Store.S_LOW], row[Store.S_HIGH], "none");
                 }
@@ -185,7 +187,7 @@ module Alerts {
             var gain = dayLow - Week.day(day, others, daySteps, manual, schema)[Week.D_LOW];
             var minutes = row[Store.S_DURATION] / 60;
             if (gain > 0) {
-                offer("workout", start, gain, minutes, "+" + gain + " points", minutes + " min workout");
+                offer("workout", start, gain, minutes, "+" + gain + " points\n" + minutes + " min workout", "workout");
             } else {
                 journal("workout", start, 0, minutes, "none");
             }
@@ -208,7 +210,7 @@ module Alerts {
 
     //! Shows the alert if this wake hasn't shown one, the app is closed and alerts are on;
     //! otherwise only journals it. The caller has already marked it.
-    function offer(kind as String, key as Number, a as Number, b as Number, title as String, subtitle as String) as Void {
+    function offer(kind as String, key as Number, a as Number, b as Number, body as String, icon as String) as Void {
         var outcome;
         if (_foreground) {
             outcome = "silent";
@@ -217,7 +219,7 @@ module Alerts {
         } else if (_taken) {
             outcome = "skipped";
         } else {
-            outcome = StepAlert.show(title, subtitle);
+            outcome = StepAlert.show(body, icon);
             _taken = outcome.equals("sent") || outcome.equals("fail");
         }
         journal(kind, key, a, b, outcome);
@@ -243,6 +245,12 @@ module Alerts {
             return today + (at - today) / Week.DAY * Week.DAY;
         }
         return today - (today - at + Week.DAY - 1) / Week.DAY * Week.DAY;
+    }
+
+    //! A body's second line for the goal alerts: "612 / 600 points". At most 20 characters at
+    //! four-figure totals, the most the vivoactive 5 fits on a line.
+    function total(low as Number, target as Number) as String {
+        return thousands(low) + " / " + thousands(target) + " points";
     }
 
     function thousands(n as Number) as String {

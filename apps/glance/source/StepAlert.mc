@@ -3,13 +3,13 @@ import Toybox.Lang;
 import Toybox.Time;
 
 //! One quiet notification when today's steps raise the day's points (ROADMAP #043, the first
-//! slice of #020): "+50 points", "5,000 steps today".
+//! slice of #020): "+50 points" / "5,000 steps today", with a footprints icon.
 //!
 //! It runs at the end of every wake, after Week.update(), and reads only the glance's summary.
 //! The watch's steps event wakes the background at every 1,000 steps, so an alert comes as the
 //! tier is reached rather than at the next hourly wake. Most of those wakes find no new tier and
 //! stop at once (onSteps), so only a tier's own wake costs a full rebuild wake. Steps compete with sessions and manual entries for the day (D-027, D-034), so a tier that
-//! adds nothing to the day is never announced, and the title is the day's gain, not the tier's
+//! adds nothing to the day is never announced, and the message's first line is the day's gain, not the tier's
 //! value. Sessions count at their low end, as the week does (D-033).
 (:background)
 module StepAlert {
@@ -20,7 +20,7 @@ module StepAlert {
         A_ANNOUNCED    // the step points already announced (or marked) that day
     }
 
-    //! Tests only: when not null, notifications are added here as [title, subtitle] instead of
+    //! Tests only: when not null, notifications are added here as [body, icon] instead of
     //! being shown, because the simulator dismisses real ones at once.
     var sentForTest as Array<String>? = null;
 
@@ -97,7 +97,7 @@ module StepAlert {
             } else if (taken && enabled()) {
                 outcome = "skipped";
             } else {
-                outcome = enabled() ? show("+" + gained + " points", thousands(tierSteps(points, schema)) + " steps today") : "off";
+                outcome = enabled() ? show("+" + gained + " points\n" + thousands(tierSteps(points, schema)) + " steps today", "steps") : "off";
             }
             var line = "NOTIFY," + Clock.now().value() + "," + today + "," + steps + "," + points + "," + gained + "," + outcome;
             if (outcome.equals("fail")) {
@@ -113,14 +113,15 @@ module StepAlert {
     }
 
     //! "sent", or "fail" when the watch refuses or lacks the API (below Connect IQ 5.1).
-    function show(title as String, subtitle as String) as String {
+    //! `body` is the message, two lines joined by "\n"; `icon` names its picture (AppTraits.iconFor).
+    function show(body as String, icon as String) as String {
         var sent = sentForTest;
         if (sent != null) {
-            sent.add(title);
-            sent.add(subtitle);
+            sent.add(body);
+            sent.add(icon);
             return "sent";
         }
-        return AppTraits.notify(title, subtitle);
+        return AppTraits.notify(body, icon);
     }
 
     //! The setting itself, read fresh so a change made on the phone counts at the next wake

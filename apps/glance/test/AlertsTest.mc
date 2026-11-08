@@ -39,7 +39,7 @@ function alerts_workoutThatRaisesTheDayAlertsOnce(logger as Logger) as Boolean {
     storeRows([walkRow(today, 1, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
     Alerts.check(false);
     Alerts.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+100 points", "45 min workout"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+100 points\n45 min workout", "workout"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -84,7 +84,7 @@ function alerts_workoutIsJudgedOnItsOwnDay(logger as Logger) as Boolean {
     Storage.setValue(Store.KEY_STEPS, [yesterday, 0, today, 10000] as Array<Storage.ValueType>);
     storeRows([walkRow(yesterday, 20, 1500, 100, 100, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
     Alerts.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+100 points", "45 min workout"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+100 points\n45 min workout", "workout"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -98,7 +98,7 @@ function alerts_unsureWorkoutNudgesOnce(logger as Logger) as Boolean {
     // Rewritten (re-rebuilt, or an answer put back): still handled.
     storeRows([walkRow(today, 1, 1290, 100, 200, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
     Alerts.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+100 or +200?", "Check your workout"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+100 or +200?\nCheck your workout", "nudge"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -109,7 +109,7 @@ function alerts_workoutWithNoHeartRateNudges(logger as Logger) as Boolean {
     var sent = StepAlert.sentForTest as Array<String>;
     storeRows([walkRow(today, 1, -1, 0, 300, Store.HR_NONE, 0)] as Array<Array<Number>>);
     Alerts.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+0 or +300?", "Check your workout"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+0 or +300?\nCheck your workout", "nudge"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -156,7 +156,7 @@ function alerts_goalReachedOncePerWeek(logger as Logger) as Boolean {
     Properties.setValue("weeklyGoal", 700);
     alertsWeek(today, 600, 600, 112, 112);
     Alerts.check(false);
-    var ok = before && stepAlertExpect(logger, sent, ["Goal reached", "612 / 600 this week"] as Array<String>);
+    var ok = before && stepAlertExpect(logger, sent, ["Goal reached!\n612 / 600 points", "goal"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -171,7 +171,7 @@ function alerts_goalOnlyAtTheHighEndNudges(logger as Logger) as Boolean {
     alertsWeek(today, 600, 650, 0, 0);
     Alerts.check(false);
     var ok = stepAlertExpect(logger, sent,
-        ["Goal in reach", "Check your workouts", "Goal reached", "600 / 600 this week"] as Array<String>);
+        ["Goal in reach\nCheck your workouts", "nudge", "Goal reached!\n600 / 600 points", "goal"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -187,7 +187,7 @@ function alerts_goalWinsOverWorkoutAndSteps(logger as Logger) as Boolean {
         Clock.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
     StepAlert.checkAfter(false, Alerts.check(false));
     StepAlert.checkAfter(false, Alerts.check(false));
-    var ok = stepAlertExpect(logger, sent, ["Goal reached", "600 / 600 this week"] as Array<String>)
+    var ok = stepAlertExpect(logger, sent, ["Goal reached!\n600 / 600 points", "goal"] as Array<String>)
         && StepAlert.announcedOn(today) == 50;
     alertsTeardown();
     return ok;
@@ -241,7 +241,7 @@ function alerts_recapOnSaturdayMorning(logger as Logger) as Boolean {
     Alerts.begin(false);
     Alerts.recap(state, start, start, start + 10 * 3600);
     var ok = early && later && state[Alerts.AL_RECAP] == last
-        && stepAlertExpect(logger, sent, ["Goal missed", "540 / 600"] as Array<String>);
+        && stepAlertExpect(logger, sent, ["Last week: missed\n540 / 600 points", "recapmissed"] as Array<String>);
     alertsTeardown();
     return ok;
 }
@@ -257,7 +257,53 @@ function alerts_recapSaysMetAndNeedsARecord(logger as Logger) as Boolean {
     Storage.setValue(Store.KEY_WEEKS, [[last, 600, 1250, 1250, 0, 0]] as Array<Storage.ValueType>);
     Alerts.begin(false);
     Alerts.recap([0, 0, 0] as Array<Number>, start, start, start + 9 * 3600);
-    var ok = none && stepAlertExpect(logger, sent, ["Goal met", "1,250 / 600"] as Array<String>);
+    var ok = none && stepAlertExpect(logger, sent, ["Last week: goal met\n1,250 / 600 points", "recapmet"] as Array<String>);
     alertsTeardown();
     return ok;
+}
+
+//! ROADMAP recap-wording: the vivoactive 5 fits about 20 characters on a line, so no line of a
+//! body may wrap, at the longest figures it will realistically carry.
+(:test)
+function alerts_bodyLinesFitTheWatch(logger as Logger) as Boolean {
+    var today = alertsSetup(0, 1300);
+    var sent = StepAlert.sentForTest as Array<String>;
+    Properties.setValue("weeklyGoal", 1200);
+    Alerts.check(false);                       // goal in reach
+    alertsWeek(today, 1250, 1250, 0, 0);
+    Alerts.check(false);                       // goal reached
+    var last = today - 7 * Week.DAY;
+    Storage.setValue(Store.KEY_WEEKS, [[last, 9999, 9999, 9999, 0, 0]] as Array<Storage.ValueType>);
+    Alerts.begin(false);
+    Alerts.recap([0, 0, 0] as Array<Number>, today, today, today + 9 * 3600);
+    Storage.setValue(Store.KEY_WEEKS, [[last, 9999, 9998, 9998, 0, 0]] as Array<Storage.ValueType>);
+    Alerts.begin(false);
+    Alerts.recap([0, 0, 0] as Array<Number>, today, today, today + 9 * 3600);
+    var unsure = walkRow(today, 1, 1290, 100, 200, Store.HR_REBUILT, 0);
+    storeRows([unsure] as Array<Array<Number>>);
+    Alerts.check(false);                       // an unsure workout
+    storeRows([unsure, walkRow(today, 3, 1500, 300, 300, Store.HR_REBUILT, 0)] as Array<Array<Number>>);
+    Alerts.check(false);                       // a settled one
+    stepAlertWeek(today, 10000, 0);
+    StepAlert.check(false);
+
+    var ok = sent.size() == 14;
+    for (var i = 0; ok && i < sent.size(); i += 2) {
+        var cut = sent[i].find("\n");
+        ok = cut != null && cut <= 20 && sent[i].length() - cut - 1 <= 20;
+    }
+    logger.debug("sent " + sent);
+    alertsTeardown();
+    return ok;
+}
+
+//! Tests see only an icon's name, so this holds each name to its picture.
+(:test)
+function alerts_iconNamesMapToTheirPictures(logger as Logger) as Boolean {
+    return AppTraits.iconFor("steps") == Rez.Drawables.AlertSteps
+        && AppTraits.iconFor("workout") == Rez.Drawables.AlertWorkout
+        && AppTraits.iconFor("nudge") == Rez.Drawables.AlertNudge
+        && AppTraits.iconFor("goal") == Rez.Drawables.AlertGoal
+        && AppTraits.iconFor("recapmet") == Rez.Drawables.AlertRecapMet
+        && AppTraits.iconFor("recapmissed") == Rez.Drawables.AlertRecapMissed;
 }

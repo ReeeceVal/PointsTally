@@ -1,3 +1,9 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+    <bitmap id="AlertSteps" filename="alert_steps.png" scope="background" />
+    <bitmap id="AlertWorkout" filename="alert_workout.png" scope="background" />
+    <bitmap id="AlertNudge" filename="alert_nudge.png" scope="background" />
+    <bitmap id="AlertGoal" filename="alert_goal.png" scope="background" />
+    <bitmap id="AlertRecapMet" filename="alert_recap_met.png" scope="background" />
+    <bitmap id="AlertRecapMissed" filename="alert_recap_missed.png" scope="background" />
 </drawables>
