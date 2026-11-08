@@ -9,4 +9,4 @@ sources = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
 base.sourcePath = $(sources);../../apps/glance/palette/amoled
 fenix7x.sourcePath = $(sources);../../apps/glance/palette/mip
 base.resourcePath = ../../apps/glance/resources
-base.excludeAnnotations = liveClock
+base.excludeAnnotations = liveClock;catalogueTour
