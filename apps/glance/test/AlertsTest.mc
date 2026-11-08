@@ -27,6 +27,8 @@ function alertsWeek(today as Number, prevLow as Number, prevHigh as Number, toda
 }
 
 function alertsTeardown() as Void {
+    // The screens run in the same simulator after the tests, and draw this goal.
+    Properties.setValue("weeklyGoal", 600);
     stepAlertTeardown();
     rebuildTeardown();
     Storage.deleteValue(Store.KEY_ALERTS);

@@ -85,7 +85,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 **On the watch and other models**
 
 - [ ] Each of the six kinds seen on the VA5 during a week's wear, icon included. On the watch.
-- [ ] Background peak (`H_BG_PEAK`, Settings → Health) after a week stays near today's 35.7 KB of 64 KB;
+- [ ] Background peak (`H_BG_PEAK`, Settings → Health) after a week stays near today's 54% of 64 KB;
       recorded in Verification.
 - [ ] Icons look right on the fr165 and the fēnix 7X (MIP) in the simulator; a MIP copy if the colours
       dither badly. Simulator.
@@ -119,7 +119,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 - Several alerts at once is unpleasant: keep one per wake, `:dismissPrevious => true`.
 - Background wakes can't be under 5 minutes apart; a foreground `showNotification` shows at once (C was sent
   that way), which is handy for checking icons on the watch.
-- Health on 7 Nov: glance peak 37.2 KB, background peak 35.7 KB, both of 64 KB.
+- Health on 7 Nov: glance peak 56%, background peak 54%, both of 64 KB.
 
 ### Existing paths this mirrors
 
