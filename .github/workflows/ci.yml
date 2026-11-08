@@ -275,7 +275,7 @@ jobs:
     timeout-minutes: 2
     steps:
       # A job may only be skipped on purpose: a docs-only change skips the PowerShell job. The
-      # app jobs and Screens never skip (they pass in seconds when not needed), so they must succeed.
+      # app jobs, Watches and Screens never skip (they pass in seconds when not needed), so they must succeed.
       - name: Every job succeeded or was skipped for a docs-only change
         env:
           DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}

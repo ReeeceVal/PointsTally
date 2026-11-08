@@ -473,24 +473,23 @@ class WatchChecksTest(unittest.TestCase):
         self.assertIn("Out Of Memory", wc.launch_problem(3, ["Error: Out Of Memory Error"]))
         self.assertIn("Out Of Memory", wc.launch_problem(sr.NOT_STARTED, ["Out Of Memory Error"]))
 
-    def test_check_memory(self):
-        rows = lambda used: [{"state": "goal", "screen": "glance", "used": str(used)},  # noqa: E731
-                             {"state": "goal", "screen": "week", "used": str(90 * 1024)}]
-        self.assertEqual(wc.check_memory(rows(40 * 1024)), ([], [], {"glance": 40 * 1024, "app": 90 * 1024}))
-        problems, warnings, _ = wc.check_memory(rows(47 * 1024))
-        self.assertEqual((problems, warnings), ([], ["glance peak 47.0 KB of 48 (98%)"]))
-        problems, warnings, _ = wc.check_memory(rows(49 * 1024))
-        self.assertEqual((problems, warnings), (["goal-glance used 49.0 KB of 48"], []))
-
     def test_background_peak_reads_the_last_health_line(self):
         health = "HEALTH,1,2,3,4,0,0,0,0,0,{},4,0,0,0,1.0.0-b4"
         self.assertEqual(wc.background_peak([health.format(100), "OTHER", health.format(200)]), 200)
         self.assertIsNone(wc.background_peak(["OTHER"]))
+        self.assertIsNone(wc.background_peak([health.format(0)]))  # no wake has run
 
     def test_report_line(self):
         line = wc.report_line("fr165", [], {"glance": 43 * 1024, "app": 89 * 1024}, None, 5.2, 14.8)
-        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 48,app peak 89.0 KB,background: no reading")
+        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 48,app peak 89.0 KB,background: no wake ran")
         self.assertTrue(wc.report_line("fr165", ["bad"], {}, 2048, 1, 0).startswith("WATCH,fr165,FAILED"))
+
+    def test_a_simulator_failure_is_only_that_watchs_problem(self):
+        with mock.patch.object(wc, "launch", side_effect=RuntimeError("no calibration screen")), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            problems = wc.check_watch("fr165", "a.prg", "b.prg")
+        self.assertEqual(problems, ["the simulator run failed: no calibration screen"])
+        self.assertIn("WATCH,fr165,FAILED", out.getvalue())
 
 
 class CiTestTest(unittest.TestCase):

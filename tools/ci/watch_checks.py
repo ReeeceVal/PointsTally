@@ -93,42 +93,29 @@ def launch(prg, device):
 
 
 def background_peak(lines):
-    """The background peak in bytes from the last HEALTH line, or None without one."""
+    """The background peak in bytes from the last HEALTH line, or None when no wake has run."""
     for line in reversed(lines):
         if line.startswith("HEALTH,"):
             columns = line.split(",")
             if len(columns) > HEALTH_BG_COLUMN and columns[HEALTH_BG_COLUMN].isdigit():
-                return int(columns[HEALTH_BG_COLUMN])
+                return int(columns[HEALTH_BG_COLUMN]) or None
     return None
 
 
-def check_memory(rows):
-    """Holds the tour's rows to compare.py's budgets. Returns (problems, warnings, peak per kind)."""
-    problems, warnings, peaks = [], [], {}
-    for row in rows:
-        kind = "glance" if row["screen"] == "glance" else "app"
-        used = int(row["used"])
-        peaks[kind] = max(peaks.get(kind, 0), used)
-        budget = cmp.BUDGETS.get(kind)
-        if budget is not None and used > budget:
-            problems.append(f"{row['state']}-{row['screen']} used {used / 1024:.1f} KB of {budget // 1024}")
-    for kind, budget in cmp.BUDGETS.items():
-        peak = peaks.get(kind, 0)
-        if cmp.NEAR * budget < peak <= budget:
-            warnings.append(f"{kind} peak {peak / 1024:.1f} KB of {budget // 1024} ({100 * peak / budget:.0f}%)")
-    return problems, warnings, peaks
-
-
 def tour(prg, device):
-    """Runs the screens tour. Returns (problems, warnings, peak per kind)."""
+    """Runs the screens tour. Returns (problems, warnings, peak per kind). The memory counts
+    even when the tour reports a problem: the screens it did show still have their numbers."""
     out = os.path.join(OUT, device, "tour")
-    if cap.main([prg, "--device", device, "--out", out]) != 0:
-        return ["the screens tour reported problems (above)"], [], {}
+    failed = cap.main([prg, "--device", device, "--out", out]) != 0
     with open(os.path.join(out, "screens.csv"), newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    if not rows:
-        return ["the screens tour showed no screens"], [], {}
-    return check_memory(rows)
+    over, near, peaks = cmp.check_memory(rows)
+    problems = [f"over its memory budget: {line}" for line in over]
+    if failed:
+        problems.insert(0, "the screens tour reported problems (above)")
+    elif not rows:
+        problems.append("the screens tour showed no screens")
+    return problems, near, peaks
 
 
 def report_line(device, problems, peaks, background, launch_s, tour_s):
@@ -138,20 +125,24 @@ def report_line(device, problems, peaks, background, launch_s, tour_s):
         if kind in peaks:
             budget = cmp.BUDGETS.get(kind)
             parts.append(f"{kind} peak {peaks[kind] / 1024:.1f} KB" + (f" of {budget // 1024}" if budget else ""))
-    parts.append("background: no reading" if background is None else f"background peak {background / 1024:.1f} KB")
+    parts.append("background: no wake ran" if background is None else f"background peak {background / 1024:.1f} KB")
     return ",".join(parts)
 
 
 def check_watch(device, release, screens):
-    """Launches and tours one watch. Returns its problems."""
-    started = time.monotonic()
-    problems, background = launch(release, device)
-    problems = [problems] if problems else []
-    launched = time.monotonic()
-    warnings, peaks = [], {}
-    if not problems:
-        tour_problems, warnings, peaks = tour(screens, device)
-        problems += tour_problems
+    """Launches and tours one watch. Returns its problems. A simulator that fails on one watch
+    is that watch's problem: the others still get checked."""
+    started = launched = time.monotonic()
+    problems, warnings, peaks, background = [], [], {}, None
+    try:
+        problem, background = launch(release, device)
+        launched = time.monotonic()
+        if problem:
+            problems.append(problem)
+        else:
+            problems, warnings, peaks = tour(screens, device)
+    except (OSError, RuntimeError, ValueError) as error:
+        problems.append(f"the simulator run failed: {error}")
     print(report_line(device, problems, peaks, background, launched - started, time.monotonic() - launched), flush=True)
     for warning in warnings:
         print(f"::warning title=Memory near its budget ({device})::{warning}", flush=True)
@@ -168,11 +159,14 @@ def main():
     for device in devices:
         print(f"::group::Watch: {device}", flush=True)
         results = {k: builds[device, k].result() for k in ("release", "screens")}
-        errors = [f"{k} build failed" for k, (_, output) in results.items() if output]
+        problems = [f"{k} build failed" for k, (_, output) in results.items() if output]
         for _, output in results.values():
             if output:
                 print(output, flush=True)
-        problems = errors or check_watch(device, results["release"][0], results["screens"][0])
+        if problems:
+            print(report_line(device, problems, {}, None, 0, 0), flush=True)
+        else:
+            problems = check_watch(device, results["release"][0], results["screens"][0])
         print("::endgroup::", flush=True)
         if problems:
             failed += 1
