@@ -73,6 +73,17 @@ class Render(unittest.TestCase):
     def test_the_real_settings_can_be_drawn(self):
         self.assertIn("Weekly goal", p.current())
 
+    def test_a_one_sided_range_still_shows(self):
+        page = p.render(SETTINGS.replace(' max="2100"', ""), STRINGS, PROPERTIES)
+        self.assertIn("Takes 50 or more.", page)
+        page = p.render(SETTINGS.replace('min="50" ', ""), STRINGS, PROPERTIES)
+        self.assertIn("Takes up to 2100.", page)
+
+    def test_an_unknown_element_in_a_group_is_an_error(self):
+        nested = SETTINGS.replace('description="@Strings.GroupText">', 'description="@Strings.GroupText"><note />')
+        with self.assertRaisesRegex(ValueError, "<note>"):
+            p.render(nested, STRINGS, PROPERTIES)
+
     def test_a_missing_string_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "@Strings.Gone"):
             p.render(SETTINGS.replace("@Strings.Goal", "@Strings.Gone"), STRINGS, PROPERTIES)
@@ -121,6 +132,11 @@ class Stale(unittest.TestCase):
         self.assertIn("out of date", p.stale())
 
     def test_a_missing_page_is_stale(self):
+        self.assertIn("out of date", p.stale())
+
+    def test_a_page_that_is_not_utf8_is_stale(self):
+        with open(self.paths["PAGE"], "wb") as f:
+            f.write(b"\xff\xfe not utf-8")
         self.assertIn("out of date", p.stale())
 
     def test_settings_that_cannot_be_drawn_are_reported(self):
