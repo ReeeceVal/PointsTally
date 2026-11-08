@@ -299,6 +299,11 @@ class CompileCheckTest(unittest.TestCase):
         names = [build[0] for build in cc.build_list(["field", "glance"], "out")][:3]
         self.assertEqual(names, ["field tests", "glance tests", "glance screens"])
 
+    def test_glance_also_gets_the_catalogue_build_on_one_watch(self):
+        builds = [build for build in cc.build_list(["glance"], "out") if build[1] == "tools/screens/catalogue.jungle"]
+        self.assertEqual([build[4] for build in builds], [cc.DEVICE])
+        self.assertEqual(cc.builds_needed(["tools/screens/catalogue/states.json"]), ["glance"])
+
     def test_glance_builds_every_other_model_in_its_manifest(self):
         builds = cc.build_list(["glance"], "out")
         others = {build[4] for build in builds if build[0].startswith("glance ") and build[4] != cc.DEVICE}
