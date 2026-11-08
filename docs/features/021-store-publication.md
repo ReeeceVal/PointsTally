@@ -9,46 +9,46 @@
 
 ## Where it sits
 
-- Needs first: the install-week cutoff, a backed-up signing key, a public repo
+- Needs first: the install-week cutoff and a backed-up signing key
 - Affects: the release steps, the README and the friends' kit
 - Next: a store beta, then the upload; review takes up to two weeks
 
 ## Changes
 
 - Anyone with a supported watch installs it from the Connect IQ phone app
-- Goal, birth date and step alerts can be set from the phone too
+- The first time it opens, it asks once for goal and birth date
 - A store page: icon, banner, screenshots and an honest description
 - A short privacy note: nothing leaves the watch
 - One command builds the upload file from a release
 - Every watch on the list is checked automatically on each change
-- Friends move from the kit to the store
+- Friends can move to the store, starting with an empty history
 
 ## Your call
 
 1. Which apps go on the store? **Decided (2 Nov):** the glance app only
-2. Which watches at launch? **Default:** the four the kit supports today
-3. Store name? **Default:** PointTally
-4. Price? **Default:** free, with no donation link
-5. Keep the current app identity, so friends' weeks carry over? **Default:** yes
-6. Try a private store beta before the real upload? **Default:** yes
-7. Whose rules does the page name? **Default:** South Africa's 2026 table, ages 18 to 64
-8. Where does the privacy note live? **Default:** in the repo, made public at launch
-9. Support contact? **Default:** a new email address made for the store
-10. A first-open prompt for goal and birth date? **Default:** no; phone settings cover it
+2. Which watches at launch? **Decided (8 Nov):** the kit's four plus the vívoactive 6
+3. Store name? **Decided (8 Nov):** PointTally
+4. Price? **Decided (8 Nov):** free, with no donation link
+5. App identity? **Decided (8 Nov):** new for store builds; the kit keeps the old one
+6. Try a private store beta before the real upload? **Decided (8 Nov):** yes
+7. Whose rules does the page name? **Decided (8 Nov):** South Africa's 2026 table, ages 18 to 64
+8. Where does the privacy note live? **Decided (8 Nov):** a small public page; the repo stays private
+9. Support contact? **Decided (8 Nov):** an address you already have
+10. A first-open prompt for goal and birth date? **Decided (8 Nov):** yes, once
 11. What must a watch pass to be listed? **Decided (8 Nov):** builds, launches, screens checked
+12. How does the page describe the watches? **Decided (8 Nov):** tested on, also designed for
 
 ## Not doing
 
 - The workout data field, and PointTally Widget for the vívoactive 4
 - Watches beyond the launch list (wider support is its own item)
-- Paid features, tips or adverts
 - Other countries' or age groups' points tables
 
 ## Risks
 
 - Sessions and scoring: none; the app's scoring is unchanged
 - Memory: phone settings add a little; checked on each watch
-- Existing installs: your week could reset on the switch; tried on your watch first
+- Existing installs: past weeks stay behind; remove the old copy or alerts double
 - Lost signing key: no more updates ever; back it up before uploading
 - Other ages or countries score wrongly; the store page says so
 
@@ -56,7 +56,7 @@
 
 - PointTally shows in the Connect IQ store and installs from your phone
 - Changing the goal on the phone changes it on the watch
-- Your week survives the switch from the kit to the store
+- A new user is asked for goal and birth date once
 - A friend installs it from the store with no PC
 
 ---
@@ -96,20 +96,26 @@ glance to publish", which narrows D-032's two listings to one for now.
       approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
       size limits below. Repo checks: no brand words in them or in the listing text.
 - [ ] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
-      paste; reviewed by the user. `PRIVACY.md` at the root.
-- [ ] Repo public (#023 already prepared it); the listing links the source and privacy note.
+      paste; reviewed by the user. Says "Tested on the vívoactive 5. Also designed for" the
+      other listed watches (decision 12), and tells existing kit users past weeks don't move.
+- [ ] `tools/store/privacy.md` written and published by the user's OK as a small public page
+      (decision 8); the listing links it. This repo stays private (`repo-public-milestone`).
+- [ ] First open of the app asks once for weekly goal and birth date, then never again; backing
+      out counts as answered and leaves the defaults (decision 10). Mirrors the Settings and
+      phone paths; a test covers asked once and each value reaching the summary.
 
 **Beta (private)**
 
-- [ ] A beta `.iq` with a second app ID (`Build-Store.cmd -Beta`) uploaded with "Beta App"
+- [ ] A beta `.iq` with a beta app ID of its own (`Build-Store.cmd -Beta`) uploaded with "Beta App"
       ticked; installed from the phone on the VA5; phone settings change the goal; a workout
       rebuilds; the log's file name noted.
 
 **Release**
 
 - [ ] `Release.cmd -Final` gives `1.0.0`; tagged; `.iq` built from the tag and uploaded.
-- [ ] While pending, the developer download installs over the kit build on the VA5 and the
-      week survives (or the loss is understood and written into the README's install notes).
+- [ ] While pending, the developer download installs beside the kit build on the VA5 without
+      touching it. The README's install notes say past weeks don't carry over and to remove the
+      kit copy, since both copies wake and send alerts.
 - [ ] Approved and listed; a friend installs from the store without a PC.
 - [ ] README: a store link at the top of the users' half; the kit kept for the widget only.
 
@@ -141,18 +147,29 @@ be agreed in the listing text).
 
 **Signing key and app ID.** The `.iq` carries `dev_key.pub`, and the store ties the app to it:
 every later upload must be signed with the same key. Losing `~/.garmin/developer_key.der` ends
-updates for good, so back it up before the first upload. Keep the app ID
-`e6b284d17cc5419c80eb12c6145b42e8`: Storage and Properties are per app ID, so the kit installs
-and the author's watch keep their weeks only under the same ID. Whether a store install over a
-sideload keeps Storage is unverified (forum threads cover only the file name), hence the check
-on the VA5 while pending (the developer can download a pending app). A store install takes a
-store-generated `.prg` name, so the log becomes `LOGS/<that name>.TXT`: `pull_watch.ps1` and
-`quality_report.py` must find it (match by the journal's first line, not the name).
+updates for good, so back it up before the first upload. The store build gets a **new app ID**
+(decision 5, user's call 8 Nov), generated once and kept in `tools/store/`. The manifest keeps
+`e6b284d17cc5419c80eb12c6145b42e8` for kit and development builds; `build_store.ps1` swaps the
+ID in a temporary copy of the manifest, never in the repo. Storage and Properties are per app
+ID, so the two never share data: a store install can't damage a sideload, and no past week,
+manual entry or answer moves across. On a watch running both, each copy wakes and scores, and
+step alerts arrive twice, hence the removal note. A store install takes a store-generated
+`.prg` name, so the log becomes `LOGS/<that name>.TXT`: make `pull_watch.ps1` and
+`quality_report.py` find it by the journal's first line rather than the name, and only then
+retire the kit copy on the author's watch.
 
-**Beta.** Garmin's beta needs a second app ID in the manifest; it is visible only to the
-uploading account, so it tests the phone install and phone settings but not the ID crossover.
+**Beta.** Garmin's beta needs an app ID different from the release's, so this is a third ID; it
+is visible only to the uploading account and tests the phone install and phone settings.
 `build_store.ps1 -Beta` swaps the ID in a temporary copy of the manifest (as the screens build
 does with `entry`), never in the repo.
+
+**First-open prompt (decision 10).** In the app only, never the glance, so it costs the glance
+no memory. Reuse the Settings pickers and `NumberRange` ranges. CLAUDE.md's rule on a second
+path applies: read what the Settings and phone handlers do after the write and do the same.
+The first rebuild can run before the answer, scoring against the Garmin profile's birth year,
+and `036` (re-scoring when max HR changes) doesn't exist yet: check what a session already
+stored does once the answer lands. A "prompted" flag in Storage marks it done, and a user
+already on the app (a sideload update) isn't asked if a goal or birth date is already set.
 
 **Phone settings.** Sideloads never had them; store installs get them in the Connect IQ app and
 Garmin Express. Mirror the field's `settings.xml` and add `weeklyGoal` and `stepAlerts`.
@@ -181,7 +198,11 @@ word of mouth and the README, not store search.
 
 **Privacy note** (`PRIVACY.md`, linked from the listing): data processed (activity summaries,
 heart-rate history, steps, birth date, settings), all on the watch; nothing collected, sent or
-shared; deleting the app deletes it; contact address. The guidelines (3c) require a notice of
+shared; deleting the app deletes it; contact address. It lives in `tools/store/privacy.md` and
+is published as a small public page with no link to this repo (a gist or a one-file repo,
+committed under the no-reply address). The contact is one of the user's existing addresses
+(decision 9): it goes in the upload form and the published page, never in this repo. The
+guidelines (3c) require a notice of
 the developer's own; GDPR obligations are light because nothing is collected off the device.
 
 **Accounts and policy.** Upload at apps-developer.garmin.com (the developer dashboard moved there,
@@ -193,14 +214,16 @@ the account's. Reviews are "within 72 hours" officially, but since early Oct 202
 backlog has held new apps up to two weeks, with paid merchant accounts ($100 a year) promised
 priority. Plan the upload a fortnight before it's wanted; don't pay for priority.
 
-**Licence.** The store distributes binaries; GPL-3.0 is met by the public source the listing
-links. The user is the only copyright holder, so the Developer Agreement's licence to Garmin
-doesn't conflict.
+**Licence.** The repo stays private at launch, so the listing links no source. The user is the
+only copyright holder, so distributing their own binaries isn't bound by the GPL and the
+Developer Agreement's licence to Garmin doesn't conflict (a reading, not legal advice; holds
+only while the app contains no third-party GPL code). Source follows if the repo goes public.
 
 **Rejected alternatives.** Publishing the field as well (user's call, 2 Nov). Opening up all
 69 tier A watches at launch: each product is a promise of a simulator look (DEVICE_SUPPORT §10);
-that is the device-breadth item. A new app ID for the store: would orphan every existing week.
-A gated or unlisted store page: the store has none; a listing must pass review anyway.
+that is the device-breadth item. Keeping the sideload's app ID for the store: past weeks could
+carry over, but whether the switch wipes Storage is undocumented, so the user chose separate
+IDs (8 Nov). A new ID in the manifest for every build: the user kept kit builds separate. A gated or unlisted store page: the store has none; a listing must pass review anyway.
 
 ### After launch
 
