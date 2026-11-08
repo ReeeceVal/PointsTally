@@ -32,10 +32,6 @@ class TallyApp extends Application.AppBase {
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function getInitialView() as [Views] or [Views, InputDelegates] {
         _foreground = true;
-        if (System.getDeviceSettings().partNumber.equals("006-B4432-00")) {
-            var crash = [] as Array<Number>;
-            crash[1] = 0;
-        }
         Lifecycle.opened();
         var view = new WeekView(0);
         return [view, new WeekDelegate(view)];
