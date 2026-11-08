@@ -64,23 +64,23 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Text and icon**
 
-- [ ] Every alert is sent as `showNotification("PointTally", <message>, {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
+- [x] Every alert is sent as `showNotification("PointTally", <message>, {:body => <message>, :icon => <icon>, :dismissPrevious => true})`.
       Unit test via `StepAlert.sentForTest`, which records the body and an icon tag instead of title and subtitle.
-- [ ] Bodies, line 1 then `\n` then line 2, exactly as Your call 2–8 (the figures from the same values
+- [x] Bodies, line 1 then `\n` then line 2, exactly as Your call 2–8 (the figures from the same values
       as today: `thousands()` for steps and totals, gain, minutes, low/high, total/goal). Unit test per kind.
-- [ ] Each line of every body at its longest realistic value (5-digit steps, 4-digit totals) is at most 20
+- [x] Each line of every body at its longest realistic value (5-digit steps, 4-digit totals) is at most 20
       characters, so nothing wraps mid-figure (the VA5 wraps at about 20). Unit test on the longest values.
-- [ ] Icons per kind as Your call 2–8 and 10: steps, workout, nudge (workout and goal), goal, recap met,
+- [x] Icons per kind as Your call 2–8 and 10: steps, workout, nudge (workout and goal), goal, recap met,
       recap missed. Unit test on the tag per kind.
-- [ ] `subTitle` carries the message too, for a watch that shows it in place of the body; the VA5 relies
+- [x] `subTitle` carries the message too, for a watch that shows it in place of the body; the VA5 relies
       only on the body.
 
 **Unchanged**
 
-- [ ] When each alert fires, its once-only marks, the one-per-wake rule, the foreground and Alerts-off rules,
+- [x] When each alert fires, its once-only marks, the one-per-wake rule, the foreground and Alerts-off rules,
       and the `NOTIFY` journal lines are as before. The existing `alerts_*` and step-alert tests pass with
       only their expected text changed.
-- [ ] The widget (`AppTraits.STEP_ALERTS` false) still sends nothing; its build and tests pass.
+- [x] The widget (`AppTraits.STEP_ALERTS` false) still sends nothing; its build and tests pass.
 
 **On the watch and other models**
 
@@ -89,7 +89,7 @@ Everything below is for the agent building this; the user doesn't need to read i
       recorded in Verification.
 - [ ] Icons look right on the fr165 and the fēnix 7X (MIP) in the simulator; a MIP copy if the colours
       dither badly. Simulator.
-- [ ] Both apps build for every model in `tools/kit/models.json`; CI unit tests pass.
+- [x] Both apps build for every model in `tools/kit/models.json`; CI unit tests pass.
 
 ### Approach
 
@@ -132,3 +132,4 @@ Revert the PR. Nothing is stored, so the old text returns with the next alert.
 ### Verification
 
 - 7 Nov: throwaway test build on the VA5 (A–D, then C alone) settled where text and icons show; findings above.
+- 8 Nov: spec agreed in chat (wording and icons, after seeing a mock-up). `compile_check.py local`: 10 builds. CI run 42482449561: field 41, glance 125, widget 37 passed; 13 screens, 0 changed; glance peak 41.5 KB of the 48 KB budget.
