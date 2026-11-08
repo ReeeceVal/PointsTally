@@ -5,6 +5,8 @@ name: Catalogue
 
 on:
   workflow_dispatch:
+  push:
+    branches: [chore/screen-catalogue]
 
 permissions:
   contents: read
@@ -21,7 +23,8 @@ jobs:
 
       # ci.yml pins the image, so an SDK bump there moves this too.
       - name: Use ci.yml's simulator image
-        run: echo "TESTER_IMAGE=$(sed -n 's/^  TESTER_IMAGE: //p' .github/workflows/ci.yml)" >>"$GITHUB_ENV"
+        run: |
+          echo "TESTER_IMAGE=$(sed -n 's/^  TESTER_IMAGE: //p' .github/workflows/ci.yml)" >>"$GITHUB_ENV"
 
       - name: Pull the simulator image, and make a throwaway signing key
         run: |
