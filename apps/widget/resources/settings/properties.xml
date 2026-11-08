@@ -6,4 +6,11 @@
     <property id="birthYear" type="number">0</property>
     <property id="birthMonth" type="number">0</property>
     <property id="birthDay" type="number">0</property>
+    <!-- Each a switch plus a box (ROADMAP settings-switches), so the phone can enforce the box's
+         range. maxHrOverride and birthYear are the old single settings (0 = off or Garmin profile),
+         read until Switches.migrate() moves them across; they stay 0 after that. -->
+    <property id="maxHrOverrideOn" type="boolean">false</property>
+    <property id="maxHrOverrideBpm" type="number">190</property>
+    <property id="birthYearFromProfile" type="boolean">true</property>
+    <property id="birthYearValue" type="number">1990</property>
 </properties>
