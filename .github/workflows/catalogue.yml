@@ -1,0 +1,47 @@
+# The screen catalogue (screen-catalogue): every glance-app screen on every watch, for the page
+# Catalogue.cmd builds. Run only on request, never on a push or a PR, and no required check
+# depends on it, so it costs normal work nothing.
+name: Catalogue
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture the catalogue
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ci.yml pins the image, so an SDK bump there moves this too.
+      - name: Use ci.yml's simulator image
+        run: |
+          echo "TESTER_IMAGE=$(sed -n 's/^  TESTER_IMAGE: //p' .github/workflows/ci.yml)" >>"$GITHUB_ENV"
+
+      - name: Pull the simulator image, and make a throwaway signing key
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          docker pull --quiet "$TESTER_IMAGE"
+
+      - name: Generate the glance app's annotated copies of the rules
+        run: python3 tools/gen_shared.py
+
+      - name: Capture every watch
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/catalogue.sh
+
+      - name: Upload the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalogue
+          path: tools/screens/bin/catalogue/
+          if-no-files-found: warn

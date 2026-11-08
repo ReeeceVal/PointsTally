@@ -8,7 +8,7 @@
 The pre-push hook and Check-Repo.cmd run it, so a type error fails in seconds on this PC rather
 than minutes later in CI (#40's DayListTest.mc reached CI that way). Each affected app gets its
 unit-test build, which compiles everything the release build does plus the tests, with the same
-strict type checking as CI (-l 3); the glance app also gets the screens build, and a release
+strict type checking as CI (-l 3); the glance app also gets the screens and catalogue builds, and a release
 and a screens build for each other watch model in its manifest (the friends' kit models, ROADMAP
 #042), so a model can't silently stop building. The widget (#052) builds its tests for the
 vivoactive 4 and a release build for each other model. They run a few at a time, into a temporary
@@ -41,7 +41,7 @@ KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
 # Paths whose change can break a build. Python tools, docs and images under tools/ can't.
 BUILD_PREFIXES = ("apps/", "shared/", "tools/glance_demo/", "tools/gen_shared.py")
 SCREENS_BUILD = ("tools/screens/",)
-SCREENS_SUFFIXES = (".mc", ".jungle")
+SCREENS_SUFFIXES = (".mc", ".jungle", ".json")  # .json: the catalogue's generated tables
 # The same small JVM as Sim.cmd: monkeyc.bat's fixed 1 GB heap fails when memory is short.
 JVM = ["-Xms32m", "-Xmx384m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8"]
 # Builds at once: each is a JVM of up to 384 MB, and this PC is often short of memory.
@@ -111,6 +111,10 @@ def build_list(apps, out_dir):
         if app == "glance":
             builds.append(("glance screens", "tools/screens/screens.jungle", os.path.join(out_dir, "screens", prg), [],
                            DEVICE))
+            # One watch is enough: the catalogue runs only on request, so this is what catches
+            # a change that breaks it (screen-catalogue).
+            builds.append(("glance catalogue", "tools/screens/catalogue.jungle",
+                           os.path.join(out_dir, "catalogue", prg), [], DEVICE))
             # The screens build too, since a model's own lines in screens.jungle (the fenix 7X's
             # palette) are built nowhere else; Sim.cmd screens -Device runs it by hand.
             for device in products(app):
@@ -135,6 +139,7 @@ def prepare(apps):
     os.makedirs(os.path.join(ROOT, "tools", "screens", "gen"), exist_ok=True)
     with open(os.path.join(ROOT, "tools", "screens", "gen", "manifest.xml"), "w", encoding="utf-8", newline="\n") as f:
         f.write(manifest)
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "screens", "catalogue", "gen.py")], cwd=ROOT, check=True)
 
 
 def run(apps):

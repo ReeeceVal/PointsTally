@@ -12,15 +12,12 @@ import Toybox.WatchUi;
 //! The app tour starts with a magenta screen (CALIBRATE), so the capture finds the watch face
 //! wherever the simulator draws it.
 //!
-//! The states start from GlanceDemo's week (Saturday 3 Oct 2026 onwards) on a fixed clock:
-//!   midweek   Mon 15:00, the tentative sessions left out: 500 of 600, nothing to check
-//!   tocheck   Tue 15:00, without Sunday's soccer: Tuesday's walk and last Monday's to check
-//!   goal      Fri 15:00, the whole demo week: past the goal, with ranges and an unknown
-//!   stale     midweek, last updated at 15:00 but seen at 22:30
-//!   newweek   Sat 10 Oct 09:00, the demo week just ended
+//! This file is the engine, shared by two builds: which states and screens it walks through
+//! comes from TourList and TourSeed. screens.jungle takes them from StandardTour.mc (the approved
+//! screens), catalogue.jungle from CatalogueTour.mc and its generated tables (screen-catalogue).
 //!
 //! The simulator wipes Storage when it restarts, and it must restart to switch between app and
-//! glance, so the glance can't read what the app run stored. Screens.SUMMARIES holds each
+//! glance, so the glance can't read what the app run stored. TourList.SUMMARIES holds each
 //! state's summary instead, and the app run checks it against what the real Week.update
 //! stored: a difference prints SUMMARY lines with the values to paste in, and fails the run.
 (:background)
@@ -52,38 +49,23 @@ class ScreensApp extends TallyApp {
 (:glance)
 module Screens {
 
-    const STATES = ["midweek", "tocheck", "goal", "stale", "newweek"] as Array<String>;
-    //! The clock each state is seen at: year, month, day, hour, minute.
-    const CLOCKS = [
-        [2026, 10, 5, 15, 0],
-        [2026, 10, 6, 15, 0],
-        [2026, 10, 9, 15, 0],
-        [2026, 10, 5, 22, 30],
-        [2026, 10, 10, 9, 0]
-    ] as Array<Array<Number>>;
-    //! Each state's glance summary (Store.W_*), relative to the clock: days back to the week's
-    //! start, the days before today's low, high and unknown, today's steps, low, high and
-    //! unknown, seconds since the update, then the step tiers.
-    const SUMMARIES = [
-        [2, 400, 400, 0, 8800, 100, 100, 0, 0, 5000, 50, 10000, 100],
-        [3, 300, 300, 0, 4200, 100, 200, 0, 0, 5000, 50, 10000, 100],
-        [6, 750, 850, 1, 12300, 0, 0, 0, 0, 5000, 50, 10000, 100],
-        [2, 400, 400, 0, 8800, 100, 100, 0, 27000, 5000, 50, 10000, 100],
-        [0, 0, 0, 0, -1, 0, 0, 0, 0, 5000, 50, 10000, 100]
-    ] as Array<Array<Number>>;
     const DAY = 86400;
     //! One tick of the tour. A screen is shown on one tick, printed on the next once it's
     //! drawn, and held for one more, so the capture has a tick to take it.
     const TICK_MS = 250;
 
     function setClock(state as Number) as Void {
-        var c = CLOCKS[state];
+        setClockTo(TourList.CLOCKS[state]);
+    }
+
+    //! c is year, month, day, hour, minute.
+    function setClockTo(c as Array<Number>) as Void {
         Clock.set(c[0], c[1], c[2], c[3], c[4]);
     }
 
     //! A state's summary as Week.update stores it, at the state's clock.
     function summary(state as Number) as Array<Number> {
-        var r = SUMMARIES[state];
+        var r = TourList.SUMMARIES[state];
         var today = Clock.today().value();
         var s = [today - r[0] * DAY, r[1], r[2], r[3], today, r[4], r[5], r[6], r[7],
                  Clock.now().value() - r[8]] as Array<Number>;
@@ -91,30 +73,17 @@ module Screens {
     }
 
     function print(state as Number, screen as String) as Void {
-        System.println("SCREEN," + STATES[state] + "," + screen + "," + System.getSystemStats().usedMemory);
+        System.println("SCREEN," + TourList.STATES[state] + "," + screen + "," + System.getSystemStats().usedMemory);
     }
 }
 
 //! The app tour: each state's screens in turn, on a timer.
 module Tour {
 
-    const MIDWEEK = 0;
-    const TOCHECK = 1;
-    const GOAL = 2;
-    const STALE = 3;
-    const NEWWEEK = 4;
-    //! [state, screen] in the order they're shown.
-    const SCREENS = [
-        [MIDWEEK, "week"],
-        [TOCHECK, "week"], [TOCHECK, "days"], [TOCHECK, "day"], [TOCHECK, "question"],
-        [GOAL, "week"],
-        [STALE, "week"],
-        [NEWWEEK, "week"]
-    ] as Array<[Number, String]>;
     const DAY = 86400;
 
     var timer as Timer.Timer? = null;
-    //! -1 while calibrating, then an index into SCREENS.
+    //! -1 while calibrating, then an index into TourSeed.screens().
     var index as Number = -1;
     var seeded as Number = -1;
     //! 0 to show the next screen, 1 to print it, 2 to hold it. The calibration screen is
@@ -129,11 +98,12 @@ module Tour {
     }
 
     function tick() as Void {
+        var screens = TourSeed.screens();
         if (phase == 1) {
             if (index < 0) {
                 System.println("CALIBRATE");
             } else {
-                Screens.print(SCREENS[index][0], SCREENS[index][1]);
+                Screens.print(screens[index][0], screens[index][1]);
             }
             phase = 2;
             return;
@@ -143,69 +113,82 @@ module Tour {
             return;
         }
         index++;
-        if (index >= SCREENS.size()) {
+        if (index >= screens.size()) {
             (timer as Timer.Timer).stop();
             System.println("SCREENS,app," + (mismatches == 0 ? "done" : "summaries differ"));
             System.exit();
         }
-        var state = SCREENS[index][0];
+        var state = screens[index][0];
         if (state != seeded) {
-            seed(state);
+            TourSeed.seed(state);
             seeded = state;
             check(state);
+            TourSeed.afterSeed(state);
         }
-        var screen = SCREENS[index][1];
+        var screen = screens[index][1];
         var data = new WeekData(0);
         var view = null as WatchUi.Views;
+        var delegate = null as WatchUi.InputDelegates?;
         if (screen.equals("week")) {
             view = new WeekView(0);
         } else if (screen.equals("days")) {
             view = new DayMenu(data);
         } else if (screen.equals("day")) {
             view = new DayView(data, data.today);
+        } else if (screen.equals("past")) {
+            view = new WeekView(1);
+        } else if (screen.equals("settings")) {
+            view = new SettingsMenu();
+            delegate = new WatchUi.Menu2InputDelegate();
+        } else if (screen.equals("health")) {
+            view = new HealthMenu();
+            delegate = new WatchUi.Menu2InputDelegate();
+        } else if (screen.equals("manual")) {
+            view = new ManualMenu();
+            delegate = new WatchUi.Menu2InputDelegate();
+        } else if (screen.equals("check")) {
+            view = new CheckMenu();
+            delegate = new WatchUi.Menu2InputDelegate();
         } else {
-            view = new QuestionView(data.start + 3 * DAY + 18 * 3600, false);
+            view = new QuestionView(TourSeed.questionStart(data), false);
         }
-        WatchUi.switchToView(view, null, WatchUi.SLIDE_IMMEDIATE);
+        WatchUi.switchToView(view, delegate, WatchUi.SLIDE_IMMEDIATE);
         phase = 1;
     }
 
-    //! Seeds a state the way the app would have stored it: GlanceDemo's week, changed for the
-    //! state, then the real Week.update for the glance's summary and last week.
-    function seed(state as Number) as Void {
-        if (state == STALE) {
-            Screens.setClock(MIDWEEK);
-        } else if (state == NEWWEEK) {
-            Screens.setClock(GOAL);
-        } else {
-            Screens.setClock(state);
-        }
+    //! Seeds GlanceDemo's week the way the app would have stored it, changed for the state,
+    //! then the real Week.update for the glance's summary and last week. The week is built at
+    //! seedAt and seen at `at`; rollOver runs Week.update again there, for a week that has ended.
+    function seedDemo(seedAt as Array<Number>, at as Array<Number>, dropTentative as Boolean,
+                      dropSunday as Boolean, rollOver as Boolean) as Void {
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        Screens.setClockTo(seedAt);
         Storage.clearValues();
         GlanceDemo.seed();
-        var start = Clock.today().value() - (state == TOCHECK ? 3 : (state == MIDWEEK || state == STALE ? 2 : 6)) * DAY;
+        var start = Week.weekStart(Clock.today().value(), schema);
         var rows = Store.sessions();
         var kept = [] as Array<Array<Number>>;
         for (var i = 0; i < rows.size(); i++) {
             var row = rows[i];
             var tentative = (row[Store.S_FLAGS] & Store.FLAG_TENTATIVE) != 0;
             var sunday = row[Store.S_START] == start + DAY + 15 * 3600;
-            if (!((state == MIDWEEK || state == STALE) && tentative) && !(state == TOCHECK && sunday)) {
+            if (!(dropTentative && tentative) && !(dropSunday && sunday)) {
                 kept.add(row);
             }
         }
         Storage.setValue(Store.KEY_SESSIONS, kept as Array<Storage.ValueType>);
         Week.stepsForTest = Store.get(Store.KEY_STEPS) as Array<Number>;
         Week.update();
-        Screens.setClock(state);
-        if (state == NEWWEEK) {
+        Screens.setClockTo(at);
+        if (rollOver) {
             Week.update();
         }
         // The goal-reached burst has played, so the capture shows the resting screen.
-        Celebrate.mark(Week.weekStart(Clock.today().value(), PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID)));
+        Celebrate.mark(Week.weekStart(Clock.today().value(), schema));
     }
 
     //! Whether the glance's summary for the state is what Week.update stored. If not, prints
-    //! the row Screens.SUMMARIES should have.
+    //! the row TourList.SUMMARIES should have.
     function check(state as Number) as Void {
         var actual = Store.week() as Array<Number>;
         if (actual.toString().equals(Screens.summary(state).toString())) {
@@ -218,7 +201,7 @@ module Tour {
                    actual[Store.W_TODAY_HIGH], actual[Store.W_TODAY_UNKNOWN],
                    Clock.now().value() - actual[Store.W_WHEN]] as Array<Number>;
         row.addAll(actual.slice(Store.W_STEP_TIERS, null));
-        System.println("SUMMARY," + Screens.STATES[state] + "," + row.toString());
+        System.println("SUMMARY," + TourList.STATES[state] + "," + row.toString());
     }
 }
 
@@ -277,12 +260,13 @@ class TourGlance extends TallyGlance {
             return;
         }
         _index++;
-        if (_index >= Screens.STATES.size()) {
+        if (_index >= TourList.STATES.size()) {
             (_timer as Timer.Timer).stop();
             System.println("SCREENS,glance,done");
             return;
         }
         Screens.setClock(_index);
+        TourList.glanceSetup(_index);
         Storage.setValue(Store.KEY_WEEK, Screens.summary(_index) as Array<Storage.ValueType>);
         _pending = true;
         _phase = 1;

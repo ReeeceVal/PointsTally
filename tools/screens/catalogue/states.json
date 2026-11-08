@@ -1,0 +1,187 @@
+{
+  "_about": "The screen catalogue's situations (screen-catalogue). 'expected' is worked out BY HAND from the rules, never pasted from a run: the page marks a screen red when the app disagrees. Max HR is 190 throughout: 60% from 113 bpm, 70% from 132, 80% from 151 (rounded up, D-024). Rebuilt bands are +/-5 bpm under 30 min, 4 under 90, else 3. Days count from the week's Saturday; each days row is [low, high, unknown]. Every state also shows glance, week, days and day; 'screens' adds to them.",
+  "notifications": [
+    {"text": "+50 points / 5,000 steps today", "when": "Today's steps reach a new tier and that raises the day. The number is what the day gained, so a tier the day already beat says nothing."},
+    {"text": "+200 points / 40 min workout", "when": "A finished workout raises its day. The number is what the day gained, not the workout's score."},
+    {"text": "+100 or +200? / Check your workout", "when": "A finished workout is unsure (near a tier line, or no heart rate) and an answer could raise its day."},
+    {"text": "Goal reached / 600 / 600 this week", "when": "The week's firm total reaches the goal. Once a week."},
+    {"text": "Goal in reach / Check your workouts", "when": "Only the top of the week's range reaches the goal. Once a week."},
+    {"text": "Goal met or Goal missed / 850 / 600", "when": "Last week's recap, at the first wake from 09:00 on Saturday."}
+  ],
+  "notificationRules": "One notification per wake, the first due in the order recap, goal, goal in reach, workouts, steps; the others are dropped, not sent later. None while the app is open or when Alerts is off.",
+  "states": [
+    {
+      "id": "midweek",
+      "words": "Monday 15:00, the demo week. Sat: walk answered as 132+ (200). Sun: soccer 81 min at 142 (200). Mon: run at 10.4 km/h (100), 8,800 steps. Tentative workouts left out.",
+      "clock": [2026, 10, 5, 15, 0],
+      "demo": {"seedAt": [2026, 10, 5, 15, 0], "dropTentative": true},
+      "screens": ["settings", "health"],
+      "expected": {"goal": 600, "low": 500, "high": 500, "unknown": false,
+        "days": [[200, 200, 0], [200, 200, 0], [100, 100, 0]], "notify": []}
+    },
+    {
+      "id": "tocheck",
+      "words": "Tuesday 15:00, the demo week without Sunday's soccer. Sat 200, Sun nothing (3,100 steps), Mon 100, Tue a 45-min walk near a line (100 or 200). Tuesday's walk and last Monday's are waiting for an answer.",
+      "clock": [2026, 10, 6, 15, 0],
+      "demo": {"seedAt": [2026, 10, 6, 15, 0], "dropSunday": true},
+      "screens": ["check", "question"],
+      "expected": {"goal": 600, "low": 400, "high": 500, "unknown": false,
+        "days": [[200, 200, 0], [0, 0, 0], [100, 100, 0], [100, 200, 0]], "notify": []}
+    },
+    {
+      "id": "goal",
+      "words": "Friday 15:00, the whole demo week, past the goal. Sat 200, Sun 200, Mon 100, Tue 100 or 200, Wed 50 from steps with an unknown workout (+?), Thu manual 100, Fri 12,300 steps (100).",
+      "clock": [2026, 10, 9, 15, 0],
+      "demo": {"seedAt": [2026, 10, 9, 15, 0]},
+      "expected": {"goal": 600, "low": 850, "high": 950, "unknown": true,
+        "days": [[200, 200, 0], [200, 200, 0], [100, 100, 0], [100, 200, 0], [50, 50, 1], [100, 100, 0], [100, 100, 0]],
+        "notify": []}
+    },
+    {
+      "id": "stale",
+      "words": "As midweek, but last updated at 15:00 and looked at 22:30: the glance should say how old its numbers are.",
+      "clock": [2026, 10, 5, 22, 30],
+      "demo": {"seedAt": [2026, 10, 5, 15, 0], "dropTentative": true},
+      "expected": {"goal": 600, "low": 500, "high": 500, "unknown": false,
+        "days": [[200, 200, 0], [200, 200, 0], [100, 100, 0]], "notify": []}
+    },
+    {
+      "id": "newweek",
+      "words": "Saturday 09:00, the demo week just ended on 850 (or 950) of 600. A new week at zero, and last week's recap is due.",
+      "clock": [2026, 10, 10, 9, 0],
+      "demo": {"seedAt": [2026, 10, 9, 15, 0], "rollOver": true},
+      "due": ["recap"],
+      "screens": ["past"],
+      "expected": {"goal": 600, "low": 0, "high": 0, "unknown": false, "days": [[0, 0, 0]],
+        "past": {"goal": 600, "low": 850, "high": 950},
+        "notify": [["Goal met", "850 / 600"]]}
+    },
+    {
+      "id": "empty",
+      "words": "Saturday 09:30, a new week with nothing yet: no steps, no workouts. Last week ended on 400 of 600 (four days of 10,000 steps), so its recap is due.",
+      "clock": [2026, 10, 3, 9, 30],
+      "steps": {"-7": 10000, "-6": 10000, "-5": 10000, "-4": 10000},
+      "due": ["recap"],
+      "expected": {"goal": 600, "low": 0, "high": 0, "unknown": false, "days": [[0, 0, 0]],
+        "past": {"goal": 600, "low": 400, "high": 400},
+        "notify": [["Goal missed", "400 / 600"]]}
+    },
+    {
+      "id": "steps-only",
+      "words": "Monday 15:00, steps only. Sat 3,000 (below the first tier: 0), Sun 5,000 (50), Mon 12,000 (100). Today's 10,000 tier hasn't been announced yet.",
+      "clock": [2026, 10, 5, 15, 0],
+      "steps": {"0": 3000, "1": 5000, "2": 12000},
+      "due": ["steps"],
+      "expected": {"goal": 600, "low": 150, "high": 150, "unknown": false,
+        "days": [[0, 0, 0], [50, 50, 0], [100, 100, 0]],
+        "notify": [["+100 points", "10,000 steps today"]]}
+    },
+    {
+      "id": "under-tier",
+      "words": "Monday 15:00, one 29-minute walk at 140 bpm (74%). One minute short of the 30-minute line: 70%+ for 15 min earns 100, firm.",
+      "clock": [2026, 10, 5, 15, 0],
+      "workouts": [{"day": 2, "hour": 7, "minutes": 29, "bpm": 140, "sport": "walk", "fresh": true}],
+      "expected": {"goal": 600, "low": 100, "high": 100, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [100, 100, 0]],
+        "notify": [["+100 points", "29 min workout"]]}
+    },
+    {
+      "id": "over-tier",
+      "words": "Monday 15:00, one 30-minute walk at 140 bpm (74%). Exactly on the 30-minute line: 70%+ for 30 min earns 200, firm.",
+      "clock": [2026, 10, 5, 15, 0],
+      "workouts": [{"day": 2, "hour": 7, "minutes": 30, "bpm": 140, "sport": "walk", "fresh": true}],
+      "expected": {"goal": 600, "low": 200, "high": 200, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [200, 200, 0]],
+        "notify": [["+200 points", "30 min workout"]]}
+    },
+    {
+      "id": "tentative",
+      "words": "Monday 15:00, one 45-minute walk at 130 bpm. The band (126 to 134) crosses the 70% line at 132, so it's 100 or 200 and asks a question.",
+      "clock": [2026, 10, 5, 15, 0],
+      "workouts": [{"day": 2, "hour": 7, "minutes": 45, "bpm": 130, "sport": "walk", "fresh": true}],
+      "screens": ["question"],
+      "expected": {"goal": 600, "low": 100, "high": 200, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [100, 200, 0]],
+        "notify": [["+100 or +200?", "Check your workout"]]}
+    },
+    {
+      "id": "unknown-hr",
+      "words": "Monday 15:00, a 40-minute training session with no heart rate, and 6,100 steps. The steps earn 50; the workout could be worth up to 300, so the day shows +?.",
+      "clock": [2026, 10, 5, 15, 0],
+      "steps": {"2": 6100},
+      "workouts": [{"day": 2, "hour": 7, "minutes": 40, "sport": "training", "fresh": true}],
+      "expected": {"goal": 600, "low": 50, "high": 50, "unknown": true,
+        "days": [[0, 0, 0], [0, 0, 0], [50, 50, 1]],
+        "notify": [["+0 or +300?", "Check your workout"]]}
+    },
+    {
+      "id": "speed-run",
+      "words": "Monday 15:00, a 30-minute run of 5.2 km (10.4 km/h) at 100 bpm. Heart rate is below every tier; the speed alone earns 100.",
+      "clock": [2026, 10, 5, 15, 0],
+      "workouts": [{"day": 2, "hour": 7, "minutes": 30, "bpm": 100, "sport": "run", "distance": 5200, "fresh": true}],
+      "expected": {"goal": 600, "low": 100, "high": 100, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [100, 100, 0]],
+        "notify": [["+100 points", "30 min workout"]]}
+    },
+    {
+      "id": "manual",
+      "words": "Monday 15:00, a manual Gym entry of 200 and 6,000 steps (50). Only the best counts: 200.",
+      "clock": [2026, 10, 5, 15, 0],
+      "steps": {"2": 6000},
+      "manual": [{"day": 2, "points": 200, "label": 0}],
+      "screens": ["manual"],
+      "expected": {"goal": 600, "low": 200, "high": 200, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [200, 200, 0]], "notify": []}
+    },
+    {
+      "id": "best-of-day",
+      "words": "Monday 15:00, all three on one day: 12,000 steps (100), a manual Class of 100, and a 40-minute walk at 140 bpm (200). Only the best counts: 200. The walk raised the day by 100.",
+      "clock": [2026, 10, 5, 15, 0],
+      "steps": {"2": 12000},
+      "workouts": [{"day": 2, "hour": 7, "minutes": 40, "bpm": 140, "sport": "walk", "fresh": true}],
+      "manual": [{"day": 2, "points": 100, "label": 1}],
+      "expected": {"goal": 600, "low": 200, "high": 200, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [200, 200, 0]],
+        "notify": [["+100 points", "40 min workout"]]}
+    },
+    {
+      "id": "goal-exact",
+      "words": "Friday 15:00, exactly on the goal: 10,000 steps (100) on each of the six days Saturday to Thursday, nothing today. 600 of 600.",
+      "clock": [2026, 10, 9, 15, 0],
+      "steps": {"0": 10000, "1": 10000, "2": 10000, "3": 10000, "4": 10000, "5": 10000},
+      "due": ["goal"],
+      "expected": {"goal": 600, "low": 600, "high": 600, "unknown": false,
+        "days": [[100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [0, 0, 0]],
+        "notify": [["Goal reached", "600 / 600 this week"]]}
+    },
+    {
+      "id": "goal-900",
+      "words": "Friday 15:00, with the goal set to 900. Sat to Mon a 40-minute walk at 140 bpm (200 each), Tue 10,000 steps (100), Fri a 45-minute walk at 130 bpm (100 or 200). 800 firm, 900 at most: the goal is in reach.",
+      "clock": [2026, 10, 9, 15, 0],
+      "goal": 900,
+      "steps": {"3": 10000},
+      "workouts": [
+        {"day": 0, "hour": 7, "minutes": 40, "bpm": 140, "sport": "walk"},
+        {"day": 1, "hour": 7, "minutes": 40, "bpm": 140, "sport": "walk"},
+        {"day": 2, "hour": 7, "minutes": 40, "bpm": 140, "sport": "walk"},
+        {"day": 6, "hour": 7, "minutes": 45, "bpm": 130, "sport": "walk"}
+      ],
+      "due": ["nudge"],
+      "expected": {"goal": 900, "low": 800, "high": 900, "unknown": false,
+        "days": [[200, 200, 0], [200, 200, 0], [200, 200, 0], [100, 100, 0], [0, 0, 0], [0, 0, 0], [100, 200, 0]],
+        "notify": [["Goal in reach", "Check your workouts"]]}
+    },
+    {
+      "id": "frozen-week",
+      "words": "Thursday 15 Oct 15:00, 6,000 steps today (50). Last week ended on 750 (or 850) of 600 and has frozen: it can't change any more.",
+      "clock": [2026, 10, 15, 15, 0],
+      "steps": {"5": 6000},
+      "past": {"goal": 600, "lows": [200, 100, 100, 50, 0, 100, 200], "codes": [2, 2, 2, 1, 0, 3, 2], "pending": 100, "manual": 100},
+      "screens": ["past"],
+      "expected": {"goal": 600, "low": 50, "high": 50, "unknown": false,
+        "days": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [50, 50, 0]],
+        "past": {"goal": 600, "low": 750, "high": 850},
+        "notify": []}
+    }
+  ]
+}
