@@ -1,16 +1,20 @@
 <!-- Phone settings (ROADMAP phone-settings): the same settings as the on-watch menu (Settings.mc),
      writing the same properties. Only store installs see them: Garmin Connect never shows a
-     sideloaded app, so the kit keeps the watch menu. A box takes only one min and max, so these
-     are wider than settingRange() in Settings.mc (0 must stay allowed where it means "not
-     set"); snapSettings() brings a value back inside the watch's range on the next open. -->
+     sideloaded app, so the kit keeps the watch menu. A box takes only one min and max, so the
+     max HR override and birth year are a switch plus a box (ROADMAP settings-switches), whose
+     range the phone enforces. Month and day keep 0 for "not set"; snapSettings() in Settings.mc
+     brings anything else back inside the watch's range on the next open. -->
 <settings>
     <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
         <settingConfig type="numeric" min="50" max="2100" />
     </setting>
 
     <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
-        <setting propertyKey="@Properties.birthYear" title="@Strings.BirthYearTitle">
-            <settingConfig type="numeric" min="0" max="2100" />
+        <setting propertyKey="@Properties.birthYearFromProfile" title="@Strings.BirthYearFromProfileTitle">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.birthYearValue" title="@Strings.BirthYearTitle">
+            <settingConfig type="numeric" min="1920" max="2030" errorMessage="@Strings.BirthYearError" />
         </setting>
         <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
             <settingConfig type="numeric" min="0" max="12" />
@@ -20,8 +24,11 @@
         </setting>
     </group>
 
-    <setting propertyKey="@Properties.maxHrOverride" title="@Strings.MaxHrOverrideTitle">
-        <settingConfig type="numeric" min="0" max="240" />
+    <setting propertyKey="@Properties.maxHrOverrideOn" title="@Strings.MaxHrOverrideOnTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.maxHrOverrideBpm" title="@Strings.MaxHrOverrideTitle">
+        <settingConfig type="numeric" min="100" max="240" errorMessage="@Strings.MaxHrOverrideError" />
     </setting>
 
     <setting propertyKey="@Properties.stepAlerts" title="@Strings.AlertsTitle">

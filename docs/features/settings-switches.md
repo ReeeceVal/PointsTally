@@ -11,7 +11,7 @@
 
 - Needs first: nothing; phone settings are already merged.
 - Affects: the store listing, which needs phone settings that can't break scoring.
-- Next: building it.
+- Next: the phone check, in the store's private beta.
 
 ## Changes
 
@@ -135,3 +135,7 @@ watch. Nothing scores higher by mistake.
 - (7 Nov) Review fixes: the move clamps into the box ranges, `set` writes box before switch,
   and an out-of-range profile year no longer opens the picker on a year it would save.
 - (7 Nov) Birth year limit softened to this year − 5 on the watch, 2030 on the phone.
+- (8 Nov) Accepted as they are (user): before the first open the phone shows the override
+  off (no store install can have an old key); the field doesn't snap (it has no store
+  listing, so no phone page); a switch turned on with the box untouched scores with the 190
+  or 1990 shown in the box. The phone checks moved to 021's private store beta.

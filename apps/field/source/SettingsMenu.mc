@@ -37,7 +37,7 @@ class SettingsMenu extends WatchUi.Menu2 {
     }
 
     private function sublabel(key as String) as String {
-        var value = Properties.getValue(key) as Number;
+        var value = Switches.value(key);
         if (key.equals("maxHrOverride") && value <= 0) {
             var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
             return maxHr > 0 ? "Off (" + maxHr.format("%d") + " from age)" : "Off (no birth year)";
@@ -46,12 +46,12 @@ class SettingsMenu extends WatchUi.Menu2 {
     }
 }
 
-//! The limits match resources/settings/settings.xml, except birth year stops at this
-//! year and the max HR override starts at 100 bpm.
+//! The limits match the boxes in resources/settings/settings.xml (ROADMAP
+//! settings-switches), except birth year stops 5 years before this year (Switches);
+//! "Garmin profile" and "Off" are their switches.
 function settingRange(key as String) as NumberRange {
     if (key.equals("birthYear")) {
-        var year = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
-        return new NumberRange(1920, year, 1, "Garmin profile");
+        return new NumberRange(Switches.BIRTH_YEAR_MIN, Switches.birthYearMax(thisYear()), 1, "Garmin profile");
     }
     if (key.equals("birthMonth")) {
         return new NumberRange(1, 12, 1, "Not set");
@@ -60,7 +60,11 @@ function settingRange(key as String) as NumberRange {
         return new NumberRange(1, 31, 1, "Not set");
     }
     // maxHrOverride
-    return new NumberRange(100, 240, 1, "Off");
+    return new NumberRange(Switches.OVERRIDE_MIN, Switches.OVERRIDE_MAX, 1, "Off");
+}
+
+function thisYear() as Number {
+    return Gregorian.info(Time.now(), Time.FORMAT_SHORT).year as Number;
 }
 
 class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -75,11 +79,13 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
     public function onSelect(item as MenuItem) as Void {
         var key = item.getId() as String;
         var range = settingRange(key);
-        var value = Properties.getValue(key) as Number;
+        var value = Switches.value(key);
         if (key.equals("birthYear") && value <= 0) {
             // Start near the likely answer rather than at 1920.
             var profileYear = UserProfile.getProfile().birthYear;
-            if (profileYear != null) {
+            // Only a year the list holds: one outside it would open on its first or last year, and OK
+            // would save that in place of the profile's own year.
+            if (profileYear != null && profileYear >= range.min && profileYear <= range.max) {
                 value = profileYear;
             }
         }
@@ -141,7 +147,7 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 
     public function onAccept(values as Array) as Boolean {
-        Properties.setValue(_key, values[0] as Number);
+        Switches.set(_key, values[0] as Number);
         _menu.refresh();
         var app = Application.getApp();
         if (app instanceof PointTallyApp) {

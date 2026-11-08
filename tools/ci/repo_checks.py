@@ -15,6 +15,7 @@
 - specs: each spec is named for its roadmap ID, and a named item's spec links its issue
 - roadmap history: docs/ROADMAP.md is gone and docs/ROADMAP-HISTORY.md is unchanged (the board
   holds the roadmap, github-projects)
+- settings preview: docs/phone-settings-preview.html matches the glance app's phone settings
 - version: shared/source/Version.mc holds a valid version, a beta until the store (#046), and
   the README's Current release line says the same
 
@@ -35,6 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "screens"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import hero  # noqa: E402
 import spec  # noqa: E402  (the roadmap ID rule, shared with the spec viewer)
+import settings_preview  # noqa: E402  (the phone settings page, phone-settings-preview)
 import version  # noqa: E402  (the version's format and rules, #046)
 
 # The programme's brand names, which must appear in no tracked file, commit message or PR title.
@@ -332,6 +334,11 @@ def check_hero():
     return [problem] if problem else []
 
 
+def check_settings_preview():
+    problem = settings_preview.stale()
+    return [problem] if problem else []
+
+
 def main():
     files = tracked_files()
     texts = {p: read_text(p) for p in files}
@@ -350,6 +357,7 @@ def main():
         "readme watches": check_readme_watches(texts),
         "specs": check_specs(files, texts),
         "roadmap history": check_roadmap_history(files, texts),
+        "settings preview": check_settings_preview(),
         "version": check_version(texts),
     }
     failed = 0
