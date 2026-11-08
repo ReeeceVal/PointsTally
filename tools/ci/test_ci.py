@@ -472,6 +472,9 @@ class WatchChecksTest(unittest.TestCase):
         self.assertIn("ended", wc.launch_problem(0, []))
         self.assertIn("Out Of Memory", wc.launch_problem(3, ["Error: Out Of Memory Error"]))
         self.assertIn("Out Of Memory", wc.launch_problem(sr.NOT_STARTED, ["Out Of Memory Error"]))
+        # A crash keeps the simulator's app alive, so only its text says so (seen in CI, 8 Nov).
+        self.assertEqual(wc.launch_problem(3, ["\nError: Array Out Of Bounds Error\nDetails"]),
+                         "crashed at launch: Error: Array Out Of Bounds Error")
 
     def test_background_peak_reads_the_last_health_line(self):
         health = "HEALTH,1,2,3,4,0,0,0,0,0,{},4,0,0,0,1.0.0-b4"

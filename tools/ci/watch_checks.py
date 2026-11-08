@@ -65,7 +65,8 @@ def build(device, kind):
 
 def launch_problem(status, lines):
     """Why a launch failed, from simrun's status and the app's output, or None if it's running."""
-    crash = next((line for line in lines if CRASH_RE.search(line)), None)
+    # An app's print can hold several lines, and an error annotation shows only its first.
+    crash = next((part.strip() for line in lines for part in line.splitlines() if CRASH_RE.search(part)), None)
     if crash:
         return f"crashed at launch: {crash}"
     if status == simrun.NOT_STARTED:
