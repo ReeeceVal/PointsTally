@@ -49,7 +49,7 @@ module TourSeed {
     const DAY = 86400;
     //! [state, screen] in the order they're shown.
     const SCREENS = [
-        [MIDWEEK, "week"],
+        [MIDWEEK, "week"], [MIDWEEK, "welcome"],
         [TOCHECK, "week"], [TOCHECK, "days"], [TOCHECK, "day"], [TOCHECK, "question"],
         [GOAL, "week"],
         [STALE, "week"],

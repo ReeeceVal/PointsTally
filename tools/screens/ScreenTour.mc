@@ -140,6 +140,8 @@ module Tour {
             view = new DayView(data, data.today);
         } else if (screen.equals("past")) {
             view = new WeekView(1);
+        } else if (screen.equals("welcome")) {
+            view = new WelcomeView(false);
         } else if (screen.equals("settings")) {
             view = new SettingsMenu();
             delegate = new WatchUi.Menu2InputDelegate();

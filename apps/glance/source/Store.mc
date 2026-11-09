@@ -44,6 +44,8 @@ module Store {
     //! only by the foreground, like KEY_ANSWERS.
     const KEY_CELEBRATED = "celebrated";
     const KEY_SEEN = "seen";
+    //! Set once the first-open prompt has been shown (ROADMAP first-open-prompt). Foreground only.
+    const KEY_PROMPTED = "prompted";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).

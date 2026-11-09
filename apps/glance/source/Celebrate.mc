@@ -2,6 +2,8 @@ import Toybox.Application;
 import Toybox.Attention;
 import Toybox.Lang;
 import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
 
 //! The "Tally burst" (ROADMAP #040): the first time the app opens after this week's total
 //! reaches the goal, the week view plays it once. Foreground only; the glance never plays it.
@@ -64,5 +66,40 @@ module Celebrate {
             Attention.vibrate([new Attention.VibeProfile(50, 120), new Attention.VibeProfile(0, 100),
                 new Attention.VibeProfile(50, 120)] as Array<Attention.VibeProfile>);
         }
+    }
+}
+
+//! Counts the burst's frames and redraws for each, for the views that play it.
+class BurstClock {
+
+    //! The burst's frame, or -1 when it isn't playing.
+    var frame as Number = -1;
+    private var _timer as Timer.Timer? = null;
+
+    public function initialize() {
+    }
+
+    function start() as Void {
+        frame = 0;
+        var timer = new Timer.Timer();
+        timer.start(method(:onFrame), Celebrate.FRAME_MS, true);
+        _timer = timer;
+    }
+
+    function onFrame() as Void {
+        frame++;
+        if (frame > Celebrate.FRAMES) {
+            stop();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function stop() as Void {
+        var timer = _timer;
+        if (timer != null) {
+            timer.stop();
+            _timer = null;
+        }
+        frame = -1;
     }
 }

@@ -98,6 +98,7 @@ module GlanceDemo {
         ] as Array<Storage.ValueType>);
         Storage.setValue(Store.KEY_VERSION, Store.VERSION);
         Storage.setValue(Store.KEY_INSTALLED, start - 30 * DAY);
+        Storage.setValue(Store.KEY_PROMPTED, 1);
         Storage.deleteValue(Store.KEY_JOB);
     }
 

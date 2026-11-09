@@ -58,6 +58,7 @@ module TourSeed {
         var start = Week.weekStart(Clock.today().value(), schema);
         Storage.setValue(Store.KEY_VERSION, Store.VERSION);
         Storage.setValue(Store.KEY_INSTALLED, start - 30 * DAY);
+        Storage.setValue(Store.KEY_PROMPTED, 1);
         Storage.setValue(Store.KEY_MAX_HR, MAX_HR);
         Properties.setValue("maxHrOverride", MAX_HR);
 

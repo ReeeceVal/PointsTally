@@ -95,9 +95,10 @@ Otherwise it needs the developer tools below. A store listing is on the
 1. **Add the glance.** On the watch, scroll the glance loop, choose *Edit*, and add PointTally.
    On a vívoactive 4, PointTally Widget joins the widget list instead: swipe to it, and tap it
    for the week.
-2. **Set it up.** Open PointTally, tap the week, and choose *Settings*: your weekly goal and your
-   birth date (your maximum heart rate comes from your age). Without a birth date it uses the
-   birth year in your Garmin profile. Installed from the store, PointTally also has the same
+2. **Set it up.** The first time you open PointTally it asks once for your weekly goal and your
+   birth date (your maximum heart rate comes from your age). To change them later, tap the week
+   and choose *Settings*. Without a birth date it uses the birth year in your Garmin profile.
+   Installed from the store, PointTally also has the same
    settings in Garmin Connect on your phone. The last line of *Settings* says which version is
    installed: `1.0.0-b3` is the third beta, before the store release.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
