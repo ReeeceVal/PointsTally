@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -8,6 +9,7 @@ import Toybox.WatchUi;
 //! week underneath.
 class WelcomeView extends WatchUi.View {
 
+    //! As the week view's ring.
     const RING_PEN = 14;
     //! The burst's frame, or -1 at rest.
     private var _frame as Number;
@@ -92,14 +94,19 @@ class WelcomeView extends WatchUi.View {
 //! and a second pop would close the app.
 class WelcomeDelegate extends WatchUi.BehaviorDelegate {
 
+    //! Input this soon after the screen appears is the end of the tap on the picker's OK, and
+    //! this screen only ever shows once.
+    const GRACE_MS = 400;
     private var _left as Boolean = false;
+    private var _since as Number;
 
     public function initialize() {
         BehaviorDelegate.initialize();
+        _since = System.getTimer();
     }
 
     function leave() as Boolean {
-        if (!_left) {
+        if (!_left && System.getTimer() - _since >= GRACE_MS) {
             _left = true;
             WatchUi.popView(WatchUi.SLIDE_LEFT);
         }
