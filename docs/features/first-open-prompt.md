@@ -73,8 +73,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [x] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
 
 **The flow** (simulator, glance app and `-Project` widget build)
-- [ ] Fresh Storage: opening the app shows the four pickers in order, then the welcome screen, then on a tap the week screen with the chosen goal.
-- [ ] The welcome screen plays the burst once with no vibration, then rests. A tap, or any button or swipe, leaves it once, even when a tap also fires select. An unset year or month reaches it early.
+- [x] Fresh Storage: opening the app shows the four pickers in order, then the welcome screen, then on a tap the week screen with the chosen goal.
+- [x] The welcome screen plays the burst, then rests, and a tap leaves it for the week.
+- [ ] Any button or swipe leaves it once too, with no vibration from the burst, and an unset year or month reaches it early, all on a real watch.
 - [ ] Back on each of the four pickers lands on the week screen, keeps earlier picks, and the next open doesn't ask.
 - [ ] Widget: swiping past asks nothing; the first tap into the week asks; the next tap doesn't.
 - [ ] A week already at the goal plays the burst after the pickers, not behind them.
@@ -115,3 +116,5 @@ Revert the PR. A leftover `prompted` key is ignored. Values the user picked stay
 - (9 Nov) The user tried the pickers on their Vivoactive 5 and asked for a welcome after them (decisions 9 to 12).
 - (9 Nov) Vivoactive 5 simulator, the same throwaway script: the last accept shows the welcome; `onSelect` then `onTap` lands on the week and doesn't close the app; `onCancel` on a picker skips the welcome; a year of 0 reaches the welcome early and `onBack` leaves it. Not covered: real presses, how the burst looks in motion, and the welcome's fit on watches other than the Vivoactive 5.
 - (9 Nov) CI with the welcome, on the PR merged with `main`: glance 138 and widget 45 tests passed, only `midweek-welcome` new. Glance peak 43.1 KB against `main`'s 43.0, app peak 92.1 KB against 89.9.
+- (9 Nov) CI after the review fixes: glance 139 and widget 45 tests passed, 14 screens with 0 changed. Glance peak 43.1 KB, app peak 92.4 KB.
+- (9 Nov) The user tapped through the pickers and the welcome on their Vivoactive 5 on the final code. Still open: the widget's tap path on a vívoactive 4, and the welcome's fit there.
