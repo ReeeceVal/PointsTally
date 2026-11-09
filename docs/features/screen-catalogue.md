@@ -73,7 +73,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   code is annotated out of `screens.jungle`, so the Screens check is unchanged (CI: the Screens
   job on this PR passes as before).
 - [x] Each state prints its real day and week figures (`DAYS,<state>,…`) and the notifications
-  the real `Alerts` / `StepAlert` would send at that clock (`NOTIFY,<state>,<title>|<subtitle>`),
+  the real `Alerts` / `StepAlert` would send at that clock (`NOTIFY,<state>,<first line>|<second line>`),
   through their test hooks, never the watch's notifications (simulator).
 - [x] The release build is byte-for-byte what it was: nothing catalogue-only lands in
   `apps/glance/source/` except test hooks that already exist or are mirrored (compile check).

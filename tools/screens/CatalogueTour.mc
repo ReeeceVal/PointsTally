@@ -12,7 +12,7 @@ import Toybox.WatchUi;
 //! what the app worked out, for the page to set against the hand-written expected numbers:
 //!   DAYS,<state>,<goal>,<low>,<high>,<unknown>,<low:high:unknown;...>  this week, day by day
 //!   PAST,<state>,<goal>,<low>,<high>                                   last week, if stored
-//!   NOTIFY,<state>,<title>|<subtitle>                                  what a wake would send
+//!   NOTIFY,<state>,<first line>|<second line>                          what a wake would send
 (:catalogueTour)
 module TourSeed {
 
@@ -142,13 +142,17 @@ module TourSeed {
             System.println("PAST," + id + "," + past.goal + "," + past.low + "," + past.high);
         }
         // The real checks a background wake runs, in its order, with the notifications kept.
-        var sent = [] as Array<String>;
+        var sent = [] as Array<String or Number>;
         StepAlert.sentForTest = sent;
         var taken = Alerts.check(false);
         StepAlert.checkAfter(false, taken);
         StepAlert.sentForTest = null;
+        // Each is a body and an icon. The body's two lines go on one printed line, because
+        // capture.py keeps a figure only by how its line starts.
         for (var i = 0; i + 1 < sent.size(); i += 2) {
-            System.println("NOTIFY," + id + "," + sent[i] + "|" + sent[i + 1]);
+            var body = sent[i] as String;
+            var cut = body.find("\n") as Number;
+            System.println("NOTIFY," + id + "," + body.substring(0, cut) + "|" + body.substring(cut + 1, null));
         }
     }
 
