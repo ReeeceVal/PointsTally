@@ -190,13 +190,13 @@ def notifications_section(data, devices, figures):
     sent = []
     first = next((figures[d] for d in devices if d in figures), {})
     for state in data["states"]:
-        for title, subtitle in first.get(state["id"], {}).get("notify", []):
-            sent.append(f'<tr><td><a href="#{state["id"]}">{state["id"]}</a></td><td>{esc(title)}</td>'
-                        f"<td>{esc(subtitle)}</td></tr>")
+        for line1, line2 in first.get(state["id"], {}).get("notify", []):
+            sent.append(f'<tr><td><a href="#{state["id"]}">{state["id"]}</a></td><td>{esc(line1)}</td>'
+                        f"<td>{esc(line2)}</td></tr>")
     toasts = "".join(f"<tr><td>{esc(text)}</td><td>{esc(name)}</td></tr>" for text, name in scan_toasts())
     return (f'<section id="notifications"><h2>Notifications and messages</h2><p>{esc(data["notificationRules"])}</p>'
             f'<h3>Every notification</h3><table class="list"><tr><th>Text</th><th>When</th></tr>{rows}</table>'
-            f'<h3>What each situation sends</h3><table class="list"><tr><th>Situation</th><th>Title</th><th>Subtitle</th></tr>'
+            f'<h3>What each situation sends</h3><table class="list"><tr><th>Situation</th><th>First line</th><th>Second line</th></tr>'
             f'{"".join(sent)}</table><h3>Short messages on screen</h3><p>Shown for a moment after an action. '
             f'… is filled in by the app.</p><table class="list"><tr><th>Text</th><th>From</th></tr>{toasts}</table></section>')
 

@@ -30,6 +30,10 @@ module Alerts {
     //! included, are only marked.
     var _taken as Boolean = false;
     var _foreground as Boolean = false;
+    //! What save() writes, held for the length of check().
+    var _state as Array<Number>? = null;
+    var _handled as Array<Number>? = null;
+    var _rows as Array<Array<Number>>? = null;
 
     //! Returns whether this wake already used its one alert. Never throws: it must not cost a
     //! wake its health counters and journal flush.
@@ -51,31 +55,50 @@ module Alerts {
             }
             var state = stored as Array<Number>;
             var handled = state.slice(AL_STARTS, null);
+            _state = state;
+            _handled = handled;
+            _rows = rows;
 
             recap(state, start, today, Clock.now().value());
             goal(state, summary, start, schema);
-            var marked = workouts(rows, handled, today, schema);
-
-            // A mark is kept while its row is: rows past KEEP_SEC are dropped only when the next
-            // row is written, and an aged row without its mark alerted again on every wake.
-            var cutoff = Clock.now().value() - Store.KEEP_SEC;
-            var inRows = [] as Array<Number>;
-            for (var i = 0; i < rows.size(); i++) {
-                inRows.add(rows[i][Store.S_START]);
-            }
-            var next = [state[AL_GOAL], state[AL_GOAL_NUDGE], state[AL_RECAP]] as Array<Number>;
-            for (var i = 0; i < marked.size(); i++) {
-                if (marked[i] >= cutoff || inRows.indexOf(marked[i]) >= 0) {
-                    next.add(marked[i]);
-                }
-            }
-            if (!Store.put(Store.KEY_ALERTS, next as Array<Storage.ValueType>)) {
-                Rebuild.storeFail("alerts");
-            }
+            workouts(rows, handled, today, schema);
+            save();
         } catch (e) {
             Journal.problem("NOTIFY_FAIL," + Clock.now().value() + "," + e.getErrorMessage());
         }
+        _state = null;
+        _handled = null;
+        _rows = null;
         return _taken;
+    }
+
+    //! Writes the marks made so far. offer() calls it just before showing an alert, so a wake the
+    //! watch kills while showing one loses that alert rather than repeating it on every wake;
+    //! check() calls it at the end. Does nothing outside check(), where tests call recap() and
+    //! goal() directly.
+    function save() as Void {
+        var state = _state;
+        var marked = _handled;
+        var rows = _rows;
+        if (state == null || marked == null || rows == null) {
+            return;
+        }
+        // A mark is kept while its row is: rows past KEEP_SEC are dropped only when the next
+        // row is written, and an aged row without its mark alerted again on every wake.
+        var cutoff = Clock.now().value() - Store.KEEP_SEC;
+        var inRows = [] as Array<Number>;
+        for (var i = 0; i < rows.size(); i++) {
+            inRows.add(rows[i][Store.S_START]);
+        }
+        var next = [state[AL_GOAL], state[AL_GOAL_NUDGE], state[AL_RECAP]] as Array<Number>;
+        for (var i = 0; i < marked.size(); i++) {
+            if (marked[i] >= cutoff || inRows.indexOf(marked[i]) >= 0) {
+                next.add(marked[i]);
+            }
+        }
+        if (!Store.put(Store.KEY_ALERTS, next as Array<Storage.ValueType>)) {
+            Rebuild.storeFail("alerts");
+        }
     }
 
     //! A new wake's one alert, still unused. Tests call it before recap() and goal().
@@ -115,8 +138,10 @@ module Alerts {
             if (week[Store.P_WEEK_START] == last) {
                 var low = week[Store.P_LOW];
                 var target = week[Store.P_GOAL];
-                offer("recap", last, low, target, low >= target ? "Goal met" : "Goal missed",
-                    thousands(low) + " / " + thousands(target));
+                var met = low >= target;
+                offer("recap", last, low, target,
+                    (met ? "Last week: goal met\n" : "Last week: missed\n") + total(low, target),
+                    met ? StepAlert.ICON_RECAP_MET : StepAlert.ICON_RECAP_MISSED);
                 return;
             }
         }
@@ -133,13 +158,13 @@ module Alerts {
                 state[AL_GOAL] = start;
                 // The nudge is moot once the goal is reached.
                 state[AL_GOAL_NUDGE] = start;
-                offer("goal", start, low, target, "Goal reached", thousands(low) + " / " + thousands(target) + " this week");
+                offer("goal", start, low, target, "Goal reached!\n" + total(low, target), StepAlert.ICON_GOAL);
             }
             return;
         }
         if (state[AL_GOAL_NUDGE] != start && weekTotal(summary, true, schema) >= target) {
             state[AL_GOAL_NUDGE] = start;
-            offer("goalnudge", start, low, target, "Goal in reach", "Check your workouts");
+            offer("goalnudge", start, low, target, "Goal in reach\nCheck your workouts", StepAlert.ICON_NUDGE);
         }
     }
 
@@ -170,7 +195,7 @@ module Alerts {
                 // Answering can only raise the day: its low end is already counted.
                 if (row[Store.S_HIGH] > dayLow) {
                     offer("nudge", start, row[Store.S_LOW], row[Store.S_HIGH],
-                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?", "Check your workout");
+                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?\nCheck your workout", StepAlert.ICON_NUDGE);
                 } else {
                     journal("nudge", start, row[Store.S_LOW], row[Store.S_HIGH], "none");
                 }
@@ -185,7 +210,7 @@ module Alerts {
             var gain = dayLow - Week.day(day, others, daySteps, manual, schema)[Week.D_LOW];
             var minutes = row[Store.S_DURATION] / 60;
             if (gain > 0) {
-                offer("workout", start, gain, minutes, "+" + gain + " points", minutes + " min workout");
+                offer("workout", start, gain, minutes, "+" + gain + " points\n" + minutes + " min workout", StepAlert.ICON_WORKOUT);
             } else {
                 journal("workout", start, 0, minutes, "none");
             }
@@ -208,7 +233,7 @@ module Alerts {
 
     //! Shows the alert if this wake hasn't shown one, the app is closed and alerts are on;
     //! otherwise only journals it. The caller has already marked it.
-    function offer(kind as String, key as Number, a as Number, b as Number, title as String, subtitle as String) as Void {
+    function offer(kind as String, key as Number, a as Number, b as Number, body as String, icon as Number) as Void {
         var outcome;
         if (_foreground) {
             outcome = "silent";
@@ -217,7 +242,8 @@ module Alerts {
         } else if (_taken) {
             outcome = "skipped";
         } else {
-            outcome = StepAlert.show(title, subtitle);
+            save();
+            outcome = StepAlert.show(body, icon);
             _taken = outcome.equals("sent") || outcome.equals("fail");
         }
         journal(kind, key, a, b, outcome);
@@ -243,6 +269,12 @@ module Alerts {
             return today + (at - today) / Week.DAY * Week.DAY;
         }
         return today - (today - at + Week.DAY - 1) / Week.DAY * Week.DAY;
+    }
+
+    //! A body's second line for the goal alerts: "612 / 600 points". At most 20 characters at
+    //! four-figure totals, the most the vivoactive 5 fits on a line.
+    function total(low as Number, target as Number) as String {
+        return thousands(low) + " / " + thousands(target) + " points";
     }
 
     function thousands(n as Number) as String {

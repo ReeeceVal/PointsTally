@@ -7,11 +7,11 @@ import Toybox.Time;
 // screen: the simulator dismisses real ones at once, so only the watch can show them.
 
 //! A clean alert state, and the list the notifications land in as [title, subtitle, ...].
-function stepAlertSetup() as Array<String> {
+function stepAlertSetup() as Array<String or Number> {
     Journal._pending = [] as Array<String>;
     Storage.deleteValue("stepalert");
     Storage.deleteValue("stepalertson");
-    var sent = [] as Array<String>;
+    var sent = [] as Array<String or Number>;
     StepAlert.sentForTest = sent;
     return sent;
 }
@@ -30,7 +30,7 @@ function stepAlertWeek(dayStart as Number, steps as Number, bestLow as Number) a
         Clock.now().value(), 5000, 50, 10000, 100] as Array<Storage.ValueType>);
 }
 
-function stepAlertExpect(logger as Logger, sent as Array<String>, expected as Array<String>) as Boolean {
+function stepAlertExpect(logger as Logger, sent as Array<String or Number>, expected as Array<String or Number>) as Boolean {
     logger.debug("sent " + sent);
     if (sent.size() != expected.size()) {
         return false;
@@ -70,7 +70,7 @@ function stepAlert_announcesATierOnce(logger as Logger) as Boolean {
     stepAlertWeek(Clock.today().value(), 5200, 0);
     StepAlert.check(false);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+50 points\n5,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -84,7 +84,7 @@ function stepAlert_tenThousandAfterFiveThousand(logger as Logger) as Boolean {
     stepAlertWeek(today, 10000, 0);
     StepAlert.check(false);
     var ok = stepAlertExpect(logger, sent,
-        ["+50 points", "5,000 steps today", "+50 points", "10,000 steps today"] as Array<String>);
+        ["+50 points\n5,000 steps today", StepAlert.ICON_STEPS, "+50 points\n10,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -94,7 +94,7 @@ function stepAlert_bothTiersInOneWakeSendOne(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
     stepAlertWeek(Clock.today().value(), 12345, 0);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+100 points", "10,000 steps today"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+100 points\n10,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -104,7 +104,7 @@ function stepAlert_nothingWhenASessionAlreadyScoredMore(logger as Logger) as Boo
     var sent = stepAlertSetup();
     stepAlertWeek(Clock.today().value(), 10000, 100);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -117,7 +117,7 @@ function stepAlert_partialGainAfterASession(logger as Logger) as Boolean {
     StepAlert.check(false);
     stepAlertWeek(today, 10000, 50);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+50 points", "10,000 steps today"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+50 points\n10,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -128,7 +128,7 @@ function stepAlert_appOpenMarksWithoutShowing(logger as Logger) as Boolean {
     stepAlertWeek(Clock.today().value(), 6000, 0);
     StepAlert.check(true);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -142,7 +142,7 @@ function stepAlert_offMarksWithoutShowing(logger as Logger) as Boolean {
     // Turning it back on doesn't fire the tier passed while it was off.
     Properties.setValue("stepAlerts", true);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -158,7 +158,7 @@ function stepAlert_settingWinsOverTheCopy(logger as Logger) as Boolean {
     Storage.setValue("stepalert", [today - 86400, 100] as Array<Storage.ValueType>);
     stepAlertWeek(today, 5000, 0);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+50 points\n5,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -170,7 +170,7 @@ function stepAlert_aNewDayStartsAgain(logger as Logger) as Boolean {
     Storage.setValue("stepalert", [today - 86400, 100] as Array<Storage.ValueType>);
     stepAlertWeek(today, 5000, 0);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, ["+50 points\n5,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -180,7 +180,7 @@ function stepAlert_staleSummaryIsIgnored(logger as Logger) as Boolean {
     var sent = stepAlertSetup();
     stepAlertWeek(Clock.today().value() - 86400, 10000, 0);
     StepAlert.check(false);
-    var ok = stepAlertExpect(logger, sent, [] as Array<String>);
+    var ok = stepAlertExpect(logger, sent, [] as Array<String or Number>);
     stepAlertTeardown();
     return ok;
 }
@@ -236,7 +236,7 @@ function stepAlert_stepsEventAnnouncesAtTheTier(logger as Logger) as Boolean {
 
     Week.stepsForTest = [today, 5000] as Array<Number>;
     StepAlert.onSteps();
-    var shown = stepAlertExpect(logger, sent, ["+50 points", "5,000 steps today"] as Array<String>);
+    var shown = stepAlertExpect(logger, sent, ["+50 points\n5,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
 
     Week.stepsForTest = [today, 6000] as Array<Number>;
     StepAlert.onSteps();
@@ -266,7 +266,7 @@ function stepAlert_wakesAnnounceButOpeningDoesNot(logger as Logger) as Boolean {
     Week.stepsForTest = [today, 10500] as Array<Number>;
     Rebuild.wakeWith(Rebuild.TRIGGER_TEMPORAL, source);
     var ok = quiet && silent
-        && stepAlertExpect(logger, sent, ["+50 points", "10,000 steps today"] as Array<String>);
+        && stepAlertExpect(logger, sent, ["+50 points\n10,000 steps today", StepAlert.ICON_STEPS] as Array<String or Number>);
     stepAlertTeardown();
     rebuildTeardown();
     return ok;

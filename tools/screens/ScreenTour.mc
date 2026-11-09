@@ -50,6 +50,9 @@ class ScreensApp extends TallyApp {
 module Screens {
 
     const DAY = 86400;
+    //! The weekly goal every state is drawn against, set here so the screens don't depend on
+    //! what the unit tests left in the simulator.
+    const GOAL_POINTS = 600;
     //! One tick of the tour. A screen is shown on one tick, printed on the next once it's
     //! drawn, and held for one more, so the capture has a tick to take it.
     const TICK_MS = 250;
@@ -164,6 +167,7 @@ module Tour {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         Screens.setClockTo(seedAt);
         Storage.clearValues();
+        Properties.setValue("weeklyGoal", Screens.GOAL_POINTS);
         GlanceDemo.seed();
         var start = Week.weekStart(Clock.today().value(), schema);
         var rows = Store.sessions();
@@ -236,6 +240,7 @@ class TourGlance extends TallyGlance {
     }
 
     public function onShow() as Void {
+        Properties.setValue("weeklyGoal", Screens.GOAL_POINTS);
         var t = new Timer.Timer();
         t.start(method(:tick), Screens.TICK_MS, true);
         _timer = t;

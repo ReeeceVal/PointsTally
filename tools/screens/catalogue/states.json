@@ -4,9 +4,9 @@
     {"text": "+50 points / 5,000 steps today", "when": "Today's steps reach a new tier and that raises the day. The number is what the day gained, so a tier the day already beat says nothing."},
     {"text": "+200 points / 40 min workout", "when": "A finished workout raises its day. The number is what the day gained, not the workout's score."},
     {"text": "+100 or +200? / Check your workout", "when": "A finished workout is unsure (near a tier line, or no heart rate) and an answer could raise its day."},
-    {"text": "Goal reached / 600 / 600 this week", "when": "The week's firm total reaches the goal. Once a week."},
+    {"text": "Goal reached! / 612 / 600 points", "when": "The week's firm total reaches the goal. Once a week."},
     {"text": "Goal in reach / Check your workouts", "when": "Only the top of the week's range reaches the goal. Once a week."},
-    {"text": "Goal met or Goal missed / 850 / 600", "when": "Last week's recap, at the first wake from 09:00 on Saturday."}
+    {"text": "Last week: goal met, or Last week: missed / 850 / 600 points", "when": "Last week's recap, at the first wake from 09:00 on Saturday."}
   ],
   "notificationRules": "One notification per wake, the first due in the order recap, goal, goal in reach, workouts, steps; the others are dropped, not sent later. None while the app is open or when Alerts is off.",
   "states": [
@@ -54,7 +54,7 @@
       "screens": ["past"],
       "expected": {"goal": 600, "low": 0, "high": 0, "unknown": false, "days": [[0, 0, 0]],
         "past": {"goal": 600, "low": 850, "high": 950},
-        "notify": [["Goal met", "850 / 600"]]}
+        "notify": [["Last week: goal met", "850 / 600 points"]]}
     },
     {
       "id": "empty",
@@ -64,7 +64,7 @@
       "due": ["recap"],
       "expected": {"goal": 600, "low": 0, "high": 0, "unknown": false, "days": [[0, 0, 0]],
         "past": {"goal": 600, "low": 400, "high": 400},
-        "notify": [["Goal missed", "400 / 600"]]}
+        "notify": [["Last week: missed", "400 / 600 points"]]}
     },
     {
       "id": "steps-only",
@@ -152,7 +152,7 @@
       "due": ["goal"],
       "expected": {"goal": 600, "low": 600, "high": 600, "unknown": false,
         "days": [[100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [100, 100, 0], [0, 0, 0]],
-        "notify": [["Goal reached", "600 / 600 this week"]]}
+        "notify": [["Goal reached!", "600 / 600 points"]]}
     },
     {
       "id": "goal-900",

@@ -70,6 +70,7 @@ Checked on 2026-10-02 for ROADMAP #043, against the SDK 9.2.0 docs and its `Noti
 | The SDK's own sample calls it from `ServiceDelegate.onTemporalEvent`, so the background may call it. Strings it loads from resources there need `scope="background"`. | docs (sample) | #043 builds its text in code and calls it after `Week.update()`. |
 | With no `:actions`, a notification has the default launch and dismiss actions; launching calls `onStart` with `:launchedFromNotification`. | docs | A tap opens the app; a swipe dismisses it. |
 | "The presentation will match the personality of the device, and is not guaranteed to display the same across different devices." | docs | We can't choose vibration or layout. |
+| On the VA5 a notification shows the icon, the title and the `:body`; **`subTitle` is never shown anywhere**. The body keeps `\n` and wraps at about 20 characters. A custom 56×56 `:icon` (`scope="background"`, passed as a resource id) replaces the app icon. | measured (`recap-wording`, 7 Nov 2026) | Put the message in `:body`. Other models are untested. |
 | Vibration and sound differ by device: none on an FR955, both on an Epix 2 Pro. In the simulator a background notification is shown and then dismissed at once. | forum | Only the watch can show whether it works and how it alerts. #043's on-watch check records the VA5. |
 
 ## Reading the past
