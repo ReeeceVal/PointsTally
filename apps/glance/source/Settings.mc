@@ -194,12 +194,13 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 
     public function onAccept(values as Array) as Boolean {
-        saveSetting(_key, values[0] as Number);
+        var value = values[0] as Number;
+        saveSetting(_key, value);
         var menu = _menu;
         if (menu != null) {
             menu.refresh();
         } else {
-            var next = FirstOpen.nextIndex(_key);
+            var next = FirstOpen.nextIndex(_key, value);
             if (next >= 0) {
                 // Replaces this picker, so Back from any of them is the one pop to the week.
                 WatchUi.switchToView(settingPicker(SETTING_KEYS[next], SETTING_TITLES[next]),

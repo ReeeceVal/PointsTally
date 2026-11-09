@@ -29,9 +29,14 @@ module FirstOpen {
         return true;
     }
 
-    //! The index in SETTING_KEYS of the picker after `key`, or -1 after the last.
-    function nextIndex(key as String) as Number {
+    //! The index in SETTING_KEYS of the picker after `key` answered with `value`, or -1 when
+    //! it's the last. A birth year or month left unset ends the questions: MaxHr ignores the
+    //! month without a year and the day without a month, so asking would only mislead.
+    function nextIndex(key as String, value as Number) as Number {
         var index = SETTING_KEYS.indexOf(key);
-        return index >= 0 && index + 1 < STEPS ? index + 1 : -1;
+        if (index < 0 || index + 1 >= STEPS || (index > 0 && value <= 0)) {
+            return -1;
+        }
+        return index + 1;
     }
 }

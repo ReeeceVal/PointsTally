@@ -18,6 +18,7 @@
 
 - First open goes straight into the settings pickers
 - Goal, then birth year, month and day
+- Leaving the year or month unset skips the rest
 - Each opens on its current value
 - After the last one, the week screen shows as usual
 - It never appears again; Settings still changes them
@@ -66,7 +67,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Asked once** (unit tests in `apps/glance/test/FirstOpenTest.mc`; the widget compiles the same `FirstOpen.mc`)
 - [ ] With no `prompted` key, `FirstOpen.due()` is true; after `FirstOpen.mark()` it is false.
-- [ ] `FirstOpen.nextIndex` walks `weeklyGoal`, `birthYear`, `birthMonth`, `birthDay`, then -1.
+- [ ] `FirstOpen.nextIndex` walks `weeklyGoal`, `birthYear`, `birthMonth`, `birthDay`, then -1, and stops early at a year or month left unset, because `MaxHr` would ignore what came after it.
 - [ ] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
 
 **The flow** (simulator, glance app and `-Project` widget build)
