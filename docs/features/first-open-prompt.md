@@ -81,7 +81,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Nothing else moves** (CI)
 - [x] The glance and background peaks are unchanged within 1 KB (`HEALTH`).
-- [ ] The screens tour and the catalogue show no picker, their other images are unchanged, and the tour has one new screen, `midweek-welcome`, at rest.
+- [x] The screens tour and the catalogue show no picker, their other images are unchanged, and the tour has one new screen, `midweek-welcome`, at rest.
 
 ### Approach
 
@@ -112,3 +112,6 @@ Revert the PR. A leftover `prompted` key is ignored. Values the user picked stay
 - (9 Nov) Spec written; decisions 1 to 4 agreed with the user in chat, 5 to 8 agreed with the spec.
 - (9 Nov) Vivoactive 5 simulator, a throwaway build calling the real delegates on a timer: the first picker opens from `WeekView.onShow` (no fallback timer needed), four accepts walk the pickers to the week screen and save each value, and `onCancel` on the second picker lands on the week with `due()` false. Not covered: real button presses, and the widget's tap path (the vívoactive 4 lacks `getCurrentView`, so the same script can't run there).
 - (9 Nov) CI on the final code: glance 135, widget 45 and field 49 tests passed, 13 screens with 0 changed. Glance peak 41.9 KB against `main`'s 41.7 (the glance loads the background's code too), app peak 89.5 KB against 88.8.
+- (9 Nov) The user tried the pickers on their Vivoactive 5 and asked for a welcome after them (decisions 9 to 12).
+- (9 Nov) Vivoactive 5 simulator, the same throwaway script: the last accept shows the welcome; `onSelect` then `onTap` lands on the week and doesn't close the app; `onCancel` on a picker skips the welcome; a year of 0 reaches the welcome early and `onBack` leaves it. Not covered: real presses, how the burst looks in motion, and the welcome's fit on watches other than the Vivoactive 5 (the font steps down when the line is too wide).
+- (9 Nov) CI with the welcome, on the PR merged with `main`: glance 138 and widget 45 tests passed, only `midweek-welcome` new. Glance peak 43.2 KB against `main`'s 43.0, app peak 92.1 KB against 89.9.
