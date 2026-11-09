@@ -70,6 +70,7 @@ app's screens change.
 | Garmin Forerunner 165 | ✓ |  |  | `fr165` |
 | Garmin Forerunner 165 Music | ✓ |  |  | `fr165m` |
 | Garmin fēnix 7X, tactix 7, quatix 7X Solar, Enduro 2 | ✓ |  |  | `fenix7x` |
+| Garmin vívoactive 6 (store only, not in the friends' kit) | ✓ |  |  | `vivoactive6` |
 | Garmin vívoactive 4 |  | ✓ |  | `vivoactive4` |
 | Garmin vívoactive 4S |  | ✓ |  | `vivoactive4s` |
 
@@ -152,7 +153,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Catalogue.cmd` | Capture every screen on every watch in GitHub's CI and open one page showing each with the numbers it should show |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
-| `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch, the installer and the how-to |
+| `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch except the store-only ones, the installer and the how-to |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

@@ -11,5 +11,10 @@ sources = gen/shared;source;test;../../shared/test
 base.sourcePath = $(sources);palette/amoled
 fenix7x.sourcePath = $(sources);palette/mip
 
-# Its own strings, settings and launcher icon (#037).
+# Its own strings, settings and launcher icon (#037). The icon in resources/ is the VA5's 56 px;
+# these watches take their own size from icons/, so the store export scales nothing.
 base.resourcePath = resources
+fr165.resourcePath = resources;icons/54
+fr165m.resourcePath = resources;icons/54
+vivoactive6.resourcePath = resources;icons/54
+fenix7x.resourcePath = resources;icons/40

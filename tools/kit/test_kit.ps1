@@ -143,10 +143,13 @@ Test-That 'locked: install.ps1 exits 11 under Constrained Language Mode, printin
 
 # --- models.json -------------------------------------------------------------------------------
 
+# Listed on the store but deliberately not in the kit (store-watch-list).
+$StoreOnly = @('vivoactive6')
 foreach ($project in 'glance', 'widget') {
     $manifest = [xml](Get-Content -LiteralPath (Join-Path $Root "apps\$project\manifest.xml") -Raw)
-    $products = @($manifest.GetElementsByTagName('iq:product') | ForEach-Object { $_.GetAttribute('id') })
-    Test-That "models: the kit's $project models are exactly that app's products" {
+    $products = @($manifest.GetElementsByTagName('iq:product') | ForEach-Object { $_.GetAttribute('id') } |
+        Where-Object { $_ -notin $StoreOnly })
+    Test-That "models: the kit's $project models are exactly that app's products, less the store-only ones" {
         $ids = @($Models | Where-Object { (Get-KitApp $_).Project -eq $project } | ForEach-Object { $_.id })
         -not (Compare-Object ($ids | Sort-Object) ($products | Sort-Object))
     }
