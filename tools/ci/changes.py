@@ -5,6 +5,10 @@
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths
     py tools/ci/changes.py ci [field|glance|widget]   # both, as GitHub step outputs
+    py tools/ci/changes.py release                    # whether the watch checks run, likewise
+
+"release" prints "run=true" for a PR that changes the version, which every release does, and for
+a manual run that asks with the watches input (ci-watch-checks). Anything else is "run=false".
 
 A change is docs-only when every changed path is Markdown or under docs/. CI then skips the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
@@ -30,6 +34,8 @@ import sys
 DOCS_DIRS = ("docs/",)
 DOCS_SUFFIXES = (".md",)
 APPS = ("field", "glance", "widget")
+# Release.cmd changes this in every release, whichever PR carries it.
+RELEASE_FILE = "shared/source/Version.mc"
 # Paths that only some apps build, first match wins. The widget compiles the glance app's
 # source, generated rules and demo (ROADMAP #052), but not its screens tour. Everything else
 # (shared/, tools/ci/, the workflow, a new folder) is assumed to reach every app.
@@ -124,7 +130,22 @@ def ci_outputs(event_name, event, app=None):
     return lines
 
 
+def watch_checks_needed(event_name, event):
+    """Whether this GitHub event runs the watch checks. The push that merges a release isn't
+    one: its PR already ran them."""
+    if event_name == "workflow_dispatch":
+        return str((event.get("inputs") or {}).get("watches", "")).lower() == "true"
+    if event_name == "pull_request":
+        return RELEASE_FILE in [_normal(path) for path in changed_paths(*event_range(event_name, event))]
+    return False
+
+
 def main(argv):
+    if argv == ["release"]:
+        with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+            event = json.load(f)
+        print(f"run={'true' if watch_checks_needed(os.environ['GITHUB_EVENT_NAME'], event) else 'false'}")
+        return 0
     if argv[:1] == ["ci"] and len(argv) <= 2 and set(argv[1:]) <= set(APPS):
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
             event = json.load(f)

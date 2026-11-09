@@ -284,6 +284,7 @@ new area appears.
 | **Monkey C compile** | pre-push, `Check-Repo.cmd` | `tools/ci/compile_check.py`: the strict (`-l 3`) test build of each app the change touches, and the glance's screens build, side by side and with no simulator (about 20 s). Skipped with a warning where there's no SDK or key (cloud sessions) |
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
+| **Other watches (glance)** | CI | `tools/ci/watch_checks.py`: every watch in the glance app's manifest but the VA5 builds, launches and keeps the glance within its memory budget through the screens tour. Runs for a release (a PR that changes `shared/source/Version.mc`), or by hand with `gh workflow run ci.yml --ref <branch> -f watches=true`; otherwise it passes in seconds |
 | **Screens** | CI | the glance app's screens match `tools/screens/approved/` and the glance fits its memory budget (below). Red here with a green build means "look and approve", not "broken" |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
