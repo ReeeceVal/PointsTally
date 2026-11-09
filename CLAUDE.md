@@ -373,7 +373,7 @@ playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. Add `-Project gla
 glance app (`open`, `build` and `test`); its `-Demo` seeds a demo week into a `%TEMP%` copy
 (`tools/glance_demo/GlanceDemo.mc`), since the simulator has no activity history to rebuild. The
 simulator always starts the glance app in glance mode. `-Device <id>` picks another of the glance
-app's watch models (#042: `fr165`, `fr165m`, `fenix7x`; builds go to `bin\<device>\`), and
+app's watch models (#042: `fr165`, `fr165m`, `fenix7x`, `vivoactive6`; builds go to `bin\<device>\`), and
 `Sim.cmd screens -Project glance -Device <id>` captures its screens tour on this PC. The fenix 7X
 is a MIP screen and gets its own colours (`apps/glance/palette/mip/`, chosen in `monkey.jungle`). It calls the SDK's Java
 classes with small heaps, because `monkeyc.bat`'s fixed 1 GB heap fails when memory is short.

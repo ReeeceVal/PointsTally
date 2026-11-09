@@ -20,7 +20,7 @@
     -Demo seeds Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
     simulator has no activity history to rebuild. -Project spike is the old name for glance,
     kept for now. -Device picks another watch model from the app's manifest (the friends' kit
-    models, ROADMAP #042); the default is the Vivoactive 5, or the vivoactive 4 for the widget.
+    models, ROADMAP #042, and the store-only ones); the default is the Vivoactive 5, or the vivoactive 4 for the widget.
 
     "open" always restarts the simulator: on this PC there often isn't enough memory to
     compile while it's running. For the same reason the SDK's monkeyc.bat (which asks

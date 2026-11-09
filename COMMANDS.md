@@ -17,7 +17,7 @@ files also work by double-click.
 | `./Sim.cmd test -Project glance` | Build and run the glance app's unit tests (its own and the shared rules') |
 | `./Sim.cmd open -Project glance` | Load the glance app (`Tally.prg`) in the simulator (Simulation → Trigger Background Event) |
 | `./Sim.cmd open -Project glance -Demo` | Same, with a demo week seeded: a range, an unknown session, a manual entry, past weeks |
-| `./Sim.cmd open -Project glance -Device fenix7x` | Any of the glance app's actions for another watch in its manifest (`fr165`, `fr165m`, `fenix7x`); its builds go to `bin\<device>\` |
+| `./Sim.cmd open -Project glance -Device fenix7x` | Any of the glance app's actions for another watch in its manifest (`fr165`, `fr165m`, `fenix7x`, `vivoactive6`); its builds go to `bin\<device>\` |
 | `./Sim.cmd screens -Project glance -Device fenix7x` | Capture every screen of the screens tour on this PC into `tools\screens\bin\<device>\`, to look at another watch by hand (CI compares only the Vivoactive 5's) |
 | `./Deploy-Watch.cmd -Project glance` | Put the glance app on the watch, alongside the field, and create its `TALLY.TXT` log (on a watch that had the spike, it logs to `ReconSpike.TXT` instead). Unplug to install |
 | `py tools/gen_shared.py` | Regenerate the glance app's annotated copies of `shared/source/*.mc` (the builds do this) |
