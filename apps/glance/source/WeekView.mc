@@ -48,6 +48,15 @@ class WeekView extends WatchUi.View {
     //! the burst, once.
     public function onShow() as Void {
         Refresh.reset();
+        try {
+            // The first open's questions (ROADMAP first-open-prompt). This runs again when they
+            // leave, so the new goal loads and any burst plays then, not behind them.
+            if (FirstOpen.start()) {
+                return;
+            }
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",firstopen");
+        }
         data = new WeekData(data.age);
         try {
             if (burst < 0 && Celebrate.due(data)) {

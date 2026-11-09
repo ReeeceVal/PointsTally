@@ -1,0 +1,108 @@
+# first-open-prompt — First-open prompt
+
+**Issue:** #163
+**Roadmap:** `first-open-prompt` · **Area:** ui · **Branch:** `feat-first-open-prompt`
+
+## In short
+
+- The first open asks once for goal and birth date.
+
+## Where it sits
+
+- Needs first: nothing
+- Affects: the first open on every watch, the widget too
+- Unblocks: the store listing, which needs it first
+- Next: you agree this, then it gets built
+
+## Changes
+
+- First open goes straight into the settings pickers
+- Goal, then birth year, month and day
+- Each opens on its current value
+- After the last one, the week screen shows as usual
+- It never appears again; Settings still changes them
+- The glance is unchanged
+
+## Your call
+
+1. What shows first? **Decided (9 Nov):** the pickers, no welcome screen
+2. How much birth date? **Decided (9 Nov):** year, month and day
+3. Pressing back partway? **Decided (9 Nov):** finished, never asked again
+4. Who gets asked? **Decided (9 Nov):** everyone once, widget and updates too
+5. Picks made before backing out? **Decided (9 Nov):** kept
+6. App closed or timed out partway? **Decided (9 Nov):** same as backing out
+7. Workouts already scored before answering? **Decided (9 Nov):** left as scored
+8. On the widget, when does it ask? **Decided (9 Nov):** first tap into the week
+
+## Not doing
+
+- A welcome or explanation screen
+- Asking about max HR override or alerts
+- Re-scoring stored workouts (its own roadmap item)
+- Anything on the glance or the data field
+
+## Risks
+
+- Sessions and scoring: a workout scored before answering keeps its points
+- That only matters if the birth date moves a tier
+- Memory: none on the glance or background; app only
+- Existing installs: asked once, and OK keeps each value
+
+## Done when
+
+- A fresh install asks for all four, then shows the week
+- The goal picked shows on the week screen and glance
+- Opening again doesn't ask
+- Backing out at any step lands on the week and stays done
+- Updating over an existing install asks once, showing your values
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### Acceptance criteria
+
+**Asked once** (unit tests in `apps/glance/test/FirstOpenTest.mc`; the widget compiles the same `FirstOpen.mc`)
+- [ ] With no `prompted` key, `FirstOpen.due()` is true; after `FirstOpen.mark()` it is false.
+- [ ] `FirstOpen.nextIndex` walks `weeklyGoal`, `birthYear`, `birthMonth`, `birthDay`, then -1.
+- [ ] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
+
+**The flow** (simulator, glance app and `-Project` widget build)
+- [ ] Fresh Storage: opening the app shows the four pickers in order, then the week screen with the chosen goal.
+- [ ] Back on each of the four pickers lands on the week screen, keeps earlier picks, and the next open doesn't ask.
+- [ ] Widget: swiping past asks nothing; the first tap into the week asks; the next tap doesn't.
+- [ ] A week already at the goal plays the burst after the pickers, not behind them.
+
+**Nothing else moves** (CI)
+- [ ] The glance and background peaks are unchanged within 1 KB (`HEALTH`).
+- [ ] The screens tour and the catalogue show no picker, and their images are unchanged.
+
+### Approach
+
+- **Hook:** `WeekView.onShow`, at its top: if `FirstOpen.due()`, mark, push the first picker, return. `onShow` runs again when the pickers leave, which reloads `WeekData` with the new goal and lets `Celebrate` run then. `WidgetView` overrides `onShow` without calling up, so the widget's front screen never asks and its tap-pushed `WeekView` does, which is decision 8 with no widget code.
+- **Don't push from `getInitialView`:** the watch has no view to push on yet. `pushView` inside `onShow` works on the Vivoactive 5 simulator (Verification). If a watch refuses it, start a one-shot `Timer` from `onShow` (as the burst does) and push from it.
+- **Mark before showing:** the flag is written before the first picker, so a crash, a timeout or the watch closing the app can't loop the prompt (decisions 3 and 6). If that write throws, don't prompt on this open: an unwritable flag would otherwise ask on every show.
+- **The chain:** split `openSettingPicker` into `settingPicker(key, label)` (builds it) and the existing push. `SettingPickerDelegate` takes `_menu as SettingsMenu?`, null meaning the prompt. On accept it saves as now, then refreshes the menu and pops, or `switchToView`s the next picker, or pops after the last. Because `switchToView` replaces the top view, the stack is only ever week view plus one picker, so Back from any picker is the existing `onCancel` pop, with no extra code (decision 3).
+- **`FirstOpen.mc`**, foreground only: `due()`, `mark()`, `start()`, `nextIndex(key)`. New key `Store.KEY_PROMPTED = "prompted"`, a Number set once, read nowhere else.
+- **Titles and ranges:** the first four of `SETTING_KEYS` and `SETTING_TITLES`, unchanged. No new strings, which keeps the prompt out of the fit checks on each screen.
+- **Birth year:** the existing picker opens on the Garmin profile's year when none is set. OK then saves it as an explicit year, turning `birthYearFromProfile` off, as Settings does today. Accepted.
+- **Scoring order:** `Lifecycle.opened` rebuilds before the first view, and the background can run before the first open (`onStart` registers it in every process). So a rebuild can always beat the answer, and moving the prompt earlier wouldn't fix it. Rows keep the low and high they were written with; nothing re-scores them until `036` (#97). Decision 7.
+- **Screens and demo builds:** the simulator wipes Storage, so `ScreenTour` and `Sim.cmd open -Demo` would hit the prompt. Seed `prompted` in the tour's and `GlanceDemo`'s setup.
+- **Rejected:** a separate setup menu (a new screen for something seen once); a welcome screen (new text to fit on every watch); skipping users who already set something (a check that still asks anyone on all defaults); returning a picker from `getInitialView` (popping it would exit the app).
+
+### Existing paths this mirrors
+
+- **Settings menu picker** (`SettingPickerDelegate.onAccept`): `Switches.set`, `storeMaxHr()`, `_menu.refresh()`, `popView`. The prompt does the same first two through the same delegate. There is no menu to refresh. It pops or moves to the next picker.
+- **Phone settings** (`Lifecycle.settingsChanged`): also `snapSettings()`, `StepAlert.storeSetting()` and a reload of the view on show. Not needed: picker values are in range by construction, alerts don't change, and `WeekView.onShow` reloads when the pickers leave.
+- **The goal:** `Week.currentGoal()` and `TallyGlance.weeklyGoal()` read the property live, so the summary needs no `Week.update()`, the same as a Settings change.
+
+### Rollback
+
+Revert the PR. A leftover `prompted` key is ignored. Values the user picked stay, as any Settings change would.
+
+### Verification
+
+- (9 Nov) Spec written; decisions 1 to 4 agreed with the user in chat, 5 to 8 agreed with the spec.
+- (9 Nov) Vivoactive 5 simulator, a throwaway build calling the real delegates on a timer: the first picker opens from `WeekView.onShow` (no fallback timer needed), four accepts walk the pickers to the week screen and save each value, and `onCancel` on the second picker lands on the week with `due()` false. Not covered: real button presses, and the widget's tap path (the vívoactive 4 lacks `getCurrentView`, so the same script can't run there).

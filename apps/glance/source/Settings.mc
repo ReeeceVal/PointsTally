@@ -78,6 +78,10 @@ function settingSublabel(key as String) as String {
 }
 
 function openSettingPicker(key as String, label as String, menu as SettingsMenu) as Void {
+    WatchUi.pushView(settingPicker(key, label), new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
+}
+
+function settingPicker(key as String, label as String) as WatchUi.Picker {
     var range = settingRange(key);
     var value = Switches.value(key);
     if (key.equals("birthYear") && value <= 0) {
@@ -112,8 +116,13 @@ function openSettingPicker(key as String, label as String, menu as SettingsMenu)
         options[:nextArrow] = new PickerArrow(true);
         options[:previousArrow] = new PickerArrow(false);
     }
-    var picker = new WatchUi.Picker(options);
-    WatchUi.pushView(picker, new SettingPickerDelegate(key, menu), WatchUi.SLIDE_LEFT);
+    return new WatchUi.Picker(options);
+}
+
+//! Saves a picked value, and keeps the background's max HR fallback in step with it.
+function saveSetting(key as String, value as Number) as Void {
+    Switches.set(key, value);
+    storeMaxHr();
 }
 
 //! A picker's up or down arrow in AppTraits.PICKER_TEXT, for watches whose own arrows don't
@@ -174,19 +183,30 @@ class SettingNumberFactory extends WatchUi.PickerFactory {
 class SettingPickerDelegate extends WatchUi.PickerDelegate {
 
     private var _key as String;
-    private var _menu as SettingsMenu;
+    //! The Settings menu to update, or null in the first-open prompt, which moves on to the
+    //! next picker instead.
+    private var _menu as SettingsMenu?;
 
-    public function initialize(key as String, menu as SettingsMenu) {
+    public function initialize(key as String, menu as SettingsMenu?) {
         PickerDelegate.initialize();
         _key = key;
         _menu = menu;
     }
 
     public function onAccept(values as Array) as Boolean {
-        Switches.set(_key, values[0] as Number);
-        // Keep the background's max HR fallback in step with the change just made.
-        storeMaxHr();
-        _menu.refresh();
+        saveSetting(_key, values[0] as Number);
+        var menu = _menu;
+        if (menu != null) {
+            menu.refresh();
+        } else {
+            var next = FirstOpen.nextIndex(_key);
+            if (next >= 0) {
+                // Replaces this picker, so Back from any of them is the one pop to the week.
+                WatchUi.switchToView(settingPicker(SETTING_KEYS[next], SETTING_TITLES[next]),
+                    new SettingPickerDelegate(SETTING_KEYS[next], null), WatchUi.SLIDE_LEFT);
+                return true;
+            }
+        }
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
     }
