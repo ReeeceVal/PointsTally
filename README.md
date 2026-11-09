@@ -70,6 +70,7 @@ app's screens change.
 | Garmin Forerunner 165 | ✓ |  |  | `fr165` |
 | Garmin Forerunner 165 Music | ✓ |  |  | `fr165m` |
 | Garmin fēnix 7X, tactix 7, quatix 7X Solar, Enduro 2 | ✓ |  |  | `fenix7x` |
+| Garmin vívoactive 6 (store only, not in the friends' kit) | ✓ |  |  | `vivoactive6` |
 | Garmin vívoactive 4 |  | ✓ |  | `vivoactive4` |
 | Garmin vívoactive 4S |  | ✓ |  | `vivoactive4s` |
 

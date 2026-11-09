@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 SOURCE_DIR = os.path.join(ROOT, "apps", "glance", "source")
 # In the order they appear; a device not listed still shows, after these.
 WATCHES = {"vivoactive5": "vívoactive 5", "fr165": "Forerunner 165", "fr165m": "Forerunner 165 Music",
-           "fenix7x": "fēnix 7X"}
+           "fenix7x": "fēnix 7X", "vivoactive6": "vívoactive 6"}
 SCREEN_NAMES = {"glance": "Glance", "week": "Week", "days": "Day list", "day": "Today", "past": "Last week",
                 "question": "Question", "check": "To check", "manual": "Manual entries", "settings": "Settings",
                 "health": "Health"}
