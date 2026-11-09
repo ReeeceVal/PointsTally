@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      watches:
+        description: Also check every listed watch, as a release does
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -182,8 +187,9 @@ jobs:
           retention-days: 14
 
   # Every listed watch but the VA5, which the glance job covers (ci-watch-checks): builds,
-  # launches, and fits its memory budget. Like the app jobs it starts at once and finishes in
-  # seconds when the change doesn't touch the glance app.
+  # launches, and fits its memory budget. Only for a release (a PR that changes the version) or
+  # a manual run that asks for it; any other run finishes in seconds. Pre-push still compiles
+  # these watches on every push.
   watches:
     name: Other watches (glance)
     runs-on: ubuntu-latest
@@ -194,9 +200,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Does the change touch the glance app?
+      - name: Is this a release, or a manual run that asks?
         id: need
-        run: python3 tools/ci/changes.py ci glance | tee -a "$GITHUB_OUTPUT"
+        run: python3 tools/ci/changes.py release | tee -a "$GITHUB_OUTPUT"
 
       - name: Pull the simulator image, and make a throwaway signing key
         if: steps.need.outputs.run == 'true'

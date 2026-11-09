@@ -280,6 +280,17 @@ class ChangesTest(unittest.TestCase):
                          ["docs-only=false", 'apps=["field","glance","widget"]'])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
 
+    def test_watch_checks_run_for_a_release_or_on_request(self):
+        pr = {"pull_request": {"base": {"sha": "abc"}, "head": {"sha": "def"}}}
+        with mock.patch.object(ch, "changed_paths", return_value=["README.md", "shared/source/Version.mc"]):
+            self.assertTrue(ch.watch_checks_needed("pull_request", pr))
+        with mock.patch.object(ch, "changed_paths", return_value=["apps/glance/source/Week.mc"]):
+            self.assertFalse(ch.watch_checks_needed("pull_request", pr))
+        self.assertFalse(ch.watch_checks_needed("push", {"before": "abc", "after": "def"}))
+        self.assertFalse(ch.watch_checks_needed("workflow_dispatch", {}))
+        self.assertFalse(ch.watch_checks_needed("workflow_dispatch", {"inputs": {"watches": "false"}}))
+        self.assertTrue(ch.watch_checks_needed("workflow_dispatch", {"inputs": {"watches": "true"}}))
+
 
 class CompileCheckTest(unittest.TestCase):
     def test_only_build_inputs_compile(self):
