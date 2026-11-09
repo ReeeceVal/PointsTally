@@ -91,6 +91,10 @@ hand.
 Otherwise it needs the developer tools below. A store listing is on the
 [roadmap](https://github.com/users/ReeeceVal/projects/2).
 
+Once it is listed, the store copy will be a separate install from a kit copy. Past weeks won't
+carry over, so keep the kit copy until you no longer need them. Then remove it, because while
+both are on the watch both run and your alerts arrive twice.
+
 ## Using it
 
 1. **Add the glance.** On the watch, scroll the glance loop, choose *Edit*, and add PointTally.
@@ -135,7 +139,7 @@ scoring code, and that code is tested on its own, off the watch.
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
-| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots |
+| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots; `tools/store/` the store page's words and privacy note |
 | `docs/` | Vision, decisions, platform notes, feature specs and the old roadmap's history |
 
 ### Build and test
