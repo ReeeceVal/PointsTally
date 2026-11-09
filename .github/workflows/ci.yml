@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      watches:
+        description: Also check every listed watch, as a release does
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +71,7 @@ jobs:
           python tools/test_settings_preview.py
           python tools/test_version.py
           python tools/test_roadmap.py
+          python tools/screens/test_catalogue.py
           python tools/ci/test_ci.py
 
       - name: Python lint
@@ -180,6 +186,45 @@ jobs:
           path: tools/screens/bin/result.txt
           retention-days: 14
 
+  # Every listed watch but the VA5, which the glance job covers (ci-watch-checks): builds,
+  # launches, and fits its memory budget. Only for a release (a PR that changes the version) or
+  # a manual run that asks for it; any other run finishes in seconds. Pre-push still compiles
+  # these watches on every push.
+  watches:
+    name: Other watches (glance)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Is this a release, or a manual run that asks?
+        id: need
+        run: python3 tools/ci/changes.py release | tee -a "$GITHUB_OUTPUT"
+
+      - name: Pull the simulator image, and make a throwaway signing key
+        if: steps.need.outputs.run == 'true'
+        run: |
+          {
+            openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          } &
+          key=$!
+          docker pull --quiet "$TESTER_IMAGE"
+          wait $key
+
+      - name: Generate the glance app's annotated copies of the rules
+        if: steps.need.outputs.run == 'true'
+        run: python3 tools/gen_shared.py
+
+      - name: Build, launch and tour each watch
+        if: steps.need.outputs.run == 'true'
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/watch_checks.sh
+
   # Its own check, so a screens-only red reads as "look and approve", not "broken" (ROADMAP
   # #045). "CI passed" requires it, so the gate is as strict as before.
   screens:
@@ -231,24 +276,25 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, repo, powershell, simulator, screens]
+    needs: [changes, repo, powershell, simulator, watches, screens]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       # A job may only be skipped on purpose: a docs-only change skips the PowerShell job. The
-      # app jobs and Screens never skip (they pass in seconds when not needed), so they must succeed.
+      # app jobs, Watches and Screens never skip (they pass in seconds when not needed), so they must succeed.
       - name: Every job succeeded or was skipped for a docs-only change
         env:
           DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
           CHANGES: ${{ needs.changes.result }}
           REPO: ${{ needs.repo.result }}
           SIMULATOR: ${{ needs.simulator.result }}
+          WATCHES: ${{ needs.watches.result }}
           SCREENS: ${{ needs.screens.result }}
           SKIPPABLE: ${{ needs.powershell.result }}
         run: |
-          echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR screens=$SCREENS powershell=$SKIPPABLE docs-only=$DOCS_ONLY"
+          echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR watches=$WATCHES screens=$SCREENS powershell=$SKIPPABLE docs-only=$DOCS_ONLY"
           [ "$CHANGES" = success ] && [ "$REPO" = success ] && [ "$SIMULATOR" = success ] || exit 1
-          [ "$SCREENS" = success ] || exit 1
+          [ "$WATCHES" = success ] && [ "$SCREENS" = success ] || exit 1
           for result in $SKIPPABLE; do
             if [ "$result" = skipped ] && [ "$DOCS_ONLY" = true ]; then continue; fi
             [ "$result" = success ] || exit 1

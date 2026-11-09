@@ -1,0 +1,10 @@
+# The catalogue build of the glance app (screen-catalogue): as screens.jungle, but its tour walks
+# through catalogue/states.json (CatalogueTour.mc and the generated gen/CatalogueStates.mc)
+# instead of the approved screens. Built by tools/ci/catalogue.sh; never shipped.
+project.manifest = gen/manifest.xml
+
+sources = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
+base.sourcePath = $(sources);../../apps/glance/palette/amoled
+fenix7x.sourcePath = $(sources);../../apps/glance/palette/mip
+base.resourcePath = ../../apps/glance/resources
+base.excludeAnnotations = liveClock;standardTour

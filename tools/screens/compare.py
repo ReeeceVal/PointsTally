@@ -78,21 +78,36 @@ def contact_sheet(images, columns=4):
     return width, height, bytes(sheet)
 
 
-def compare(new_dir, approved_dir):
-    """The problem lines, the warning lines and the summary line."""
-    with open(os.path.join(new_dir, "screens.csv"), newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    problems, peaks, images, changed_count = [], {}, [], 0
-    names = set()
+def check_memory(rows):
+    """Holds screens.csv's rows to BUDGETS. Returns (one "name,used of budget" per screen over,
+    one "kind,peak of budget (share)" per kind near its budget, peak bytes per kind)."""
+    over, peaks = [], {}
     for row in rows:
-        name = f"{row['state']}-{row['screen']}"
-        names.add(name)
         kind = "glance" if row["screen"] == "glance" else "app"
         used = int(row["used"])
         peaks[kind] = max(peaks.get(kind, 0), used)
         budget = BUDGETS.get(kind)
         if budget is not None and used > budget:
-            problems.append(f"OVER BUDGET,{name},{used / 1024:.1f} KB of {budget // 1024}")
+            over.append(f"{row['state']}-{row['screen']},{used / 1024:.1f} KB of {budget // 1024}")
+    near = []
+    for kind, budget in BUDGETS.items():
+        peak = peaks.get(kind, 0)
+        if NEAR * budget < peak <= budget:
+            near.append(f"{kind},{peak / 1024:.1f} KB of {budget // 1024} ({100 * peak / budget:.0f}%)")
+    return over, near, peaks
+
+
+def compare(new_dir, approved_dir):
+    """The problem lines, the warning lines and the summary line."""
+    with open(os.path.join(new_dir, "screens.csv"), newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    over, near, peaks = check_memory(rows)
+    problems = [f"OVER BUDGET,{line}" for line in over]
+    images, changed_count = [], 0
+    names = set()
+    for row in rows:
+        name = f"{row['state']}-{row['screen']}"
+        names.add(name)
         size, _, pixels = png.read_png(os.path.join(new_dir, name + ".png"))
         images.append((size, pixels))
         approved_path = os.path.join(approved_dir, name + ".png")
@@ -117,12 +132,7 @@ def compare(new_dir, approved_dir):
                 problems.append(f"MISSING,{file[:-4]},approved but not captured")
     if images:
         png.write_png(os.path.join(new_dir, "contact.png"), *contact_sheet(images))
-    warnings = []
-    for kind, budget in BUDGETS.items():
-        peak = peaks.get(kind, 0)
-        if NEAR * budget < peak <= budget:
-            warnings.append(f"NEAR BUDGET,{kind},{peak / 1024:.1f} KB of {budget // 1024} "
-                            f"({100 * peak / budget:.0f}%)")
+    warnings = [f"NEAR BUDGET,{line}" for line in near]
     summary = f"SCREENS,{len(rows)} checked,{changed_count} changed"
     for kind in ("glance", "app"):
         if kind in peaks:

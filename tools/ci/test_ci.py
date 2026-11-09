@@ -20,6 +20,7 @@ import hero  # noqa: E402  (tools/screens, on the path through repo_checks)
 import png  # noqa: E402
 import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
+import watch_checks as wc  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -279,6 +280,17 @@ class ChangesTest(unittest.TestCase):
                          ["docs-only=false", 'apps=["field","glance","widget"]'])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
 
+    def test_watch_checks_run_for_a_release_or_on_request(self):
+        pr = {"pull_request": {"base": {"sha": "abc"}, "head": {"sha": "def"}}}
+        with mock.patch.object(ch, "changed_paths", return_value=["README.md", "shared/source/Version.mc"]):
+            self.assertTrue(ch.watch_checks_needed("pull_request", pr))
+        with mock.patch.object(ch, "changed_paths", return_value=["apps/glance/source/Week.mc"]):
+            self.assertFalse(ch.watch_checks_needed("pull_request", pr))
+        self.assertFalse(ch.watch_checks_needed("push", {"before": "abc", "after": "def"}))
+        self.assertFalse(ch.watch_checks_needed("workflow_dispatch", {}))
+        self.assertFalse(ch.watch_checks_needed("workflow_dispatch", {"inputs": {"watches": "false"}}))
+        self.assertTrue(ch.watch_checks_needed("workflow_dispatch", {"inputs": {"watches": "true"}}))
+
 
 class CompileCheckTest(unittest.TestCase):
     def test_only_build_inputs_compile(self):
@@ -298,6 +310,11 @@ class CompileCheckTest(unittest.TestCase):
     def test_glance_also_gets_the_screens_build(self):
         names = [build[0] for build in cc.build_list(["field", "glance"], "out")][:3]
         self.assertEqual(names, ["field tests", "glance tests", "glance screens"])
+
+    def test_glance_also_gets_the_catalogue_build_on_one_watch(self):
+        builds = [build for build in cc.build_list(["glance"], "out") if build[1] == "tools/screens/catalogue.jungle"]
+        self.assertEqual([build[4] for build in builds], [cc.DEVICE])
+        self.assertEqual(cc.builds_needed(["tools/screens/catalogue/states.json"]), ["glance"])
 
     def test_glance_builds_every_other_model_in_its_manifest(self):
         builds = cc.build_list(["glance"], "out")
@@ -452,6 +469,41 @@ class HeroTest(unittest.TestCase):
 
     def test_committed_hero_is_current(self):
         self.assertIsNone(hero.stale())
+
+
+class WatchChecksTest(unittest.TestCase):
+    def test_listed_watches_leave_out_the_vivoactive5(self):
+        watches = wc.listed_watches()
+        self.assertNotIn("vivoactive5", watches)
+        self.assertIn("fr165", watches)
+
+    def test_launch_problem(self):
+        self.assertIsNone(wc.launch_problem(3, ["HEALTH,1,2"]))  # still running at the timeout
+        self.assertIn("didn't start", wc.launch_problem(sr.NOT_STARTED, []))
+        self.assertIn("ended", wc.launch_problem(0, []))
+        self.assertIn("Out Of Memory", wc.launch_problem(3, ["Error: Out Of Memory Error"]))
+        self.assertIn("Out Of Memory", wc.launch_problem(sr.NOT_STARTED, ["Out Of Memory Error"]))
+        # A crash keeps the simulator's app alive, so only its text says so (seen in CI, 8 Nov).
+        self.assertEqual(wc.launch_problem(3, ["\nError: Array Out Of Bounds Error\nDetails"]),
+                         "crashed at launch: Error: Array Out Of Bounds Error")
+
+    def test_background_peak_reads_the_last_health_line(self):
+        health = "HEALTH,1,2,3,4,0,0,0,0,0,{},4,0,0,0,1.0.0-b4"
+        self.assertEqual(wc.background_peak([health.format(100), "OTHER", health.format(200)]), 200)
+        self.assertIsNone(wc.background_peak(["OTHER"]))
+        self.assertIsNone(wc.background_peak([health.format(0)]))  # no wake has run
+
+    def test_report_line(self):
+        line = wc.report_line("fr165", [], {"glance": 43 * 1024, "app": 89 * 1024}, None, 5.2, 14.8)
+        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 48,app peak 89.0 KB,background: no wake ran")
+        self.assertTrue(wc.report_line("fr165", ["bad"], {}, 2048, 1, 0).startswith("WATCH,fr165,FAILED"))
+
+    def test_a_simulator_failure_is_only_that_watchs_problem(self):
+        with mock.patch.object(wc, "launch", side_effect=RuntimeError("no calibration screen")), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            problems = wc.check_watch("fr165", "a.prg", "b.prg")
+        self.assertEqual(problems, ["the simulator run failed: no calibration screen"])
+        self.assertIn("WATCH,fr165,FAILED", out.getvalue())
 
 
 class CiTestTest(unittest.TestCase):
