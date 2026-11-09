@@ -121,7 +121,7 @@ class WeekView extends WatchUi.View {
             dc.drawText(cx, h * 17 / 100, Graphics.FONT_XTINY, title(), center);
         }
         if (burst >= 0 && p >= 350) {
-            sparks(dc, cx, h / 2 - r, (p - 350) * 1000 / 650);
+            Marks.sparks(dc, cx, h / 2 - r, (p - 350) * 1000 / 650);
         }
         if (!data.exists) {
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
@@ -247,16 +247,6 @@ class WeekView extends WatchUi.View {
 
     //! Sparks flying off the top of the ring, `k` thousandths of the way out, shrinking as
     //! they go.
-    function sparks(dc as Graphics.Dc, cx as Number, cy as Number, k as Number) as Void {
-        var size = 4 - 3 * k / 1000;
-        var reach = 8 + 48 * k / 1000;
-        dc.setColor(k < 500 ? Palette.GOAL : Palette.SECOND_LAP, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < 9; i++) {
-            var a = Math.toRadians(90 + (i - 4) * 18);
-            dc.fillCircle(cx + (reach * Math.cos(a)).toNumber(), cy + (reach * Math.sin(a)).toNumber(), size);
-        }
-    }
-
     //! One column per day, Saturday first, a block per 50 points coloured by what earned them,
     //! pending blocks outlined above; "?" over a day that could still change, today underlined.
     function drawColumns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {

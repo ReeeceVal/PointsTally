@@ -20,13 +20,14 @@
 - Goal, then birth year, month and day
 - Leaving the year or month unset skips the rest
 - Each opens on its current value
-- After the last one, the week screen shows as usual
+- After the last OK, a welcome screen with the goal burst
+- It says you're all set and settings can change any time
+- A tap or any button then opens the week
 - It never appears again; Settings still changes them
-- The glance is unchanged
 
 ## Your call
 
-1. What shows first? **Decided (9 Nov):** the pickers, no welcome screen
+1. What shows first? **Decided (9 Nov):** the pickers, nothing before them
 2. How much birth date? **Decided (9 Nov):** year, month and day
 3. Pressing back partway? **Decided (9 Nov):** finished, never asked again
 4. Who gets asked? **Decided (9 Nov):** everyone once, widget and updates too
@@ -34,10 +35,13 @@
 6. App closed or timed out partway? **Decided (9 Nov):** same as backing out
 7. Workouts already scored before answering? **Decided (9 Nov):** left as scored
 8. On the widget, when does it ask? **Decided (9 Nov):** first tap into the week
+9. What does the welcome screen say? **Decided (9 Nov):** you're all set; change settings any time
+10. Is it animated? **Decided (9 Nov):** yes, the goal burst, no vibration
+11. How does it end? **Decided (9 Nov):** a tap or any button
+12. Who sees it? **Decided (9 Nov):** only after OK, not after backing out
 
 ## Not doing
 
-- A welcome or explanation screen
 - Asking about max HR override or alerts
 - Re-scoring stored workouts (its own roadmap item)
 - Anything on the glance or the data field
@@ -45,15 +49,13 @@
 ## Risks
 
 - Sessions and scoring: a workout scored before answering keeps its points
-- That only matters if the birth date moves a tier
 - Memory: none on the glance or background; app only
 - Existing installs: asked once, and OK keeps each value
 
 ## Done when
 
-- A fresh install asks for all four, then shows the week
+- A fresh install asks all four, welcomes you, never asks again
 - The goal picked shows on the week screen and glance
-- Opening again doesn't ask
 - Backing out at any step lands on the week and stays done
 - Updating over an existing install asks once, showing your values
 
@@ -71,14 +73,15 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [x] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
 
 **The flow** (simulator, glance app and `-Project` widget build)
-- [ ] Fresh Storage: opening the app shows the four pickers in order, then the week screen with the chosen goal.
+- [ ] Fresh Storage: opening the app shows the four pickers in order, then the welcome screen, then on a tap the week screen with the chosen goal.
+- [ ] The welcome screen plays the burst once with no vibration, then rests. A tap, or any button or swipe, leaves it once, even when a tap also fires select. An unset year or month reaches it early.
 - [ ] Back on each of the four pickers lands on the week screen, keeps earlier picks, and the next open doesn't ask.
 - [ ] Widget: swiping past asks nothing; the first tap into the week asks; the next tap doesn't.
 - [ ] A week already at the goal plays the burst after the pickers, not behind them.
 
 **Nothing else moves** (CI)
 - [x] The glance and background peaks are unchanged within 1 KB (`HEALTH`).
-- [x] The screens tour and the catalogue show no picker, and their images are unchanged.
+- [ ] The screens tour and the catalogue show no picker, their other images are unchanged, and the tour has one new screen, `midweek-welcome`, at rest.
 
 ### Approach
 
@@ -87,11 +90,12 @@ Everything below is for the agent building this; the user doesn't need to read i
 - **Mark before showing:** the flag is written before the first picker, so a crash, a timeout or the watch closing the app can't loop the prompt (decisions 3 and 6). If that write throws, don't prompt on this open: an unwritable flag would otherwise ask on every show.
 - **The chain:** split `openSettingPicker` into `settingPicker(key, label)` (builds it) and the existing push. `SettingPickerDelegate` takes `_menu as SettingsMenu?`, null meaning the prompt. On accept it saves as now, then refreshes the menu and pops, or `switchToView`s the next picker, or pops after the last. Because `switchToView` replaces the top view, the stack is only ever week view plus one picker, so Back from any picker is the existing `onCancel` pop, with no extra code (decision 3).
 - **`FirstOpen.mc`**, foreground only: `due()`, `mark()`, `start()`, `nextIndex(key)`. New key `Store.KEY_PROMPTED = "prompted"`, a Number set once, read nowhere else.
+- **Welcome (`WelcomeView.mc`, decisions 9 to 12):** `FirstOpen.advance` replaces the last picker with it through `switchToView`, so Back from a picker never reaches it and leaving it is one pop to the week. It plays the burst's timing (`Celebrate.FRAMES`) without `Celebrate.vibrate`; `sparks` moves from `WeekView` to `Marks` so both draw the same ones. The screens tour builds it at rest, since a frame of the animation can't be compared. Touch watches can fire `onTap` and `onSelect` for one tap, and a second pop would close the app, so its delegate leaves once.
 - **Titles and ranges:** the first four of `SETTING_KEYS` and `SETTING_TITLES`, unchanged. No new strings, which keeps the prompt out of the fit checks on each screen.
 - **Birth year:** the existing picker opens on the Garmin profile's year when none is set. OK then saves it as an explicit year, turning `birthYearFromProfile` off, as Settings does today. Accepted.
 - **Scoring order:** `Lifecycle.opened` rebuilds before the first view, and the background can run before the first open (`onStart` registers it in every process). So a rebuild can always beat the answer, and moving the prompt earlier wouldn't fix it. Rows keep the low and high they were written with; nothing re-scores them until `036` (#97). Decision 7.
 - **Screens and demo builds:** the simulator wipes Storage, so `ScreenTour` and `Sim.cmd open -Demo` would hit the prompt. Seed `prompted` in the tour's and `GlanceDemo`'s setup.
-- **Rejected:** a separate setup menu (a new screen for something seen once); a welcome screen (new text to fit on every watch); skipping users who already set something (a check that still asks anyone on all defaults); returning a picker from `getInitialView` (popping it would exit the app).
+- **Rejected:** a separate setup menu (a new screen for something seen once); a screen before the first picker (one more step before anything useful); skipping users who already set something (a check that still asks anyone on all defaults); returning a picker from `getInitialView` (popping it would exit the app).
 
 ### Existing paths this mirrors
 

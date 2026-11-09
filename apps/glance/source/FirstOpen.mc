@@ -29,6 +29,18 @@ module FirstOpen {
         return true;
     }
 
+    //! After an OK: the next picker, or the welcome screen after the last. Each replaces the
+    //! one on show, so leaving any of them is the one pop to the week.
+    function advance(key as String, value as Number) as Void {
+        var next = nextIndex(key, value);
+        if (next >= 0) {
+            WatchUi.switchToView(settingPicker(SETTING_KEYS[next], SETTING_TITLES[next]),
+                new SettingPickerDelegate(SETTING_KEYS[next], null), WatchUi.SLIDE_LEFT);
+        } else {
+            WatchUi.switchToView(new WelcomeView(true), new WelcomeDelegate(), WatchUi.SLIDE_LEFT);
+        }
+    }
+
     //! The index in SETTING_KEYS of the picker after `key` answered with `value`, or -1 when
     //! it's the last. A birth year or month left unset ends the questions: MaxHr ignores the
     //! month without a year and the day without a month, so asking would only mislead.
