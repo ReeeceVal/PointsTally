@@ -20,7 +20,7 @@
 - A store page: icon, banner, screenshots and an honest description
 - A short privacy note: nothing leaves the watch
 - One command builds the upload file from a release
-- Every watch on the list is checked automatically on each change
+- Every watch on the list is checked automatically before each release
 - Friends can move to the store, starting with an empty history
 
 ## Your call
@@ -82,7 +82,7 @@ glance to publish", which narrows D-032's two listings to one for now.
       the ranges against `NumberRange`; simulator (Trigger App Settings).
 - [ ] Every product in the glance manifest builds in CI and launches headless in the simulator
       with its glance and background peaks within budget (decision 11). A failure on any
-      product fails the PR.
+      product fails the release's PR (a PR that changes the version); other PRs skip this.
 - [ ] One representative of each screen group on the launch list passes the screens tour in
       CI against its own approved images, and the user has looked through each new set.
 - [ ] Glance and background peaks unchanged within 1 KB on every listed product (CI `HEALTH`).
