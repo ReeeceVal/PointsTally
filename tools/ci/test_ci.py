@@ -525,6 +525,24 @@ class StoreExportTest(unittest.TestCase):
     def test_success_with_no_file_is_a_problem(self):
         self.assertEqual(se.problems_with(0, self.CLEAN, False), ["the export reported success but wrote no file"])
 
+    def test_a_compiler_that_wont_start_is_a_failed_export(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(se.subprocess, "run", side_effect=FileNotFoundError("monkeyc")):
+            status, output = se.export("key.der", os.path.join(folder, "store", "Tally.iq"))
+        self.assertEqual(status, 127)
+        self.assertIn("couldn't run the compiler", output)
+
+    def test_an_old_file_cant_pass_for_a_new_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "Tally.iq")
+            with open(out, "w", encoding="utf-8") as f:
+                f.write("old")
+            with mock.patch.object(se, "export", return_value=(0, self.CLEAN)), \
+                    mock.patch.object(sys, "argv", ["store_export.py", "--out", out]), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(se.main(), 1)
+            self.assertIn("wrote no file", printed.getvalue())
+
 
 class CiTestTest(unittest.TestCase):
     LOG = "\n".join([

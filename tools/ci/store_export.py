@@ -25,6 +25,7 @@ JUNGLE = "apps/glance/monkey.jungle"
 OUT = "apps/glance/bin/store/Tally.iq"
 # SDK 9.2: "WARNING: fr165: The launcher icon (56x56) isn't compatible with the specified launcher
 # icon size of the device 'fr165' (54x54). The image will be scaled to the target size."
+# This matches those words, so when the SDK version changes, check they are still what it prints.
 ICON_WARNING_RE = re.compile(r"launcher icon.*scaled", re.IGNORECASE)
 
 
@@ -46,8 +47,12 @@ def export(key, out):
     """Runs the export. Returns (exit status, its output)."""
     monkeyc = shutil.which("monkeyc") or "monkeyc"
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    done = subprocess.run([monkeyc, "-e", "-r", "-w", "-l", "3", "-f", JUNGLE, "-y", key, "-o", out], cwd=REPO,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+    try:
+        done = subprocess.run([monkeyc, "-e", "-r", "-w", "-l", "3", "-f", JUNGLE, "-y", key, "-o", out], cwd=REPO,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                              check=False)
+    except OSError as error:
+        return 127, f"couldn't run the compiler: {error}"
     return done.returncode, done.stdout
 
 
