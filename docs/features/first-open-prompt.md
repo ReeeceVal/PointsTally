@@ -66,9 +66,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 **Asked once** (unit tests in `apps/glance/test/FirstOpenTest.mc`; the widget compiles the same `FirstOpen.mc`)
-- [ ] With no `prompted` key, `FirstOpen.due()` is true; after `FirstOpen.mark()` it is false.
-- [ ] `FirstOpen.nextIndex` walks `weeklyGoal`, `birthYear`, `birthMonth`, `birthDay`, then -1, and stops early at a year or month left unset, because `MaxHr` would ignore what came after it.
-- [ ] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
+- [x] With no `prompted` key, `FirstOpen.due()` is true; after `FirstOpen.mark()` it is false.
+- [x] `FirstOpen.nextIndex` walks `weeklyGoal`, `birthYear`, `birthMonth`, `birthDay`, then -1, and stops early at a year or month left unset, because `MaxHr` would ignore what came after it.
+- [x] A value saved through `saveSetting` reaches `Week.currentGoal()` (goal) and `Store.KEY_MAX_HR` (birth date), the same as a Settings pick.
 
 **The flow** (simulator, glance app and `-Project` widget build)
 - [ ] Fresh Storage: opening the app shows the four pickers in order, then the week screen with the chosen goal.
@@ -77,8 +77,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [ ] A week already at the goal plays the burst after the pickers, not behind them.
 
 **Nothing else moves** (CI)
-- [ ] The glance and background peaks are unchanged within 1 KB (`HEALTH`).
-- [ ] The screens tour and the catalogue show no picker, and their images are unchanged.
+- [x] The glance and background peaks are unchanged within 1 KB (`HEALTH`).
+- [x] The screens tour and the catalogue show no picker, and their images are unchanged.
 
 ### Approach
 
@@ -107,3 +107,4 @@ Revert the PR. A leftover `prompted` key is ignored. Values the user picked stay
 
 - (9 Nov) Spec written; decisions 1 to 4 agreed with the user in chat, 5 to 8 agreed with the spec.
 - (9 Nov) Vivoactive 5 simulator, a throwaway build calling the real delegates on a timer: the first picker opens from `WeekView.onShow` (no fallback timer needed), four accepts walk the pickers to the week screen and save each value, and `onCancel` on the second picker lands on the week with `due()` false. Not covered: real button presses, and the widget's tap path (the vívoactive 4 lacks `getCurrentView`, so the same script can't run there).
+- (9 Nov) CI on the final code: glance 135, widget 45 and field 49 tests passed, 13 screens with 0 changed. Glance peak 41.9 KB against `main`'s 41.7 (the glance loads the background's code too), app peak 89.5 KB against 88.8.
