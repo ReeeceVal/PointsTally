@@ -195,12 +195,13 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
 
     public function onAccept(values as Array) as Boolean {
         var value = values[0] as Number;
-        saveSetting(_key, value);
         var menu = _menu;
         if (menu == null) {
+            FirstOpen.save(_key, value);
             FirstOpen.advance(_key, value);
             return true;
         }
+        saveSetting(_key, value);
         menu.refresh();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;

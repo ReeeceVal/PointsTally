@@ -19,14 +19,30 @@ module FirstOpen {
     }
 
     //! Shows the first picker if the prompt is due. A failed mark skips it, or every show would
-    //! ask again. The week view stays underneath, so Back from any picker lands on it.
+    //! ask again. The week view stays underneath, so Back from any picker lands on it. If the
+    //! picker can't be shown nobody was asked, so the mark comes off for the next show; the
+    //! caller logs the error.
     function start() as Boolean {
         if (!due() || !mark()) {
             return false;
         }
-        WatchUi.pushView(settingPicker(SETTING_KEYS[0], SETTING_TITLES[0]),
-            new SettingPickerDelegate(SETTING_KEYS[0], null), WatchUi.SLIDE_LEFT);
+        try {
+            WatchUi.pushView(settingPicker(SETTING_KEYS[0], SETTING_TITLES[0]),
+                new SettingPickerDelegate(SETTING_KEYS[0], null), WatchUi.SLIDE_LEFT);
+        } catch (e) {
+            Store.remove(Store.KEY_PROMPTED);
+            throw e;
+        }
         return true;
+    }
+
+    //! Saves an answer. OK on a picker left where it opened changes nothing: the picker opens on
+    //! the nearest value it lists, so saving that would round a goal typed on the phone (625).
+    function save(key as String, value as Number) as Void {
+        var range = settingRange(key);
+        if (value != range.valueAt(range.indexOf(Switches.value(key)))) {
+            saveSetting(key, value);
+        }
     }
 
     //! After an OK: the next picker, or the welcome screen after the last. Each replaces the
@@ -37,7 +53,8 @@ module FirstOpen {
             WatchUi.switchToView(settingPicker(SETTING_KEYS[next], SETTING_TITLES[next]),
                 new SettingPickerDelegate(SETTING_KEYS[next], null), WatchUi.SLIDE_LEFT);
         } else {
-            WatchUi.switchToView(new WelcomeView(true), new WelcomeDelegate(), WatchUi.SLIDE_LEFT);
+            var view = new WelcomeView(true);
+            WatchUi.switchToView(view, new WelcomeDelegate(view), WatchUi.SLIDE_LEFT);
         }
     }
 

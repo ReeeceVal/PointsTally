@@ -9,59 +9,45 @@ import Toybox.WatchUi;
 //! week underneath.
 class WelcomeView extends WatchUi.View {
 
-    //! As the week view's ring.
-    const RING_PEN = 14;
-    //! The burst's frame, or -1 at rest.
-    private var _frame as Number;
-    private var _timer as Timer.Timer? = null;
+    //! When the screen was first drawn (System.getTimer), or null before that.
+    var drawnAt as Number? = null;
+    private var _clock as BurstClock;
+    private var _animate as Boolean;
 
-    //! `animate` false starts at rest, for the screens tour.
+    //! `animate` false stays at rest, for the screens tour.
     public function initialize(animate as Boolean) {
         View.initialize();
-        _frame = animate ? 0 : -1;
+        _clock = new BurstClock();
+        _animate = animate;
     }
 
     public function onShow() as Void {
-        if (_frame >= 0 && _timer == null) {
-            var timer = new Timer.Timer();
-            timer.start(method(:onFrame), Celebrate.FRAME_MS, true);
-            _timer = timer;
+        if (_animate) {
+            _animate = false;
+            _clock.start();
         }
     }
 
     public function onHide() as Void {
-        stop();
-    }
-
-    function onFrame() as Void {
-        _frame++;
-        if (_frame > Celebrate.FRAMES) {
-            stop();
-        }
-        WatchUi.requestUpdate();
-    }
-
-    function stop() as Void {
-        var timer = _timer;
-        if (timer != null) {
-            timer.stop();
-            _timer = null;
-        }
-        _frame = -1;
+        _clock.stop();
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        if (drawnAt == null) {
+            drawnAt = System.getTimer();
+        }
+        var frame = _clock.frame;
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        var r = w / 2 - RING_PEN / 2 - 4;
+        var r = w / 2 - Marks.RING_PEN / 2 - 4;
         // In thousandths, as the week view's burst: the ring sweeps in the first half, then the
         // sparks fly and the tally mark snaps in.
-        var p = _frame >= 0 ? _frame * 1000 / Celebrate.FRAMES : 1000;
+        var p = frame >= 0 ? frame * 1000 / Celebrate.FRAMES : 1000;
 
-        dc.setPenWidth(RING_PEN);
+        dc.setPenWidth(Marks.RING_PEN);
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, h / 2, r);
         Marks.arc(dc, cx, h / 2, r, 0, p < 500 ? p * 2 : 1000, 1000, Palette.GOAL);
@@ -69,13 +55,18 @@ class WelcomeView extends WatchUi.View {
         if (p >= 500) {
             Marks.tally(dc, cx, h * 24 / 100, p < 600 ? 40 : 26, Palette.GOAL);
         }
-        if (_frame >= 0 && p >= 350) {
+        if (frame >= 0 && p >= 350) {
             Marks.sparks(dc, cx, h / 2 - r, (p - 350) * 1000 / 650);
         }
 
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 41 / 100, Graphics.FONT_MEDIUM, "You're all set", center);
+        var headline = "You're all set";
+        var headlineFont = Graphics.FONT_MEDIUM;
+        if (dc.getTextWidthInPixels(headline, headlineFont) > w * 80 / 100) {
+            headlineFont = Graphics.FONT_SMALL;
+        }
+        dc.drawText(cx, h * 41 / 100, headlineFont, headline, center);
         var line1 = "You can change these";
         var line2 = "any time in Settings";
         var font = Graphics.FONT_TINY;
@@ -90,27 +81,35 @@ class WelcomeView extends WatchUi.View {
     }
 }
 
-//! Any tap, button or swipe opens the week, once: a tap can arrive as both onTap and onSelect,
-//! and a second pop would close the app.
+//! Any tap, button or swipe opens the week, once. A tap can arrive as both onTap and onSelect,
+//! so the pop waits a moment: the second event lands here and is ignored, rather than closing
+//! the app or opening the day list on the week screen underneath.
 class WelcomeDelegate extends WatchUi.BehaviorDelegate {
 
-    //! Input this soon after the screen appears is the end of the tap on the picker's OK, and
-    //! this screen only ever shows once.
+    //! Input this soon after the first draw is the end of the tap on the picker's OK, and this
+    //! screen only ever shows once.
     const GRACE_MS = 400;
-    private var _left as Boolean = false;
-    private var _since as Number;
+    const POP_MS = 100;
+    private var _view as WelcomeView;
+    private var _timer as Timer.Timer? = null;
 
-    public function initialize() {
+    public function initialize(view as WelcomeView) {
         BehaviorDelegate.initialize();
-        _since = System.getTimer();
+        _view = view;
     }
 
     function leave() as Boolean {
-        if (!_left && System.getTimer() - _since >= GRACE_MS) {
-            _left = true;
-            WatchUi.popView(WatchUi.SLIDE_LEFT);
+        var drawn = _view.drawnAt;
+        if (_timer == null && drawn != null && System.getTimer() - drawn >= GRACE_MS) {
+            var timer = new Timer.Timer();
+            timer.start(method(:pop), POP_MS, false);
+            _timer = timer;
         }
         return true;
+    }
+
+    function pop() as Void {
+        WatchUi.popView(WatchUi.SLIDE_LEFT);
     }
 
     public function onSelect() as Boolean {
@@ -118,6 +117,10 @@ class WelcomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     public function onTap(event as WatchUi.ClickEvent) as Boolean {
+        return leave();
+    }
+
+    public function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
         return leave();
     }
 

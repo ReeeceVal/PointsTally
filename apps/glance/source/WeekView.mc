@@ -4,7 +4,6 @@ import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
 //! The app's first screen (ROADMAP #016): a ring of the week's progress towards the goal, the
@@ -14,7 +13,6 @@ import Toybox.WatchUi;
 //! Colour is never the only signal: everything tentative also carries a "?".
 class WeekView extends WatchUi.View {
 
-    const RING_PEN = 14;
     //! Day columns are stacks of 50-point blocks, 6 to a full column (300, the most a day earns).
     const BLOCK = 50;
     const COLUMN_BLOCKS = 6;
@@ -25,17 +23,16 @@ class WeekView extends WatchUi.View {
     const REF_WIDTH = 390;
 
     var data as WeekData;
-    //! The goal-reached burst (ROADMAP #040): its frame, or -1 when it isn't playing, and the
-    //! total the ring sweeps from.
-    var burst as Number = -1;
+    //! The goal-reached burst (ROADMAP #040) and the total the ring sweeps from.
+    private var _clock as BurstClock;
     var burstFrom as Number = 0;
-    private var _timer as Timer.Timer? = null;
     //! columnsBase, worked out on the first draw.
     private var _base as Number? = null;
 
     public function initialize(age as Number) {
         View.initialize();
         data = new WeekData(age);
+        _clock = new BurstClock();
     }
 
     public function show(age as Number) as Void {
@@ -59,13 +56,10 @@ class WeekView extends WatchUi.View {
         }
         data = new WeekData(data.age);
         try {
-            if (burst < 0 && Celebrate.due(data)) {
+            if (_clock.frame < 0 && Celebrate.due(data)) {
                 burstFrom = Celebrate.lastSeen(data);
                 Celebrate.mark(data.start);
-                burst = 0;
-                var timer = new Timer.Timer();
-                timer.start(method(:onFrame), Celebrate.FRAME_MS, true);
-                _timer = timer;
+                _clock.start();
                 Celebrate.vibrate();
             }
             Celebrate.seen(data);
@@ -76,24 +70,7 @@ class WeekView extends WatchUi.View {
     }
 
     public function onHide() as Void {
-        stopBurst();
-    }
-
-    function onFrame() as Void {
-        burst++;
-        if (burst > Celebrate.FRAMES) {
-            stopBurst();
-        }
-        WatchUi.requestUpdate();
-    }
-
-    function stopBurst() as Void {
-        var timer = _timer;
-        if (timer != null) {
-            timer.stop();
-            _timer = null;
-        }
-        burst = -1;
+        _clock.stop();
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
@@ -103,7 +80,8 @@ class WeekView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var r = w / 2 - RING_PEN / 2 - 4;
+        var r = w / 2 - Marks.RING_PEN / 2 - 4;
+        var burst = _clock.frame;
         // Through the burst, in thousandths: the ring sweeps in the first half, then the sparks
         // fly, the tally mark snaps in and the total turns green.
         var p = burst >= 0 ? burst * 1000 / Celebrate.FRAMES : 1000;
@@ -218,7 +196,7 @@ class WeekView extends WatchUi.View {
     //! goal, because points are never capped (D-011).
     //! `low` is the total to draw to: the week's, or part way there during the burst.
     function drawRing(dc as Graphics.Dc, cx as Number, cy as Number, r as Number, low as Number) as Void {
-        dc.setPenWidth(RING_PEN);
+        dc.setPenWidth(Marks.RING_PEN);
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, cy, r);
         var goal = data.goal;
@@ -227,13 +205,13 @@ class WeekView extends WatchUi.View {
             return;
         }
         var reached = low >= goal;
-        dc.setPenWidth(RING_PEN / 4);
+        dc.setPenWidth(Marks.RING_PEN / 4);
         Marks.arc(dc, cx, cy, r, data.low, data.high, goal, Palette.PENDING);
         var colours = goalColours();
-        dc.setPenWidth(RING_PEN);
+        dc.setPenWidth(Marks.RING_PEN);
         Marks.arc(dc, cx, cy, r, 0, low, goal, reached ? colours[0] : Palette.WEEK);
         if (low > goal) {
-            dc.setPenWidth(RING_PEN / 2);
+            dc.setPenWidth(Marks.RING_PEN / 2);
             Marks.arc(dc, cx, cy, r, 0, low - goal, goal, colours[1]);
         }
         dc.setPenWidth(1);
@@ -245,8 +223,6 @@ class WeekView extends WatchUi.View {
         return [Palette.GOAL, Palette.SECOND_LAP] as Array<Number>;
     }
 
-    //! Sparks flying off the top of the ring, `k` thousandths of the way out, shrinking as
-    //! they go.
     //! One column per day, Saturday first, a block per 50 points coloured by what earned them,
     //! pending blocks outlined above; "?" over a day that could still change, today underlined.
     function drawColumns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
@@ -298,7 +274,7 @@ class WeekView extends WatchUi.View {
         var outer = dc.getTextWidthInPixels(dayLetter(0), font);
         var last = dc.getTextWidthInPixels(dayLetter(6), font);
         var reach = columnsWidth(screen) / 2 - columnW(screen) / 2 + (last > outer ? last : outer) / 2;
-        var inner = r - RING_PEN / 2;
+        var inner = r - Marks.RING_PEN / 2;
         if (reach < inner) {
             var lowest = h / 2 + Math.sqrt(inner * inner - reach * reach).toNumber() - Graphics.getFontAscent(font);
             if (lowest < base) {

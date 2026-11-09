@@ -59,7 +59,7 @@ class WidgetView extends WeekView {
         var h = dc.getHeight();
         var cx = w / 2;
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var r = w / 2 - RING_PEN / 2 - 4;
+        var r = w / 2 - Marks.RING_PEN / 2 - 4;
         drawRing(dc, cx, h / 2, r, data.low);
 
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);

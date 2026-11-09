@@ -7,6 +7,9 @@ import Toybox.Math;
 //! view's progress arcs. App only: the glance draws its own tick rather than load this.
 module Marks {
 
+    //! The width of the ring on the week, widget and welcome screens.
+    const RING_PEN = 14;
+
     //! A tick `size` pixels wide, its middle at `y`. Returns its width, for what follows it.
     function tick(dc as Graphics.Dc, x as Number, y as Number, size as Number, color as Number) as Number {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
