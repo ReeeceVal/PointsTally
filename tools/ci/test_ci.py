@@ -21,6 +21,7 @@ import png  # noqa: E402
 import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
 import watch_checks as wc  # noqa: E402
+import store_export as se  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -504,6 +505,43 @@ class WatchChecksTest(unittest.TestCase):
             problems = wc.check_watch("fr165", "a.prg", "b.prg")
         self.assertEqual(problems, ["the simulator run failed: no calibration screen"])
         self.assertIn("WATCH,fr165,FAILED", out.getvalue())
+
+
+class StoreExportTest(unittest.TestCase):
+    # The compiler's own words, SDK 9.2.
+    SCALED = ("WARNING: fr165: The launcher icon (56x56) isn't compatible with the specified launcher icon size "
+              "of the device 'fr165' (54x54). The image will be scaled to the target size.")
+    CLEAN = "\n".join(["WARNING: fr165: Rebuild.mc:329,12: Statement is not reachable.", "BUILD SUCCESSFUL"])
+
+    def test_a_scaled_launcher_icon_is_a_problem(self):
+        self.assertEqual(se.problems_with(0, "\n".join([self.CLEAN, self.SCALED]), True), [self.SCALED])
+
+    def test_other_warnings_are_not(self):
+        self.assertEqual(se.problems_with(0, self.CLEAN, True), [])
+
+    def test_a_failed_export_is_a_problem_whatever_it_printed(self):
+        self.assertEqual(se.problems_with(100, self.CLEAN, False), ["the export failed (exit 100)"])
+
+    def test_success_with_no_file_is_a_problem(self):
+        self.assertEqual(se.problems_with(0, self.CLEAN, False), ["the export reported success but wrote no file"])
+
+    def test_a_compiler_that_wont_start_is_a_failed_export(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(se.subprocess, "run", side_effect=FileNotFoundError("monkeyc")):
+            status, output = se.export("key.der", os.path.join(folder, "store", "Tally.iq"))
+        self.assertEqual(status, 127)
+        self.assertIn("couldn't run the compiler", output)
+
+    def test_an_old_file_cant_pass_for_a_new_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "Tally.iq")
+            with open(out, "w", encoding="utf-8") as f:
+                f.write("old")
+            with mock.patch.object(se, "export", return_value=(0, self.CLEAN)), \
+                    mock.patch.object(sys, "argv", ["store_export.py", "--out", out]), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(se.main(), 1)
+            self.assertIn("wrote no file", printed.getvalue())
 
 
 class CiTestTest(unittest.TestCase):
