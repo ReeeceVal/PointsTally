@@ -477,6 +477,8 @@ class JournalTest(unittest.TestCase):
         # A line from before the counter: the version isn't read as a history length.
         old = qr.parse_glance_log([health_line(extra=",0,0,0,1.0.0")])
         self.assertNotIn("Activity history", "\n".join(qr.health_report(old, {})))
+        # HISTCAP,<now>,<walked>: its first field is a time, not a count.
+        self.assertEqual(qr.parse_glance_log([f"HISTCAP,{T0},400"]).whens, [T0])
 
     def test_state_carries_the_last_line_and_resets_with_the_journal(self):
         log = qr.parse_glance_log([journal_line(T0, 1, 12, 2)])

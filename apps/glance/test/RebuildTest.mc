@@ -477,7 +477,6 @@ function week_dayTakesTheBestAndFlagsDoubt(logger as Logger) as Boolean {
 //! A history of `size` entries, oldest first as the watch lists it: all but the last are a month
 //! old, and the last is the walk from rebuildSetup, the one with no row. Rebuild.historyForTest
 //! is set to it; returns the newest entry.
-(:test)
 function longHistory(size as Number) as Array<Number> {
     var newest = rebuildSetup(40);
     var history = [] as Array<Array<Number>>;
@@ -493,7 +492,6 @@ function longHistory(size as Number) as Array<Number> {
 }
 
 //! Journal lines this process has added that contain `text`.
-(:test)
 function pendingCount(text as String) as Number {
     var n = 0;
     for (var i = 0; i < Journal._pending.size(); i++) {
