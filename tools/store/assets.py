@@ -170,7 +170,8 @@ def screenshot(approved_dir, name, shape):
     for y in range(GLANCE_BOTTOM):
         for x in range(size):
             i = (y * size + x) * 3
-            if _is_card(cleaned[i], cleaned[i + 1], cleaned[i + 2])                     or math.hypot(x + 0.5 - icx, y + 0.5 - icy) < GLANCE_ICON_REACH + 2:
+            under_icon = math.hypot(x + 0.5 - icx, y + 0.5 - icy) < GLANCE_ICON_REACH + 2
+            if _is_card(cleaned[i], cleaned[i + 1], cleaned[i + 2]) or under_icon:
                 cleaned[i:i + 3] = bytes(3)
     lit = [(x, y) for y in range(GLANCE_BOTTOM) for x in range(size)
            if any(cleaned[(y * size + x) * 3:(y * size + x) * 3 + 3])]
