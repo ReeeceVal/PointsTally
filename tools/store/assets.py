@@ -31,14 +31,26 @@ OUT = os.path.join(HERE, "assets")
 # Store icon: 500 px, 10 px padding, a solid colour that isn't black.
 ICON_BACKGROUND = (20, 15, 38)
 # The five screenshots, in the order the page shows them: (file, approved screen, shape). A
-# "card" is the glance cut out of its frame and centred; a "face" is the whole round screen.
+# "glance" is the glance's content on plain black, enlarged to fill the square; a "face" is the
+# whole round screen.
 SCREENSHOTS = [
-    ("1-glance", "midweek-glance", "card"),
+    ("1-glance", "midweek-glance", "glance"),
     ("2-week", "midweek-week", "face"),
     ("3-day", "tocheck-day", "face"),
     ("4-check-question", "tocheck-question", "face"),
     ("5-goal-reached", "goal-week", "face"),
 ]
+SHOT_SIZE = 780       # every screenshot, a square: the screens' 390 px at twice the size
+GLANCE_FILL = 0.92    # how much of the screenshot's width the glance's content takes
+# The glance is drawn on a flat dark card (and its icon on a black disc) that the screens
+# tour clips irregularly at the frame's edge. Those flat card colours go back to black; the
+# icon, numbers and bar are the app's own pixels. The card's outline below the bar is left out.
+def _is_card(r, g, b):
+    """A flat purple of the card or its outline: no green, and red equal to blue. The app's own
+    colours (white and grey text, the pink and blue ring, the blue bar) all carry some green."""
+    return g <= 2 and abs(r - b) <= 6
+
+GLANCE_BOTTOM = 116
 # The banner: the glance on the left, the week on the right.
 BANNER_LEFT = ("midweek-glance", "card")
 BANNER_RIGHT = ("midweek-week", "face")
@@ -75,7 +87,7 @@ def _load(approved_dir, name):
 def screen(approved_dir, name, shape):
     """An approved screen as a 390 px square of RGB. A card is centred on black."""
     size, _, pixels = _load(approved_dir, name)
-    if shape == "face":
+    if shape in ("face", "glance-frame"):
         return size, pixels
     x0, y0, width, height = CARD
     out = bytearray(size * size * 3)
@@ -99,6 +111,72 @@ def _sample(size, pixels, x, y):
         (pixels[i + c] * (1 - fx) + pixels[i + 3 + c] * fx) * (1 - fy)
         + (pixels[j + c] * (1 - fx) + pixels[j + 3 + c] * fx) * fy
         for c in range(3))
+
+
+def _cubic_weights(out_size, in_size):
+    """Catmull-Rom taps (first input pixel, weights) for each output pixel along one axis."""
+    scale = in_size / out_size
+    taps = []
+    for o in range(out_size):
+        centre = (o + 0.5) * scale - 0.5
+        first = math.floor(centre) - 1
+        weights = []
+        for k in range(4):
+            d = abs(centre - (first + k))
+            weights.append(1.5 * d ** 3 - 2.5 * d ** 2 + 1 if d < 1 else
+                           -0.5 * d ** 3 + 2.5 * d ** 2 - 4 * d + 2 if d < 2 else 0.0)
+        total = sum(weights)
+        taps.append((first, [w / total for w in weights]))
+    return taps
+
+
+def resize(width, height, pixels, out_width, out_height):
+    """RGB pixels scaled with a bicubic (Catmull-Rom) filter: sharp text, no blocky edges."""
+    across = _cubic_weights(out_width, width)
+    down = _cubic_weights(out_height, height)
+    mid = []  # the rows, resized across
+    for y in range(height):
+        row = pixels[y * width * 3:(y + 1) * width * 3]
+        out = bytearray(out_width * 3)
+        for ox, (first, weights) in enumerate(across):
+            for c in range(3):
+                v = sum(w * row[min(max(first + k, 0), width - 1) * 3 + c] for k, w in enumerate(weights))
+                out[ox * 3 + c] = min(255, max(0, round(v)))
+        mid.append(out)
+    result = bytearray()
+    for first, weights in down:
+        rows = [mid[min(max(first + k, 0), height - 1)] for k in range(4)]
+        result += bytes(min(255, max(0, round(sum(w * r[i] for w, r in zip(weights, rows)))))
+                        for i in range(out_width * 3))
+    return bytes(result)
+
+
+def screenshot(approved_dir, name, shape):
+    """An approved screen as a SHOT_SIZE square of RGB."""
+    size, pixels = screen(approved_dir, name, "face" if shape == "face" else "glance-frame")
+    if shape == "face":
+        return resize(size, size, pixels, SHOT_SIZE, SHOT_SIZE)
+    # The glance: clean up the card, cut to the content, enlarge it to fill the width, and centre it.
+    cleaned = bytearray(pixels)
+    rows = range(GLANCE_BOTTOM)
+    for y in rows:
+        for x in range(size):
+            i = (y * size + x) * 3
+            if _is_card(cleaned[i], cleaned[i + 1], cleaned[i + 2]):
+                cleaned[i:i + 3] = bytes(3)
+    lit = [(x, y) for y in rows for x in range(size) if any(cleaned[(y * size + x) * 3:(y * size + x) * 3 + 3])]
+    x0, x1 = min(x for x, _ in lit), max(x for x, _ in lit) + 1
+    y0, y1 = min(y for _, y in lit), max(y for _, y in lit) + 1
+    scale = SHOT_SIZE * GLANCE_FILL / (x1 - x0)
+    width, height = round((x1 - x0) * scale), round((y1 - y0) * scale)
+    crop = b"".join(cleaned[(y * size + x0) * 3:(y * size + x1) * 3] for y in range(y0, y1))
+    big = resize(x1 - x0, y1 - y0, crop, width, height)
+    out = bytearray(SHOT_SIZE * SHOT_SIZE * 3)
+    left, top = (SHOT_SIZE - width) // 2, (SHOT_SIZE - height) // 2
+    for y in range(height):
+        dst = ((top + y) * SHOT_SIZE + left) * 3
+        out[dst:dst + width * 3] = big[y * width * 3:(y + 1) * width * 3]
+    return bytes(out)
 
 
 def _cover(distance):
@@ -181,9 +259,8 @@ def build(out_dir=OUT, approved_dir=APPROVED):
     _write(paths["icon"], launcher_icon.store_icon(500, 10, ICON_BACKGROUND), filtered=True)
     _write(paths["banner"], banner(approved_dir), filtered=True)
     for file, name, shape in SCREENSHOTS:
-        size, pixels = screen(approved_dir, name, shape)
         paths[file] = os.path.join(out_dir, f"screenshot-{file}.png")
-        _write(paths[file], (size, size, pixels), filtered=True)
+        _write(paths[file], (SHOT_SIZE, SHOT_SIZE, screenshot(approved_dir, name, shape)), filtered=True)
     return paths
 
 

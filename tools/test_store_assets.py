@@ -53,12 +53,12 @@ class CommittedImages(unittest.TestCase):
         self.assertEqual(dimensions(path("banner.png")), (1440, 720))
         self.assertLessEqual(os.path.getsize(path("banner.png")), 2000 * KB)
 
-    def test_screenshots_are_square_png_under_150_kb(self):
+    def test_screenshots_are_square_png_of_one_size_under_150_kb(self):
         self.assertEqual(len(assets.SCREENSHOTS), 5)
         for file, _, _ in assets.SCREENSHOTS:
             name = f"screenshot-{file}.png"
             width, height = dimensions(path(name))
-            self.assertEqual(width, height, name)
+            self.assertEqual((width, height), (assets.SHOT_SIZE, assets.SHOT_SIZE), name)
             self.assertLessEqual(os.path.getsize(path(name)), 150 * KB, name)
 
 
@@ -76,10 +76,14 @@ class Drawing(unittest.TestCase):
         for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
             self.assertLessEqual(abs(got - want), 2)
 
-    def test_screens_are_cut_square(self):
-        for _, name, shape in assets.SCREENSHOTS:
-            size, pixels = assets.screen(assets.APPROVED, name, shape)
-            self.assertEqual(len(pixels), size * size * 3, name)
+    def test_glance_screenshot_is_on_plain_black_and_fills_the_width(self):
+        pixels = assets.screenshot(assets.APPROVED, "midweek-glance", "glance")
+        size = assets.SHOT_SIZE
+        lit = [x for y in range(size) for x in range(size) if any(pixels[(y * size + x) * 3:(y * size + x) * 3 + 3])]
+        self.assertGreaterEqual((max(lit) - min(lit)) / size, 0.85)
+        # Nothing of the card's flat purple is left.
+        self.assertFalse(any(assets._is_card(*pixels[i:i + 3]) and pixels[i] >= 16
+                             for i in range(0, len(pixels), 3)))
 
     def test_a_missing_screen_says_which(self):
         with self.assertRaisesRegex(FileNotFoundError, "midweek-glance"):

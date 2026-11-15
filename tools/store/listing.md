@@ -46,7 +46,7 @@ LIMITS
 - A workout close to a points line shows a range, such as 100-200?, until you answer its check. The week counts the lower number until then.
 - PointTally doesn't connect to the programme. It works from the published table and can't see your official tally or your official goal, so you set the weekly goal yourself.
 - The week runs Saturday to Friday.
-- It starts with the week you install it in. Earlier workouts that week count, older ones don't.
+- It starts with the week you install it in. Workouts from earlier that week are listed, but older ones aren't. If a listed workout ended longer ago than your watch remembers your heart rate, PointTally asks about it, or for a run, swim or ride scores it on speed alone.
 - Only workouts recorded on this watch count.
 - If the watch restarts before a workout is scored, its heart rate may be lost. The workout then shows as unknown, not zero, and PointTally asks about it.
 - It scores finished workouts. It doesn't show points during a workout.
