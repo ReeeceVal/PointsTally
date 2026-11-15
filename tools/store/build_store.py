@@ -9,13 +9,16 @@ this file: this tool only reads them, and stops on a missing or malformed one ra
 another (a new ID would be a new app that no install could update to). The repo's manifest keeps
 its own ID for the kit and development builds; the store's ID goes only into a temporary copy.
 
-It refuses uncommitted changes, a tag that doesn't exist or doesn't match its Version.mc, and a
-beta version for the real build (and a release for the beta, so the beta's versions keep
-rising). It checks the tag out into a
-temporary worktree, swaps the ID into that copy's manifest, makes the generated rules there, runs
-tools/ci/store_export.py --local with the developer key (outside the repo), then reads the ID
-back out of the finished file (a 7-Zip archive, read with Windows' tar). Last, it prints the
-version to type into the upload form: the manifest has none, Version.mc holds it.
+It builds only a real release: the tag must be the one GitHub has (Release.cmd -Tag makes and
+pushes it), on a commit merged into origin/main, and match its own Version.mc. A tag made by hand
+on an unmerged branch is refused, with no way round it. It also refuses uncommitted changes, a
+beta version for the real build, and a release for the beta (so the beta's versions keep
+rising). It checks the tag out into a temporary worktree, swaps the ID into that copy's
+manifest, makes the generated rules there, runs tools/ci/store_export.py --local with the
+developer key (outside the repo), then reads the ID back out of the finished file (a 7-Zip
+archive, read with Windows' tar). Last, it prints the version to type into the upload form: the
+manifest has none, Version.mc holds it. A beta's is numbers only (1.0.0-b5 is typed as 1.0.5,
+the user's choice, 15 Nov), and the beta listing keeps that style for good.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -100,18 +103,71 @@ def version_problems(version, beta):
     if parts[3] is None and beta:
         return [f"{version} is a release, and the store beta takes only beta versions (1.0.0-bN), so "
                 f"its versions keep rising. Build the real file: Build-Store.cmd without -Beta."]
+    if parts[3] is not None and parts[3] >= 100:
+        return [f"{version}: a beta's number must stay under 100, or its upload-form version "
+                f"(X.Y.(Z*100+N)) would run into the next patch's."]
     return []
 
 
 def form_version(version):
-    """(the version as it is, a numbers-only one for a form that takes only numbers, or None).
+    """The version to type into the upload form.
 
-    X.Y.Z-bN becomes X.Y.(Z*100+N), so betas keep rising: 1.0.0-b4 is 1.0.4, 1.0.1-b2 is 1.0.102.
-    From b100 on it could collide with the next patch's betas, so there is no suggestion."""
+    A release as it is. A beta numbers only (the user's choice, 15 Nov): X.Y.Z-bN becomes
+    X.Y.(Z*100+N), so betas keep rising: 1.0.0-b4 is 1.0.4, 1.0.1-b2 is 1.0.102. N stays under 100
+    (version_problems), or it would collide with the next patch's betas."""
     major, minor, patch, beta = versions.parse(version)
-    if beta is None or beta >= 100:
-        return version, None
-    return version, f"{major}.{minor}.{patch * 100 + beta}"
+    if beta is None:
+        return version
+    return f"{major}.{minor}.{patch * 100 + beta}"
+
+
+def remote_tag_commit(ls_remote, tag):
+    """The commit a tag names in `git ls-remote origin refs/tags/<tag> refs/tags/<tag>^{}` output.
+
+    An annotated tag (Release.cmd -Tag makes those) lists the tag object and, as <ref>^{}, the
+    commit it points at; a lightweight one lists the commit alone. None when origin hasn't it."""
+    refs = {}
+    for line in ls_remote.splitlines():
+        sha, _, ref = line.strip().partition("\t")
+        if sha and ref:
+            refs[ref.strip()] = sha.strip().lower()
+    return refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}")
+
+
+def run_git(*args, cwd=REPO):
+    """(exit status, output) of a git command."""
+    done = subprocess.run(["git", *args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                          errors="replace", check=False)
+    return done.returncode, done.stdout
+
+
+def check_tag(tag):
+    """The commit of a released tag. Raises StoreError unless the tag is GitHub's and on main."""
+    how = "Release.cmd -Tag tags the merged release on main and pushes the tag"
+    status, _ = run_git("fetch", "--quiet", "origin", "main")
+    if status != 0:
+        raise StoreError("couldn't fetch origin/main, so the tag can't be checked against GitHub. "
+                         "Check the connection and try again.")
+    status, listed = run_git("ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
+    if status != 0:
+        raise StoreError(f"couldn't ask GitHub for the tag {tag}: {listed.strip()}")
+    remote = remote_tag_commit(listed, tag)
+    status, local = run_git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}")
+    local = local.strip().lower() if status == 0 else ""
+    if not remote:
+        hint = (f" The local {tag} was made by hand: delete it (git tag -d {tag})." if local else "")
+        raise StoreError(f"GitHub has no tag {tag}, so it isn't a release.{hint} Release it first "
+                         f"(Release.cmd, merge its PR, then Release.cmd -Tag: {how}).")
+    if not local:
+        raise StoreError(f"there's no local tag {tag}, though GitHub has one: git fetch --tags, then try again.")
+    if local != remote:
+        raise StoreError(f"the local tag {tag} points at {local[:7]}, but GitHub's at {remote[:7]}. Use GitHub's: "
+                         f"git tag -d {tag}, then git fetch --tags.")
+    status, _ = run_git("merge-base", "--is-ancestor", local, "origin/main")
+    if status != 0:
+        raise StoreError(f"the tag {tag} is on a commit that isn't merged into origin/main, so it isn't a release. "
+                         f"{how}.")
+    return local
 
 
 def iq_contents(manifest_text):
@@ -148,11 +204,10 @@ def read_iq_manifest(path):
 
 
 def git(*args, cwd=REPO, check=True):
-    done = subprocess.run(["git", *args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors="replace", check=False)
-    if check and done.returncode != 0:
-        raise StoreError(f"git {' '.join(args)} failed: {done.stdout.strip()}")
-    return done.stdout
+    status, output = run_git(*args, cwd=cwd)
+    if check and status != 0:
+        raise StoreError(f"git {' '.join(args)} failed: {output.strip()}")
+    return output
 
 
 def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
@@ -174,14 +229,13 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
     if not os.path.isfile(key):
         raise StoreError(f"the developer key isn't at {key}.")
     tag = tag or f"v{versions.read()}"
-    if not git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}", check=False).strip():
-        raise StoreError(f"there's no tag {tag}. Release it first (Release.cmd, then Release.cmd -Tag), "
-                         f"or git fetch --tags.")
+    commit = check_tag(tag)
     temp = tempfile.mkdtemp(prefix="pointtally_store_")
     source = os.path.join(temp, "src")
     checked = False
     try:
-        git("worktree", "add", "--detach", "--quiet", source, tag)
+        # The checked commit, not the tag's name, so the tag can't move in between.
+        git("worktree", "add", "--detach", "--quiet", source, commit)
         try:
             version = versions.read(os.path.join(source, VERSION_MC))
         except (OSError, ValueError) as error:
@@ -214,15 +268,15 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
         git("worktree", "remove", "--force", source, check=False)
         shutil.rmtree(temp, ignore_errors=True)
         git("worktree", "prune", check=False)
-    as_is, numbers = form_version(version)
     print("")
     print(f"Store upload file ({form}): {out} ({os.path.getsize(out) // 1024} KB)")
     print(f"  App ID {app_id}; {len(products)} watches ({', '.join(products)}), {len(parts)} part numbers")
-    print(f"  Version to type into the upload form: {as_is}")
-    if numbers:
-        print(f"  If the form takes numbers only, type {numbers} instead (unchecked: no beta version has been typed yet).")
     if beta:
+        print(f"  Version to type into the upload form: {form_version(version)} (that is {version})")
+        print("  The beta listing keeps this numbers-only style for good, and a beta's number stays under 100.")
         print("  Tick 'Beta App' when uploading it.")
+    else:
+        print(f"  Version to type into the upload form: {form_version(version)}")
     return out
 
 

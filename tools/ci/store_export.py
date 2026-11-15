@@ -20,12 +20,14 @@ Exit code 0 means the file was built and clean. Stdlib only, like the other CI s
 """
 
 import argparse
+import glob
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 JUNGLE = "apps/glance/monkey.jungle"
@@ -33,6 +35,8 @@ OUT = "apps/glance/bin/store/Tally.iq"
 # --local's JVM: 768 MB for an export of every watch (384 MB, compile_check's, is for one watch).
 LOCAL_JVM = ["-Xms32m", "-Xmx768m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8"]
 MONKEYBRAINS = "com.garmin.monkeybrains.Monkeybrains"
+# --local's JVM crash files: <temp>/pointtally_jvm_<pid>_hs_err.log and _replay.log.
+CRASH_PREFIX = "pointtally_jvm_"
 # SDK 9.2: "WARNING: fr165: The launcher icon (56x56) isn't compatible with the specified launcher
 # icon size of the device 'fr165' (54x54). The image will be scaled to the target size."
 # This matches those words, so when the SDK version changes, check they are still what it prints.
@@ -79,9 +83,23 @@ def compiler(local):
     if jar is None:
         return None
     # A crashed JVM writes hs_err and replay files to its working folder unless told otherwise.
-    crash = os.path.join(tempfile.gettempdir(), "pointtally_store_%p")
+    crash = os.path.join(tempfile.gettempdir(), CRASH_PREFIX + "%p")
     return ["java", *LOCAL_JVM, f"-XX:ErrorFile={crash}_hs_err.log", f"-XX:ReplayDataFile={crash}_replay.log",
             "-cp", jar, MONKEYBRAINS]
+
+
+def crash_files(since, folder=None):
+    """The JVM crash files (--local's) written in the temp folder since a time.time() value."""
+    folder = folder or tempfile.gettempdir()
+    found = []
+    for pattern in ("*_hs_err.log", "*_replay.log"):
+        for path in glob.glob(os.path.join(folder, CRASH_PREFIX + pattern)):
+            try:
+                if os.path.getmtime(path) >= since - 1:
+                    found.append(path)
+            except OSError:
+                pass
+    return sorted(found)
 
 
 def export(key, out, jungle=JUNGLE, command=None):
@@ -103,11 +121,13 @@ def run(key, out, jungle=JUNGLE, local=False):
     A failed export's partial file is deleted, so nothing half-built can be uploaded."""
     if os.path.exists(out):
         os.remove(out)
+    started = time.time()
     command = compiler(local)
     if command is None:
         status, output = 127, "couldn't find the Connect IQ SDK's monkeybrains.jar (current-sdk.cfg or monkeyc on PATH)"
     else:
         status, output = export(key, out, jungle, command)
+    crashes = crash_files(started) if local else []
     if local:
         print(output, flush=True)
     else:
@@ -119,6 +139,15 @@ def run(key, out, jungle=JUNGLE, local=False):
     if status != 0 and built:
         os.remove(out)
         built = False
+    # A crash file is kept and named when the export failed, and tidied away when it didn't.
+    if problems:
+        problems += [f"the JVM left a crash file: {path}" for path in crashes]
+    else:
+        for path in crashes:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
     for problem in problems:
         print(f"Store export: {problem}" if local else f"::error title=Store upload file::{problem}", flush=True)
     size = f"{os.path.getsize(out) // 1024} KB" if built else "not built"

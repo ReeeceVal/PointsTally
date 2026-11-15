@@ -73,28 +73,28 @@ glance to publish", which narrows D-032's two listings to one for now.
 
 **Before the upload**
 
-- [x] `install-cutoff` merged (a stranger's first open asks nothing about earlier weeks). #138.
+- [x] `install-cutoff` merged (a stranger's first open asks nothing about earlier weeks). PR #138.
 - [ ] The developer key is backed up off the PC (two places), and the README's developer half
       says why. Checked by the user.
 - [x] `apps/glance/resources/settings/settings.xml` offers weekly goal, the birth date group,
       max HR override and step alerts, with the same ranges as the on-watch menu; a change made
       from the phone reaches the glance and the next wake (`onSettingsChanged`). Unit test for
-      the ranges against `NumberRange`; simulator (Trigger App Settings). `phone-settings` (#133);
+      the ranges against `NumberRange`; simulator (Trigger App Settings). `phone-settings` (issue #133, PR #145);
       the phone checks themselves run in the private beta.
 - [x] Every product in the glance manifest builds in CI and launches headless in the simulator
       with its glance and background peaks within budget (decision 11). A failure on any
       product fails the release's PR (a PR that changes the version); other PRs skip this.
-      `ci-watch-checks` (#172).
+      `ci-watch-checks` (PR #172).
 - [ ] One representative of each screen group on the launch list passes the screens tour in
       CI against its own approved images, and the user has looked through each new set.
 - [ ] Glance and background peaks unchanged within 1 KB on every listed product (CI `HEALTH`).
 - [x] Launcher icons at each product's own size (VA5 56, FR165 54, fenix 7X 40), so the export
-      prints no scaling warning. `store-watch-list` (#174); the export fails on one (#176).
+      prints no scaling warning. `store-watch-list` (PR #174); the export fails on one (PR #176).
 - [x] `Build-Store.cmd` (`tools/store/build_store.py`) builds `Tally.iq` from a release tag
       with the real key, `-e -r -w -l 3`, with the store's app ID, refuses a beta version or a
       dirty tree, and prints the version to type into the upload form. CI runs the same export
       with its throwaway key when `apps/glance` or `shared/` changes, so a packaging error fails
-      the PR. `ci-store-export` (#176), `build-store` (#168).
+      the PR. `ci-store-export` (PR #176), `build-store` (issue #168, PR #186).
 - [ ] Store assets under `tools/store/assets/`, made by `tools/store/assets.py` from the
       approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
       size limits below. Repo checks: no brand words in them or in the listing text.
@@ -108,7 +108,7 @@ glance to publish", which narrows D-032's two listings to one for now.
 - [x] First open of the app asks once for weekly goal and birth date, then never again; backing
       out counts as answered and leaves the defaults (decision 10). Mirrors the Settings and
       phone paths; a test covers asked once and each value reaching the summary.
-      `first-open-prompt` (#173).
+      `first-open-prompt` (PR #173).
 
 **Beta (private)**
 
@@ -137,16 +137,20 @@ attribute and needs none: the version is typed into the upload form. Use `Versio
 `-o` needs a folder part (forum: a bare name fails on some SDKs). The store's minimum SDK for
 uploads is 8.1 (Jul 2025); we are on 9.2.
 
-Built (`build-store`, 15 Nov): `Build-Store.cmd` runs `tools/store/build_store.py`, which checks
-the tag out into a temporary worktree, swaps the ID into that copy's manifest, makes the
-generated rules there and calls `tools/ci/store_export.py --local`. `--local` calls the SDK's
-`monkeybrains.jar` with `-Xmx768m` instead of `monkeyc.bat` (its fixed 1 GB heap crashed this
-PC's JVM on 9 Nov), sends crash files to the temp folder and prints no GitHub annotations; CI's
-call is unchanged. The file lands in `dist\store\release\Tally.iq` (`beta\` for `-Beta`; one
-name, so the `.prg` inside stays `Tally.prg`), and the tool reads its `manifest.xml` back with
-Windows' `tar` (the `.iq` is 7-Zip) to check the ID. The version it prints is `Version.mc`'s; for
-a beta it also prints a numbers-only form, `X.Y.(Z*100+N)` (1.0.0-b4 is 1.0.4), in case the
-form refuses `-bN`: the field's format is still unconfirmed.
+Built (`build-store`, 15 Nov): `Build-Store.cmd` runs `tools/store/build_store.py`. It takes
+only a real release's tag: after fetching, the local tag's commit must equal GitHub's (the
+peeled commit of the annotated tag `Release.cmd -Tag` pushes) and be merged into
+`origin/main`, with no bypass. It checks that commit out into a temporary worktree, swaps the
+ID into that copy's manifest, makes the generated rules there and calls
+`tools/ci/store_export.py --local`. `--local` calls the SDK's `monkeybrains.jar` with
+`-Xmx768m` instead of `monkeyc.bat` (its fixed 1 GB heap crashed this PC's JVM on 9 Nov), sends
+crash files to the temp folder (deleted after a good run, named in the error after a failed
+one) and prints no GitHub annotations; CI's call is unchanged. The file lands in
+`dist\store\release\Tally.iq` (`beta\` for `-Beta`; one name, so the `.prg` inside stays
+`Tally.prg`), and the tool reads its `manifest.xml` back with Windows' `tar` (the `.iq` is
+7-Zip) to check the ID. The version it prints is `Version.mc`'s for a release. A beta is typed
+numbers only (user, 15 Nov): `X.Y.(Z*100+N)`, so `1.0.0-b5` is `1.0.5`. The beta listing keeps
+that style for good, and a beta's number stays under 100 (the tool refuses b100).
 
 **Watch checks (decision 11, moved here from `022` on 8 Nov).** The store offers the app to
 every product in the manifest, whatever the description says, so the manifest is the promise
@@ -288,9 +292,9 @@ CI export step are separate files and revert cleanly.
 - 2 Nov 2026: `monkeyc -e -r -w -l 3` export of the glance app in CI's image, SDK 9.2.0, with a
   throwaway key: 7 of 7 builds, `Tally.iq` 530 KB; contents and warnings as in Approach.
 - 15 Nov 2026 (`build-store`): `build_store.py` on this PC with the real key, SDK 9.2.0, both
-  forms, from throwaway local tags at the branch's HEAD (no plain release tag exists yet; the
-  tags were deleted): 8 of 8 builds (5 watches, 8 part numbers) each, 731 KB, no scaling
-  warning. The release file's manifest carries `d1a1e463…`, the beta's `f7f5f803…`, neither
-  the kit's ID; the repo's manifest unchanged, no worktree, temp folder or `hs_err` left.
-  Against the real tags: `Build-Store.cmd` refuses `v1.0.0-b4` as a beta version, and
-  `-Beta` from `v1.0.0-b4` fails, rightly, on that older tag's scaled launcher icons.
+  forms, from throwaway local tags at the branch's HEAD (deleted after). That was before the
+  tag check existed, which now refuses such tags: 8 of 8 builds (5 watches, 8 part numbers)
+  each, 731 KB, no scaling warning. The release file's manifest carries `d1a1e463…`, the
+  beta's `f7f5f803…`, neither the kit's ID; the repo's manifest unchanged, no worktree, temp
+  folder or `hs_err` left. Not yet seen: a full real-key build that passes the tag check,
+  which needs the next beta tag on main (`v1.0.0-b4` predates the launcher icons).
