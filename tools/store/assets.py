@@ -51,6 +51,12 @@ def _is_card(r, g, b):
     return g <= 2 and abs(r - b) <= 6
 
 GLANCE_BOTTOM = 116
+# The glance's icon is drawn by the watch (the simulator), and its approved render shows only
+# part of the ring: no dark rest arc and no arrowhead. The screenshot swaps it for the app's
+# own launcher icon, drawn whole at the screenshot's size, on a disc of the store icon's colour.
+# Where the icon sits in the 390 px frame: its 54 px box's top-left corner and size.
+GLANCE_ICON_BOX = (34, 46, 54)
+GLANCE_ICON_REACH = 31     # the disc's radius around the icon, in frame pixels
 # The banner: the glance on the left, the week on the right.
 BANNER_LEFT = ("midweek-glance", "card")
 BANNER_RIGHT = ("midweek-week", "face")
@@ -156,17 +162,23 @@ def screenshot(approved_dir, name, shape):
     size, pixels = screen(approved_dir, name, "face" if shape == "face" else "glance-frame")
     if shape == "face":
         return resize(size, size, pixels, SHOT_SIZE, SHOT_SIZE)
-    # The glance: clean up the card, cut to the content, enlarge it to fill the width, and centre it.
+    # The glance: clean up the card, swap in the whole icon, cut to the content, enlarge it to
+    # fill the width, and centre it.
     cleaned = bytearray(pixels)
-    rows = range(GLANCE_BOTTOM)
-    for y in rows:
+    ix, iy, isize = GLANCE_ICON_BOX
+    icx, icy = ix + isize / 2, iy + isize / 2
+    for y in range(GLANCE_BOTTOM):
         for x in range(size):
             i = (y * size + x) * 3
-            if _is_card(cleaned[i], cleaned[i + 1], cleaned[i + 2]):
+            if _is_card(cleaned[i], cleaned[i + 1], cleaned[i + 2])                     or math.hypot(x + 0.5 - icx, y + 0.5 - icy) < GLANCE_ICON_REACH + 2:
                 cleaned[i:i + 3] = bytes(3)
-    lit = [(x, y) for y in rows for x in range(size) if any(cleaned[(y * size + x) * 3:(y * size + x) * 3 + 3])]
-    x0, x1 = min(x for x, _ in lit), max(x for x, _ in lit) + 1
-    y0, y1 = min(y for _, y in lit), max(y for _, y in lit) + 1
+    lit = [(x, y) for y in range(GLANCE_BOTTOM) for x in range(size)
+           if any(cleaned[(y * size + x) * 3:(y * size + x) * 3 + 3])]
+    reach = GLANCE_ICON_REACH + 1
+    x0 = math.floor(min(min(x for x, _ in lit), icx - reach))
+    x1 = math.ceil(max(max(x for x, _ in lit) + 1, icx + reach))
+    y0 = math.floor(min(min(y for _, y in lit), icy - reach))
+    y1 = math.ceil(max(max(y for _, y in lit) + 1, icy + reach))
     scale = SHOT_SIZE * GLANCE_FILL / (x1 - x0)
     width, height = round((x1 - x0) * scale), round((y1 - y0) * scale)
     crop = b"".join(cleaned[(y * size + x0) * 3:(y * size + x1) * 3] for y in range(y0, y1))
@@ -176,6 +188,22 @@ def screenshot(approved_dir, name, shape):
     for y in range(height):
         dst = ((top + y) * SHOT_SIZE + left) * 3
         out[dst:dst + width * 3] = big[y * width * 3:(y + 1) * width * 3]
+    # The icon, drawn at its enlarged size, over its disc.
+    side = round(isize * scale)
+    _, _, icon = launcher_icon.draw(side)
+    ox = left + (icx - x0) * scale - side / 2
+    oy = top + (icy - y0) * scale - side / 2
+    radius = GLANCE_ICON_REACH * scale
+    pad = math.ceil((GLANCE_ICON_REACH - isize / 2) * scale) + 1
+    for py in range(-pad, side + pad):
+        for px in range(-pad, side + pad):
+            x, y = round(ox) + px, round(oy) + py
+            disc = _cover(radius - math.hypot(x + 0.5 - (ox + side / 2), y + 0.5 - (oy + side / 2)))
+            alpha = icon[(py * side + px) * 4 + 3] / 255 if 0 <= px < side and 0 <= py < side else 0
+            i = (y * SHOT_SIZE + x) * 3
+            for c in range(3):
+                base = out[i + c] * (1 - disc) + ICON_BACKGROUND[c] * disc
+                out[i + c] = round(base * (1 - alpha) + (icon[(py * side + px) * 4 + c] * alpha if alpha else 0))
     return bytes(out)
 
 
