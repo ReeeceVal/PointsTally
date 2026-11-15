@@ -468,6 +468,16 @@ class JournalTest(unittest.TestCase):
         self.assertIn("LOST LOG: lines 6-8", text)
         self.assertIn("EVICTED: 3 line(s)", text)
 
+    def test_health_report_gives_the_history_length_and_a_cut_short_walk(self):
+        ok = qr.parse_glance_log([health_line(extra=",0,0,0,183,1.0.0")])
+        self.assertEqual(ok.health[0]["history"], 183)
+        self.assertIn("Activity history: 183 entries", "\n".join(qr.health_report(ok, {})))
+        cut = qr.parse_glance_log([health_line(extra=f",0,0,0,{qr.MAX_HISTORY_WALK + 1},1.0.0")])
+        self.assertIn("HISTORY CUT SHORT", "\n".join(qr.health_report(cut, {})))
+        # A line from before the counter: the version isn't read as a history length.
+        old = qr.parse_glance_log([health_line(extra=",0,0,0,1.0.0")])
+        self.assertNotIn("Activity history", "\n".join(qr.health_report(old, {})))
+
     def test_state_carries_the_last_line_and_resets_with_the_journal(self):
         log = qr.parse_glance_log([journal_line(T0, 1, 12, 2)])
         self.assertEqual(qr.next_state({"journal_last": 80}, log), {"journal_last": 12, "journal_evicted": 2})

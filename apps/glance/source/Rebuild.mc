@@ -28,6 +28,9 @@ module Rebuild {
     //! Unrebuilt history entries kept per read, newest first.
     const KEEP_NEWEST = 5;
     //! A bound on the history walk, so an unexpectedly long history can't trip the watchdog.
+    //! The history lists the activity files on the watch, which watches cap at about 200
+    //! (history-walk-cap, PLATFORM.md). The iterator is oldest first, so a walk cut short here
+    //! never reaches the newest: noteWalk says so rather than failing silently.
     const MAX_HISTORY_WALK = 400;
     //! Older activities can't have HR history left, and their week has frozen.
     const MAX_AGE_SEC = 8 * 86400;
@@ -313,12 +316,15 @@ module Rebuild {
         unrebuilt = 0;
         var fake = historyForTest;
         if (fake != null) {
-            for (var i = 0; i < fake.size(); i++) {
+            // The same cap as the watch's walk below.
+            var n = fake.size() < MAX_HISTORY_WALK ? fake.size() : MAX_HISTORY_WALK;
+            for (var i = 0; i < n; i++) {
                 if (wanted(rows, fake[i][0], fake[i][1], cutoff, notBefore, byEnd)) {
                     unrebuilt++;
                     keepNewest(kept, fake[i], keep);
                 }
             }
+            noteWalk(n, fake.size() > n);
             return kept;
         }
         if (!(UserProfile has :getUserActivityHistory)) {
@@ -352,7 +358,20 @@ module Rebuild {
             }
             activity = iterator.next();
         }
+        // At the cap, `activity` is already the entry after the last one walked.
+        noteWalk(walked, activity != null);
         return kept;
+    }
+
+    //! Records how many entries the walk saw (Health.H_HISTORY): the entries walked, plus the
+    //! one past the cap when the walk was `cutShort`, so a value over MAX_HISTORY_WALK means the
+    //! newest activities weren't reached. Journalled once when that starts, not every wake.
+    function noteWalk(walked as Number, cutShort as Boolean) as Void {
+        var before = Health.values()[Health.H_HISTORY];
+        Health.set(Health.H_HISTORY, cutShort ? walked + 1 : walked);
+        if (cutShort && before <= MAX_HISTORY_WALK) {
+            Journal.problem("HISTCAP," + Clock.now().value() + "," + walked);
+        }
     }
 
     //! Inserts `row` into `kept` (newest start first) and drops the oldest past `limit`.
