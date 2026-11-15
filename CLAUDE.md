@@ -330,7 +330,11 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   the release sources, a fixed `Clock`, and `ScreenTour.mc` as the entry) seeds five states
   from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,
   `compare.py` checks the crops against `approved/` and the glance's memory, `approve.py`
-  accepts them. The simulator wipes Storage when it restarts, which it must do to switch
+  accepts them. Each screen type on the launch list has its own set (`store-screens`,
+  `compare.py`'s `SETS`): the VA5's in `approved/`, the VA6's, FR165's (also for the FR165
+  Music) and fenix 7X's in `approved/<watch>/`, toured by CI's Screens tour job
+  (`tools/ci/screen_sets.py`). Their fonts differ, so no watch stands in for another's
+  screens. The simulator wipes Storage when it restarts, which it must do to switch
   between app and glance, so the glance's summaries are a table in `StandardTour.mc` that the
   app run checks against the real `Week.update`. `ScreenTour.mc` is the tour's engine; its states
   come from `StandardTour.mc` here, or for the screen catalogue (`Catalogue.cmd`, CI on request

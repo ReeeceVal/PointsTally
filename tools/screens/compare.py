@@ -38,23 +38,21 @@ DEFAULT_APPROVED = os.path.join(HERE, "approved")
 # their peak is reported.
 BUDGETS = {"glance": 48 * 1024}
 # The screen sets CI checks (store-screens): one watch per screen type on the store's launch list
-# (the glance app's manifest), each against its own approved images in approved/<folder>/. A set
-# compares every screen, or only its glances ("only": "glance"), for a watch that shares its app
-# screens with another set but has a glance area of its own. "apps" and "glances" are the listed
-# watches it stands for; test_ci.py checks each listed watch is in exactly one of each.
+# (the glance app's manifest), each against its own approved images in approved/<folder>/.
+# "covers" are the listed watches it stands for; test_ci.py checks each is in exactly one set.
 # The VA5 set is the original, in approved/ itself, and the glance job checks it; the Screens
 # tour job (tools/ci/screen_sets.py) checks the rest.
-# From the SDK's device files, the VA5, VA6, FR165 and FR165 Music are all round 390 px AMOLED and
-# the fenix 7X round 280 px MIP, but the fonts differ: the VA6's and FR165's app screens differ
-# from the VA5's on every screen (CI, 15 Nov), so each is a set of its own. Glance areas: VA5
-# 260x141, VA6 274x146, FR165 and FR165 Music 261x124, fenix 7X 191x63.
+# From the SDK's device files the VA5, VA6, FR165 and FR165 Music are all round 390 px AMOLED and
+# the fenix 7X round 280 px MIP, but the fonts and glance areas differ (VA5 260x141, VA6 274x146,
+# FR165 261x124): the VA6's and FR165's screens differed from the VA5's on every screen in CI
+# (15 Nov), so each is a set. The FR165 Music's differed from the FR165's only in 31 pixels of
+# the screen's rim, the same on every screen, so the FR165 stands for it.
 DEFAULT_DEVICE = "vivoactive5"
 SETS = {
-    "vivoactive5": {"folder": "", "only": None, "apps": ["vivoactive5"], "glances": ["vivoactive5"]},
-    "vivoactive6": {"folder": "vivoactive6", "only": None, "apps": ["vivoactive6"], "glances": ["vivoactive6"]},
-    "fr165": {"folder": "fr165", "only": None, "apps": ["fr165"], "glances": ["fr165"]},
-    "fr165m": {"folder": "fr165m", "only": None, "apps": ["fr165m"], "glances": ["fr165m"]},
-    "fenix7x": {"folder": "fenix7x", "only": None, "apps": ["fenix7x"], "glances": ["fenix7x"]},
+    "vivoactive5": {"folder": "", "covers": ["vivoactive5"]},
+    "vivoactive6": {"folder": "vivoactive6", "covers": ["vivoactive6"]},
+    "fr165": {"folder": "fr165", "covers": ["fr165", "fr165m"]},
+    "fenix7x": {"folder": "fenix7x", "covers": ["fenix7x"]},
 }
 
 
@@ -64,11 +62,6 @@ def set_dirs(device, new_root=DEFAULT_NEW, approved_root=DEFAULT_APPROVED):
     if not folder:
         return new_root, approved_root
     return os.path.join(new_root, folder), os.path.join(approved_root, folder)
-
-
-def kept(rows, only):
-    """The rows whose images a set compares: all of them, or only the screens named only."""
-    return [row for row in rows if only is None or row["screen"] == only]
 
 
 # The share of a budget that warns before it fails.
@@ -134,9 +127,9 @@ def check_memory(rows):
     return over, near, peaks
 
 
-def compare(new_dir, approved_dir, only=None, label=""):
-    """The problem lines, the warning lines and the summary line. only limits the images to one
-    kind of screen (the memory is checked for all); label (a set's folder) goes in each line."""
+def compare(new_dir, approved_dir, label=""):
+    """The problem lines, the warning lines and the summary line. label (a set's folder) goes in
+    each line."""
     with open(os.path.join(new_dir, "screens.csv"), newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     over, near, peaks = check_memory(rows)
@@ -144,7 +137,7 @@ def compare(new_dir, approved_dir, only=None, label=""):
     problems = [f"OVER BUDGET,{prefix}{line}" for line in over]
     images, changed_count = [], 0
     names = set()
-    for row in kept(rows, only):
+    for row in rows:
         file = f"{row['state']}-{row['screen']}"
         name = prefix + file
         names.add(file)
@@ -173,7 +166,7 @@ def compare(new_dir, approved_dir, only=None, label=""):
     if images:
         png.write_png(os.path.join(new_dir, "contact.png"), *contact_sheet(images))
     warnings = [f"NEAR BUDGET,{prefix}{line}" for line in near]
-    summary = f"SCREENS,{label + ',' if label else ''}{len(names)} checked,{changed_count} changed"
+    summary = f"SCREENS,{label + ',' if label else ''}{len(rows)} checked,{changed_count} changed"
     for kind in ("glance", "app"):
         if kind in peaks:
             budget = BUDGETS.get(kind)
@@ -189,9 +182,7 @@ def main(argv):
     parser.add_argument("--approved", help="the approved ones (default: approved/, or approved/<watch>/)")
     args = parser.parse_args(argv)
     new, approved = set_dirs(args.device)
-    screen_set = SETS[args.device]
-    problems, warnings, summary = compare(args.new or new, args.approved or approved, screen_set["only"],
-                                          screen_set["folder"])
+    problems, warnings, summary = compare(args.new or new, args.approved or approved, SETS[args.device]["folder"])
     for line in problems + warnings:
         print(line)
     print(summary)

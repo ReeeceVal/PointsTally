@@ -383,20 +383,17 @@ class ScreensCompareTest(unittest.TestCase):
 class ScreenSetsTest(unittest.TestCase):
     """One screen set per screen type of the launch list (store-screens)."""
 
-    def test_every_listed_watch_is_in_one_set_for_its_app_screens_and_one_for_its_glance(self):
+    def test_every_listed_watch_is_in_one_set(self):
         listed = sorted(wc.listed_watches() + sorted(wc.COVERED))
-        for kind in ("apps", "glances"):
-            covered = sorted(w for s in cmp.SETS.values() for w in s[kind])
-            self.assertEqual(covered, listed, kind)
+        self.assertEqual(sorted(w for s in cmp.SETS.values() for w in s["covers"]), listed)
 
     def test_each_set_tours_a_watch_it_stands_for_in_a_folder_of_its_name(self):
         # Approve-Screens.cmd takes a folder's name for its watch.
         for device, screen_set in cmp.SETS.items():
-            self.assertIn(device, screen_set["apps"] + screen_set["glances"])
+            self.assertIn(device, screen_set["covers"])
             self.assertEqual(screen_set["folder"], "" if device == cmp.DEFAULT_DEVICE else device)
-            self.assertIn(screen_set["only"], (None, "glance"))
 
-    def test_a_glance_only_set_compares_only_its_glances(self):
+    def test_a_sets_lines_carry_its_folder(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         new, approved = os.path.join(tmp, "new"), os.path.join(tmp, "approved")
@@ -405,13 +402,13 @@ class ScreenSetsTest(unittest.TestCase):
         for name in ("goal-glance", "goal-week"):
             png.write_png(os.path.join(new, name + ".png"), 2, 2, b"\x10" * 12)
         png.write_png(os.path.join(approved, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        png.write_png(os.path.join(approved, "stale-glance.png"), 2, 2, b"\x10" * 12)
         with open(os.path.join(new, "screens.csv"), "w", encoding="utf-8") as f:
             f.write(f"state,screen,used\ngoal,glance,1000\ngoal,week,{60 * 1024}\n")
-        problems, _, summary = cmp.compare(new, approved, "glance", "fr165")
-        self.assertEqual(problems, [])
-        self.assertEqual(summary, "SCREENS,fr165,1 checked,0 changed,glance peak 1.0 KB of 48,app peak 60.0 KB")
-        # Every screen, as the VA5's set: the week has no approved image.
-        self.assertEqual(cmp.compare(new, approved)[0], ["NEW,goal-week,no approved image"])
+        problems, _, summary = cmp.compare(new, approved, "fr165")
+        self.assertEqual(problems, ["NEW,fr165/goal-week,no approved image",
+                                    "MISSING,fr165/stale-glance,approved but not captured"])
+        self.assertEqual(summary, "SCREENS,fr165,2 checked,1 changed,glance peak 1.0 KB of 48,app peak 60.0 KB")
 
     def test_the_screens_jobs_lines_cover_every_set(self):
         log = "\n".join([

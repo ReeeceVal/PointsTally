@@ -8,7 +8,7 @@ show GlanceDemo's data only: nothing personal goes into the public repo. It then
 README's hero strip (hero.py, ROADMAP #023): commit docs/images/readme-hero.png with them.
 
 --device approves another watch's set (compare.py's SETS, store-screens) from bin/new/<watch>/
-into approved/<watch>/, only the screens that set compares. The hero comes from the VA5's alone.
+into approved/<watch>/. The hero comes from the VA5's alone.
 
 Stdlib only, like the other CI scripts.
 """
@@ -32,10 +32,10 @@ def main(argv):
     args = parser.parse_args(argv)
     new, approved = compare.set_dirs(args.device)
     new = args.new or new
-    screen_set = compare.SETS[args.device]
-    label = f"{screen_set['folder']}/" if screen_set["folder"] else ""
+    folder = compare.SETS[args.device]["folder"]
+    label = f"{folder}/" if folder else ""
     with open(os.path.join(new, "screens.csv"), newline="", encoding="utf-8") as f:
-        names = [f"{row['state']}-{row['screen']}.png" for row in compare.kept(list(csv.DictReader(f)), screen_set["only"])]
+        names = [f"{row['state']}-{row['screen']}.png" for row in csv.DictReader(f)]
     os.makedirs(approved, exist_ok=True)
     for name in names:
         source, target = os.path.join(new, name), os.path.join(approved, name)

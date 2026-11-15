@@ -33,7 +33,6 @@ def devices():
 def check(device, prg):
     """Captures and compares one set. Returns (whether it matched, the lines to report)."""
     new, approved = cmp.set_dirs(device)
-    screen_set = cmp.SETS[device]
     lines = []
     print(f"::group::Screens: capture ({device})", flush=True)
     out = io.StringIO()
@@ -46,7 +45,7 @@ def check(device, prg):
     if not captured and not lines:
         lines.append(f"PROBLEM,{device},the capture failed")
     try:
-        problems, warnings, summary = cmp.compare(new, approved, screen_set["only"], screen_set["folder"])
+        problems, warnings, summary = cmp.compare(new, approved, cmp.SETS[device]["folder"])
     except FileNotFoundError as error:
         problems, warnings, summary = [f"PROBLEM,{device},nothing to compare: {error}"], [], None
     lines += problems + warnings + ([summary] if summary else [])
