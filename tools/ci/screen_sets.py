@@ -9,7 +9,8 @@ each into tools/screens/bin/new/<watch>/ and compares it.
 
 With SCREENS_RESULT=<file> (CI) the outcome goes to that file, first line pass or fail, then the
 capture's and compare's lines, and a screens change alone exits 0: the Screens job reports it,
-as for the VA5. A build that fails exits 1 either way. Stdlib only, like the other CI scripts.
+as for the VA5. A build or capture that fails exits 1 either way, so it never reads as a change
+to approve. Stdlib only, like the other CI scripts.
 """
 
 import concurrent.futures
@@ -31,14 +32,21 @@ def devices():
 
 
 def check(device, prg):
-    """Captures and compares one set. Returns (whether it matched, the lines to report)."""
+    """Captures and compares one set. Returns (whether it was captured, whether it matched, the
+    lines to report). A capture that fails is the job's failure, not a change to approve."""
     new, approved = cmp.set_dirs(device)
     lines = []
     print(f"::group::Screens: capture ({device})", flush=True)
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        captured = cap.main([prg, "--device", device, "--out", new]) == 0
-    print(out.getvalue(), end="", flush=True)
+    try:
+        with contextlib.redirect_stdout(out):
+            captured = cap.main([prg, "--device", device, "--out", new]) == 0
+    except (OSError, RuntimeError, ValueError) as error:
+        captured = False
+        out.write(f"PROBLEM,the simulator run failed: {error}\n")
+    # capture.py's PROBLEM lines are reported below, with the watch's name.
+    print("".join(line + "\n" for line in out.getvalue().splitlines() if not line.startswith("PROBLEM,")),
+          end="", flush=True)
     print("::endgroup::", flush=True)
     lines += [f"PROBLEM,{device}," + line[len("PROBLEM,"):] for line in out.getvalue().splitlines()
               if line.startswith("PROBLEM,")]
@@ -47,13 +55,15 @@ def check(device, prg):
     try:
         problems, warnings, summary = cmp.compare(new, approved, cmp.SETS[device]["folder"])
     except FileNotFoundError as error:
-        problems, warnings, summary = [f"PROBLEM,{device},nothing to compare: {error}"], [], None
+        captured, problems, warnings, summary = False, [f"PROBLEM,{device},nothing to compare: {error}"], [], None
     lines += problems + warnings + ([summary] if summary else [])
     for line in lines:
         print(line, flush=True)
     for warning in warnings:
         print(f"::warning title=Memory near its budget ({device})::{warning}", flush=True)
-    return captured and not problems, lines
+    if not captured:
+        print(f"::error title=Screens not captured ({device})::{lines[0]}", flush=True)
+    return captured, captured and not problems, lines
 
 
 def main():
@@ -69,10 +79,10 @@ def main():
             failed_builds.append(device)
     if failed_builds:
         return 1
-    ok, report = True, []
+    ok, all_captured, report = True, True, []
     for device in sets:
-        matched, lines = check(device, builds[device].result()[0])
-        ok = ok and matched
+        captured, matched, lines = check(device, builds[device].result()[0])
+        ok, all_captured = ok and matched, all_captured and captured
         report += lines
     result = os.environ.get("SCREENS_RESULT")
     if result:

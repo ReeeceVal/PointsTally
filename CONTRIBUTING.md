@@ -285,7 +285,7 @@ new area appears.
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did |
 | **Other watches (glance)** | CI | `tools/ci/watch_checks.py`: every watch in the glance app's manifest but the VA5 builds, launches and keeps the glance within its memory budget through the screens tour. Runs for a release (a PR that changes `shared/source/Version.mc`), or by hand with `gh workflow run ci.yml --ref <branch> -f watches=true`; otherwise it passes in seconds |
-| **Screens tour (other watches)** | CI | `tools/ci/screen_sets.py`: builds and tours one watch of each other screen type on the launch list (below), for every change that touches the glance app. Green when only the screens differ: Screens reports that |
+| **Screens tour (other watches)** | CI | `tools/ci/screen_sets.py`: builds and tours one watch of each other screen type on the launch list (below). Like Other watches, only for a release or on request (`py tools/ci/ci_test.py --watches`); otherwise it passes in seconds. Green when only the screens differ: Screens reports that |
 | **Screens** | CI | the glance app's screens match the approved ones on every screen set (below) and the glance fits its memory budget. Red here with a green build means "look and approve", not "broken" |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
@@ -325,9 +325,14 @@ stands for it. `SETS` in `tools/screens/compare.py` lists them: the VA5 (in
 `tools/screens/approved/` itself, toured by the glance job), and the VA6, FR165 (standing for
 the FR165 Music too) and fenix 7X in `approved/<watch>/`. The four 390 px AMOLED watches share a
 screen size but not their fonts or glance areas, so the VA6 and FR165 draw every screen
-differently from the VA5. The **Screens tour (other watches)** job tours those three, and
-Screens fails if any set differs; the other sets' images come in a `screens-watches` artifact,
-one folder per watch. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
+differently from the VA5. The **Screens tour (other watches)** job tours those three, only
+for a release (a PR that changes the version) or on request, to keep ordinary PRs light (user,
+15 Nov). So a UI change passes its own PR with only the VA5 checked, and the other watches'
+sets differ at the next release PR: there Screens fails naming each watch that changed, and
+`./Approve-Screens.cmd` approves them after a look. To check them sooner, run
+`py tools/ci/ci_test.py --watches` (`CI-Test.cmd --watches`), which starts a manual run with
+the watches input. The other sets' images come in a `screens-watches` artifact, one folder per
+watch. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
 checks), and a new set needs the user's look before it's approved.
 
 CI builds with a throwaway signing key in a pinned container

@@ -3,6 +3,7 @@
     py tools/ci/ci_test.py              push, then find or start the CI run for HEAD and wait
     py tools/ci/ci_test.py --no-push    the same for a HEAD that's already pushed
     py tools/ci/ci_test.py --new        start a fresh manual run, even if HEAD has one
+    py tools/ci/ci_test.py --watches    the same, also checking every listed watch and its screens
     py tools/ci/ci_test.py --run <id>   only summarise a given run
 
 CI-Test.cmd is the double-click wrapper. The Windows simulator on the dev PC takes 25+ min for
@@ -197,8 +198,10 @@ def wait_for(find):
     return run
 
 
-def run_for_head(branch, head, new=False):
-    """The run that tests HEAD: the PR's, an earlier manual one, or a new manual one."""
+def run_for_head(branch, head, new=False, watches=False):
+    """The run that tests HEAD: the PR's, an earlier manual one, or a new manual one. watches
+    always starts a new manual one that also checks every listed watch (store-screens)."""
+    new = new or watches
     if not new and open_pr(branch):
         print("ci-test: the branch has an open PR, so its CI run is used.")
         run = wait_for(lambda: find_run(branch, head, "pull_request"))
@@ -211,8 +214,8 @@ def run_for_head(branch, head, new=False):
         return run
     # The runs already there, so the new one isn't mistaken for one of them.
     earlier = {r["databaseId"] for r in runs_for(branch, head, "workflow_dispatch")}
-    gh("workflow", "run", WORKFLOW, "--ref", branch, retries=0)
-    print("ci-test: started a manual CI run.")
+    gh("workflow", "run", WORKFLOW, "--ref", branch, *(["-f", "watches=true"] if watches else []), retries=0)
+    print(f"ci-test: started a manual CI run{' with every listed watch' if watches else ''}.")
     run = wait_for(lambda: find_run(branch, head, "workflow_dispatch", earlier))
     if not run:
         sys.exit(f"ci-test: the manual run didn't show after {FIND_TIMEOUT_S} s. See: gh run list --workflow {WORKFLOW}")
@@ -255,6 +258,8 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--no-push", action="store_true", help="HEAD is already pushed")
     parser.add_argument("--new", action="store_true", help="start a fresh manual run, even if HEAD has one")
+    parser.add_argument("--watches", action="store_true",
+                        help="start a manual run that also checks every listed watch and its screens, as a release does")
     parser.add_argument("--run", type=int, help="only summarise this run")
     args = parser.parse_args(argv)
     if args.run is not None:
@@ -278,7 +283,7 @@ def main(argv):
         print(f"ci-test: pushing {head[:7]} to {branch} ...", flush=True)
         if subprocess.run(["git", "push", "-u", "origin", f"HEAD:{branch}"], cwd=ROOT).returncode != 0:
             sys.exit("ci-test: the push failed (above).")
-    run = run_for_head(branch, head, args.new)
+    run = run_for_head(branch, head, args.new, args.watches)
     run_id = run["databaseId"]
     print(f"ci-test: waiting for run {run_id} (gh run watch {run_id} shows it live) ...", flush=True)
     wait_until_done(run_id)
