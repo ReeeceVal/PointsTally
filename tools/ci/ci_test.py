@@ -95,7 +95,7 @@ def parse_log(log):
             message = annotation.group("text")
             if not TOTALS_RE.match(message) and not message.startswith("Process completed with exit code"):
                 entry["errors"].append(message)
-        elif text.startswith(("SCREENS,", "CHANGED,", "NEW,", "MISSING,", "NEAR BUDGET,")):
+        elif text.startswith(("SCREENS,", "CHANGED,", "NEW,", "MISSING,", "NEAR BUDGET,", "INCOMPLETE,")):
             if text not in entry["screens"]:
                 entry["screens"].append(text)
     return jobs
@@ -108,10 +108,14 @@ def screens_compared(parsed):
 
 def outcome(jobs, parsed):
     """PASSED, FAILED or SCREENS_ONLY from {job name: conclusion} and parse_log's result. A red
-    Screens job with no SCREENS line is a capture that failed, not a change to approve."""
+    Screens job with no SCREENS line, or any INCOMPLETE line, is a capture that failed, not a
+    change to approve."""
     red = {name for name, conclusion in jobs.items() if conclusion not in ("success", "skipped")}
     if not red:
         return PASSED
+    # A tour that didn't finish (screen_sets.py) is a failure even if its job's red was missed.
+    if any(line.startswith("INCOMPLETE,") for details in parsed.values() for line in details["screens"]):
+        return FAILED
     if red <= SCREENS_JOBS and "Screens" in red and screens_compared(parsed):
         return SCREENS_ONLY
     return FAILED

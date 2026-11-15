@@ -21,6 +21,8 @@ import png  # noqa: E402
 import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
 import watch_checks as wc  # noqa: E402
+import screen_sets as ss  # noqa: E402
+import approve  # noqa: E402  (tools/screens)
 
 
 class HeaderTest(unittest.TestCase):
@@ -421,6 +423,95 @@ class ScreenSetsTest(unittest.TestCase):
         lines = ct.summary(1, "https://x", jobs, ct.parse_log(log), "bin/ci/1.log")
         self.assertIn("  SCREENS,fenix7x,13 checked,1 changed", lines)
         self.assertEqual(ct.outcome(jobs, ct.parse_log(log)), ct.SCREENS_ONLY)
+
+
+class ScreenSetsFailureTest(unittest.TestCase):
+    """A tour that didn't finish never reaches approve as a change (store-screens review)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.new, self.approved = os.path.join(self.tmp, "new"), os.path.join(self.tmp, "approved")
+        os.makedirs(self.approved)
+        for state in ("goal", "stale"):
+            png.write_png(os.path.join(self.approved, f"{state}-glance.png"), 2, 2, b"\x10" * 12)
+        dirs = mock.patch.object(cmp, "set_dirs", return_value=(self.new, self.approved))
+        dirs.start()
+        self.addCleanup(dirs.stop)
+
+    def partial_capture(self, argv):
+        """capture.main for a tour that timed out after one screen: a partial screens.csv."""
+        os.makedirs(self.new, exist_ok=True)
+        png.write_png(os.path.join(self.new, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        with open(os.path.join(self.new, "screens.csv"), "w", encoding="utf-8") as f:
+            f.write("state,screen,used\ngoal,glance,1000\n")
+        print("PROBLEM,the glance tour didn't finish")
+        return 1
+
+    def check(self, **capture):
+        with mock.patch.object(ss.cap, "main", **capture), contextlib.redirect_stdout(io.StringIO()) as out:
+            result = ss.check("fr165", "a.prg")
+        return result, out.getvalue()
+
+    def test_a_partial_capture_is_incomplete_and_marked(self):
+        (captured, matched, lines), out = self.check(side_effect=self.partial_capture)
+        self.assertFalse(captured)
+        self.assertFalse(matched)
+        self.assertEqual(lines[0], "INCOMPLETE,fr165,the glance tour didn't finish")
+        self.assertEqual(cmp.incomplete(self.new), "the glance tour didn't finish")
+        self.assertIn("::error title=Screens not captured (fr165)::", out)
+        # capture.py's PROBLEM line shows once, with the watch's name.
+        self.assertNotIn("\nPROBLEM,the glance", "\n" + out)
+
+    def test_a_crash_is_incomplete_too(self):
+        (captured, _, lines), _ = self.check(side_effect=RuntimeError("no calibration screen"))
+        self.assertFalse(captured)
+        self.assertEqual(lines[0], "INCOMPLETE,fr165,the simulator run failed: no calibration screen")
+        self.assertIsNotNone(cmp.incomplete(self.new))
+
+    def test_approve_refuses_an_incomplete_set_and_keeps_the_approved_images(self):
+        self.check(side_effect=self.partial_capture)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(approve.main(["--device", "fr165", "--new", self.new]), 1)
+        self.assertIn("didn't finish", out.getvalue())
+        self.assertEqual(sorted(os.listdir(self.approved)), ["goal-glance.png", "stale-glance.png"])
+
+    def test_a_complete_capture_is_not_marked(self):
+        def full(argv):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.partial_capture(argv)
+            with open(os.path.join(self.new, "screens.csv"), "a", encoding="utf-8") as f:
+                f.write("stale,glance,1000\n")
+            png.write_png(os.path.join(self.new, "stale-glance.png"), 2, 2, b"\x10" * 12)
+            return 0
+
+        (captured, matched, lines), _ = self.check(side_effect=full)
+        self.assertEqual((captured, matched), (True, True))
+        self.assertIsNone(cmp.incomplete(self.new))
+        self.assertEqual(lines, ["SCREENS,fr165,2 checked,0 changed,glance peak 1.0 KB of 48"])
+
+    def test_finish(self):
+        result = os.path.join(self.tmp, "result.txt")
+        good, changed = (True, True, ["SCREENS,a"]), (True, False, ["SCREENS,b"])
+        incomplete = (False, False, ["INCOMPLETE,c,timed out"])
+        self.assertEqual(ss.finish([good, changed], result), 0)  # the Screens job reports it
+        with open(result, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "fail\nSCREENS,a\nSCREENS,b\n")
+        self.assertEqual(ss.finish([good, incomplete], result), 1)  # the job itself fails
+        with open(result, encoding="utf-8") as f:
+            self.assertEqual(f.readline(), "fail\n")
+        self.assertEqual(ss.finish([good], result), 0)
+        self.assertEqual(ss.finish([good, changed], None), 1)
+
+    def test_ci_test_reads_an_incomplete_tour_as_a_failure(self):
+        log = "\n".join([
+            "Screens\tRun\t2026-11-15T20:00:00Z INCOMPLETE,fr165,the glance tour didn't finish",
+            "Screens\tRun\t2026-11-15T20:00:00Z SCREENS,fr165,1 checked,0 changed",
+        ])
+        parsed = ct.parse_log(log)
+        self.assertEqual(ct.outcome({"Screens": "failure", "CI passed": "failure"}, parsed), ct.FAILED)
+        self.assertEqual(ct.outcome({"Screens": "failure", "Screens tour (other watches)": "failure",
+                                     "CI passed": "failure"}, parsed), ct.FAILED)
 
 
 class CaptureGrabTest(unittest.TestCase):

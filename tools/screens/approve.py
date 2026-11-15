@@ -34,6 +34,11 @@ def main(argv):
     new = args.new or new
     folder = compare.SETS[args.device]["folder"]
     label = f"{folder}/" if folder else ""
+    reason = compare.incomplete(new)
+    if reason:
+        # Its missing screens would delete approved ones: run the tour again instead.
+        print(f"Not approved: the {args.device} capture didn't finish ({reason}). Fix that and run CI again.")
+        return 1
     with open(os.path.join(new, "screens.csv"), newline="", encoding="utf-8") as f:
         names = [f"{row['state']}-{row['screen']}.png" for row in csv.DictReader(f)]
     os.makedirs(approved, exist_ok=True)

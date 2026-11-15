@@ -324,9 +324,19 @@ jobs:
               echo "::error title=Screens changed::${summary:-the capture failed}. Look, then approve: ./Approve-Screens.cmd"
               continue
             fi
+            # A tour that didn't finish is a failure, never a change to approve (screen_sets.py).
+            incomplete=$(grep '^INCOMPLETE,' "result/$name/result.txt" || true)
+            if [ -n "$incomplete" ]; then
+              echo "$incomplete" | while IFS=, read -r _ watch reason; do
+                echo "::error title=Screens not captured on the $watch::$reason. Not a change to approve: see the Screens tour (other watches) job."
+              done
+              continue
+            fi
             # The other watches are toured only for a release or on request, so their change can
-            # come from any UI change since the last release.
-            changed=$(grep '^SCREENS,' "result/$name/result.txt" | grep -v ',0 changed,' || true)
+            # come from any UI change since the last release. SCREENS,<watch>,<n> checked,<n> changed,...
+            changed=$(grep '^SCREENS,' "result/$name/result.txt" | awk -F, '$4 != "0 changed"' || true)
+            # Nothing changed but something failed (a missing screen, memory): name every set.
+            [ -n "$changed" ] || changed=$(grep '^SCREENS,' "result/$name/result.txt" || true)
             [ -n "$changed" ] || changed="SCREENS,other watches,see the log above"
             echo "$changed" | while IFS= read -r line; do
               watch=$(echo "$line" | cut -d, -f2)

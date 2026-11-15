@@ -90,6 +90,12 @@ foreach ($folder in Get-ChildItem -Directory $NewDir) {
     if (Test-Path (Join-Path $folder.FullName 'screens.csv')) {
         $sets += [pscustomobject]@{ Device = $folder.Name; Dir = "$NewDir/$($folder.Name)" }
     }
+    # A tour that didn't finish (tools/ci/screen_sets.py) is a failure, not a change: approving
+    # its partial set would delete the approved screens it missed.
+    $marker = Join-Path $folder.FullName 'INCOMPLETE.txt'
+    if (Test-Path $marker) {
+        Stop-WithError "The $($folder.Name) screens tour didn't finish in run $Run ($((Get-Content $marker -Raw).Trim())). Nothing approved: fix it and run CI again."
+    }
 }
 
 Write-Host "Screens from CI run $Run`:" -ForegroundColor Cyan

@@ -64,6 +64,21 @@ def set_dirs(device, new_root=DEFAULT_NEW, approved_root=DEFAULT_APPROVED):
     return os.path.join(new_root, folder), os.path.join(approved_root, folder)
 
 
+# Left in a set's captures by tools/ci/screen_sets.py when its tour didn't finish cleanly, saying
+# why. Such a set isn't a change to approve: approve.py refuses it, since its missing screens
+# would delete approved ones. capture.py clears it (a .txt) at the start of every capture.
+INCOMPLETE = "INCOMPLETE.txt"
+
+
+def incomplete(new_dir):
+    """Why a set's capture is incomplete, or None when it isn't marked so."""
+    path = os.path.join(new_dir, INCOMPLETE)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip() or "the capture didn't finish"
+
+
 # The share of a budget that warns before it fails.
 NEAR = 0.95
 # Pixels that may differ before a screen counts as changed. The simulator draws the same

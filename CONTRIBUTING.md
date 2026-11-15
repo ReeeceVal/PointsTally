@@ -332,7 +332,11 @@ sets differ at the next release PR: there Screens fails naming each watch that c
 `./Approve-Screens.cmd` approves them after a look. To check them sooner, run
 `py tools/ci/ci_test.py --watches` (`CI-Test.cmd --watches`), which starts a manual run with
 the watches input. The other sets' images come in a `screens-watches` artifact, one folder per
-watch. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
+watch. A tour that doesn't finish (a failed build, a crash, a timeout) is never a change to
+approve: the Screens tour job itself fails, Screens says "Screens not captured on the <watch>",
+`ci_test.py` exits 1, and `Approve-Screens.cmd` and `approve.py` refuse that set, since its
+missing screens would delete approved ones. Run CI again once the cause is fixed. The VA5's
+tour in the glance job doesn't have this guard yet. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
 checks), and a new set needs the user's look before it's approved.
 
 CI builds with a throwaway signing key in a pinned container
