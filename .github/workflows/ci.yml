@@ -160,6 +160,14 @@ jobs:
           docker run --rm -e SCREENS -e SCREENS_RESULT -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
           --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh "$APP"
 
+      # The file the store takes, built for every listed watch (ci-store-export). Skipped when
+      # the build or the tests above failed; a screens-only change still reaches it.
+      - name: Build the store upload file
+        if: steps.need.outputs.run == 'true' && matrix.app == 'glance'
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint python3 "$TESTER_IMAGE" tools/ci/store_export.py
+
       - name: Did the screens match?
         id: screens
         if: always() && matrix.app == 'glance'
