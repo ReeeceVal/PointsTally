@@ -39,28 +39,31 @@ DEFAULT_APPROVED = os.path.join(HERE, "approved")
 BUDGETS = {"glance": 48 * 1024}
 # The screen sets CI checks (store-screens): one watch per screen type on the store's launch list
 # (the glance app's manifest), each against its own approved images in approved/<folder>/. A set
-# compares every screen, or only its glances ("only": "glance") when it shares its app screens
-# with another set's watch but has a glance area of its own. "apps" and "glances" are the listed
+# compares every screen, or only its glances ("only": "glance"), for a watch that shares its app
+# screens with another set but has a glance area of its own. "apps" and "glances" are the listed
 # watches it stands for; test_ci.py checks each listed watch is in exactly one of each.
 # The VA5 set is the original, in approved/ itself, and the glance job checks it; the Screens
 # tour job (tools/ci/screen_sets.py) checks the rest.
-# Screens, from the SDK's device files: VA5, VA6, FR165 and FR165 Music are all round 390 px
-# AMOLED, the fenix 7X round 280 px MIP. Glance areas: VA5 260x141, VA6 274x146, FR165 and FR165
-# Music 261x124, fenix 7X 191x63.
+# From the SDK's device files, the VA5, VA6, FR165 and FR165 Music are all round 390 px AMOLED and
+# the fenix 7X round 280 px MIP, but the fonts differ: the VA6's and FR165's app screens differ
+# from the VA5's on every screen (CI, 15 Nov), so each is a set of its own. Glance areas: VA5
+# 260x141, VA6 274x146, FR165 and FR165 Music 261x124, fenix 7X 191x63.
 DEFAULT_DEVICE = "vivoactive5"
 SETS = {
-    "vivoactive5": {"folder": "", "only": None, "apps": ["vivoactive5", "vivoactive6", "fr165", "fr165m"],
-                    "glances": ["vivoactive5"]},
+    "vivoactive5": {"folder": "", "only": None, "apps": ["vivoactive5"], "glances": ["vivoactive5"]},
+    "vivoactive6": {"folder": "vivoactive6", "only": None, "apps": ["vivoactive6"], "glances": ["vivoactive6"]},
+    "fr165": {"folder": "fr165", "only": None, "apps": ["fr165"], "glances": ["fr165"]},
+    "fr165m": {"folder": "fr165m", "only": None, "apps": ["fr165m"], "glances": ["fr165m"]},
     "fenix7x": {"folder": "fenix7x", "only": None, "apps": ["fenix7x"], "glances": ["fenix7x"]},
-    "vivoactive6": {"folder": "vivoactive6", "only": "glance", "apps": [], "glances": ["vivoactive6"]},
-    "fr165": {"folder": "fr165", "only": "glance", "apps": [], "glances": ["fr165", "fr165m"]},
 }
 
 
 def set_dirs(device, new_root=DEFAULT_NEW, approved_root=DEFAULT_APPROVED):
     """A set's (new, approved) folders."""
     folder = SETS[device]["folder"]
-    return os.path.join(new_root, folder) if folder else new_root,         os.path.join(approved_root, folder) if folder else approved_root
+    if not folder:
+        return new_root, approved_root
+    return os.path.join(new_root, folder), os.path.join(approved_root, folder)
 
 
 def kept(rows, only):
