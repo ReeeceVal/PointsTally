@@ -1,7 +1,7 @@
 """Build the store upload file from a release tag (build-store, 021).
 
-    Build-Store.cmd                  # dist\\store\\Tally.iq, from the tag v<version>, the store's ID
-    Build-Store.cmd -Beta            # dist\\store\\Tally-beta.iq, with the beta's own ID
+    Build-Store.cmd                  # dist\\store\\release\\Tally.iq: the tag v<version>, the store's ID
+    Build-Store.cmd -Beta            # dist\\store\\beta\\Tally.iq, with the beta's own ID
     Build-Store.cmd -Tag v1.0.0      # another release tag
 
 The store knows the app by its ID, so both IDs were made once and live in app_ids.json next to
@@ -13,8 +13,8 @@ It refuses uncommitted changes, a tag that doesn't exist or doesn't match its Ve
 beta version for the real build (the beta form takes any release). It checks the tag out into a
 temporary worktree, swaps the ID into that copy's manifest, makes the generated rules there, runs
 tools/ci/store_export.py --local with the developer key (outside the repo), then reads the ID
-back out of the finished file. Last, it prints the version to type into the upload form: the
-manifest has none, Version.mc holds it.
+back out of the finished file (a 7-Zip archive, read with Windows' tar). Last, it prints the
+version to type into the upload form: the manifest has none, Version.mc holds it.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -27,7 +27,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,7 +43,7 @@ VERSION_MC = os.path.join("shared", "source", "Version.mc")
 OUT_DIR = os.path.join(REPO, "dist", "store")
 KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
 APP_ID_RE = re.compile(r"[0-9a-f]{32}")
-# The application element's id attribute, the only 32-hex id in the manifest.
+# The application element's id attribute: the manifest's only 32-hex id.
 MANIFEST_ID_RE = re.compile(r'(<iq:application\b[^>]*?\sid=")([0-9a-fA-F]{32})(")')
 FORMS = ("release", "beta")
 
@@ -55,22 +54,23 @@ class StoreError(Exception):
 
 def read_ids(path=IDS_FILE):
     """{"release": id, "beta": id} from app_ids.json. Raises StoreError if anything is off."""
+    name = os.path.basename(path)
     restore = "Restore it from git (git checkout origin/main -- tools/store/app_ids.json); never make new IDs."
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
-        raise StoreError(f"{os.path.basename(path)} is missing. {restore}") from None
+        raise StoreError(f"{name} is missing. {restore}") from None
     except (OSError, ValueError) as error:
-        raise StoreError(f"{os.path.basename(path)} can't be read ({error}). {restore}") from None
+        raise StoreError(f"{name} can't be read ({error}). {restore}") from None
     ids = {}
     for form in FORMS:
         value = data.get(form) if isinstance(data, dict) else None
         if not isinstance(value, str) or not APP_ID_RE.fullmatch(value):
-            raise StoreError(f"{os.path.basename(path)} has no valid {form} ID (32 lowercase hex digits). {restore}")
+            raise StoreError(f"{name} has no valid {form} ID (32 lowercase hex digits). {restore}")
         ids[form] = value
     if ids["release"] == ids["beta"]:
-        raise StoreError(f"{os.path.basename(path)} gives the release and the beta the same ID. {restore}")
+        raise StoreError(f"{name} gives the release and the beta the same ID. {restore}")
     return ids
 
 
@@ -109,15 +109,37 @@ def form_version(version):
     return version, f"{major}.{minor}.{patch * 100 + beta}"
 
 
-def iq_contents(path):
-    """(the app ID, the product IDs) in a built .iq's manifest.xml."""
-    with zipfile.ZipFile(path) as archive:
-        root = ET.fromstring(archive.read("manifest.xml"))
+def iq_contents(manifest_text):
+    """(the app ID, the part numbers) in a built .iq's manifest.xml."""
+    try:
+        root = ET.fromstring(manifest_text)
+    except ET.ParseError as error:
+        raise StoreError(f"the built file's manifest isn't XML ({error}).") from None
     app = next((el for el in root.iter() if el.tag.split("}")[-1] == "application"), None)
     if app is None:
         raise StoreError("the built file's manifest has no application element.")
-    products = sorted({el.get("id") for el in root.iter() if el.tag.split("}")[-1] == "product" and el.get("id")})
-    return (app.get("id") or "").lower(), products
+    parts = sorted({el.get("partNumber") for el in root.iter()
+                    if el.tag.split("}")[-1] == "product" and el.get("partNumber")})
+    return (app.get("id") or "").lower(), parts
+
+
+def tar():
+    """A tar that reads 7-Zip archives, as an .iq is: Windows' own (bsdtar), not Git's GNU tar."""
+    windows = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "tar.exe")
+    return windows if os.path.isfile(windows) else shutil.which("bsdtar") or "tar"
+
+
+def read_iq_manifest(path):
+    """The manifest.xml inside a built .iq."""
+    try:
+        done = subprocess.run([tar(), "-xOf", path, "manifest.xml"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              check=False)
+    except OSError as error:
+        raise StoreError(f"couldn't run tar to read the built file back: {error}") from None
+    if done.returncode != 0 or not done.stdout:
+        raise StoreError(f"couldn't read manifest.xml back out of {path}: "
+                         f"{done.stderr.decode(errors='replace').strip()}")
+    return done.stdout.decode("utf-8", errors="replace")
 
 
 def git(*args, cwd=REPO, check=True):
@@ -128,10 +150,8 @@ def git(*args, cwd=REPO, check=True):
     return done.stdout
 
 
-def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, allow_beta_version=False):
-    """Builds the file and returns its path. Raises StoreError on any refusal or failure.
-
-    allow_beta_version is for checking the real form against a beta tag by hand; nothing passes it."""
+def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
+    """Builds the file and returns its path. Raises StoreError on any refusal or failure."""
     form = "beta" if beta else "release"
     if git("status", "--porcelain").strip():
         raise StoreError("the tree has uncommitted changes. Commit or drop them first.")
@@ -144,9 +164,9 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, allow_beta_version=Fal
     if not os.path.isfile(key):
         raise StoreError(f"the developer key isn't at {key}.")
     tag = tag or f"v{versions.read()}"
-    if git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}", check=False).strip() == "":
+    if not git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}", check=False).strip():
         raise StoreError(f"there's no tag {tag}. Release it first (Release.cmd, then Release.cmd -Tag), "
-                         f"and git fetch --tags.")
+                         f"or git fetch --tags.")
     temp = tempfile.mkdtemp(prefix="pointtally_store_")
     source = os.path.join(temp, "src")
     try:
@@ -154,7 +174,7 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, allow_beta_version=Fal
         version = versions.read(os.path.join(source, VERSION_MC))
         if tag != f"v{version}":
             raise StoreError(f"the tag {tag} holds version {version}, so it isn't that release's tag.")
-        problems = version_problems(version, beta=beta or allow_beta_version)
+        problems = version_problems(version, beta)
         if problems:
             raise StoreError(problems[0])
         manifest = os.path.join(source, MANIFEST)
@@ -162,13 +182,17 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, allow_beta_version=Fal
             text = f.read()
         with open(manifest, "w", encoding="utf-8", newline="") as f:
             f.write(swap_id(text, app_id))
+        products = [el.get("id") for el in ET.parse(manifest).iter() if el.tag.split("}")[-1] == "product"]
         subprocess.run([sys.executable, os.path.join(source, "tools", "gen_shared.py")], cwd=source, check=True,
                        stdout=subprocess.DEVNULL)
-        out = os.path.join(out_dir, "Tally-beta.iq" if beta else "Tally.iq")
+        # One file name for both forms, so the .prg inside is Tally.prg as in every other build.
+        out = os.path.join(out_dir, form, "Tally.iq")
         print(f"Building the {form} upload file from {tag} ...", flush=True)
         if store_export.run(key, out, os.path.join(source, JUNGLE), local=True):
-            raise StoreError("the export failed (see above).")
-        found_id, products = iq_contents(out)
+            if os.path.exists(out):
+                os.remove(out)
+            raise StoreError("the export failed (see above); nothing was kept.")
+        found_id, parts = iq_contents(read_iq_manifest(out))
         if found_id != app_id:
             os.remove(out)
             raise StoreError(f"the built file carries the ID {found_id}, not the {form} ID {app_id}; it was deleted.")
@@ -179,7 +203,7 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, allow_beta_version=Fal
     as_is, numbers = form_version(version)
     print("")
     print(f"Store upload file ({form}): {out} ({os.path.getsize(out) // 1024} KB)")
-    print(f"  App ID {app_id}, {len(products)} watches: {', '.join(products)}")
+    print(f"  App ID {app_id}; {len(products)} watches ({', '.join(products)}), {len(parts)} part numbers")
     print(f"  Version to type into the upload form: {as_is}")
     if numbers:
         print(f"  If the form takes numbers only, type {numbers} instead (unchecked: no beta version has been typed yet).")
