@@ -14,10 +14,26 @@ def _chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def write_png(path, width, height, pixels, alpha=False):
-    """8-bit RGB (or RGBA), unfiltered: the watch screens are mostly flat black, which zlib packs well."""
-    stride = width * (4 if alpha else 3)
-    raw = b"".join(b"\0" + pixels[y * stride:(y + 1) * stride] for y in range(height))
+def write_png(path, width, height, pixels, alpha=False, filtered=False):
+    """8-bit RGB (or RGBA), unfiltered: the watch screens are mostly flat black, which zlib packs well.
+    `filtered` picks the better of Sub and Up for each row, which packs gradients and photos-like
+    images (the store banner) far smaller."""
+    channels = 4 if alpha else 3
+    stride = width * channels
+    rows = []
+    previous = bytes(stride)
+    for y in range(height):
+        row = pixels[y * stride:(y + 1) * stride]
+        best = (0, row)
+        if filtered:
+            sub = bytes(row[:channels]) + bytes((row[i] - row[i - channels]) & 0xFF
+                                                for i in range(channels, stride))
+            up = bytes((row[i] - previous[i]) & 0xFF for i in range(stride))
+            cost = lambda r: sum(v if v < 128 else 256 - v for v in r)  # noqa: E731
+            best = min(((1, sub), (2, up), best), key=lambda c: cost(c[1]))
+        rows.append(bytes([best[0]]) + best[1])
+        previous = row
+    raw = b"".join(rows)
     header = struct.pack(">IIBBBBB", width, height, 8, 6 if alpha else 2, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(PNG_SIGNATURE + _chunk(b"IHDR", header)

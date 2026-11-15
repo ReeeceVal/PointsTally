@@ -1,0 +1,90 @@
+"""Tests for the store page's images:  py tools/test_store_assets.py
+
+Checks the committed images in tools/store/assets/ against the store form's limits, and the
+drawing and the screen cut-outs on their own (fast, no regeneration of the banner).
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "store"))
+sys.path.insert(0, os.path.join(HERE, "screens"))
+import assets  # noqa: E402
+import launcher_icon  # noqa: E402
+import png  # noqa: E402
+
+KB = 1024
+
+
+def path(name):
+    return os.path.join(assets.OUT, name)
+
+
+def dimensions(file):
+    with open(file, "rb") as f:
+        header = f.read(33)
+    return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+
+
+class CommittedImages(unittest.TestCase):
+
+    def test_icon_is_500_square_under_300_kb(self):
+        self.assertEqual(dimensions(path("icon.png")), (500, 500))
+        self.assertLessEqual(os.path.getsize(path("icon.png")), 300 * KB)
+
+    def test_icon_is_opaque_with_a_solid_non_black_background(self):
+        with open(path("icon.png"), "rb") as f:
+            self.assertEqual(f.read(26)[25], 2, "colour type 2 is RGB: no alpha channel")
+        size, _, pixels = png.read_png(path("icon.png"))
+        corners = {pixels[i:i + 3] for i in (0, (size - 1) * 3, (size * (size - 1)) * 3,
+                                             (size * size - 1) * 3)}
+        self.assertEqual(corners, {bytes(assets.ICON_BACKGROUND)})
+        self.assertNotEqual(assets.ICON_BACKGROUND, (0, 0, 0))
+
+    def test_icon_keeps_10_px_padding(self):
+        size, _, pixels = png.read_png(path("icon.png"))
+        background = bytes(assets.ICON_BACKGROUND)
+        edge = [pixels[(y * size + x) * 3:(y * size + x) * 3 + 3]
+                for y in range(size) for x in range(size) if min(x, y, size - 1 - x, size - 1 - y) < 10]
+        self.assertTrue(all(p == background for p in edge))
+
+    def test_banner_is_1440_by_720_under_2_mb(self):
+        self.assertEqual(dimensions(path("banner.png")), (1440, 720))
+        self.assertLessEqual(os.path.getsize(path("banner.png")), 2000 * KB)
+
+    def test_screenshots_are_square_png_under_150_kb(self):
+        self.assertEqual(len(assets.SCREENSHOTS), 5)
+        for file, _, _ in assets.SCREENSHOTS:
+            name = f"screenshot-{file}.png"
+            width, height = dimensions(path(name))
+            self.assertEqual(width, height, name)
+            self.assertLessEqual(os.path.getsize(path(name)), 150 * KB, name)
+
+
+class Drawing(unittest.TestCase):
+
+    def test_store_icon_fills_its_square_with_the_background(self):
+        size, height, pixels = launcher_icon.store_icon(100, 4, (20, 15, 38))
+        self.assertEqual((size, height, len(pixels)), (100, 100, 100 * 100 * 3))
+        self.assertEqual(pixels[:3], bytes((20, 15, 38)))
+
+    def test_launcher_icon_is_transparent_in_the_corner_and_solid_in_the_ring(self):
+        size, _, pixels = launcher_icon.draw(56)
+        self.assertEqual(pixels[3], 0)
+        top = (5 * size + 28) * 4  # the ring's start, at the top
+        for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
+            self.assertLessEqual(abs(got - want), 2)
+
+    def test_screens_are_cut_square(self):
+        for _, name, shape in assets.SCREENSHOTS:
+            size, pixels = assets.screen(assets.APPROVED, name, shape)
+            self.assertEqual(len(pixels), size * size * 3, name)
+
+    def test_a_missing_screen_says_which(self):
+        with self.assertRaisesRegex(FileNotFoundError, "midweek-glance"):
+            assets.screen(os.path.join(HERE, "nowhere"), "midweek-glance", "card")
+
+
+if __name__ == "__main__":
+    unittest.main()

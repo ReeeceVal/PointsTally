@@ -139,7 +139,7 @@ scoring code, and that code is tested on its own, off the watch.
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
-| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots; `tools/store/` the store page's words and privacy note |
+| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots; `tools/store/` the store page's words, privacy note and images |
 | `docs/` | Vision, decisions, platform notes, feature specs and the old roadmap's history |
 
 ### Build and test
