@@ -380,6 +380,52 @@ class ScreensCompareTest(unittest.TestCase):
         self.assertTrue(problems[0].startswith("OVER BUDGET,goal-glance"))
 
 
+class ScreenSetsTest(unittest.TestCase):
+    """One screen set per screen type of the launch list (store-screens)."""
+
+    def test_every_listed_watch_is_in_one_set_for_its_app_screens_and_one_for_its_glance(self):
+        listed = sorted(wc.listed_watches() + sorted(wc.COVERED))
+        for kind in ("apps", "glances"):
+            covered = sorted(w for s in cmp.SETS.values() for w in s[kind])
+            self.assertEqual(covered, listed, kind)
+
+    def test_each_set_tours_a_watch_it_stands_for_in_a_folder_of_its_name(self):
+        # Approve-Screens.cmd takes a folder's name for its watch.
+        for device, screen_set in cmp.SETS.items():
+            self.assertIn(device, screen_set["apps"] + screen_set["glances"])
+            self.assertEqual(screen_set["folder"], "" if device == cmp.DEFAULT_DEVICE else device)
+            self.assertIn(screen_set["only"], (None, "glance"))
+
+    def test_a_glance_only_set_compares_only_its_glances(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        new, approved = os.path.join(tmp, "new"), os.path.join(tmp, "approved")
+        os.makedirs(new)
+        os.makedirs(approved)
+        for name in ("goal-glance", "goal-week"):
+            png.write_png(os.path.join(new, name + ".png"), 2, 2, b"\x10" * 12)
+        png.write_png(os.path.join(approved, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        with open(os.path.join(new, "screens.csv"), "w", encoding="utf-8") as f:
+            f.write(f"state,screen,used\ngoal,glance,1000\ngoal,week,{60 * 1024}\n")
+        problems, _, summary = cmp.compare(new, approved, "glance", "fr165")
+        self.assertEqual(problems, [])
+        self.assertEqual(summary, "SCREENS,fr165,1 checked,0 changed,glance peak 1.0 KB of 48,app peak 60.0 KB")
+        # Every screen, as the VA5's set: the week has no approved image.
+        self.assertEqual(cmp.compare(new, approved)[0], ["NEW,goal-week,no approved image"])
+
+    def test_the_screens_jobs_lines_cover_every_set(self):
+        log = "\n".join([
+            "Build and unit tests (glance)\tRun\t2026-11-02T18:41:46Z SCREENS,13 checked,0 changed",
+            "Screens\tRun\t2026-11-02T18:43:47Z SCREENS,13 checked,0 changed",
+            "Screens\tRun\t2026-11-02T18:43:47Z CHANGED,fenix7x/goal-week,3 pixels,see fenix7x/goal-week-diff.png",
+            "Screens\tRun\t2026-11-02T18:43:47Z SCREENS,fenix7x,13 checked,1 changed",
+        ])
+        jobs = {"Screens": "failure", "CI passed": "failure"}
+        lines = ct.summary(1, "https://x", jobs, ct.parse_log(log), "bin/ci/1.log")
+        self.assertIn("  SCREENS,fenix7x,13 checked,1 changed", lines)
+        self.assertEqual(ct.outcome(jobs, ct.parse_log(log)), ct.SCREENS_ONLY)
+
+
 class CaptureGrabTest(unittest.TestCase):
     """capture.py takes a screen only once it has stopped changing (ROADMAP #045)."""
 

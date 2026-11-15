@@ -150,7 +150,8 @@ def summary(run_id, url, jobs, parsed, log_path):
         if conclusion not in ("success", "skipped"):
             for error in details.get("errors", [])[:5]:
                 lines.append(f"      {error}")
-    screens = next((d["screens"] for d in parsed.values() if d["screens"]), [])
+    # The Screens job's lines cover every screen set; an app job's only its own.
+    screens = parsed.get("Screens", {}).get("screens") or next((d["screens"] for d in parsed.values() if d["screens"]), [])
     for line in screens:
         lines.append(f"  {line}")
     if verdict == PASSED:

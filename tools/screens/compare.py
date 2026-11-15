@@ -1,6 +1,6 @@
 """Compare captured screens with the approved ones, and check memory (ROADMAP #041).
 
-    python3 tools/screens/compare.py [--new DIR] [--approved DIR]
+    python3 tools/screens/compare.py [--device vivoactive5] [--new DIR] [--approved DIR]
 
 Reads what capture.py wrote (<new>/screens.csv and a PNG per screen) and prints one line per
 problem, then one summary line, which is all there is to read on a pass:
@@ -11,6 +11,9 @@ A changed screen gets <new>/<name>-diff.png, the approved image, the new one and
 differing pixels in red side by side: the one image to open for it. <new>/contact.png has
 every new screen at half size, for reviewing them all at once. To accept the changes, run
 tools/screens/approve.py and commit tools/screens/approved/ with the UI change.
+
+Each watch in SETS has its own approved images (store-screens): the VA5's in approved/, the
+others' in approved/<watch>/, captured into bin/new/<watch>/. --device picks the set.
 
 Exit code 1 when a screen changed, is new or went missing, or a glance is over its budget.
 A peak over 95% of its budget only warns (NEAR BUDGET), so the next UI change isn't the
@@ -34,6 +37,37 @@ DEFAULT_APPROVED = os.path.join(HERE, "approved")
 # since the glance loads the background's code too. The app views have no budget yet, so only
 # their peak is reported.
 BUDGETS = {"glance": 48 * 1024}
+# The screen sets CI checks (store-screens): one watch per screen type on the store's launch list
+# (the glance app's manifest), each against its own approved images in approved/<folder>/. A set
+# compares every screen, or only its glances ("only": "glance") when it shares its app screens
+# with another set's watch but has a glance area of its own. "apps" and "glances" are the listed
+# watches it stands for; test_ci.py checks each listed watch is in exactly one of each.
+# The VA5 set is the original, in approved/ itself, and the glance job checks it; the Screens
+# tour job (tools/ci/screen_sets.py) checks the rest.
+# Screens, from the SDK's device files: VA5, VA6, FR165 and FR165 Music are all round 390 px
+# AMOLED, the fenix 7X round 280 px MIP. Glance areas: VA5 260x141, VA6 274x146, FR165 and FR165
+# Music 261x124, fenix 7X 191x63.
+DEFAULT_DEVICE = "vivoactive5"
+SETS = {
+    "vivoactive5": {"folder": "", "only": None, "apps": ["vivoactive5", "vivoactive6", "fr165", "fr165m"],
+                    "glances": ["vivoactive5"]},
+    "fenix7x": {"folder": "fenix7x", "only": None, "apps": ["fenix7x"], "glances": ["fenix7x"]},
+    "vivoactive6": {"folder": "vivoactive6", "only": "glance", "apps": [], "glances": ["vivoactive6"]},
+    "fr165": {"folder": "fr165", "only": "glance", "apps": [], "glances": ["fr165", "fr165m"]},
+}
+
+
+def set_dirs(device, new_root=DEFAULT_NEW, approved_root=DEFAULT_APPROVED):
+    """A set's (new, approved) folders."""
+    folder = SETS[device]["folder"]
+    return os.path.join(new_root, folder) if folder else new_root,         os.path.join(approved_root, folder) if folder else approved_root
+
+
+def kept(rows, only):
+    """The rows whose images a set compares: all of them, or only the screens named only."""
+    return [row for row in rows if only is None or row["screen"] == only]
+
+
 # The share of a budget that warns before it fails.
 NEAR = 0.95
 # Pixels that may differ before a screen counts as changed. The simulator draws the same
@@ -97,20 +131,23 @@ def check_memory(rows):
     return over, near, peaks
 
 
-def compare(new_dir, approved_dir):
-    """The problem lines, the warning lines and the summary line."""
+def compare(new_dir, approved_dir, only=None, label=""):
+    """The problem lines, the warning lines and the summary line. only limits the images to one
+    kind of screen (the memory is checked for all); label (a set's folder) goes in each line."""
     with open(os.path.join(new_dir, "screens.csv"), newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     over, near, peaks = check_memory(rows)
-    problems = [f"OVER BUDGET,{line}" for line in over]
+    prefix = f"{label}/" if label else ""
+    problems = [f"OVER BUDGET,{prefix}{line}" for line in over]
     images, changed_count = [], 0
     names = set()
-    for row in rows:
-        name = f"{row['state']}-{row['screen']}"
-        names.add(name)
-        size, _, pixels = png.read_png(os.path.join(new_dir, name + ".png"))
+    for row in kept(rows, only):
+        file = f"{row['state']}-{row['screen']}"
+        name = prefix + file
+        names.add(file)
+        size, _, pixels = png.read_png(os.path.join(new_dir, file + ".png"))
         images.append((size, pixels))
-        approved_path = os.path.join(approved_dir, name + ".png")
+        approved_path = os.path.join(approved_dir, file + ".png")
         if not os.path.exists(approved_path):
             problems.append(f"NEW,{name},no approved image")
             changed_count += 1
@@ -123,17 +160,17 @@ def compare(new_dir, approved_dir):
         changed = [] if approved == pixels else differing(approved, pixels)
         if len(changed) > TOLERANCE:
             width, joined = side_by_side(approved, pixels, changed, size)
-            png.write_png(os.path.join(new_dir, name + "-diff.png"), width, size, joined)
+            png.write_png(os.path.join(new_dir, file + "-diff.png"), width, size, joined)
             problems.append(f"CHANGED,{name},{len(changed)} pixels,see {name}-diff.png")
             changed_count += 1
     if os.path.isdir(approved_dir):
         for file in sorted(os.listdir(approved_dir)):
             if file.endswith(".png") and file[:-4] not in names:
-                problems.append(f"MISSING,{file[:-4]},approved but not captured")
+                problems.append(f"MISSING,{prefix}{file[:-4]},approved but not captured")
     if images:
         png.write_png(os.path.join(new_dir, "contact.png"), *contact_sheet(images))
-    warnings = [f"NEAR BUDGET,{line}" for line in near]
-    summary = f"SCREENS,{len(rows)} checked,{changed_count} changed"
+    warnings = [f"NEAR BUDGET,{prefix}{line}" for line in near]
+    summary = f"SCREENS,{label + ',' if label else ''}{len(names)} checked,{changed_count} changed"
     for kind in ("glance", "app"):
         if kind in peaks:
             budget = BUDGETS.get(kind)
@@ -144,10 +181,14 @@ def compare(new_dir, approved_dir):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--new", default=DEFAULT_NEW)
-    parser.add_argument("--approved", default=DEFAULT_APPROVED)
+    parser.add_argument("--device", default=DEFAULT_DEVICE, choices=sorted(SETS), help="the screen set")
+    parser.add_argument("--new", help="the captured screens (default: bin/new/, or bin/new/<watch>/)")
+    parser.add_argument("--approved", help="the approved ones (default: approved/, or approved/<watch>/)")
     args = parser.parse_args(argv)
-    problems, warnings, summary = compare(args.new, args.approved)
+    new, approved = set_dirs(args.device)
+    screen_set = SETS[args.device]
+    problems, warnings, summary = compare(args.new or new, args.approved or approved, screen_set["only"],
+                                          screen_set["folder"])
     for line in problems + warnings:
         print(line)
     print(summary)
