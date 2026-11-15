@@ -22,6 +22,8 @@ import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
 import watch_checks as wc  # noqa: E402
 import store_export as se  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "store"))
+import build_store as bs  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -542,6 +544,138 @@ class StoreExportTest(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()) as printed:
                 self.assertEqual(se.main(), 1)
             self.assertIn("wrote no file", printed.getvalue())
+
+    def test_ci_runs_monkeyc_as_before(self):
+        with mock.patch.object(se.shutil, "which", return_value="/sdk/bin/monkeyc"):
+            self.assertEqual(se.compiler(False), ["/sdk/bin/monkeyc"])
+
+    def test_local_runs_the_sdks_java_with_a_smaller_heap_and_crash_files_out_of_the_way(self):
+        with mock.patch.object(se, "sdk_jar", return_value="/sdk/bin/monkeybrains.jar"):
+            command = se.compiler(True)
+        self.assertEqual(command[0], "java")
+        self.assertIn("-Xmx768m", command)
+        self.assertEqual(command[-3:], ["-cp", "/sdk/bin/monkeybrains.jar", se.MONKEYBRAINS])
+        crash = [arg for arg in command if arg.startswith("-XX:ErrorFile=")]
+        self.assertEqual(len(crash), 1)
+        self.assertTrue(crash[0].startswith("-XX:ErrorFile=" + tempfile.gettempdir()))
+
+    def test_local_without_an_sdk_fails_plainly(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(se, "sdk_jar", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            problems = se.run("key.der", os.path.join(folder, "Tally.iq"), local=True)
+        self.assertEqual(problems, ["the export failed (exit 127)"])
+        self.assertNotIn("::", printed.getvalue())
+
+    def test_a_failed_exports_partial_file_is_deleted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "Tally.iq")
+
+            def half_built(*_args):
+                with open(out, "w", encoding="utf-8") as f:
+                    f.write("partial")
+                return 1, "java.lang.OutOfMemoryError"
+            with mock.patch.object(se, "export", side_effect=half_built), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(se.run("key.der", out), ["the export failed (exit 1)"])
+            self.assertFalse(os.path.exists(out))
+
+
+class BuildStoreTest(unittest.TestCase):
+    MANIFEST = ('<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">\n'
+                '    <iq:application id="e6b284d17cc5419c80eb12c6145b42e8" type="watch-app" entry="TallyApp">\n'
+                '        <iq:products><iq:product id="vivoactive5"/></iq:products>\n'
+                '    </iq:application>\n</iq:manifest>\n')
+    RELEASE = "d1a1e4637f134aa6941abda1ccb3486d"
+    BETA = "f7f5f803156d43bb9224228e6b4cf025"
+
+    def ids_file(self, folder, content):
+        path = os.path.join(folder, "app_ids.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content if isinstance(content, str) else json.dumps(content))
+        return path
+
+    def test_the_store_ids_never_change(self):
+        # The store knows the app by its ID: a different one would be a new app that no install
+        # could update to. If this fails, put app_ids.json back; never update these literals.
+        self.assertEqual(bs.read_ids(), {"release": self.RELEASE, "beta": self.BETA})
+
+    def test_the_tool_never_makes_an_id(self):
+        with open(bs.__file__, encoding="utf-8") as f:
+            source = f.read()
+        for word in ("uuid", "secrets", "random", "token_hex", "os.urandom"):
+            self.assertNotIn(word, source)
+
+    def test_the_kit_keeps_its_own_id(self):
+        with open(os.path.join(bs.REPO, bs.MANIFEST), encoding="utf-8") as f:
+            kit = bs.manifest_id(f.read())
+        self.assertEqual(kit, "e6b284d17cc5419c80eb12c6145b42e8")
+        self.assertNotIn(kit, bs.read_ids().values())
+
+    def test_a_missing_ids_file_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(bs.StoreError, "missing.*never make new IDs"):
+                bs.read_ids(os.path.join(folder, "app_ids.json"))
+
+    def test_a_malformed_id_stops_the_build(self):
+        bad = [{"release": self.RELEASE}, {"release": self.RELEASE, "beta": self.BETA.upper()},
+               {"release": self.RELEASE[:-1], "beta": self.BETA}, {"release": self.RELEASE, "beta": self.RELEASE},
+               ["not", "a", "dict"], "{not json"]
+        with tempfile.TemporaryDirectory() as folder:
+            for content in bad:
+                with self.assertRaises(bs.StoreError, msg=content):
+                    bs.read_ids(self.ids_file(folder, content))
+
+    def test_the_swap_changes_only_the_application_id(self):
+        swapped = bs.swap_id(self.MANIFEST, self.RELEASE)
+        self.assertEqual(bs.manifest_id(swapped), self.RELEASE)
+        self.assertEqual(swapped, self.MANIFEST.replace("e6b284d17cc5419c80eb12c6145b42e8", self.RELEASE))
+
+    def test_a_manifest_without_one_id_is_refused(self):
+        with self.assertRaises(bs.StoreError):
+            bs.swap_id("<iq:manifest/>", self.RELEASE)
+
+    def test_the_real_build_refuses_a_beta_version(self):
+        self.assertIn("beta version", bs.version_problems("1.0.0-b4", beta=False)[0])
+        self.assertEqual(bs.version_problems("1.0.0-b4", beta=True), [])
+        self.assertEqual(bs.version_problems("1.0.0", beta=False), [])
+        self.assertEqual(bs.version_problems("1.0.0", beta=True), [])
+        self.assertTrue(bs.version_problems("1.0", beta=True))
+
+    def test_the_version_to_type(self):
+        self.assertEqual(bs.form_version("1.0.0"), ("1.0.0", None))
+        self.assertEqual(bs.form_version("1.0.0-b4"), ("1.0.0-b4", "1.0.4"))
+        self.assertEqual(bs.form_version("1.0.1-b2"), ("1.0.1-b2", "1.0.102"))
+
+    def test_the_id_is_read_back_out_of_the_built_manifest(self):
+        built = ('<!-- generated --><iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">'
+                 f'<iq:application id="{self.BETA}"><iq:products>'
+                 '<iq:product partNumber="006-B4426-00" id="x"/><iq:product partNumber="006-B3907-00"/>'
+                 '</iq:products></iq:application></iq:manifest>')
+        self.assertEqual(bs.iq_contents(built), (self.BETA, ["006-B3907-00", "006-B4426-00"]))
+        with self.assertRaises(bs.StoreError):
+            bs.iq_contents("not xml")
+
+    def fake_git(self, status="", tag=""):
+        def git(*args, **_kwargs):
+            return {"status": status, "rev-parse": tag}.get(args[0], "")
+        return git
+
+    def test_uncommitted_changes_are_refused(self):
+        with mock.patch.object(bs, "git", self.fake_git(status=" M apps/glance/manifest.xml\n")):
+            with self.assertRaisesRegex(bs.StoreError, "uncommitted"):
+                bs.build()
+
+    def test_a_missing_tag_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(bs, "git", self.fake_git()):
+            key = os.path.join(folder, "key.der")
+            open(key, "wb").close()
+            with self.assertRaisesRegex(bs.StoreError, "no tag v9.9.9"):
+                bs.build(tag="v9.9.9", key=key, out_dir=folder)
+
+    def test_a_missing_key_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(bs, "git", self.fake_git()):
+            with self.assertRaisesRegex(bs.StoreError, "developer key"):
+                bs.build(key=os.path.join(folder, "none.der"), out_dir=folder)
 
 
 class CiTestTest(unittest.TestCase):
