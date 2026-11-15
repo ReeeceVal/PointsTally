@@ -166,6 +166,12 @@ class ListRow extends WatchUi.CustomMenuItem {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
+        // Too wide even in the smallest font: the rule alone, without "Today · ". The Forerunner
+        // 165's own menu narrows every row with its scroll bar (fr165-layout).
+        var cut = under.find("· ");
+        if (cut != null && dc.getTextWidthInPixels(under, Graphics.FONT_XTINY) > right - x) {
+            under = under.substring(cut + 2, under.length()) as String;
+        }
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
 

@@ -64,10 +64,11 @@ class TallyGlance extends WatchUi.GlanceView {
         var height = dc.getHeight();
         var textY = height * 33 / 100;
         // How far right text may go. The simulator shows the glance at the top of the round
-        // screen, where the visible edge at the text's height is about 78% of its 260 px
+        // screen, where the visible edge at the text's height is about 78% of the VA5's 260 px
         // (measured on CI's captures, 14 Oct); on the watch a focused glance sits lower and has
-        // more room.
-        var room = width * 78 / 100;
+        // more room. A shorter glance puts the text nearer the rim, so each watch has its own
+        // share (room/, chosen in monkey.jungle; fr165-layout).
+        var room = width * GlanceRoom.PERCENT / 100;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
 
         // The total a size larger than the goal, then the doubt in amber, then "points", or

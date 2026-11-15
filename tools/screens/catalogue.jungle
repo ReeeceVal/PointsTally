@@ -4,7 +4,9 @@
 project.manifest = gen/manifest.xml
 
 sources = ../../apps/glance/gen/shared;../../apps/glance/source;../glance_demo;.
-base.sourcePath = $(sources);../../apps/glance/palette/amoled
-fenix7x.sourcePath = $(sources);../../apps/glance/palette/mip
+base.sourcePath = $(sources);../../apps/glance/palette/amoled;../../apps/glance/room/standard
+fr165.sourcePath = $(sources);../../apps/glance/palette/amoled;../../apps/glance/room/fr165
+fr165m.sourcePath = $(sources);../../apps/glance/palette/amoled;../../apps/glance/room/fr165
+fenix7x.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/glance/room/standard
 base.resourcePath = ../../apps/glance/resources
 base.excludeAnnotations = liveClock;standardTour
