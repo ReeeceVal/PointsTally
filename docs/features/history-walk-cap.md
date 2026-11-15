@@ -62,7 +62,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   (`health_oldCountersStillLoad`, `health_lineEndsWithTheVersion`).
 - [x] `quality_report.py` reads the new column, prints the length or HISTORY CUT SHORT, and doesn't
   read an older line's version as a length (`test_quality_report.py`).
-- [ ] CI: glance and widget tests pass, screens unchanged, memory within 1 KB.
+- [x] CI: glance and widget tests pass, screens unchanged, memory within 1 KB.
 - [ ] On the VA5: the `HEALTH` line's last counter gives the real history length, and Problems
   says None.
 
@@ -110,4 +110,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Verification
 
-- 15 Nov 2026: `py tools/test_quality_report.py` passes (61 tests).
+- 15 Nov 2026: `py tools/test_quality_report.py` passes (61 tests). `Check-Repo.cmd` compiles every
+  glance model, the screens builds and the widget.
+- 15 Nov 2026: CI run 43758140530: field 49, glance 142, widget 45 passed; 14 screens, 0 changed;
+  glance peak 43.4 KB of 48, app 92.7 KB, against 43.2 / 92.4 KB on a same-day branch without this
+  change (run 43758062344). The background peak is only measured on the watch.
