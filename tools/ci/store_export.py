@@ -55,9 +55,10 @@ def problems_with(status, output, built):
 
 def sdk_jar():
     """The SDK's monkeybrains.jar: the current SDK as Sim.cmd finds it, else next to monkeyc."""
-    cfg = os.path.join(os.environ.get("APPDATA", ""), "Garmin", "ConnectIQ", "current-sdk.cfg")
+    appdata = os.environ.get("APPDATA")
+    cfg = os.path.join(appdata, "Garmin", "ConnectIQ", "current-sdk.cfg") if appdata else ""
     folders = []
-    if os.path.isfile(cfg):
+    if cfg and os.path.isfile(cfg):
         with open(cfg, encoding="utf-8") as f:
             folders.append(os.path.join(f.read().strip(), "bin"))
     monkeyc = shutil.which("monkeyc")

@@ -183,7 +183,7 @@ retire the kit copy on the author's watch.
 **Beta.** Garmin's beta needs an app ID different from the release's, so this is a third ID; it
 is visible only to the uploading account and tests the phone install and phone settings.
 `Build-Store.cmd -Beta` swaps the ID in a temporary copy of the manifest (as the screens build
-does with `entry`), never in the repo. It takes a beta version (`1.0.0-bN`) or a plain one.
+does with `entry`), never in the repo. It takes only a beta version (`1.0.0-bN`), so the beta listing's versions keep rising.
 Installing it (15 Nov, forum): outside China the dashboard's download button reportedly doesn't
 work, so copy the app's link from the dashboard and open it on a phone whose Connect IQ app is
 signed in to the uploading Garmin account. Testers can't be invited, so the beta is the user

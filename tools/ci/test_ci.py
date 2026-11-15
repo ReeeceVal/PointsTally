@@ -638,13 +638,27 @@ class BuildStoreTest(unittest.TestCase):
         self.assertIn("beta version", bs.version_problems("1.0.0-b4", beta=False)[0])
         self.assertEqual(bs.version_problems("1.0.0-b4", beta=True), [])
         self.assertEqual(bs.version_problems("1.0.0", beta=False), [])
-        self.assertEqual(bs.version_problems("1.0.0", beta=True), [])
         self.assertTrue(bs.version_problems("1.0", beta=True))
+
+    def test_the_beta_build_refuses_a_release(self):
+        self.assertIn("only beta versions", bs.version_problems("1.0.0", beta=True)[0])
 
     def test_the_version_to_type(self):
         self.assertEqual(bs.form_version("1.0.0"), ("1.0.0", None))
         self.assertEqual(bs.form_version("1.0.0-b4"), ("1.0.0-b4", "1.0.4"))
         self.assertEqual(bs.form_version("1.0.1-b2"), ("1.0.1-b2", "1.0.102"))
+        self.assertEqual(bs.form_version("1.0.0-b100"), ("1.0.0-b100", None))
+
+    def test_a_refusal_leaves_no_earlier_file_behind(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(bs, "git", self.fake_git(status="?? stray.txt\n")):
+            old = os.path.join(folder, "release", "Tally.iq")
+            os.makedirs(os.path.dirname(old))
+            with open(old, "w", encoding="utf-8") as f:
+                f.write("an earlier release")
+            with self.assertRaises(bs.StoreError):
+                bs.build(out_dir=folder)
+            self.assertFalse(os.path.exists(old))
 
     def test_the_id_is_read_back_out_of_the_built_manifest(self):
         built = ('<!-- generated --><iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">'

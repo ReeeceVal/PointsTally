@@ -10,7 +10,8 @@ another (a new ID would be a new app that no install could update to). The repo'
 its own ID for the kit and development builds; the store's ID goes only into a temporary copy.
 
 It refuses uncommitted changes, a tag that doesn't exist or doesn't match its Version.mc, and a
-beta version for the real build (the beta form takes any release). It checks the tag out into a
+beta version for the real build (and a release for the beta, so the beta's versions keep
+rising). It checks the tag out into a
 temporary worktree, swaps the ID into that copy's manifest, makes the generated rules there, runs
 tools/ci/store_export.py --local with the developer key (outside the repo), then reads the ID
 back out of the finished file (a 7-Zip archive, read with Windows' tar). Last, it prints the
@@ -96,15 +97,19 @@ def version_problems(version, beta):
     if parts[3] is not None and not beta:
         return [f"{version} is a beta version, and the store's real listing takes only a release "
                 f"(Release.cmd -Final, then Release.cmd -Tag). For the store beta: Build-Store.cmd -Beta."]
+    if parts[3] is None and beta:
+        return [f"{version} is a release, and the store beta takes only beta versions (1.0.0-bN), so "
+                f"its versions keep rising. Build the real file: Build-Store.cmd without -Beta."]
     return []
 
 
 def form_version(version):
     """(the version as it is, a numbers-only one for a form that takes only numbers, or None).
 
-    X.Y.Z-bN becomes X.Y.(Z*100+N), so betas keep rising: 1.0.0-b4 is 1.0.4, 1.0.1-b2 is 1.0.102."""
+    X.Y.Z-bN becomes X.Y.(Z*100+N), so betas keep rising: 1.0.0-b4 is 1.0.4, 1.0.1-b2 is 1.0.102.
+    From b100 on it could collide with the next patch's betas, so there is no suggestion."""
     major, minor, patch, beta = versions.parse(version)
-    if beta is None:
+    if beta is None or beta >= 100:
         return version, None
     return version, f"{major}.{minor}.{patch * 100 + beta}"
 
@@ -137,8 +142,8 @@ def read_iq_manifest(path):
     except OSError as error:
         raise StoreError(f"couldn't run tar to read the built file back: {error}") from None
     if done.returncode != 0 or not done.stdout:
-        raise StoreError(f"couldn't read manifest.xml back out of {path}: "
-                         f"{done.stderr.decode(errors='replace').strip()}")
+        raise StoreError(f"couldn't read manifest.xml back out of the built file (it needs a tar that reads "
+                         f"7-Zip: Windows' own, or bsdtar): {done.stderr.decode(errors='replace').strip()}")
     return done.stdout.decode("utf-8", errors="replace")
 
 
@@ -153,6 +158,11 @@ def git(*args, cwd=REPO, check=True):
 def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
     """Builds the file and returns its path. Raises StoreError on any refusal or failure."""
     form = "beta" if beta else "release"
+    # One file name for both forms, so the .prg inside is Tally.prg as in every other build. An
+    # earlier run's file goes first, so a refusal can't leave an old one to pass for this one.
+    out = os.path.join(out_dir, form, "Tally.iq")
+    if os.path.exists(out):
+        os.remove(out)
     if git("status", "--porcelain").strip():
         raise StoreError("the tree has uncommitted changes. Commit or drop them first.")
     ids = read_ids()
@@ -169,9 +179,13 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
                          f"or git fetch --tags.")
     temp = tempfile.mkdtemp(prefix="pointtally_store_")
     source = os.path.join(temp, "src")
+    checked = False
     try:
         git("worktree", "add", "--detach", "--quiet", source, tag)
-        version = versions.read(os.path.join(source, VERSION_MC))
+        try:
+            version = versions.read(os.path.join(source, VERSION_MC))
+        except (OSError, ValueError) as error:
+            raise StoreError(f"the tag {tag} has no version to read ({error}).") from None
         if tag != f"v{version}":
             raise StoreError(f"the tag {tag} holds version {version}, so it isn't that release's tag.")
         problems = version_problems(version, beta)
@@ -183,20 +197,20 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
         with open(manifest, "w", encoding="utf-8", newline="") as f:
             f.write(swap_id(text, app_id))
         products = [el.get("id") for el in ET.parse(manifest).iter() if el.tag.split("}")[-1] == "product"]
-        subprocess.run([sys.executable, os.path.join(source, "tools", "gen_shared.py")], cwd=source, check=True,
-                       stdout=subprocess.DEVNULL)
-        # One file name for both forms, so the .prg inside is Tally.prg as in every other build.
-        out = os.path.join(out_dir, form, "Tally.iq")
+        if subprocess.run([sys.executable, os.path.join(source, "tools", "gen_shared.py")], cwd=source,
+                          stdout=subprocess.DEVNULL, check=False).returncode != 0:
+            raise StoreError(f"the tag {tag}'s tools/gen_shared.py failed (see above).")
         print(f"Building the {form} upload file from {tag} ...", flush=True)
         if store_export.run(key, out, os.path.join(source, JUNGLE), local=True):
-            if os.path.exists(out):
-                os.remove(out)
             raise StoreError("the export failed (see above); nothing was kept.")
         found_id, parts = iq_contents(read_iq_manifest(out))
         if found_id != app_id:
-            os.remove(out)
             raise StoreError(f"the built file carries the ID {found_id}, not the {form} ID {app_id}; it was deleted.")
+        checked = True
     finally:
+        # Only a file whose ID was read back survives.
+        if not checked and os.path.exists(out):
+            os.remove(out)
         git("worktree", "remove", "--force", source, check=False)
         shutil.rmtree(temp, ignore_errors=True)
         git("worktree", "prune", check=False)
@@ -215,7 +229,7 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the store upload file from a release tag.")
     parser.add_argument("-Beta", "--beta", dest="beta", action="store_true",
-                        help="the store beta, with its own app ID; takes a beta version too")
+                        help="the store beta, with its own app ID, from a beta version (1.0.0-bN)")
     parser.add_argument("-Tag", "--tag", dest="tag", help="the release tag (default: v<Version.mc's version>)")
     args = parser.parse_args(argv)
     try:
