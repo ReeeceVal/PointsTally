@@ -473,3 +473,80 @@ function week_dayTakesTheBestAndFlagsDoubt(logger as Logger) as Boolean {
     Test.assertEqual(model[Week.D_CODE], Week.C_MANUAL);
     return true;
 }
+
+//! A history of `size` entries, oldest first as the watch lists it: all but the last are a month
+//! old, and the last is the walk from rebuildSetup, the one with no row. Rebuild.historyForTest
+//! is set to it; returns the newest entry.
+function longHistory(size as Number) as Array<Number> {
+    var newest = rebuildSetup(40);
+    var history = [] as Array<Array<Number>>;
+    var old = Time.now().value() - 30 * 86400;
+    for (var i = 0; i < size - 1; i++) {
+        history.add([old + i * 60, 2400, 3000, Activity.SPORT_WALKING] as Array<Number>);
+    }
+    if (size > 0) {
+        history.add(newest);
+    }
+    Rebuild.historyForTest = history;
+    return newest;
+}
+
+//! Journal lines this process has added that contain `text`.
+function pendingCount(text as String) as Number {
+    var n = 0;
+    for (var i = 0; i < Journal._pending.size(); i++) {
+        if (Journal._pending[i].find(text) != null) {
+            n++;
+        }
+    }
+    return n;
+}
+
+(:test)
+function rebuild_historyPastTheCapIsReported(logger as Logger) as Boolean {
+    // One entry past the cap: the walk stops before the newest, and says so, once.
+    longHistory(Rebuild.MAX_HISTORY_WALK + 1);
+    var kept = Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST, 0);
+    var seen = Health.values()[Health.H_HISTORY];
+    var again = Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST, 0);
+    var lines = pendingCount("HISTCAP,");
+    var text = HealthText.items(Health.values(), Time.now().value(), 0, 0, 0)[4][1];
+    rebuildTeardown();
+    Test.assertEqual(kept.size(), 0);
+    Test.assertEqual(again.size(), 0);
+    Test.assertEqual(seen, Rebuild.MAX_HISTORY_WALK + 1);
+    Test.assertEqual(lines, 1);
+    Test.assertEqual(text, "history too long");
+    return true;
+}
+
+(:test)
+function rebuild_historyAtTheCapReachesTheNewest(logger as Logger) as Boolean {
+    var newest = longHistory(Rebuild.MAX_HISTORY_WALK);
+    var kept = Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST, 0);
+    var seen = Health.values()[Health.H_HISTORY];
+    var lines = pendingCount("HISTCAP,");
+    var text = HealthText.items(Health.values(), Time.now().value(), 0, 0, 0)[4][1];
+    rebuildTeardown();
+    Test.assertEqual(kept.size(), 1);
+    Test.assertEqual(kept[0][0], newest[0]);
+    Test.assertEqual(seen, Rebuild.MAX_HISTORY_WALK);
+    Test.assertEqual(lines, 0);
+    Test.assertEqual(text, "None");
+    return true;
+}
+
+(:test)
+function rebuild_emptyHistoryIsNotAProblem(logger as Logger) as Boolean {
+    longHistory(0);
+    // A walk that was cut short before: an empty history clears it.
+    Health.set(Health.H_HISTORY, Rebuild.MAX_HISTORY_WALK + 1);
+    var kept = Rebuild.readHistory(null, Rebuild.MAX_AGE_SEC, Rebuild.KEEP_NEWEST, 0);
+    var seen = Health.values()[Health.H_HISTORY];
+    var lines = pendingCount("HISTCAP,");
+    rebuildTeardown();
+    Test.assertEqual(kept.size(), 0);
+    Test.assertEqual(seen, 0);
+    Test.assertEqual(lines, 0);
+    return true;
+}

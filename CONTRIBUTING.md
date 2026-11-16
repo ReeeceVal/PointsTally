@@ -285,7 +285,8 @@ new area appears.
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did. The glance job then builds the store upload file for every listed watch (`tools/ci/store_export.py`) and fails on a packaging error or a scaled launcher icon |
 | **Other watches (glance)** | CI | `tools/ci/watch_checks.py`: every watch in the glance app's manifest but the VA5 builds, launches and keeps the glance within its memory budget through the screens tour. Runs for a release (a PR that changes `shared/source/Version.mc`), or by hand with `gh workflow run ci.yml --ref <branch> -f watches=true`; otherwise it passes in seconds |
-| **Screens** | CI | the glance app's screens match `tools/screens/approved/` and the glance fits its memory budget (below). Red here with a green build means "look and approve", not "broken" |
+| **Screens tour (other watches)** | CI | `tools/ci/screen_sets.py`: builds and tours one watch of each other screen type on the launch list (below). Like Other watches, only for a release or on request (`py tools/ci/ci_test.py --watches`); otherwise it passes in seconds. Green when only the screens differ: Screens reports that |
+| **Screens** | CI | the glance app's screens match the approved ones on every screen set (below) and the glance fits its memory budget. Red here with a green build means "look and approve", not "broken" |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |
 
 **Docs fast path.** When every file a PR changes is Markdown or under `docs/`
@@ -311,11 +312,32 @@ in CI's Linux container, so on Windows a UI branch expects one red run: build it
 it **once** when it's ready for a look (not after every small UI commit, `./CI-Test.cmd` does
 the push and the wait), and when CI has finished run `./Approve-Screens.cmd`. It downloads the run's artifact, lists what changed,
 opens the contact sheet and, after a yes, approves and commits; then push. In a cloud session,
-run the glance job with `SCREENS=1` (`COMMANDS.md`) and `python3 tools/screens/approve.py`, and
-commit `tools/screens/approved/`. Approving also rebuilds
+run the glance job with `SCREENS=1` and `tools/ci/screen_sets.sh` (`COMMANDS.md`), then
+`python3 tools/screens/approve.py` (with `--device <watch>` for each other set), and commit
+`tools/screens/approved/`. Approving also rebuilds
 the README's hero strip, `docs/images/readme-hero.png` (`tools/screens/hero.py`, ROADMAP #023);
 commit it too, or the repo checks fail. The README's screenshot gallery links the approved
 images directly, so it updates with them.
+
+**One set per screen type (`store-screens`).** The store offers the app to every watch in the
+manifest, so each screen type on the list has its own approved set, toured by one watch that
+stands for it. `SETS` in `tools/screens/compare.py` lists them: the VA5 (in
+`tools/screens/approved/` itself, toured by the glance job), and the VA6, FR165 (standing for
+the FR165 Music too) and fenix 7X in `approved/<watch>/`. The four 390 px AMOLED watches share a
+screen size but not their fonts or glance areas, so the VA6 and FR165 draw every screen
+differently from the VA5. The **Screens tour (other watches)** job tours those three, only
+for a release (a PR that changes the version) or on request, to keep ordinary PRs light (user,
+15 Nov). So a UI change passes its own PR with only the VA5 checked, and the other watches'
+sets differ at the next release PR: there Screens fails naming each watch that changed, and
+`./Approve-Screens.cmd` approves them after a look. To check them sooner, run
+`py tools/ci/ci_test.py --watches` (`CI-Test.cmd --watches`), which starts a manual run with
+the watches input. The other sets' images come in a `screens-watches` artifact, one folder per
+watch. A tour that doesn't finish (a failed build, a crash, a timeout) is never a change to
+approve: the Screens tour job itself fails, Screens says "Screens not captured on the <watch>",
+`ci_test.py` exits 1, and `Approve-Screens.cmd` and `approve.py` refuse that set, since its
+missing screens would delete approved ones. Run CI again once the cause is fixed. The VA5's
+tour in the glance job doesn't have this guard yet. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
+checks), and a new set needs the user's look before it's approved.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.

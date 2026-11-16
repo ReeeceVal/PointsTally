@@ -170,8 +170,10 @@ key, no update can ever be uploaded. Keep copies of it off this PC before the fi
 
 ### Screenshots
 
-CI captures every screen of the app in the real simulator, compares each one pixel for pixel
-with `tools/screens/approved/`, and fails on any change until it is approved. Approving also
+CI captures every screen of the app in the real simulator, on the vívoactive 5 for every
+change and on one watch of each other screen type for a release, compares each one pixel for
+pixel with that watch's images in `tools/screens/approved/`, and fails on any change until it
+is approved. Approving also
 rebuilds this README's hero image, so the pictures here always show the current app. See
 [CONTRIBUTING.md](CONTRIBUTING.md#checks).
 
