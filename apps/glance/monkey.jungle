@@ -7,9 +7,13 @@ project.manifest = manifest.xml
 # shared/test runs the rules' own tests against those copies.
 # palette/ holds the colours that depend on the screen: amoled for full-colour screens, mip
 # for the fenix 7X (#042). Every model shares the rest of the list.
+# layout/ holds the height of the glance's text line: fr165 for the Forerunner 165s, whose
+# shorter glance put the text's top into the round edge (fr165-layout), standard for the rest.
 sources = gen/shared;source;test;../../shared/test
-base.sourcePath = $(sources);palette/amoled
-fenix7x.sourcePath = $(sources);palette/mip
+base.sourcePath = $(sources);palette/amoled;layout/standard
+fr165.sourcePath = $(sources);palette/amoled;layout/fr165
+fr165m.sourcePath = $(sources);palette/amoled;layout/fr165
+fenix7x.sourcePath = $(sources);palette/mip;layout/standard
 
 # Its own strings, settings and launcher icon (#037). The icon in resources/ is the VA5's 56 px;
 # these watches take their own size from icons/, so the store export scales nothing.

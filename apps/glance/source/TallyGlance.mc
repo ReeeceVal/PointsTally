@@ -62,7 +62,9 @@ class TallyGlance extends WatchUi.GlanceView {
         var reached = goal > 0 && low >= goal;
         var width = dc.getWidth();
         var height = dc.getHeight();
-        var textY = height * 33 / 100;
+        // A third of the way down, lower on the Forerunner 165s (layout/, chosen in monkey.jungle;
+        // fr165-layout).
+        var textY = height * GlanceLayout.TEXT_Y / 100;
         // How far right text may go. The simulator shows the glance at the top of the round
         // screen, where the visible edge at the text's height is about 78% of its 260 px
         // (measured on CI's captures, 14 Oct); on the watch a focused glance sits lower and has

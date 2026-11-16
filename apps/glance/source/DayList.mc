@@ -46,8 +46,8 @@ class DayMenu extends WatchUi.CustomMenu {
         addItem(new ListRow("settings", ["Settings", ""], ListRow.PLAIN));
     }
 
-    //! [title, under, points, source, tentative, hint, bar per mille] for one day: everything the
-    //! row draws, worked out once here rather than on every frame.
+    //! [title, under, points, source, tentative, hint, bar per mille, short under] for one day:
+    //! everything the row draws, worked out once here rather than on every frame.
     function dayRow(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number, today as Boolean,
                     schema as Schema) as Array {
         var what = model[Week.D_CODE] & 3;
@@ -64,8 +64,11 @@ class DayMenu extends WatchUi.CustomMenu {
             hint = thousands(next[0]) + " steps to " + next[1].format("%d");
             bar = model[Week.D_STEPS] * 1000 / next[2];
         }
+        // The short line for a row too narrow for the long one (fr165-layout): today's is first in
+        // the list, so it needs no "Today"; a past day keeps its name, without the date.
+        var brief = today ? rule : dayName(dayStart) + " · " + rule;
         return [achievementText(model, rows, dayStart, today), when + " · " + rule, pointsText(low, high, unknown),
-                low > 0 ? what : Week.C_NONE, high > low || unknown, hint, bar];
+                low > 0 ? what : Week.C_NONE, high > low || unknown, hint, bar, brief];
     }
 
     public function drawTitle(dc as Graphics.Dc) as Void {
@@ -166,6 +169,12 @@ class ListRow extends WatchUi.CustomMenuItem {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, titleY, fit(dc, title, Graphics.FONT_SMALL, room), title, vcenter);
         var under = texts[1] as String;
+        // Running off the row itself even in the smallest font: the short line. The Forerunner
+        // 165's own menu narrows every row with its scroll bar (fr165-layout). The row's edge,
+        // not `right`: the VA5's line reaches into that margin, and stays as it was.
+        if (dc.getTextWidthInPixels(under, Graphics.FONT_XTINY) > w - x) {
+            under = texts[7] as String;
+        }
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
 
