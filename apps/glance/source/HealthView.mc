@@ -18,12 +18,16 @@ module HealthText {
                    appLimit as Number) as Array<Array<String>> {
         var killed = values[Health.H_KILLED];
         var fails = values[Health.H_STORE_FAILS];
-        var problems = "None";
-        if (killed > 0 || fails > 0) {
-            problems = killed > 0 ? count(killed, "killed wake", "killed wakes") : "";
-            if (fails > 0) {
-                problems += (killed > 0 ? " and " : "") + count(fails, "save failure", "save failures");
-            }
+        var problems = killed > 0 ? count(killed, "killed wake", "killed wakes") : "";
+        if (fails > 0) {
+            problems += (killed > 0 ? " and " : "") + count(fails, "save failure", "save failures");
+        }
+        if (values[Health.H_HISTORY] > Rebuild.MAX_HISTORY_WALK) {
+            // The walk stopped before the newest activities (history-walk-cap).
+            problems += (problems.length() > 0 ? " and " : "") + "history too long";
+        }
+        if (problems.length() == 0) {
+            problems = "None";
         }
         return [
             ["Updated", updated(values, now)],

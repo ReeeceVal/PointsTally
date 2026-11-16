@@ -52,9 +52,12 @@ BACKGROUND_LIMIT_BYTES = 65536
 WAKE_LIMIT_MS = 30000
 # Rebuild.TRIGGER_*, in order.
 TRIGGERS = ["an activity", "the hourly wake", "the app opening", "a steps event"]
-# Health.H_*, in order, after the HEALTH line's own time. Part B of #032 appends the last three.
+# Health.H_*, in order, after the HEALTH line's own time. Part B of #032 appends killed, waiting
+# and app_peak; history-walk-cap appends history.
 HEALTH_FIELDS = ["last_wake", "trigger", "wakes", "chunks", "abandons", "store_fails", "newest",
-                 "glance_peak", "bg_peak", "bg_ms", "killed", "waiting", "app_peak"]
+                 "glance_peak", "bg_peak", "bg_ms", "killed", "waiting", "app_peak", "history"]
+# Rebuild.MAX_HISTORY_WALK: a history count above it means the walk stopped before the newest.
+MAX_HISTORY_WALK = 400
 # Per app: its log file names on the watch, the AppTraits.mc that holds its BAND_PERCENT, and how
 # CIQ_LOG names it. The glance app's are the spike's (kept by a watch that had it) and its own.
 # PointTally Widget's (ROADMAP #052) sessions have a wider band and 2-minute samples, so they are
@@ -230,7 +233,7 @@ def bpm_x10(value):
 # start there).
 TIMED_KINDS = {"COMPLETED", "UAH", "STEPS", "MAXHR", "MIGRATE", "REGISTER_FAIL", "STOREFAIL",
                "CONFIRM", "MANUAL", "HEALTH", "JOURNAL", "NOTIFY", "STEPSWAKE", "KILLED",
-               "GLANCE", "HRPROBE", "DUMP"}
+               "GLANCE", "HRPROBE", "DUMP", "HISTCAP"}
 
 
 def parse_glance_log(lines):
@@ -870,6 +873,12 @@ def health_report(log, state):
             out.append(f"  Longest wake {h['bg_ms']} ms of {WAKE_LIMIT_MS}")
         if h.get("waiting"):
             out.append(f"  Waiting to be rebuilt: {h['waiting']} activity(ies)")
+        history = h.get("history")
+        if history and history > MAX_HISTORY_WALK:
+            out.append(f"  HISTORY CUT SHORT: over {MAX_HISTORY_WALK} entries, so the newest activities "
+                       "are never reached (history-walk-cap)")
+        elif history:
+            out.append(f"  Activity history: {history} entries")
     else:
         out.append("  No HEALTH line in this pull.")
 
