@@ -1,0 +1,5 @@
+{
+  "about": "The store's app IDs (build-store, 021 decision 5), generated once on 15 Nov 2026. Never change them: the store knows the app by its ID, so a new one would be a different app that no install could update to. Not secret. The manifest keeps its own ID for the kit and development builds.",
+  "release": "d1a1e4637f134aa6941abda1ccb3486d",
+  "beta": "f7f5f803156d43bb9224228e6b4cf025"
+}

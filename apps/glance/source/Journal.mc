@@ -217,6 +217,8 @@ module Health {
         H_KILLED,         // wakes that never finished: killed by the watchdog, or crashed
         H_WAITING,        // activities in the history with no session row, at the last count
         H_APP_PEAK,       // bytes, the app's own screens
+        // history-walk-cap, appended the same way:
+        H_HISTORY,        // history entries the last walk saw; over Rebuild.MAX_HISTORY_WALK = cut short
         H_SIZE
     }
 

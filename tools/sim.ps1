@@ -11,7 +11,8 @@
     build  Only builds the app's bin\<name>.prg (used by deploy_watch.ps1). The simulator is left alone.
     screens  (glance only) Builds the screens build (tools\screens\) for -Device and captures
            every screen of its tour into tools\screens\bin\<device>\, restarting the simulator
-           twice. For looking at other watch models by hand: CI compares only the VA5's.
+           twice. For looking at other watch models by hand; CI compares one watch per screen type
+           (store-screens). Compare a capture with py tools\screens\compare.py --device <id> --new <dir>.
 
     -Project picks the app: field (default, apps\field), glance (apps\glance, the device
     app with the glance) or widget (apps\widget, PointTally Widget for watches without glances,

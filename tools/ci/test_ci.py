@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -21,6 +22,11 @@ import png  # noqa: E402
 import compare as cmp  # noqa: E402  (tools/screens, like hero)
 import capture as cap  # noqa: E402
 import watch_checks as wc  # noqa: E402
+import screen_sets as ss  # noqa: E402
+import approve  # noqa: E402  (tools/screens)
+import store_export as se  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "store"))
+import build_store as bs  # noqa: E402
 
 
 class HeaderTest(unittest.TestCase):
@@ -380,6 +386,138 @@ class ScreensCompareTest(unittest.TestCase):
         self.assertTrue(problems[0].startswith("OVER BUDGET,goal-glance"))
 
 
+class ScreenSetsTest(unittest.TestCase):
+    """One screen set per screen type of the launch list (store-screens)."""
+
+    def test_every_listed_watch_is_in_one_set(self):
+        listed = sorted(wc.listed_watches() + sorted(wc.COVERED))
+        self.assertEqual(sorted(w for s in cmp.SETS.values() for w in s["covers"]), listed)
+
+    def test_each_set_tours_a_watch_it_stands_for_in_a_folder_of_its_name(self):
+        # Approve-Screens.cmd takes a folder's name for its watch.
+        for device, screen_set in cmp.SETS.items():
+            self.assertIn(device, screen_set["covers"])
+            self.assertEqual(screen_set["folder"], "" if device == cmp.DEFAULT_DEVICE else device)
+
+    def test_a_sets_lines_carry_its_folder(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        new, approved = os.path.join(tmp, "new"), os.path.join(tmp, "approved")
+        os.makedirs(new)
+        os.makedirs(approved)
+        for name in ("goal-glance", "goal-week"):
+            png.write_png(os.path.join(new, name + ".png"), 2, 2, b"\x10" * 12)
+        png.write_png(os.path.join(approved, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        png.write_png(os.path.join(approved, "stale-glance.png"), 2, 2, b"\x10" * 12)
+        with open(os.path.join(new, "screens.csv"), "w", encoding="utf-8") as f:
+            f.write(f"state,screen,used\ngoal,glance,1000\ngoal,week,{60 * 1024}\n")
+        problems, _, summary = cmp.compare(new, approved, "fr165")
+        self.assertEqual(problems, ["NEW,fr165/goal-week,no approved image",
+                                    "MISSING,fr165/stale-glance,approved but not captured"])
+        self.assertEqual(summary, "SCREENS,fr165,2 checked,1 changed,glance peak 1.0 KB of 48,app peak 60.0 KB")
+
+    def test_the_screens_jobs_lines_cover_every_set(self):
+        log = "\n".join([
+            "Build and unit tests (glance)\tRun\t2026-11-02T18:41:46Z SCREENS,13 checked,0 changed",
+            "Screens\tRun\t2026-11-02T18:43:47Z SCREENS,13 checked,0 changed",
+            "Screens\tRun\t2026-11-02T18:43:47Z CHANGED,fenix7x/goal-week,3 pixels,see fenix7x/goal-week-diff.png",
+            "Screens\tRun\t2026-11-02T18:43:47Z SCREENS,fenix7x,13 checked,1 changed",
+        ])
+        jobs = {"Screens": "failure", "CI passed": "failure"}
+        lines = ct.summary(1, "https://x", jobs, ct.parse_log(log), "bin/ci/1.log")
+        self.assertIn("  SCREENS,fenix7x,13 checked,1 changed", lines)
+        self.assertEqual(ct.outcome(jobs, ct.parse_log(log)), ct.SCREENS_ONLY)
+
+
+class ScreenSetsFailureTest(unittest.TestCase):
+    """A tour that didn't finish never reaches approve as a change (store-screens review)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.new, self.approved = os.path.join(self.tmp, "new"), os.path.join(self.tmp, "approved")
+        os.makedirs(self.approved)
+        for state in ("goal", "stale"):
+            png.write_png(os.path.join(self.approved, f"{state}-glance.png"), 2, 2, b"\x10" * 12)
+        dirs = mock.patch.object(cmp, "set_dirs", return_value=(self.new, self.approved))
+        dirs.start()
+        self.addCleanup(dirs.stop)
+
+    def partial_capture(self, argv):
+        """capture.main for a tour that timed out after one screen: a partial screens.csv."""
+        os.makedirs(self.new, exist_ok=True)
+        png.write_png(os.path.join(self.new, "goal-glance.png"), 2, 2, b"\x10" * 12)
+        with open(os.path.join(self.new, "screens.csv"), "w", encoding="utf-8") as f:
+            f.write("state,screen,used\ngoal,glance,1000\n")
+        print("PROBLEM,the glance tour didn't finish")
+        return 1
+
+    def check(self, **capture):
+        with mock.patch.object(ss.cap, "main", **capture), contextlib.redirect_stdout(io.StringIO()) as out:
+            result = ss.check("fr165", "a.prg")
+        return result, out.getvalue()
+
+    def test_a_partial_capture_is_incomplete_and_marked(self):
+        (captured, matched, lines), out = self.check(side_effect=self.partial_capture)
+        self.assertFalse(captured)
+        self.assertFalse(matched)
+        self.assertEqual(lines[0], "INCOMPLETE,fr165,the glance tour didn't finish")
+        self.assertEqual(cmp.incomplete(self.new), "the glance tour didn't finish")
+        self.assertIn("::error title=Screens not captured (fr165)::", out)
+        # capture.py's PROBLEM line shows once, with the watch's name.
+        self.assertNotIn("\nPROBLEM,the glance", "\n" + out)
+
+    def test_a_crash_is_incomplete_too(self):
+        (captured, _, lines), _ = self.check(side_effect=RuntimeError("no calibration screen"))
+        self.assertFalse(captured)
+        self.assertEqual(lines[0], "INCOMPLETE,fr165,the simulator run failed: no calibration screen")
+        self.assertIsNotNone(cmp.incomplete(self.new))
+
+    def test_approve_refuses_an_incomplete_set_and_keeps_the_approved_images(self):
+        self.check(side_effect=self.partial_capture)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(approve.main(["--device", "fr165", "--new", self.new]), 1)
+        self.assertIn("didn't finish", out.getvalue())
+        self.assertEqual(sorted(os.listdir(self.approved)), ["goal-glance.png", "stale-glance.png"])
+
+    def test_a_complete_capture_is_not_marked(self):
+        def full(argv):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.partial_capture(argv)
+            with open(os.path.join(self.new, "screens.csv"), "a", encoding="utf-8") as f:
+                f.write("stale,glance,1000\n")
+            png.write_png(os.path.join(self.new, "stale-glance.png"), 2, 2, b"\x10" * 12)
+            return 0
+
+        (captured, matched, lines), _ = self.check(side_effect=full)
+        self.assertEqual((captured, matched), (True, True))
+        self.assertIsNone(cmp.incomplete(self.new))
+        self.assertEqual(lines, ["SCREENS,fr165,2 checked,0 changed,glance peak 1.0 KB of 48"])
+
+    def test_finish(self):
+        result = os.path.join(self.tmp, "result.txt")
+        good, changed = (True, True, ["SCREENS,a"]), (True, False, ["SCREENS,b"])
+        incomplete = (False, False, ["INCOMPLETE,c,timed out"])
+        self.assertEqual(ss.finish([good, changed], result), 0)  # the Screens job reports it
+        with open(result, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "fail\nSCREENS,a\nSCREENS,b\n")
+        self.assertEqual(ss.finish([good, incomplete], result), 1)  # the job itself fails
+        with open(result, encoding="utf-8") as f:
+            self.assertEqual(f.readline(), "fail\n")
+        self.assertEqual(ss.finish([good], result), 0)
+        self.assertEqual(ss.finish([good, changed], None), 1)
+
+    def test_ci_test_reads_an_incomplete_tour_as_a_failure(self):
+        log = "\n".join([
+            "Screens\tRun\t2026-11-15T20:00:00Z INCOMPLETE,fr165,the glance tour didn't finish",
+            "Screens\tRun\t2026-11-15T20:00:00Z SCREENS,fr165,1 checked,0 changed",
+        ])
+        parsed = ct.parse_log(log)
+        self.assertEqual(ct.outcome({"Screens": "failure", "CI passed": "failure"}, parsed), ct.FAILED)
+        self.assertEqual(ct.outcome({"Screens": "failure", "Screens tour (other watches)": "failure",
+                                     "CI passed": "failure"}, parsed), ct.FAILED)
+
+
 class CaptureGrabTest(unittest.TestCase):
     """capture.py takes a screen only once it has stopped changing (ROADMAP #045)."""
 
@@ -504,6 +642,379 @@ class WatchChecksTest(unittest.TestCase):
             problems = wc.check_watch("fr165", "a.prg", "b.prg")
         self.assertEqual(problems, ["the simulator run failed: no calibration screen"])
         self.assertIn("WATCH,fr165,FAILED", out.getvalue())
+
+
+class StoreExportTest(unittest.TestCase):
+    # The compiler's own words, SDK 9.2.
+    SCALED = ("WARNING: fr165: The launcher icon (56x56) isn't compatible with the specified launcher icon size "
+              "of the device 'fr165' (54x54). The image will be scaled to the target size.")
+    CLEAN = "\n".join(["WARNING: fr165: Rebuild.mc:329,12: Statement is not reachable.", "BUILD SUCCESSFUL"])
+
+    def test_a_scaled_launcher_icon_is_a_problem(self):
+        self.assertEqual(se.problems_with(0, "\n".join([self.CLEAN, self.SCALED]), True), [self.SCALED])
+
+    def test_other_warnings_are_not(self):
+        self.assertEqual(se.problems_with(0, self.CLEAN, True), [])
+
+    def test_a_failed_export_is_a_problem_whatever_it_printed(self):
+        self.assertEqual(se.problems_with(100, self.CLEAN, False), ["the export failed (exit 100)"])
+
+    def test_success_with_no_file_is_a_problem(self):
+        self.assertEqual(se.problems_with(0, self.CLEAN, False), ["the export reported success but wrote no file"])
+
+    def test_a_compiler_that_wont_start_is_a_failed_export(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(se.subprocess, "run", side_effect=FileNotFoundError("monkeyc")):
+            status, output = se.export("key.der", os.path.join(folder, "store", "Tally.iq"))
+        self.assertEqual(status, 127)
+        self.assertIn("couldn't run the compiler", output)
+
+    def test_an_old_file_cant_pass_for_a_new_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "Tally.iq")
+            with open(out, "w", encoding="utf-8") as f:
+                f.write("old")
+            with mock.patch.object(se, "export", return_value=(0, self.CLEAN)), \
+                    mock.patch.object(sys, "argv", ["store_export.py", "--out", out]), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(se.main(), 1)
+            self.assertIn("wrote no file", printed.getvalue())
+
+    def test_ci_runs_monkeyc_as_before(self):
+        with mock.patch.object(se.shutil, "which", return_value="/sdk/bin/monkeyc"):
+            self.assertEqual(se.compiler(False), ["/sdk/bin/monkeyc"])
+
+    def test_local_runs_the_sdks_java_with_a_smaller_heap_and_crash_files_out_of_the_way(self):
+        with mock.patch.object(se, "sdk_jar", return_value="/sdk/bin/monkeybrains.jar"):
+            command = se.compiler(True)
+        self.assertEqual(command[0], "java")
+        self.assertIn("-Xmx768m", command)
+        self.assertEqual(command[-3:], ["-cp", "/sdk/bin/monkeybrains.jar", se.MONKEYBRAINS])
+        crash = [arg for arg in command if arg.startswith("-XX:ErrorFile=")]
+        self.assertEqual(len(crash), 1)
+        self.assertTrue(crash[0].startswith("-XX:ErrorFile=" + tempfile.gettempdir()))
+
+    def test_local_without_an_sdk_fails_plainly(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(se, "sdk_jar", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            problems = se.run("key.der", os.path.join(folder, "Tally.iq"), local=True)
+        self.assertEqual(problems, ["the export failed (exit 127)"])
+        self.assertNotIn("::", printed.getvalue())
+
+    def test_a_failed_exports_partial_file_is_deleted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "Tally.iq")
+
+            def half_built(*_args):
+                with open(out, "w", encoding="utf-8") as f:
+                    f.write("partial")
+                return 1, "java.lang.OutOfMemoryError"
+            with mock.patch.object(se, "export", side_effect=half_built), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(se.run("key.der", out), ["the export failed (exit 1)"])
+            self.assertFalse(os.path.exists(out))
+
+    def test_crash_files_are_the_new_ones_with_the_prefix(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def touch(name, age=0):
+                path = os.path.join(folder, name)
+                open(path, "w").close()
+                os.utime(path, (time.time() - age, time.time() - age))
+                return path
+            new = touch(se.CRASH_PREFIX + "123_hs_err.log")
+            replay = touch(se.CRASH_PREFIX + "123_replay.log")
+            touch(se.CRASH_PREFIX + "99_hs_err.log", age=3600)
+            touch("other_hs_err.log")
+            self.assertEqual(se.crash_files(time.time() - 5, folder), sorted([new, replay]))
+
+    def run_with_crash_file(self, status):
+        with tempfile.TemporaryDirectory() as folder:
+            crash = os.path.join(folder, se.CRASH_PREFIX + "1_hs_err.log")
+            open(crash, "w").close()
+            out = os.path.join(folder, "Tally.iq")
+
+            def export(*_args):
+                with open(out, "w", encoding="utf-8") as f:
+                    f.write("iq")
+                return status, self.CLEAN
+            with mock.patch.object(se, "compiler", return_value=["java"]), \
+                    mock.patch.object(se, "export", side_effect=export), \
+                    mock.patch.object(se, "crash_files", return_value=[crash]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                problems = se.run("key.der", out, local=True)
+            return problems, crash, os.path.exists(crash)
+
+    def test_a_failed_runs_crash_file_is_kept_and_named(self):
+        problems, crash, kept = self.run_with_crash_file(1)
+        self.assertTrue(kept)
+        self.assertIn(f"the JVM left a crash file: {crash}", problems)
+
+    def test_a_good_runs_crash_file_is_tidied_away(self):
+        problems, _, kept = self.run_with_crash_file(0)
+        self.assertEqual(problems, [])
+        self.assertFalse(kept)
+
+
+class BuildStoreTest(unittest.TestCase):
+    MANIFEST = ('<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">\n'
+                '    <iq:application id="e6b284d17cc5419c80eb12c6145b42e8" type="watch-app" entry="TallyApp">\n'
+                '        <iq:products><iq:product id="vivoactive5"/></iq:products>\n'
+                '    </iq:application>\n</iq:manifest>\n')
+    RELEASE = "d1a1e4637f134aa6941abda1ccb3486d"
+    BETA = "f7f5f803156d43bb9224228e6b4cf025"
+
+    def ids_file(self, folder, content):
+        path = os.path.join(folder, "app_ids.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content if isinstance(content, str) else json.dumps(content))
+        return path
+
+    def test_the_store_ids_never_change(self):
+        # The store knows the app by its ID: a different one would be a new app that no install
+        # could update to. If this fails, put app_ids.json back; never update these literals.
+        self.assertEqual(bs.read_ids(), {"release": self.RELEASE, "beta": self.BETA})
+
+    def test_the_tool_never_makes_an_id(self):
+        with open(bs.__file__, encoding="utf-8") as f:
+            source = f.read()
+        for word in ("uuid", "secrets", "random", "token_hex", "os.urandom"):
+            self.assertNotIn(word, source)
+
+    def test_the_kit_keeps_its_own_id(self):
+        with open(os.path.join(bs.REPO, bs.MANIFEST), encoding="utf-8") as f:
+            kit = bs.manifest_id(f.read())
+        self.assertEqual(kit, "e6b284d17cc5419c80eb12c6145b42e8")
+        self.assertNotIn(kit, bs.read_ids().values())
+
+    def test_a_missing_ids_file_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(bs.StoreError, "missing.*never make new IDs"):
+                bs.read_ids(os.path.join(folder, "app_ids.json"))
+
+    def test_a_malformed_id_stops_the_build(self):
+        bad = [{"release": self.RELEASE}, {"release": self.RELEASE, "beta": self.BETA.upper()},
+               {"release": self.RELEASE[:-1], "beta": self.BETA}, {"release": self.RELEASE, "beta": self.RELEASE},
+               ["not", "a", "dict"], "{not json"]
+        with tempfile.TemporaryDirectory() as folder:
+            for content in bad:
+                with self.assertRaises(bs.StoreError, msg=content):
+                    bs.read_ids(self.ids_file(folder, content))
+
+    def test_the_swap_changes_only_the_application_id(self):
+        swapped = bs.swap_id(self.MANIFEST, self.RELEASE)
+        self.assertEqual(bs.manifest_id(swapped), self.RELEASE)
+        self.assertEqual(swapped, self.MANIFEST.replace("e6b284d17cc5419c80eb12c6145b42e8", self.RELEASE))
+
+    def test_a_manifest_without_one_id_is_refused(self):
+        with self.assertRaises(bs.StoreError):
+            bs.swap_id("<iq:manifest/>", self.RELEASE)
+
+    def test_the_real_build_refuses_a_beta_version(self):
+        self.assertIn("beta version", bs.version_problems("1.0.0-b4", beta=False)[0])
+        self.assertEqual(bs.version_problems("1.0.0-b4", beta=True), [])
+        self.assertEqual(bs.version_problems("1.0.0", beta=False), [])
+        self.assertTrue(bs.version_problems("1.0", beta=True))
+
+    def test_the_beta_build_refuses_a_release(self):
+        self.assertIn("only beta versions", bs.version_problems("1.0.0", beta=True)[0])
+
+    def test_a_beta_number_stays_under_100(self):
+        self.assertIn("under 100", bs.version_problems("1.0.0-b100", beta=True)[0])
+        self.assertEqual(bs.version_problems("1.0.0-b99", beta=True), [])
+
+    def test_the_version_to_type(self):
+        # A beta is typed numbers only (the user's choice, 15 Nov), and keeps rising.
+        self.assertEqual(bs.form_version("1.0.0"), "1.0.0")
+        self.assertEqual(bs.form_version("1.0.0-b4"), "1.0.4")
+        self.assertEqual(bs.form_version("1.0.1-b2"), "1.0.102")
+        self.assertLess(bs.versions.sort_key("1.0.99"), bs.versions.sort_key("1.0.101"))
+
+    def test_the_id_is_read_back_out_of_the_built_manifest(self):
+        built = ('<!-- generated --><iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">'
+                 f'<iq:application id="{self.BETA}"><iq:products>'
+                 '<iq:product partNumber="006-B4426-00" id="x"/><iq:product partNumber="006-B3907-00"/>'
+                 '</iq:products></iq:application></iq:manifest>')
+        self.assertEqual(bs.iq_contents(built), (self.BETA, ["006-B3907-00", "006-B4426-00"]))
+        with self.assertRaises(bs.StoreError):
+            bs.iq_contents("not xml")
+
+    def test_the_id_is_read_out_of_a_real_archive(self):
+        # The same tar call the tool makes on a built .iq. A real .iq is 7-Zip, which only
+        # bsdtar (Windows' own tar) reads; a plain tar archive goes through the same path everywhere.
+        import tarfile
+        manifest = (f'<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq"><iq:application id="{self.RELEASE}">'
+                    '<iq:products><iq:product partNumber="006-B4426-00"/></iq:products></iq:application></iq:manifest>')
+        if not shutil.which(bs.tar()) and not os.path.isfile(bs.tar()):
+            self.skipTest("no tar here")
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "manifest.xml"), "w", encoding="utf-8") as f:
+                f.write(manifest)
+            archive = os.path.join(folder, "Tally.iq")
+            with tarfile.open(archive, "w") as tar:
+                tar.add(os.path.join(folder, "manifest.xml"), arcname="manifest.xml")
+            self.assertEqual(bs.iq_contents(bs.read_iq_manifest(archive)), (self.RELEASE, ["006-B4426-00"]))
+            with self.assertRaisesRegex(bs.StoreError, "couldn't read manifest.xml"):
+                bs.read_iq_manifest(os.path.join(folder, "manifest.xml"))
+
+    def test_the_remote_tags_commit(self):
+        light = "aaa111\trefs/tags/v1.0.0\n"
+        annotated = "bbb222\trefs/tags/v1.0.0\nccc333\trefs/tags/v1.0.0^{}\n"
+        self.assertEqual(bs.remote_tag_commit(light, "v1.0.0"), "aaa111")
+        self.assertEqual(bs.remote_tag_commit(annotated, "v1.0.0"), "ccc333")
+        self.assertIsNone(bs.remote_tag_commit("", "v1.0.0"))
+
+    # --- build(), with git, the export and the read-back faked ---------------------------------
+
+    COMMIT = "c0ffee" + "0" * 34
+    TAG_OBJECT = "7a90b1" + "0" * 34
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(prefix="test_build_store_")
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.key = os.path.join(self.folder, "key.der")
+        open(self.key, "wb").close()
+        self.out_dir = os.path.join(self.folder, "dist")
+        self.temp = os.path.join(self.folder, "temp")
+        self.calls = []
+
+    def fake_run_git(self, status="", local=COMMIT, remote=COMMIT, ancestor=True, fetch_ok=True, version="1.0.0"):
+        def run_git(*args, cwd=None):
+            self.calls.append(args)
+            command = args[0]
+            if command == "status":
+                return 0, status
+            if command == "fetch":
+                return (0 if fetch_ok else 1), ""
+            if command == "ls-remote":
+                # Annotated, as Release.cmd -Tag makes it: the tag object, then the commit.
+                return 0, (f"{self.TAG_OBJECT}\t{args[2]}\n{remote}\t{args[2]}^{{}}\n" if remote else "")
+            if command == "rev-parse":
+                return (0, local + "\n") if local else (1, "")
+            if command == "merge-base":
+                return (0 if ancestor else 1), ""
+            if args[:2] == ("worktree", "add"):
+                source = args[-2]
+                for path, text in ((bs.VERSION_MC, f'module Version {{ const VERSION = "{version}"; }}\n'),
+                                   (bs.MANIFEST, self.MANIFEST), (os.path.join("tools", "gen_shared.py"), "")):
+                    os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
+                    with open(os.path.join(source, path), "w", encoding="utf-8") as f:
+                        f.write(text)
+            return 0, ""
+        return run_git
+
+    def build(self, beta=False, tag="v1.0.0", export_problems=(), built_id=None, **git):
+        """Runs build() in the fake. Returns (path or StoreError, what it printed)."""
+        def export(_key, out, _jungle, local):
+            self.assertTrue(local)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "wb") as f:
+                f.write(b"iq")
+            return list(export_problems)
+        real_id = self.BETA if beta else self.RELEASE
+        manifest = (f'<iq:manifest xmlns:iq="x"><iq:application id="{built_id or real_id}"><iq:products>'
+                    '<iq:product partNumber="006-B4426-00"/></iq:products></iq:application></iq:manifest>')
+
+        def mkdtemp(prefix=""):
+            os.makedirs(self.temp)
+            return self.temp
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(bs, "run_git", self.fake_run_git(**git)))
+            stack.enter_context(mock.patch.object(bs.tempfile, "mkdtemp", mkdtemp))
+            stack.enter_context(mock.patch.object(bs.store_export, "run", export))
+            stack.enter_context(mock.patch.object(bs, "read_iq_manifest", return_value=manifest))
+            printed = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            try:
+                result = bs.build(beta=beta, tag=tag, key=self.key, out_dir=self.out_dir)
+            except bs.StoreError as error:
+                result = error
+        return result, printed.getvalue()
+
+    def out(self, form="release"):
+        return os.path.join(self.out_dir, form, "Tally.iq")
+
+    def assert_cleaned_up(self):
+        self.assertFalse(os.path.exists(self.temp), "the temporary folder was left")
+        self.assertIn(("worktree", "remove", "--force", os.path.join(self.temp, "src")), self.calls)
+        self.assertIn(("worktree", "prune"), self.calls)
+
+    def test_a_release_builds_from_the_checked_commit(self):
+        result, printed = self.build()
+        self.assertEqual(result, self.out())
+        self.assertTrue(os.path.exists(self.out()))
+        self.assertIn(("worktree", "add", "--detach", "--quiet", os.path.join(self.temp, "src"), self.COMMIT), self.calls)
+        self.assertIn("Version to type into the upload form: 1.0.0", printed)
+        self.assert_cleaned_up()
+
+    def test_a_beta_says_to_type_the_numbers_only_version(self):
+        result, printed = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5")
+        self.assertEqual(result, self.out("beta"))
+        self.assertIn("Version to type into the upload form: 1.0.5 (that is 1.0.0-b5)", printed)
+        self.assertIn("numbers-only style for good", printed)
+
+    def test_a_tag_whose_version_doesnt_match_is_refused(self):
+        result, _ = self.build(version="1.0.1")
+        self.assertRegex(str(result), "holds version 1.0.1")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_the_wrong_version_form_inside_the_tag_is_refused(self):
+        result, _ = self.build(beta=True, tag="v1.0.0", version="1.0.0")
+        self.assertRegex(str(result), "only beta versions")
+        self.assert_cleaned_up()
+        result, _ = self.build(tag="v1.0.0-b5", version="1.0.0-b5")
+        self.assertRegex(str(result), "is a beta version")
+
+    def test_a_file_with_the_wrong_id_is_deleted(self):
+        result, _ = self.build(built_id=self.BETA)
+        self.assertIsInstance(result, bs.StoreError)
+        self.assertRegex(str(result), "carries the ID")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_a_failed_export_keeps_nothing(self):
+        result, _ = self.build(export_problems=["the export failed (exit 1)"])
+        self.assertRegex(str(result), "export failed")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_a_tag_github_hasnt_got_is_refused(self):
+        result, _ = self.build(remote="")
+        self.assertRegex(str(result), r"GitHub has no tag v1.0.0.*git tag -d v1.0.0.*Release.cmd -Tag")
+        self.assertFalse(os.path.exists(self.temp), "refused before any worktree")
+
+    def test_a_local_tag_unlike_githubs_is_refused(self):
+        result, _ = self.build(local="deadbe" + "0" * 34)
+        self.assertRegex(str(result), "points at deadbe0, but GitHub's at c0ffee0")
+
+    def test_a_tag_only_on_github_needs_a_fetch(self):
+        result, _ = self.build(local="")
+        self.assertRegex(str(result), "git fetch --tags")
+
+    def test_a_tag_off_main_is_refused(self):
+        result, _ = self.build(ancestor=False)
+        self.assertRegex(str(result), "isn't merged into origin/main")
+
+    def test_no_connection_is_refused(self):
+        result, _ = self.build(fetch_ok=False)
+        self.assertRegex(str(result), "couldn't fetch origin/main")
+
+    def test_the_tag_is_checked_against_the_fetched_main(self):
+        self.build()
+        self.assertIn(("fetch", "--quiet", "origin", "main"), self.calls)
+        self.assertIn(("merge-base", "--is-ancestor", self.COMMIT, "origin/main"), self.calls)
+
+    def test_a_refusal_leaves_no_earlier_file_behind(self):
+        os.makedirs(os.path.dirname(self.out()))
+        with open(self.out(), "w", encoding="utf-8") as f:
+            f.write("an earlier release")
+        result, _ = self.build(status="?? stray.txt\n")
+        self.assertRegex(str(result), "uncommitted")
+        self.assertFalse(os.path.exists(self.out()))
+
+    def test_a_missing_key_is_refused(self):
+        with mock.patch.object(bs, "run_git", self.fake_run_git()):
+            with self.assertRaisesRegex(bs.StoreError, "developer key"):
+                bs.build(key=os.path.join(self.folder, "none.der"), out_dir=self.out_dir)
 
 
 class CiTestTest(unittest.TestCase):

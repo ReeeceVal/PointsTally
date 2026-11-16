@@ -139,7 +139,7 @@ scoring code, and that code is tested on its own, off the watch.
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
-| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots; `tools/store/` the store page's words, privacy note and images |
+| `tools/` | Simulator, deploy, watch-log and FIT-file tools; `tools/ci/` holds CI's checks; `tools/screens/` the screenshots; `tools/store/` the store build, its app IDs, and the store page's words, privacy note and images |
 | `docs/` | Vision, decisions, platform notes, feature specs and the old roadmap's history |
 
 ### Build and test
@@ -158,16 +158,22 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Catalogue.cmd` | Capture every screen on every watch in GitHub's CI and open one page showing each with the numbers it should show |
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch except the store-only ones, the installer and the how-to |
+| `Build-Store.cmd [-Beta]` | Build the store upload file in `dist\store\` from a release, with the store's own app ID (`-Beta`: the store beta's), and print the version to type into the upload form |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
 [COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
 in depth.
 
+The store ties the app to the developer key that signed its first upload: without that exact
+key, no update can ever be uploaded. Keep copies of it off this PC before the first upload.
+
 ### Screenshots
 
-CI captures every screen of the app in the real simulator, compares each one pixel for pixel
-with `tools/screens/approved/`, and fails on any change until it is approved. Approving also
+CI captures every screen of the app in the real simulator, on the vívoactive 5 for every
+change and on one watch of each other screen type for a release, compares each one pixel for
+pixel with that watch's images in `tools/screens/approved/`, and fails on any change until it
+is approved. Approving also
 rebuilds this README's hero image, so the pictures here always show the current app. See
 [CONTRIBUTING.md](CONTRIBUTING.md#checks).
 

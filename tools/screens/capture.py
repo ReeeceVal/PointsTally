@@ -12,7 +12,8 @@ tools/screens/compare.py checks them; tools/screens/StandardTour.mc says what th
 It also runs on Windows, to look at other watch models by hand (ROADMAP #042): Sim.cmd screens
 -Project glance -Device fenix7x builds the screens build and calls it. There it restarts the
 Windows simulator and reads its window instead of a framebuffer (screen.WindowCapture), so the
-crops are as the simulator draws them, not CI's. CI only compares the Vivoactive 5's.
+crops are as the simulator draws them, not CI's. CI compares one watch per screen type
+(compare.py's SETS, store-screens), from its own Linux captures.
 
 With --catalogue it captures the screen catalogue instead (screen-catalogue, run by
 tools/ci/catalogue.sh): the app run's SUMMARY lines become <out>/summaries.txt rather than
