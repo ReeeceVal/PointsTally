@@ -5,8 +5,9 @@
 .DESCRIPTION
     The screens can only be captured in CI's Linux container, so a UI change always gets one red
     Screens result. This takes it from there: it finds the CI run for this branch's HEAD, downloads
-    its screens artifact with gh, lists what changed (tools/screens/compare.py), opens the contact
-    sheet, and after a yes runs tools/screens/approve.py and commits the approved screens and the
+    its screens artifacts with gh (the VA5's, and the other watches' sets, store-screens), lists
+    what changed (tools/screens/compare.py), opens each changed set's contact sheet, and after a
+    yes runs tools/screens/approve.py for each and commits the approved screens and the
     README's hero strip. It doesn't push: look at the commit, then push it yourself.
 
     The run must be for HEAD, so the images match the code being approved. -Run takes another run
@@ -66,20 +67,54 @@ if ($Run -eq 0) {
 if (Test-Path $NewDir) {
     Remove-Item -Recurse -Force $NewDir
 }
-gh run download $Run --name screens --dir $NewDir
-if ($LASTEXITCODE -ne 0) {
+# The VA5's screens come from the glance job, the other watches' from the Screens tour job, each
+# in its own folder and only when its tour differed (store-screens).
+$found = $false
+foreach ($artifact in 'screens', 'screens-watches') {
+    gh run download $Run --name $artifact --dir $NewDir 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        $found = $true
+    }
+}
+if (-not $found) {
     Stop-WithError "Run $Run has no screens artifact. The run failed before the capture: read its log (gh run view $Run --log-failed)."
 }
 
+# A set per folder with a screens.csv: the VA5's in $NewDir itself, any other watch's in
+# $NewDir\<watch> (tools/screens/compare.py's SETS).
+$sets = @()
+if (Test-Path (Join-Path $NewDir 'screens.csv')) {
+    $sets += [pscustomobject]@{ Device = 'vivoactive5'; Dir = $NewDir }
+}
+foreach ($folder in Get-ChildItem -Directory $NewDir) {
+    if (Test-Path (Join-Path $folder.FullName 'screens.csv')) {
+        $sets += [pscustomobject]@{ Device = $folder.Name; Dir = "$NewDir/$($folder.Name)" }
+    }
+    # A tour that didn't finish (tools/ci/screen_sets.py) is a failure, not a change: approving
+    # its partial set would delete the approved screens it missed.
+    $marker = Join-Path $folder.FullName 'INCOMPLETE.txt'
+    if (Test-Path $marker) {
+        Stop-WithError "The $($folder.Name) screens tour didn't finish in run $Run ($((Get-Content $marker -Raw).Trim())). Nothing approved: fix it and run CI again."
+    }
+}
+
 Write-Host "Screens from CI run $Run`:" -ForegroundColor Cyan
-py tools/screens/compare.py --new $NewDir
-if ($LASTEXITCODE -eq 0) {
+$changed = @()
+foreach ($set in $sets) {
+    py tools/screens/compare.py --device $set.Device --new $set.Dir
+    if ($LASTEXITCODE -ne 0) {
+        $changed += $set
+    }
+}
+if (-not $changed) {
     Write-Host 'They already match the approved screens. Nothing to approve.' -ForegroundColor Green
     exit 0
 }
-Write-Host "Side-by-side images: $NewDir\<screen>-diff.png (approved | new | changes in red)."
+Write-Host "Side-by-side images: $NewDir\[<watch>\]<screen>-diff.png (approved | new | changes in red)."
 if (-not $NoOpen) {
-    Invoke-Item (Join-Path $NewDir 'contact.png')
+    foreach ($set in $changed) {
+        Invoke-Item (Join-Path $set.Dir 'contact.png')
+    }
 }
 
 if (-not $Yes) {
@@ -90,9 +125,11 @@ if (-not $Yes) {
     }
 }
 
-py tools/screens/approve.py --new $NewDir
-if ($LASTEXITCODE -ne 0) {
-    Stop-WithError 'approve.py failed (above).'
+foreach ($set in $changed) {
+    py tools/screens/approve.py --device $set.Device --new $set.Dir
+    if ($LASTEXITCODE -ne 0) {
+        Stop-WithError "approve.py failed for $($set.Device) (above)."
+    }
 }
 git add tools/screens/approved docs/images/readme-hero.png
 git diff --cached --quiet

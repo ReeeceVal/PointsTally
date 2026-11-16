@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       watches:
-        description: Also check every listed watch, as a release does
+        description: Also check every listed watch and its screens, as a release does
         type: boolean
         default: false
 
@@ -233,37 +233,132 @@ jobs:
           docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
           --entrypoint bash "$TESTER_IMAGE" tools/ci/watch_checks.sh
 
+  # The screens tour on the launch list's other screen types (store-screens): one watch per type,
+  # each against its own tools/screens/approved/<watch>/ (tools/screens/compare.py's SETS). Like
+  # the Watches job, only for a release or a manual run that asks (ci_test.py --watches); any
+  # other run passes in seconds, so an ordinary UI change shows up here at the next release. It
+  # stays green when only the screens differ: the Screens job reports that.
+  screen-sets:
+    name: Screens tour (other watches)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Is this a release, or a manual run that asks?
+        id: need
+        run: python3 tools/ci/changes.py release | tee -a "$GITHUB_OUTPUT"
+
+      - name: Pull the simulator image, and make a throwaway signing key
+        if: steps.need.outputs.run == 'true'
+        run: |
+          {
+            openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          } &
+          key=$!
+          docker pull --quiet "$TESTER_IMAGE"
+          wait $key
+
+      - name: Generate the glance app's annotated copies of the rules
+        if: steps.need.outputs.run == 'true'
+        run: python3 tools/gen_shared.py
+
+      - name: Build and tour each watch, and compare
+        if: steps.need.outputs.run == 'true'
+        env:
+          SCREENS_RESULT: tools/screens/bin/result.txt
+        run: >-
+          docker run --rm -e SCREENS_RESULT -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/ci/screen_sets.sh
+
+      - name: Did the screens match?
+        id: screens
+        if: always()
+        run: |
+          status=$(head -1 tools/screens/bin/result.txt 2>/dev/null || true)
+          echo "status=${status:-none}" | tee -a "$GITHUB_OUTPUT"
+
+      # Each watch's new screens in its own folder, as Approve-Screens.cmd downloads them.
+      - name: Upload the screens
+        if: always() && steps.screens.outputs.status == 'fail'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-watches
+          path: tools/screens/bin/new/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the screens result for the Screens job
+        if: always() && steps.screens.outputs.status != 'none' && steps.screens.outputs.status != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-result-watches
+          path: tools/screens/bin/result.txt
+          retention-days: 14
+
   # Its own check, so a screens-only red reads as "look and approve", not "broken" (ROADMAP
-  # #045). "CI passed" requires it, so the gate is as strict as before.
+  # #045). "CI passed" requires it, so the gate is as strict as before. It reads both tours'
+  # results: the VA5's from the glance job, the other watches' from the Screens tour job.
   screens:
     name: Screens
     if: always()
-    needs: simulator
+    needs: [simulator, screen-sets]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       actions: read
     steps:
-      - name: The glance's screens match the approved ones
+      - name: The glance's screens match the approved ones, on every screen type
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.run_id }}
           SIMULATOR: ${{ needs.simulator.result }}
+          SETS: ${{ needs.screen-sets.result }}
         run: |
-          if ! gh run download "$RUN" -R "$REPO" -n screens-result -D result 2>/dev/null; then
-            if [ "$SIMULATOR" = success ]; then
+          found=0 failed=0
+          for name in screens-result screens-result-watches; do
+            gh run download "$RUN" -R "$REPO" -n "$name" -D "result/$name" 2>/dev/null || continue
+            found=1
+            cat "result/$name/result.txt"
+            [ "$(head -1 "result/$name/result.txt")" = pass ] && continue
+            failed=1
+            if [ "$name" = screens-result ]; then
+              summary=$(grep '^SCREENS,' "result/$name/result.txt" | tail -1)
+              echo "::error title=Screens changed::${summary:-the capture failed}. Look, then approve: ./Approve-Screens.cmd"
+              continue
+            fi
+            # A tour that didn't finish is a failure, never a change to approve (screen_sets.py).
+            incomplete=$(grep '^INCOMPLETE,' "result/$name/result.txt" || true)
+            if [ -n "$incomplete" ]; then
+              echo "$incomplete" | while IFS=, read -r _ watch reason; do
+                echo "::error title=Screens not captured on the $watch::$reason. Not a change to approve: see the Screens tour (other watches) job."
+              done
+              continue
+            fi
+            # The other watches are toured only for a release or on request, so their change can
+            # come from any UI change since the last release. SCREENS,<watch>,<n> checked,<n> changed,...
+            changed=$(grep '^SCREENS,' "result/$name/result.txt" | awk -F, '$4 != "0 changed"' || true)
+            # Nothing changed but something failed (a missing screen, memory): name every set.
+            [ -n "$changed" ] || changed=$(grep '^SCREENS,' "result/$name/result.txt" || true)
+            [ -n "$changed" ] || changed="SCREENS,other watches,see the log above"
+            echo "$changed" | while IFS= read -r line; do
+              watch=$(echo "$line" | cut -d, -f2)
+              echo "::error title=Screens changed on the $watch::$line. Their screens are checked only for a release or on request, so this can be any UI change since the last one. Look, then approve: ./Approve-Screens.cmd"
+            done
+          done
+          if [ $found = 0 ]; then
+            if [ "$SIMULATOR" = success ] && [ "$SETS" = success ]; then
               echo "Nothing to check: the change doesn't touch the glance app."
             else
-              echo "::notice title=Screens not captured::the glance build or its tests failed first; see that job"
+              echo "::notice title=Screens not captured::a build or the tests failed first; see that job"
             fi
-            exit 0
           fi
-          cat result/result.txt
-          [ "$(head -1 result/result.txt)" = pass ] && exit 0
-          summary=$(grep '^SCREENS,' result/result.txt | tail -1)
-          echo "::error title=Screens changed::${summary:-the capture failed}. Look, then approve: ./Approve-Screens.cmd"
-          exit 1
+          exit $failed
 
   # The check name from before the split (CONTRIBUTING.md lists it): it fails if any app's
   # job failed. "CI passed" checks the app jobs itself, so it doesn't wait for this one.
@@ -284,12 +379,12 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, repo, powershell, simulator, watches, screens]
+    needs: [changes, repo, powershell, simulator, watches, screen-sets, screens]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       # A job may only be skipped on purpose: a docs-only change skips the PowerShell job. The
-      # app jobs, Watches and Screens never skip (they pass in seconds when not needed), so they must succeed.
+      # app jobs, Watches, the Screens tour and Screens never skip (they pass in seconds when not needed), so they must succeed.
       - name: Every job succeeded or was skipped for a docs-only change
         env:
           DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
@@ -297,12 +392,13 @@ jobs:
           REPO: ${{ needs.repo.result }}
           SIMULATOR: ${{ needs.simulator.result }}
           WATCHES: ${{ needs.watches.result }}
+          SETS: ${{ needs.screen-sets.result }}
           SCREENS: ${{ needs.screens.result }}
           SKIPPABLE: ${{ needs.powershell.result }}
         run: |
-          echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR watches=$WATCHES screens=$SCREENS powershell=$SKIPPABLE docs-only=$DOCS_ONLY"
+          echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR watches=$WATCHES screen-sets=$SETS screens=$SCREENS powershell=$SKIPPABLE docs-only=$DOCS_ONLY"
           [ "$CHANGES" = success ] && [ "$REPO" = success ] && [ "$SIMULATOR" = success ] || exit 1
-          [ "$WATCHES" = success ] && [ "$SCREENS" = success ] || exit 1
+          [ "$WATCHES" = success ] && [ "$SETS" = success ] && [ "$SCREENS" = success ] || exit 1
           for result in $SKIPPABLE; do
             if [ "$result" = skipped ] && [ "$DOCS_ONLY" = true ]; then continue; fi
             [ "$result" = success ] || exit 1

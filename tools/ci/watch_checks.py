@@ -7,7 +7,7 @@ each one this builds the release and screens builds, launches the release build 
 runs the screens tour and holds the memory it reports to compare.py's budgets. The VA5 isn't
 here: the glance job already does all this for it. It runs only for a release or when asked
 (changes.py, "release"). The tour's images aren't compared with
-anything; that is store-screens.
+anything here: tools/ci/screen_sets.py compares one watch per screen type (store-screens).
 
 A background wake's memory isn't measured: a launch doesn't run a real one, so the background
 peak is reported as the launch left it.
