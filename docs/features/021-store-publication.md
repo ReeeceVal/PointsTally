@@ -101,9 +101,11 @@ glance to publish", which narrows D-032's two listings to one for now.
       approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
       size limits below. Repo checks: no brand words in them or in the listing text.
       `store-images` (issue #169, PR #180).
-- [ ] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
+- [x] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
       paste; reviewed by the user. Says "Tested on the vívoactive 5. Also designed for" the
       other listed watches (decision 12), and tells existing kit users past weeks don't move.
+      Pasted into the beta upload 26 Nov; the form refused "<" and ">", so "Settings > Alerts"
+      was reworded.
 - [x] `tools/store/privacy.md` written and published by the user's OK as a small public page
       (decision 8); the listing links it. This repo stays private (`repo-public-milestone`).
       Published 15 Nov at https://reeeceval.github.io/pointtally-privacy/;
@@ -116,9 +118,12 @@ glance to publish", which narrows D-032's two listings to one for now.
 **Beta (private)**
 
 - [ ] A beta `.iq` with a beta app ID of its own (`Build-Store.cmd -Beta`) uploaded with "Beta App"
-      ticked; installed on the VA5 from a phone signed in to the uploading Garmin account (the
-      app's link copied from the dashboard); phone settings change the goal; a workout
+      ticked; installed on the VA5 from a phone signed in to the uploading Garmin account (its store page, signed in on
+      the phone); phone settings change the goal; a workout
       rebuilds; the log's file name noted.
+      26 Nov: 1.0.5 (from v1.0.0-b5) uploaded, verified and installed while still pending;
+      permissions shown, first open asked once, phone settings reached the watch. A workout,
+      a store alert and the log's file name are still to see (`pre-store-release`).
 
 **Release**
 
@@ -195,7 +200,12 @@ Installing it (15 Nov, forum): outside China the dashboard's download button rep
 work, so copy the app's link from the dashboard and open it on a phone whose Connect IQ app is
 signed in to the uploading Garmin account. Testers can't be invited, so the beta is the user
 alone; friends test after approval or keep the kit. A beta may stay pending forever and still
-install.
+install. Found on the first beta (26 Nov): its store page is
+`https://apps.garmin.com/en-US/apps/<dashboard app id>` (without `en-US` it isn't found).
+Open it in the phone's browser, sign in there (menu, Sign In) with the uploading account,
+reload, and Install; signed out, the page says not found. It installed while still pending.
+The form takes a numbers-only beta version (1.0.5) and refuses `<` and `>` in the
+description.
 
 **First-open prompt (decision 10).** In the app only, never the glance, so it costs the glance
 no memory. Reuse the Settings pickers and `NumberRange` ranges. CLAUDE.md's rule on a second
