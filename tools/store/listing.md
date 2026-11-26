@@ -3,15 +3,14 @@
 The words for PointTally's Connect IQ store page, ready to paste into the upload form at
 apps-developer.garmin.com. Use only the text inside each box.
 
-Fill these in when pasting, and never commit the real values:
-
-- `{{SUPPORT_EMAIL}}`: the support address. It also goes in the form's contact field, which is
-  where Garmin sends any rejection reasons.
-- `{{PRIVACY_URL}}`: the address of the published privacy note ([privacy.md](privacy.md)).
+The support address and privacy link are filled in below: the support address is the public
+project address, which may live in the repo (decision 9 of the spec). Paste it into the form's
+contact field too, which is where Garmin sends any rejection reasons.
 
 The publisher name is the developer account's name, so set the alias there. The published privacy
-note needs the same alias in place of `{{PUBLISHER}}`, and the support address in its Contact
-section. The version is typed into the form too: use the one `Version.mc` holds.
+note ([privacy.md](privacy.md)) shows the same alias in place of `{{PUBLISHER}}`, which is the one
+placeholder left to fill when publishing it. The version is typed into the form too: use the one
+`Version.mc` holds.
 
 ## Name
 
@@ -39,7 +38,7 @@ GETTING STARTED
 3. Train as usual. A few minutes after a workout ends, it appears in the week.
 
 WATCHES
-Tested on the vívoactive 5. Also designed for the vívoactive 6, Forerunner 165, Forerunner 165 Music, fēnix 7X, tactix 7, quatix 7X Solar and Enduro 2.
+Tested on the vívoactive 5. Also designed for the vívoactive 6, Forerunner 165, Forerunner 165 Music, fēnix 7X, tactix 7 and Enduro 2.
 
 LIMITS
 - Scores are estimates. The watch keeps only a summary of each workout and occasional heart-rate samples. The programme's own tally is always the one that counts.
@@ -56,7 +55,7 @@ BATTERY
 PointTally wakes briefly after each workout and about once an hour, every five minutes only while a workout is waiting to be scored, and for a moment every 1,000 steps.
 
 PRIVACY AND PERMISSIONS
-Once installed it needs no phone, account or internet. Your data stays on your watch. Privacy note: {{PRIVACY_URL}}
+Once installed it needs no phone, account or internet. Your data stays on your watch. Privacy note: https://reeeceval.github.io/pointtally-privacy/
 - Background: to score a workout after it ends and to update the week.
 - Heart-rate history: to work out a workout's average heart rate.
 - Your Garmin profile and activity history: to find finished workouts, and your birth year if you don't enter a birth date.
@@ -67,7 +66,7 @@ PointTally is an independent app. It is not affiliated with, endorsed by or conn
 PointTally is not a medical device and is for information only. Don't use it to diagnose, treat or monitor any health condition.
 
 SUPPORT
-This is a free app from one developer. Email {{SUPPORT_EMAIL}} with questions or problems. Support is best effort, with no promised reply time and no guarantee that a problem will be fixed.
+This is a free app from one developer. Email reecev.dev@gmail.com with questions or problems. Support is best effort, with no promised reply time and no guarantee that a problem will be fixed.
 
 ALREADY HAVE A COPY FROM A FRIEND?
 This is a separate install. Past weeks don't carry over. Remove the old copy once this one is working, or both will run and your alerts will arrive twice.
