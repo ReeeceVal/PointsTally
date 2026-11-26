@@ -74,8 +74,8 @@ glance to publish", which narrows D-032's two listings to one for now.
 **Before the upload**
 
 - [x] `install-cutoff` merged (a stranger's first open asks nothing about earlier weeks). PR #138.
-- [ ] The developer key is backed up off the PC (two places), and the README's developer half
-      says why. Checked by the user.
+- [x] The developer key is backed up off the PC (two places), and the README's developer half
+      says why. Checked by the user (26 Nov). `key-backup` (issue #178).
 - [x] `apps/glance/resources/settings/settings.xml` offers weekly goal, the birth date group,
       max HR override and step alerts, with the same ranges as the on-watch menu; a change made
       from the phone reaches the glance and the next wake (`onSettingsChanged`). Unit test for
