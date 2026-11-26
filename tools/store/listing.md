@@ -1,7 +1,8 @@
 # Store listing
 
 The words for PointTally's Connect IQ store page, ready to paste into the upload form at
-apps-developer.garmin.com. Use only the text inside each box.
+apps-developer.garmin.com. Use only the text inside each box. The form refuses the characters < and >, so the text
+must never use them (found 26 Nov).
 
 The support address and privacy link are filled in below: the support address is the public
 project address, which may live in the repo (decision 9 of the spec). Paste it into the form's
@@ -30,7 +31,7 @@ WHAT IT DOES
 - Shows the week's total against your goal in your glances. Open it to see each day and what earned its points.
 - Scores your workouts for you. Record them with the watch's own activities, as usual. When one ends, PointTally works out its points from the time, heart rate and speed.
 - Asks when it isn't sure. A workout close to a points line is marked to check, and a yes/no question settles it.
-- Taps your wrist when steps or a workout earn points, when you reach your goal, when a workout needs checking, and on Saturday morning with last week's result. Settings > Alerts turns them off.
+- Taps your wrist when steps or a workout earn points, when you reach your goal, when a workout needs checking, and on Saturday morning with last week's result. You can turn them off in Settings (Alerts).
 
 GETTING STARTED
 1. Add PointTally to your glances.
