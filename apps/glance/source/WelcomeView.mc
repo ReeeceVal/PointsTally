@@ -77,7 +77,8 @@ class WelcomeView extends WatchUi.View {
         dc.drawText(cx, y, font, line1, center);
         dc.drawText(cx, y + dc.getFontHeight(font), font, line2, center);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 83 / 100, Graphics.FONT_XTINY, "Tap to continue", center);
+        // Any button continues too, for a watch with touch turned off (button-walkthrough).
+        dc.drawText(cx, h * 83 / 100, Graphics.FONT_XTINY, "Tap or press to continue", center);
     }
 }
 
