@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -77,8 +78,34 @@ class WelcomeView extends WatchUi.View {
         dc.drawText(cx, y, font, line1, center);
         dc.drawText(cx, y + dc.getFontHeight(font), font, line2, center);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        // Any button continues too, for a watch with touch turned off (button-walkthrough).
-        dc.drawText(cx, h * 83 / 100, Graphics.FONT_XTINY, "Tap or press to continue", center);
+        // Any button continues too, for a watch with touch turned off (button-walkthrough). The
+        // line sits at 83% if it fits inside the ring there, else as low as it fits, never above
+        // the lines over it; failing that, the short form.
+        var lowest = h * 83 / 100;
+        var highest = y + dc.getFontHeight(font) * 3 / 2 + dc.getFontHeight(Graphics.FONT_XTINY) / 2;
+        var inner = r - Marks.RING_PEN / 2 - 4;
+        var hint = "Tap or press to continue";
+        var hintY = lowestFit(dc, hint, h / 2, inner);
+        if (hintY < highest) {
+            hint = "Tap or press";
+            hintY = lowestFit(dc, hint, h / 2, inner);
+            if (hintY < highest) {
+                hintY = highest;
+            }
+        }
+        dc.drawText(cx, hintY > lowest ? lowest : hintY, Graphics.FONT_XTINY, hint, center);
+    }
+
+    //! The lowest centre line, below the screen's centre `cy`, at which `text` in FONT_XTINY fits
+    //! inside a circle of radius `inner`, its corners included.
+    private function lowestFit(dc as Graphics.Dc, text as String, cy as Number, inner as Number) as Number {
+        var half = dc.getTextWidthInPixels(text, Graphics.FONT_XTINY) / 2;
+        var lineHalf = dc.getFontHeight(Graphics.FONT_XTINY) / 2;
+        var room = inner * inner - half * half;
+        if (room <= 0) {
+            return cy;
+        }
+        return cy + Math.sqrt(room).toNumber() - lineHalf;
     }
 }
 
