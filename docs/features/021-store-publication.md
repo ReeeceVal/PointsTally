@@ -33,7 +33,7 @@
 6. Try a private store beta before the real upload? **Decided (8 Nov):** yes
 7. Whose rules does the page name? **Decided (8 Nov):** South Africa's 2026 table, ages 18 to 64
 8. Where does the privacy note live? **Decided (8 Nov):** a small public page; the repo stays private
-9. Support contact? **Decided (8 Nov):** an address you already have
+9. Support contact? **Decided (8 Nov):** an address you already have; changed 26 Nov to the public project address reecev.dev@gmail.com, which may appear in the repo (user)
 10. A first-open prompt for goal and birth date? **Decided (8 Nov):** yes, once
 11. What must a watch pass to be listed? **Decided (8 Nov):** builds, launches, screens checked
 12. How does the page describe the watches? **Decided (8 Nov):** tested on, also designed for
@@ -106,8 +106,8 @@ glance to publish", which narrows D-032's two listings to one for now.
       other listed watches (decision 12), and tells existing kit users past weeks don't move.
 - [x] `tools/store/privacy.md` written and published by the user's OK as a small public page
       (decision 8); the listing links it. This repo stays private (`repo-public-milestone`).
-      Published 15 Nov at https://reeeceval.github.io/pointtally-privacy/; the listing's
-      `{{PRIVACY_URL}}` takes that address when pasted.
+      Published 15 Nov at https://reeeceval.github.io/pointtally-privacy/;
+      the listing now carries that address (filled in 26 Nov).
 - [x] First open of the app asks once for weekly goal and birth date, then never again; backing
       out counts as answered and leaves the defaults (decision 10). Mirrors the Settings and
       phone paths; a test covers asked once and each value reaching the summary.

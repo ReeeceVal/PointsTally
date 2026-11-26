@@ -54,4 +54,4 @@ Any change to this note will appear on this page, with a new date at the top.
 
 ## Contact
 
-{{SUPPORT_EMAIL}}
+reecev.dev@gmail.com
