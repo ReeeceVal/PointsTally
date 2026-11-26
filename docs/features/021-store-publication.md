@@ -85,8 +85,10 @@ glance to publish", which narrows D-032's two listings to one for now.
       with its glance and background peaks within budget (decision 11). A failure on any
       product fails the release's PR (a PR that changes the version); other PRs skip this.
       `ci-watch-checks` (PR #172).
-- [ ] One representative of each screen group on the launch list passes the screens tour in
+- [x] One representative of each screen group on the launch list passes the screens tour in
       CI against its own approved images, and the user has looked through each new set.
+      `store-screens` (PR #185, sets approved by the user 15 Nov); FR165 re-approved in
+      `fr165-layout` (PR #189).
 - [ ] Glance and background peaks unchanged within 1 KB on every listed product (CI `HEALTH`).
 - [x] Launcher icons at each product's own size (VA5 56, FR165 54, fenix 7X 40), so the export
       prints no scaling warning. `store-watch-list` (PR #174); the export fails on one (PR #176).
@@ -95,9 +97,10 @@ glance to publish", which narrows D-032's two listings to one for now.
       dirty tree, and prints the version to type into the upload form. CI runs the same export
       with its throwaway key when `apps/glance` or `shared/` changes, so a packaging error fails
       the PR. `ci-store-export` (PR #176), `build-store` (issue #168, PR #186).
-- [ ] Store assets under `tools/store/assets/`, made by `tools/store/assets.py` from the
+- [x] Store assets under `tools/store/assets/`, made by `tools/store/assets.py` from the
       approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
       size limits below. Repo checks: no brand words in them or in the listing text.
+      `store-images` (issue #169, PR #180).
 - [ ] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
       paste; reviewed by the user. Says "Tested on the vívoactive 5. Also designed for" the
       other listed watches (decision 12), and tells existing kit users past weeks don't move.
