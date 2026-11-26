@@ -5,5 +5,5 @@ import Toybox.Lang;
 //! Release.cmd is the only thing that changes it. 1.0.0-bN until the store, then 1.0.0.
 module Version {
 
-    const VERSION = "1.0.0-b4";
+    const VERSION = "1.0.0-b5";
 }
