@@ -15,8 +15,9 @@
            (store-screens). Compare a capture with py tools\screens\compare.py --device <id> --new <dir>.
 
     -Project picks the app: field (default, apps\field), glance (apps\glance, the device
-    app with the glance) or widget (apps\widget, PointTally Widget for watches without glances,
-    ROADMAP #052). The glance's and the widget's builds first regenerate the annotated copies of
+    app with the glance), widget (apps\widget, PointTally Widget for watches without glances,
+    ROADMAP #052) or api (appspi, PointTally API, the Personal API build, api-watch-spike; no
+    -Demo). The glance's and the widget's builds first regenerate the annotated copies of
     the shared rule files (tools\gen_shared.py); see that script for why they exist. For both,
     -Demo seeds Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
     simulator has no activity history to rebuild. -Project spike is the old name for glance,
@@ -44,7 +45,7 @@ param(
     [ValidateSet('open', 'close', 'test', 'build', 'screens')]
     [string]$Action = 'open',
     # Which app: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'widget', 'spike')]
+    [ValidateSet('field', 'glance', 'widget', 'api', 'spike')]
     [string]$Project = 'field',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
@@ -77,15 +78,20 @@ if ($Project -eq 'spike') {
 }
 $IsGlance = $Project -eq 'glance'
 $IsWidget = $Project -eq 'widget'
-# Both compile the generated copies of the rules and can seed the demo week.
-$UsesGlanceSource = $IsGlance -or $IsWidget
+$IsApi = $Project -eq 'api'
+# All three compile the generated copies of the rules; the glance app and the widget can seed
+# the demo week.
+$UsesGlanceSource = $IsGlance -or $IsWidget -or $IsApi
+if ($Demo -and $IsApi) {
+    throw 'The API build has no -Demo: its point is the real Personal API, set its key with Edit Application.Properties.'
+}
 $DefaultDevice = if ($IsWidget) { 'vivoactive4' } else { 'vivoactive5' }
 if (-not $PSBoundParameters.ContainsKey('Device')) {
     $Device = $DefaultDevice
 }
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } 'api' { 'TallyApi.prg' } default { 'PointTally.prg' } }
 $DeviceDir = if ($Device -eq $DefaultDevice) { '' } else { "$Device\" }
 $Prg = Join-Path $ProjectDir "bin\$DeviceDir$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$DeviceDir$PrgName"

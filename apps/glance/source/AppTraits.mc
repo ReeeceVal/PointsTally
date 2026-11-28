@@ -1,10 +1,11 @@
+import Toybox.Background;
 import Toybox.Lang;
-import Toybox.Notifications;
 
-//! What differs between this app and the widget built from the same source (ROADMAP #052).
-//! The widget has its own AppTraits; its build leaves this one out by the (:glance_only)
-//! annotation, as it does TallyApp and TallyGlance.
-(:background, :glance_only)
+//! What differs between this app and the apps built from the same source: the widget
+//! (ROADMAP #052) and the API build (api-watch-spike). Each has its own AppTraits; the widget's
+//! build leaves this one out by the (:glance_only) annotation, the API build by
+//! (:glance_traits), as each leaves out what it replaces.
+(:background, :glance_only, :glance_traits)
 module AppTraits {
 
     //! Step notifications (#043): the toggle in Settings, and the notification itself.
@@ -21,58 +22,24 @@ module AppTraits {
     //! Whether the picker gets an "OK" and arrows of ours in PICKER_TEXT; the watch's own read
     //! fine here.
     const PICKER_OWN_CONTROLS = false;
+    //! Whether a tentative session is settled by the yes/no heart-rate questions (#029). The API
+    //! build waits for the exact average instead and asks nothing.
+    const HR_QUESTIONS = true;
 
-    //! Every alert's title (ROADMAP recap-wording): the app's name, as the watch shows it.
-    const TITLE = "PointTally";
-
-    //! Shows an alert: "sent", or "fail" when the watch refuses or lacks the API (below Connect
-    //! IQ 5.1). It lives here because naming Toybox.Notifications needs the Notifications
-    //! permission, which a widget for API 3 watches can't ask for, and the icons are this app's
-    //! resources, which the widget's build doesn't have.
-    //!
-    //! The message goes in the body: the vivoactive 5 never shows a notification's subtitle
-    //! (tested 7 Nov), and keeps the body's line break. The subtitle carries only the first
-    //! line: a watch that shows it instead of the body still gets the headline, and one that
-    //! shows both repeats a line rather than the whole message. Only the vivoactive 5 is tested.
+    //! Shows an alert: "sent" or "fail" (Notify.notify).
     function notify(body as String, icon as Number) as String {
-        if (!(Toybox has :Notifications)) {
-            return "fail";
-        }
-        try {
-            send(body, iconFor(icon));
-            return "sent";
-        } catch (e) {
-            // Icons are proven only on the vivoactive 5, and an alert is marked before it's
-            // shown, so a watch that refuses one still gets the message, under the app's icon.
-            // Journalled, because the alert itself still counts as sent.
-            Journal.problem("NOTIFY_FAIL," + Clock.now().value() + ",icon," + e.getErrorMessage());
-        }
-        try {
-            send(body, null);
-            return "sent";
-        } catch (e) {
-            return "fail";
-        }
+        return Notify.notify(body, icon);
     }
 
-    //! No actions (tap opens the app, swipe dismisses). A new alert replaces an unread one.
-    function send(body as String, icon as ResourceId?) as Void {
-        var options = {:body => body, :dismissPrevious => true} as Notifications.ShowNotificationOptions;
-        if (icon != null) {
-            options[:icon] = icon;
-        }
-        Notifications.showNotification(TITLE, body.substring(0, body.find("\n")) as String, options);
+    //! Whether the next temporal wake should come in 5 minutes even with no rebuild pending.
+    //! Only the API build has a reason to (a fetch waiting for the phone to sync).
+    function wakeSoon() as Boolean {
+        return false;
     }
 
-    //! The picture for each StepAlert.ICON_* (drawn by tools/alert_icons.py), in that order.
-    function iconFor(icon as Number) as ResourceId {
-        return ([
-            Rez.Drawables.AlertSteps,
-            Rez.Drawables.AlertWorkout,
-            Rez.Drawables.AlertNudge,
-            Rez.Drawables.AlertGoal,
-            Rez.Drawables.AlertRecapMet,
-            Rez.Drawables.AlertRecapMissed
-        ] as Array<ResourceId>)[icon];
+    //! Ends a background wake. The API build may first make a web request and end the wake in
+    //! its callback.
+    function afterWake() as Void {
+        Background.exit(null);
     }
 }

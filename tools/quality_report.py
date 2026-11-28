@@ -69,6 +69,11 @@ APPS = {
     "widget": {"files": ("TALLYWIDGET",),
                "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
                "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
+    # PointTally API (api-watch-spike) rebuilds as the glance app does, beside it on the same
+    # watch, so its rows are its own: read it with --app api.
+    "api": {"files": ("TALLYAPI",),
+            "traits": os.path.join(REPO_ROOT, "apps", "api", "source", "AppTraits.mc"),
+            "crash_apps": ("PointTally API",), "title": "PointTally API"},
 }
 
 

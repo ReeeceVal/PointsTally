@@ -94,7 +94,7 @@ module Rebuild {
         }
         Health.save();
         Journal.flush();
-        scheduleNext(pending);
+        scheduleNext(pending || AppTraits.wakeSoon());
         setWaking(null);
         return pending;
     }

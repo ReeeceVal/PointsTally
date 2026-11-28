@@ -501,6 +501,23 @@ but updating it in the last code PR (still two copies of the state, and it drift
 close-out comes after the merge), and tagging releases straight from `main` with no version
 commit (the version lives in `Version.mc`, which the apps compile, so it has to change in a PR).
 
+### D-041 — The Personal API version is a second build of the glance app
+
+**Status:** decided by the user, 2026-11-28 (`api-watch-spike`), for the spike and the build
+after it. A new reason to revisit D-019 and D-021: the Personal API (Oct 2026) needs no server
+or application, and since D-032 the rebuilt average is only an estimate, so the API's exact one
+does buy accuracy (it matched the FIT file 40 of 40, `personal-api`). It runs after the workout
+and never replaces a working path in the store app, so D-021's mid-run failure doesn't apply.
+The shape: `apps/api/` compiles the glance app's source as the widget does (D-029, #052), with
+its own `AppTraits`, manifest and app ID, so it installs beside the store app and a store update
+never replaces it (switching starts the history fresh). Every screen, rule and Storage layout is
+shared; a difference is an `AppTraits` value or hook, and code only the API build needs lives
+only in `apps/api/`, so the store build carries no web code or Communications permission. The
+API version never asks #029's heart-rate questions: a tentative session counts its low end until
+the API answers. A sideloaded watch gets the key from a settings file the friends' kit installer
+writes. Rejected: one app with a runtime switch (the store build would carry the web code and
+its permission into review), and a compile-time key (each friend would need the SDK).
+
 ## Rejected
 
 Do not revisit these without a new reason.

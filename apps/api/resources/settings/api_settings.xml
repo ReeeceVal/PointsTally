@@ -1,0 +1,8 @@
+<settings>
+    <!-- A password box: the phone masks it and can't show it back (Garmin, Properties and App
+         Settings). Only store installs get phone settings; the simulator's settings editor uses
+         it to make the placeholder file for sideloaded watches. -->
+    <setting propertyKey="@Properties.apiKey" title="@Strings.ApiKeyTitle">
+        <settingConfig type="password" maxLength="200"/>
+    </setting>
+</settings>

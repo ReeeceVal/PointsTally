@@ -400,7 +400,8 @@ class Checks {
     //! could change the day: the lowest line in the window whose points beat the best low of
     //! everything else that day (D-033). `answer` is the window so far, null for none.
     function questionWith(row as Array<Number>, answer as Array<Number>?) as Array<Number>? {
-        if (maxHr <= 0 || row[Store.S_HIGH] <= row[Store.S_LOW]) {
+        // The API build asks nothing: a tentative row waits for the exact average.
+        if (!AppTraits.HR_QUESTIONS || maxHr <= 0 || row[Store.S_HIGH] <= row[Store.S_LOW]) {
             return null;
         }
         var rest = dayWith(row, true)[Week.D_LOW];

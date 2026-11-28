@@ -1,0 +1,190 @@
+# api-watch-spike — Exact heart rate on the watch from the Personal API: the spike
+
+**Issue:** #196
+**Roadmap:** `api-watch-spike` · **Area:** capture · **Branch:** `chore-api-watch-spike`
+
+## In short
+
+- A test build of the app asks Garmin for each workout's exact heart rate.
+
+## Where it sits
+
+- Needs first: your Personal API key (you have one from the PC check)
+- Affects: decides whether the API version gets built for real
+- Runs alongside: publishing the store app, which it doesn't touch
+- Next: you agree this; the agent builds the test build
+
+## Changes
+
+- A second app, the API version, installs beside the real one.
+- It shares every screen and rule; only the heart rate source differs.
+- It logs what Garmin answered, how big it was and how long it took.
+- It changes no points yet: it only records what it would set.
+- A PC script puts your key on the watch, no simulator needed.
+- You do three walks with the phone nearby, then we read the log.
+
+## Your call
+
+1. API version skips the heart rate questions? **Decided (28 Nov):** yes, it waits
+2. Its own app, beside the store one? **Decided (28 Nov):** yes, its own app ID
+3. How a key gets onto a sideloaded watch? **Decided (28 Nov):** the friends' kit installer writes it
+4. Memory pass mark? **Default:** background peak under 56 KB, no crashes in 20 fetches
+5. Arrival pass mark? **Default:** on the watch within 60 minutes, 3 of 3 walks
+6. Key pass mark? **Default:** the PC-written key works on the watch first time
+7. Later, a phone settings key box? **Default:** yes, a masked password box
+8. Time box? **Default:** two weeks from agreeing, then go or no-go
+
+## Not doing
+
+- Changing any points, in either app: that's the real build, after a go.
+- Publishing the API version, or asking Garmin about it (before that step).
+- Removing the questions from the store app.
+
+## Risks
+
+- Sessions and scoring: none, the test build only records.
+- Memory: may run out; that's the test, and only the test app.
+- Existing installs: none, the store app and friends' kits are untouched.
+- Key leaking: never logged; on a sideloaded watch it's a plain file.
+- Garmin changes the API: likely; the test build fails loudly, nothing else.
+
+## Done when
+
+- The log shows the watch's heart rate matching the PC's, for three walks.
+- Memory and arrival times are in the spec, with a go or no-go.
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### The question this spike answers
+
+Can the glance app's background fetch a finished session's exact average heart rate from the
+Personal API through the phone, within the 64 KB background, soon enough after a save, with a
+key a sideloading friend can install without the SDK? The PC check (`personal-api`, #107)
+proved the API's `averageHR` equals the FIT file's (40 of 40). This spike proves the watch half.
+It changes no score: what the API says is journalled beside the rebuilt range, and the real
+build (a spec of its own after a go) decides how it settles a row. Anything that fails Your
+call 4 to 6 is a no-go, written up in Verification.
+
+### Acceptance criteria
+
+**Two apps, one codebase**
+- [x] `apps/api/` is a third app like `apps/widget/`: its own manifest (new app ID,
+  `Communications` permission added, the glance app's products), its own `AppTraits`, and a
+  jungle that compiles `../glance/source` plus `apps/api/source`, leaving out the glance app's
+  `AppTraits` by `(:glance_traits)`. No glance-app source file is copied (review).
+- [ ] The glance app's and widget's builds compile no API code and no `Communications`
+  permission: their manifests are unchanged and the glance's memory line holds (CI screens).
+- [ ] `AppTraits.HR_QUESTIONS` is `true` in the glance app and widget, `false` in the API
+  build; with `false` no session is offered to check, and `Confirm` asks nothing (unit test
+  `api_asksNoQuestions`, CI).
+- [x] Builds go to `TallyApi.prg` (its own name: the watch keeps the name an app was first
+  installed under), and `Sim.cmd` / `Deploy-Watch.cmd` / `compile_check.py` / CI take
+  `api`; `changes.py affected` maps `apps/glance/` changes to it too (`test_ci.py`).
+
+**The fetch (background, simulator over the PC's internet)**
+- [ ] A string property `apiKey` (a `password` setting), read only in the background, never
+  journalled, printed or shown: `API_ASK` records only its length (review, simulator).
+- [ ] Token: `POST /personalapitoken-service/personal-api/personal-api-key/token` with
+  `Authorization: ApiKey <key>`, plain-text response, kept in Storage for 23 h (the 24 h
+  lifetime #107 measured, renewed an hour early) and dropped on a 401 (simulator).
+- [ ] For the newest session that ended in the last 6 hours with no answer, every one, not only
+  tentative ones (so every walk measures arrival): fetch
+  `/activitylist-service/activities/search/activities?start=0&limit=1` (then `limit=3` if a
+  newer activity is listed first), match by start (±2 s, as `check_sessions.py`), and journal
+  `API,<start>,<json|text>,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>`
+  (unit tests `api_reads*`, then simulator, then watch).
+- [ ] If the JSON form fails with `-400` to `-403` (unparsable, too large, out of memory), the
+  same request again as plain text, searched for the two fields, so both costs are measured.
+- [ ] Failure codes are journalled, never thrown: no phone (`BLE_*`), `-402`/`-403`, 401 (key
+  expired), 429 (simulator, by a wrong key and with the PC offline).
+- [x] At most one request chain per wake and one per row per 10 minutes; nothing at all without
+  a key; 5-minute wakes while a session waits (`api_asksAboutTheNewestRecentRow`,
+  `api_noKeyNoWaiting`).
+
+**The key on a sideloaded watch**
+- [x] `tools/api_key.py patch` writes the key into a settings file made in the simulator with a
+  fixed-length placeholder (`apiKey` = 200 × `~`, `api_key.py placeholder`), padding the key
+  with `~`; the app strips trailing `~`. Placeholder found once (ASCII or UTF-16), length
+  unchanged, else refuse (`test_api_key.py`).
+- [ ] The patched file loads in the simulator (copied to its SETTINGS folder) and on the VA5
+  (`GARMIN\Apps\SETTINGS\TALLYAPI.SET`), shown by the journalled key length (simulator, watch).
+- [x] The script never prints the key and overwrites nothing without `--replace`
+  (`test_api_key.py`).
+
+**Numbers for the go/no-go**
+- [ ] 20 background fetches in the simulator, memory before and after each (Your call 4).
+- [ ] Three real walks with the phone nearby: minutes from save to a matching `API` line, and
+  its average against `personal_api.py fetch` for the same walk (Your call 5).
+- [x] `quality_report.py --app api` reads `TALLYAPI*` logs as it reads the widget's.
+- [ ] Repo checks pass; no key, token or watch data committed (CI).
+
+### Approach
+
+- **Split by app, not by `if`.** The widget already shows the pattern: one source tree, a second
+  app compiling it with its own `AppTraits`, manifest and resources (D-029, #052). The API build
+  is the same: `apps/api/source/` holds `AppTraits.mc`, `ApiFetch.mc` (background) and its app
+  class only if the entry must differ. Every screen, rule, Storage layout and journal line stays
+  in `apps/glance/source/` and is shared. Behaviour that differs is an `AppTraits` constant, never
+  a copied file. Code only the API build needs lives only in `apps/api/source/`, so the store
+  build carries no web code (review risk, D-021) and no extra memory.
+- **The hooks.** `TallyService` ends its completed and temporal wakes with
+  `AppTraits.afterWake()`: the glance app's and widget's call `Background.exit`, the API
+  build's starts `ApiFetch`. `Rebuild.scheduleNext` asks `AppTraits.wakeSoon()` too, and
+  `Checks.questionWith` returns nothing when `AppTraits.HR_QUESTIONS` is false. The glance
+  app's notification code moved from its `AppTraits` to `Notify.mc`, so both of the apps that
+  notify call one copy. `makeWebRequest` is asynchronous, so the background must not call
+  `Background.exit` before the callback: in the API build the wake ends in the callback
+  (`ApiFetch.finish`, which saves the peak memory and flushes the journal first). The steps
+  event, which rarely rebuilds, still exits at once.
+- **Memory.** The activity list response is 4,103 bytes as JSON and arrives as a Dictionary of
+  81 entries, likely 10–15 KB in memory. Measure, don't guess: journal
+  `System.getSystemStats().usedMemory` before the request and in the callback. Drop the
+  Dictionary before journalling. If `limit=1` alone overflows, that's the no-go, since the API
+  can't trim fields (#107).
+- **Token.** 1,141-character JWT; stored whole in one Storage key (under the 8 KB value limit),
+  with an expiry of 23 h from when it came. Decoding `exp` from the base64 would cost a char
+  array of the whole payload for a number #107 already measured; a 401 drops it either way.
+- **Text mode.** `makeWebRequest`'s callback is typed for a Dictionary or String, and the list is
+  a top-level JSON array, which may not come through as JSON at all. Plain text costs only the
+  body's length, so it is both the fallback and the comparison.
+- **Questions off.** `HR_QUESTIONS = false` makes every question null, so the "to check" list,
+  its counts and the day's "check" entry are empty; manual sessions stay. Rows stay tentative (low end counted, D-033).
+- **The key file.** The simulator's `.SET` is undocumented binary; a fixed-length placeholder
+  swap keeps every length prefix valid without decoding the format. If the watch rejects it,
+  fall back to reading the format from two simulator files that differ only in the key's
+  length, and record the result.
+- Rejected: a compile-time key in the `.prg` (each friend would need the SDK and a developer
+  key); a key typed on the watch (133 characters); one app with a runtime switch (the store
+  build would carry web code and its permission).
+
+### Phone settings for the key (researched 28 Nov, for later)
+
+- `settingConfig type="password"` exists for string properties and can't be `readonly`, so the
+  phone won't show the value back (Garmin, Properties and App Settings). `maxLength` applies.
+- Store-signed apps run Trusted: "the content of their object store will be encrypted" and
+  unreadable by developer tools (Garmin, Security). Sideloaded apps run at Developer level.
+- No documented way exists for a developer to read users' setting values. The values are
+  believed to pass through Garmin's servers to the phone and watch; unconfirmed in the docs.
+- Only store installs get phone settings, so this waits for a published API version.
+
+### Existing paths this mirrors
+
+- Settling a session: `Confirm.answer` writes `answers` (foreground only) and `reapply` heals
+  rows the background rewrote. The spike writes no score, so it mirrors neither. The real build
+  must, and must decide whether an API average joins `answers` (foreground) or a key of its own
+  that the background may write.
+- The widget's second-app pattern (jungle, `AppTraits`, its own log name and the quality
+  report's `app=` column): the API build follows each part.
+
+### Rollback
+
+Delete `apps/api/`, the `AppTraits.afterWake`, `wakeSoon` and `HR_QUESTIONS` hooks (no-ops in
+the other two apps), the two `KEY_API_*` Storage keys, `tools/api_key.py`, and the `api` paths in
+the CI scripts, Sim.cmd and Deploy-Watch.cmd. Uninstall PointTally API from the
+watch; revoke the key in Garmin Connect if it was ever exposed.
+
+### Verification

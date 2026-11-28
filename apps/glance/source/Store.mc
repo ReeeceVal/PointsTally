@@ -46,6 +46,11 @@ module Store {
     const KEY_SEEN = "seen";
     //! Set once the first-open prompt has been shown (ROADMAP first-open-prompt). Foreground only.
     const KEY_PROMPTED = "prompted";
+    //! The API build only (api-watch-spike), written by its background: the Personal API token
+    //! as [token, expiry epoch], and the rows it has asked about, as [start, last try, average
+    //! HR or -1, tries] each (ApiFetch.F_*). The other builds never write them.
+    const KEY_API_TOKEN = "apitoken";
+    const KEY_API_SEEN = "apiseen";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).

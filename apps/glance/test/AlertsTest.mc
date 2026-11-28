@@ -305,12 +305,12 @@ function alerts_bodyLinesFitTheWatch(logger as Logger) as Boolean {
 //! Tests see only an icon's number, so this holds each number to its picture.
 (:test)
 function alerts_iconNamesMapToTheirPictures(logger as Logger) as Boolean {
-    return AppTraits.iconFor(StepAlert.ICON_STEPS) == Rez.Drawables.AlertSteps
-        && AppTraits.iconFor(StepAlert.ICON_WORKOUT) == Rez.Drawables.AlertWorkout
-        && AppTraits.iconFor(StepAlert.ICON_NUDGE) == Rez.Drawables.AlertNudge
-        && AppTraits.iconFor(StepAlert.ICON_GOAL) == Rez.Drawables.AlertGoal
-        && AppTraits.iconFor(StepAlert.ICON_RECAP_MET) == Rez.Drawables.AlertRecapMet
-        && AppTraits.iconFor(StepAlert.ICON_RECAP_MISSED) == Rez.Drawables.AlertRecapMissed;
+    return Notify.iconFor(StepAlert.ICON_STEPS) == Rez.Drawables.AlertSteps
+        && Notify.iconFor(StepAlert.ICON_WORKOUT) == Rez.Drawables.AlertWorkout
+        && Notify.iconFor(StepAlert.ICON_NUDGE) == Rez.Drawables.AlertNudge
+        && Notify.iconFor(StepAlert.ICON_GOAL) == Rez.Drawables.AlertGoal
+        && Notify.iconFor(StepAlert.ICON_RECAP_MET) == Rez.Drawables.AlertRecapMet
+        && Notify.iconFor(StepAlert.ICON_RECAP_MISSED) == Rez.Drawables.AlertRecapMissed;
 }
 
 //! A wake killed around showing an alert must not repeat it on the wakes after: the marks are

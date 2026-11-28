@@ -1,0 +1,32 @@
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <!-- PointTally API (api-watch-spike): the glance app's source, built with its own AppTraits
+         and ApiFetch, which ask the Personal API for each session's exact average heart rate.
+         Its own app ID, so it installs beside the glance app and a store update never replaces
+         it; its Storage and Properties are its own. The glance app's products. Only this build
+         asks for Communications: the store build carries no web code. -->
+    <iq:application id="0fc4d1bee25e4d5288d4a7c6520f52de" type="watch-app" name="@Strings.ApiAppName" entry="TallyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+        <iq:products>
+            <iq:product id="vivoactive5"/>
+            <iq:product id="fr165"/>
+            <iq:product id="fr165m"/>
+            <iq:product id="fenix7x"/>
+            <iq:product id="vivoactive6"/>
+        </iq:products>
+        <iq:permissions>
+            <!-- Woken by the activity-completed event and a periodic temporal event. -->
+            <iq:uses-permission id="Background"/>
+            <!-- SensorHistory.getHeartRateHistory, the rebuilt average HR. -->
+            <iq:uses-permission id="SensorHistory"/>
+            <!-- Birth year fallback for the age-based max HR formula. -->
+            <iq:uses-permission id="UserProfile"/>
+            <!-- Step notifications (ROADMAP #043), as the glance app. -->
+            <iq:uses-permission id="Notifications"/>
+            <!-- makeWebRequest through the phone, for the Personal API. -->
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>
