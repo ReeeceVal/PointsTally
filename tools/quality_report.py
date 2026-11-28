@@ -1,6 +1,7 @@
 """Quality report (ROADMAP #032): is the glance app's rebuild of each session right?
 
-Reads the watch's FIT files, the glance app's log (ReconSpike.TXT or TALLY.TXT) or, on a
+Reads the watch's FIT files, the glance app's log (ReconSpike.TXT or TALLY.TXT from the kit, or
+TALLYSTORE_<name>.TXT, as pull_watch.ps1 saves a store install's, store-log-name) or, on a
 vivoactive 4, PointTally Widget's (TALLYWIDGET.TXT, #052, measured against its own wider band),
 and, where it ran, the field's POINTTALLY log. It matches them by start time and keeps a ledger of every rebuilt
 session in watch_data/quality/sessions.csv. The watch's log rotates, so the ledger is what lets
@@ -70,6 +71,8 @@ APPS = {
                "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
                "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
 }
+# How pull_watch.ps1 saves a store install's log: its generated name after this (store-log-name).
+STORE_PREFIX = "TALLYSTORE_"
 
 
 # ---------------------------------------------------------------- log records
@@ -330,30 +333,84 @@ def parse_crash_log(lines, files=APPS["glance"]["files"], apps=APPS["glance"]["c
     return crashes
 
 
+def store_name(path):
+    """The store install's generated name (GBQA5923) when this is its log as pull_watch.ps1
+    saves it (TALLYSTORE_GBQA5923.TXT), else None."""
+    name = os.path.basename(path).upper()
+    if not name.startswith(STORE_PREFIX):
+        return None
+    return os.path.splitext(name[len(STORE_PREFIX):])[0] or None
+
+
 def log_owner(path):
     """The app whose log file this is, by the longest of APPS' names it starts with (so
-    TALLYWIDGET.TXT is the widget's, not the glance app's TALLY), or None. The watch writes
-    mixed case (ReconSpike.TXT), so the match ignores case."""
+    TALLYWIDGET.TXT is the widget's, not the glance app's TALLY), or None. A store install's log
+    is the glance app's. The watch writes mixed case (ReconSpike.TXT), so the match ignores
+    case."""
+    if store_name(path):
+        return "glance"
     name = os.path.basename(path).upper()
     owners = [(len(n), app) for app, a in APPS.items() for n in a["files"] if name.startswith(n)]
     return max(owners)[1] if owners else None
 
 
-def app_log_files(logs, app="glance"):
-    """The app's log files: in each folder its names in APPS' order (for the glance app
-    RECONSPIKE, its name on a watch that had the spike, before TALLY), and within each a rotated
-    .BAK before the live .TXT (as check_sessions does). A file given by name is read whatever it
-    is called."""
-    paths = []
+def bak_first(paths):
+    """A rotated .BAK before the live .TXT (as check_sessions does)."""
+    return sorted(paths, key=lambda f: (not f.upper().endswith(".BAK"), f))
+
+
+def log_sources(logs, app="glance"):
+    """The app's log files per copy of it on the watch: "kit" for the sideloaded copy (in each
+    folder its names in APPS' order, for the glance app RECONSPIKE, its name on a watch that had
+    the spike, before TALLY) and each store install by its name. Within each a .BAK comes before
+    the .TXT. A file given by name is read whatever it is called, as the copy its name says."""
+    sources = {}
     for p in logs:
         if os.path.isdir(p):
             entries = [e for e in sorted(os.listdir(p)) if log_owner(e) == app]
             for name in APPS[app]["files"]:
-                found = [os.path.join(p, e) for e in entries if e.upper().startswith(name)]
-                paths += sorted(found, key=lambda f: (not f.upper().endswith(".BAK"), f))
+                found = [os.path.join(p, e) for e in entries if not store_name(e) and e.upper().startswith(name)]
+                sources.setdefault("kit", []).extend(bak_first(found))
+            for e in entries:
+                if store_name(e):
+                    sources.setdefault(store_name(e), []).append(os.path.join(p, e))
         elif os.path.exists(p):
-            paths.append(p)
-    return paths
+            sources.setdefault(store_name(p) or "kit", []).append(p)
+    return {k: (v if k == "kit" else bak_first(v)) for k, v in sources.items() if v}
+
+
+def last_written(paths):
+    """The newest time any line of these logs carries (a line's second field), or 0 when they
+    hold no line with one, as a freshly made log doesn't."""
+    newest = 0
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.strip().split(",")
+                value = maybe_int(parts[1]) if len(parts) > 1 else None
+                if value and value > newest:
+                    newest = value
+    return newest
+
+
+def choose_source(sources, wanted=None):
+    """Which copy's log the report reads: wanted ("kit", "store" or a store install's name);
+    else a store install's once its log has lines, else the kit copy's. Reading both would count
+    every activity twice, since both rebuild it. With several store installs (the beta and the
+    release), the one written to last."""
+    if wanted == "kit":
+        return "kit"
+    if wanted and wanted != "store":
+        return wanted.upper()
+    stores = {k: last_written(v) for k, v in sources.items() if k != "kit"}
+    pool = {k: t for k, t in stores.items() if t > 0} or (stores if wanted == "store" else {})
+    return max(pool, key=lambda k: (pool[k], k)) if pool else "kit"
+
+
+def app_log_files(logs, app="glance", source=None):
+    """The log files the report reads: those of the copy choose_source picks, or of source."""
+    sources = log_sources(logs, app)
+    return sources.get(source or choose_source(sources), [])
 
 
 def detect_app(logs):
@@ -909,12 +966,18 @@ def health_report(log, state):
     return out
 
 
-def report(rows, log, ledger, bands, state, app="glance"):
+def report(rows, log, ledger, bands, state, app="glance", source="kit", others=()):
+    """others: the copies whose logs were there but not read."""
     rebuilt = [r for r in rows if r.recon is not None]
     own = app_entries(ledger, app)
     out = [f"Quality report (ROADMAP #032), {APPS[app]['title']}",
            f"  {len(rows)} watch activities, {len(rebuilt)} rebuilt in this pull's log, "
            f"{len(own)} in the ledger"]
+    if source != "kit" or others:
+        def copy(s):
+            return "the kit copy" if s == "kit" else f"the store install {s}"
+        out.append(f"  Log read: {copy(source)}'s"
+                   + (f"; not read: {', '.join(copy(s) for s in others)} (--source picks one)" if others else ""))
     out += section("Sessions in this pull")
     if not rebuilt:
         out.append("  None.")
@@ -926,7 +989,7 @@ def report(rows, log, ledger, bands, state, app="glance"):
     out += answers_report(rows, log)
     out += weeks_report(log)
     out += step_report(log)
-    out += health_report(log, state)
+    out += health_report(log, source_state(state, source))
     return out
 
 
@@ -943,14 +1006,28 @@ def read_state(path):
     return state
 
 
-def next_state(state, log):
+STATE_KEYS = ("journal_last", "journal_evicted")
+
+
+def state_key(key, source="kit"):
+    """A state key for one copy's journal: each copy numbers its own lines, so switching copy
+    mustn't read as lost lines. The kit copy keeps the plain keys earlier pulls wrote."""
+    return key if source == "kit" else f"{key}_{source}"
+
+
+def source_state(state, source="kit"):
+    """The state health_report compares one copy's journal against, under the plain keys."""
+    return {k: state[state_key(k, source)] for k in STATE_KEYS if state_key(k, source) in state}
+
+
+def next_state(state, log, source="kit"):
     """What the next pull compares against: the highest journal line this pull saw, and the
-    evicted count. Taken from this pull alone, so a journal that was reset (the app reinstalled
-    with its data cleared) starts again from its new numbers."""
+    evicted count, for the copy it read. Taken from this pull alone, so a journal that was reset
+    (the app reinstalled with its data cleared) starts again from its new numbers."""
     new = dict(state)
     if log.journal:
-        new["journal_last"] = max(j.last for j in log.journal)
-        new["journal_evicted"] = log.journal[-1].evicted
+        new[state_key("journal_last", source)] = max(j.last for j in log.journal)
+        new[state_key("journal_evicted", source)] = log.journal[-1].evicted
     return new
 
 
@@ -973,23 +1050,30 @@ def main(argv=None):
                     help="whose log to read (default: the widget's when only its log is there)")
     ap.add_argument("--api", help="the Personal API summaries personal_api.py fetch stored "
                                   "(default: <data>/personal_api/activities)")
+    ap.add_argument("--source", help="which copy's log to read: kit, store, or a store install's name "
+                                     "(default: a store install's once it has logged, else the kit's)")
     args = ap.parse_args(argv)
 
     logs = args.log or [os.path.join(args.data, "logs")]
     app = args.app or detect_app(logs)
+    sources = log_sources(logs, app)
+    source = choose_source(sources, args.source)
     field_lines, glance_lines = [], []
     for path in log_files(logs):
         with open(path, encoding="utf-8", errors="replace") as f:
             field_lines += f.readlines()
-    for path in app_log_files(logs, app):
+    for path in sources.get(source, []):
         with open(path, encoding="utf-8", errors="replace") as f:
             glance_lines += f.readlines()
     sessions, _ = parse_log(field_lines)
     log = parse_glance_log(glance_lines)
+    # A store install's crashes name its generated file; its app name, PointTally, is the field's too.
+    crash_files, crash_apps = ((APPS[app]["files"], APPS[app]["crash_apps"]) if source == "kit"
+                               else ((source,), ()))
     for folder in [p for p in logs if os.path.isdir(p)]:
         for path in sorted(glob.glob(os.path.join(folder, "CIQ_LOG*"))):
             with open(path, encoding="utf-8", errors="replace") as f:
-                log.crashes += parse_crash_log(f.readlines(), APPS[app]["files"], APPS[app]["crash_apps"])
+                log.crashes += parse_crash_log(f.readlines(), crash_files, crash_apps)
 
     activities = []
     for path in fit_files(args.fit or [os.path.join(args.data, "fit")]):
@@ -1005,10 +1089,11 @@ def main(argv=None):
     rows = match(activities, log, sessions, want_records=not args.no_records, api=api)
     ledger = fill_api(update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app), api)
     state = read_state(state_path)
-    text = "\n".join(report(rows, log, ledger, bands, state, app))
+    others = [s for s in sorted(sources) if s != source]
+    text = "\n".join(report(rows, log, ledger, bands, state, app, source, others))
     print(text)
     write_ledger(ledger_path, ledger)
-    write_state(state_path, next_state(state, log))
+    write_state(state_path, next_state(state, log, source))
     if not args.fit and not args.log and os.path.isdir(args.data):
         out_path = os.path.join(args.data, "quality_report.txt")
         with open(out_path, "w", encoding="utf-8") as f:
