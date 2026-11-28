@@ -1,7 +1,7 @@
 <#
 Copies PointTally's log files and recent activity FIT files off the Vivoactive 5 over USB (MTP).
 Nothing on the watch is changed or deleted. The one write: a store install of the glance app
-(found by its settings, as it has a generated name) gets an empty log file if it has none, since
+(found by its settings, as it has a generated name) gets a one-newline log file if it has none, since
 the watch only logs to a file that exists (store-log-name).
 
 A vivoactive 4 or 4S running PointTally Widget (ROADMAP #052, a friend's watch) goes into
@@ -117,6 +117,9 @@ try {
                 Write-Host "  ! Couldn't create LOGS\$name.TXT on the watch, so it can't log yet"
             } else {
                 Write-Host "  Created LOGS\$name.TXT on the watch: it logs from the next time it runs"
+                # New-WatchLog may have made LOGS itself, so read it again.
+                $logsFolder = $apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'LOGS' } | Select-Object -First 1
+                $logItems = if ($logsFolder) { @($logsFolder.GetFolder.Items() | Where-Object { -not $_.IsFolder }) } else { @() }
             }
         }
     }

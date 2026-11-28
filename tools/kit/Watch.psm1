@@ -227,7 +227,8 @@ function Find-StoreTallyList($Apps, [string]$Staging) {
         Reset-Staging $Staging
         $script:Shell.NameSpace($Staging).CopyHere($item, $MtpFlags)
         $path = Wait-Staged $Staging 30
-        if ($path -and (Test-StoreTallySettings $base ([IO.File]::ReadAllBytes($path)))) { $found += $base.ToUpper() }
+        if (-not $path) { Write-Host "  ! Couldn't read SETTINGS\$($item.Name) to see whether it's PointTally's" }
+        elseif (Test-StoreTallySettings $base ([IO.File]::ReadAllBytes($path))) { $found += $base.ToUpper() }
     }
     Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue
     return $found

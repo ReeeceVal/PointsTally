@@ -610,6 +610,12 @@ class MainTest(unittest.TestCase):
             state = qr.read_state(os.path.join(tmp, "q", "state.txt"))
             self.assertEqual(state["journal_last_GBQA5923"], 3)
             self.assertNotIn("journal_last", state)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"), "--source", "GBQA5932",
+                                "--ledger", os.path.join(tmp, "q", "sessions.csv")])
+            self.assertEqual(code, 1)
+            self.assertIn("Copies with a log: GBQA5923, kit", out.getvalue())
 
     def test_main_reads_a_widget_pull_with_the_widgets_band(self):
         with tempfile.TemporaryDirectory() as tmp:

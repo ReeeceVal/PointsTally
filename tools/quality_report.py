@@ -1058,6 +1058,9 @@ def main(argv=None):
     app = args.app or detect_app(logs)
     sources = log_sources(logs, app)
     source = choose_source(sources, args.source)
+    if args.source and source not in sources:
+        print(f"No log from {args.source} here. Copies with a log: {', '.join(sorted(sources)) or 'none'}")
+        return 1
     field_lines, glance_lines = [], []
     for path in log_files(logs):
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -1067,7 +1070,8 @@ def main(argv=None):
             glance_lines += f.readlines()
     sessions, _ = parse_log(field_lines)
     log = parse_glance_log(glance_lines)
-    # A store install's crashes name its generated file; its app name, PointTally, is the field's too.
+    # A store install's crashes are taken to name its generated file (assumed: no store crash has
+    # been seen yet); its app name, PointTally, is the field's too, so it can't be matched by that.
     crash_files, crash_apps = ((APPS[app]["files"], APPS[app]["crash_apps"]) if source == "kit"
                                else ((source,), ()))
     for folder in [p for p in logs if os.path.isdir(p)]:
