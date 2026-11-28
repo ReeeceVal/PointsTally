@@ -10,7 +10,7 @@ import Toybox.System;
 //! soon enough after a save? It scores nothing. Each answer is journalled as an API line beside
 //! the rebuilt row's range, for the PC to read:
 //!
-//!   API,<start>,<mode>,<code>,<avg|->,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>
+//!   API,<start>,<mode>,<code>,<avg|->,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>
 //!
 //! mode is "json" (the list parsed into Dictionaries) or "text" (the raw body searched for the
 //! two fields), tried when JSON fails, so both costs are measured. Everything here is journalled,
@@ -54,9 +54,21 @@ module ApiFetch {
 
     //! The request under way, which keeps its callbacks alive until the wake ends.
     var request as ApiRequest? = null;
+    //! The key as this process read it (wakeSoon, then start, in the same wake), and whether it
+    //! was read. finish() forgets them.
+    var _key as String? = null;
+    var _keyRead as Boolean = false;
 
-    //! The user's key without its padding, or null when there is none.
+    //! The user's key without its padding, or null when there is none. Read once per process.
     function key() as String? {
+        if (!_keyRead) {
+            _key = readKey();
+            _keyRead = true;
+        }
+        return _key;
+    }
+
+    function readKey() as String? {
         var value = null;
         try {
             value = Properties.getValue(KEY_PROPERTY);
@@ -98,7 +110,8 @@ module ApiFetch {
             && row[Store.S_DURATION] > 0;
     }
 
-    //! Whether a recent session still has no answer (and there's a key to ask with).
+    //! Whether a recent session still has no answer (and there's a key to ask with). Its rows
+    //! are dropped when it returns, so start() loading them again never holds two copies.
     function waiting(now as Number) as Boolean {
         if (key() == null) {
             return false;
@@ -177,44 +190,65 @@ module ApiFetch {
         try {
             record(row[Store.S_START], now, NO_ANSWER, true);
             Journal.diag("API_ASK," + now + "," + row[Store.S_START] + ",key," + apiKey.length());
+            // On Storage before the request, and the wake marked as running again, so a process
+            // killed while it waits leaves the line and counts as KILLED at the next wake.
+            Journal.flush();
+            Rebuild.setWaking(now);
             request = new ApiRequest(apiKey, row, now);
             (request as ApiRequest).begin();
         } catch (e) {
-            Journal.problem("API_FAIL," + now + "," + e.getErrorMessage());
-            finish();
+            failed("start", e);
         }
     }
 
     //! Ends the wake: the journal and the peak memory first, which the wake saved before the
     //! request began.
     function finish() as Void {
-        Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
-        Health.save();
-        Journal.flush();
+        try {
+            Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
+            Health.save();
+            Journal.flush();
+        } catch (e) {
+            // The wake ends either way.
+        }
+        Rebuild.setWaking(null);
         request = null;
+        _key = null;
+        _keyRead = false;
         Background.exit(null);
     }
 
-    //! The whole number after "<field>": in a JSON text, or null. Reads digits only, so a
-    //! decimal average gives its whole part.
+    //! A step that threw: journalled, and the wake ends.
+    function failed(where as String, e as Exception) as Void {
+        Journal.problem("API_FAIL," + Clock.now().value() + "," + where + "," + e.getErrorMessage());
+        finish();
+    }
+
+    //! The number after "<field>": in a JSON text, rounded half up to a whole number as whole()
+    //! rounds a JSON float, or null.
     function numberAfter(text as String, field as String) as Long? {
         var at = text.find("\"" + field + "\":");
         if (at == null) {
             return null;
         }
         var from = at + field.length() + 3;
-        var to = from;
         var size = text.length();
-        while (to < size) {
-            var c = text.substring(to, to + 1) as String;
-            if (c.equals(" ") && to == from) {
-                from++;
-            } else if ("0123456789".find(c) == null) {
-                break;
-            }
+        while (from < size && (text.substring(from, from + 1) as String).equals(" ")) {
+            from++;
+        }
+        var to = from;
+        while (to < size && "0123456789".find(text.substring(to, to + 1) as String) != null) {
             to++;
         }
-        return to > from ? (text.substring(from, to) as String).toLong() : null;
+        if (to == from) {
+            return null;
+        }
+        var value = (text.substring(from, to) as String).toLong() as Long;
+        if (to + 1 < size && (text.substring(to, to + 1) as String).equals(".")
+                && "56789".find(text.substring(to + 1, to + 2) as String) != null) {
+            value += 1;
+        }
+        return value;
     }
 
     //! A JSON number as a whole number, or null.
@@ -238,6 +272,9 @@ class ApiRequest {
     var row as Array<Number>;
     var asked as Number;
     var limit as Number = 1;
+    //! The list's index to start from: text mode reads one activity a request, so it looks past
+    //! a newer one by asking for the next.
+    var offset as Number = 0;
     var text as Boolean = false;
     var memBefore as Number = 0;
 
@@ -265,6 +302,14 @@ class ApiRequest {
     }
 
     function onToken(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        try {
+            tokenCame(code, data as Object?);
+        } catch (e) {
+            ApiFetch.failed("token", e);
+        }
+    }
+
+    function tokenCame(code as Number, data as Object?) as Void {
         var now = Clock.now().value();
         var token = data instanceof String ? stripQuotes(data) : null;
         Journal.diag("API_TOKEN," + now + "," + code + "," + (token != null ? token.length() : -1));
@@ -289,7 +334,7 @@ class ApiRequest {
 
     function search(token as String) as Void {
         memBefore = System.getSystemStats().usedMemory;
-        Communications.makeWebRequest(ApiFetch.BASE + ApiFetch.SEARCH_PATH, {"start" => 0, "limit" => limit}, {
+        Communications.makeWebRequest(ApiFetch.BASE + ApiFetch.SEARCH_PATH, {"start" => offset, "limit" => limit}, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :headers => {"Authorization" => "Bearer " + token, "Accept" => "application/json"},
             :responseType => text ? Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
@@ -299,15 +344,23 @@ class ApiRequest {
 
     function onList(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
         var memAfter = System.getSystemStats().usedMemory;
+        try {
+            listCame(code, data as Object?, memAfter);
+        } catch (e) {
+            ApiFetch.failed("list", e);
+        }
+    }
+
+    function listCame(code as Number, data as Object?, memAfter as Number) as Void {
         var now = Clock.now().value();
         var start = row[Store.S_START];
         // [average or NO_ANSWER / NO_HR, items, newest start] from whichever form came back.
-        var found = code == 200 ? read(data as Object?, start) : [ApiFetch.NO_ANSWER, -1, -1] as Array<Number>;
+        var found = code == 200 ? read(data, start) : [ApiFetch.NO_ANSWER, -1, -1] as Array<Number>;
         data = null;
         Journal.result("API," + start + "," + (text ? "text" : "json") + "," + code + ","
             + (found[0] >= 0 ? found[0].toString() : (found[0] == ApiFetch.NO_HR ? "none" : "-")) + ","
             + row[Store.S_LOW] + "," + row[Store.S_HIGH] + "," + found[1] + "," + memBefore + "," + memAfter + ","
-            + (now - start - row[Store.S_DURATION]) / 60);
+            + (now - start - row[Store.S_DURATION]) / 60 + "," + offset);
 
         if (code == 401) {
             // The token (or the key behind it) no longer works: the next try makes a new one.
@@ -315,15 +368,26 @@ class ApiRequest {
         }
         if (found[0] != ApiFetch.NO_ANSWER) {
             ApiFetch.record(start, asked, found[0], false);
-        } else if (code == 200 && found[2] > start + ApiFetch.MATCH_SEC && limit == 1 && !text) {
-            // A newer activity is listed first: look a little further back, once.
-            limit = ApiFetch.WIDER_LIMIT;
-            if (retry()) {
-                return;
+        } else if (code == 200 && found[2] > start + ApiFetch.MATCH_SEC) {
+            // A newer activity is listed first: look a little further back. JSON asks for
+            // WIDER_LIMIT at once; text reads one at a time, as far.
+            if (!text && limit == 1) {
+                limit = ApiFetch.WIDER_LIMIT;
+                if (retry()) {
+                    return;
+                }
+            } else if (text && offset + 1 < ApiFetch.WIDER_LIMIT) {
+                offset++;
+                if (retry()) {
+                    return;
+                }
             }
-        } else if (!text && code != 200 && code <= -400 && code >= -403) {
-            // JSON couldn't be parsed or held: try the raw text, which costs only its length.
+        } else if (!text && ((code <= -400 && code >= -403) || (code == 200 && found[1] < 0))) {
+            // JSON couldn't be parsed, held or read as a list: try the raw text, which costs
+            // only its length.
             text = true;
+            limit = 1;
+            offset = 0;
             if (retry()) {
                 return;
             }

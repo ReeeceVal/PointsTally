@@ -95,7 +95,7 @@ call 4 to 6 is a no-go, written up in Verification.
   tentative ones (so every walk measures arrival): fetch
   `/activitylist-service/activities/search/activities?start=0&limit=1` (then `limit=3` if a
   newer activity is listed first), match by start (±2 s, as `check_sessions.py`), and journal
-  `API,<start>,<json|text>,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>`
+  `API,<start>,<json|text>,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>`
   (unit tests `api_reads*`, then simulator, then watch).
 - [ ] If the JSON form fails with `-400` to `-403` (unparsable, too large, out of memory), the
   same request again as plain text, searched for the two fields, so both costs are measured.

@@ -19,13 +19,14 @@ function apiSetup(rows as Array<Array<Number>>) as Void {
     Storage.clearValues();
     Journal._pending = [] as Array<String>;
     Storage.setValue(Store.KEY_SESSIONS, rows as Array<Storage.ValueType>);
-    Properties.setValue("maxHrOverride", 190);
+    Properties.setValue("maxHrOverrideOn", true);
+    Properties.setValue("maxHrOverrideBpm", 190);
     Properties.setValue(ApiFetch.KEY_PROPERTY, "abc-123~~~~");
 }
 
 function apiTeardown() as Void {
     Storage.clearValues();
-    Properties.setValue("maxHrOverride", 0);
+    Properties.setValue("maxHrOverrideOn", false);
     Properties.setValue(ApiFetch.KEY_PROPERTY, "");
 }
 
@@ -35,9 +36,12 @@ function api_asksNoQuestions(logger as Logger) as Boolean {
     var row = apiRow(3600, 100, 200);
     apiSetup([row] as Array<Array<Number>>);
     var checks = new Checks();
+    var maxHr = checks.maxHr;
     var question = checks.question(row, false);
     var pending = checks.pending().size();
     apiTeardown();
+    // With a max HR, only HR_QUESTIONS stands between this row and a question.
+    Test.assertEqual(maxHr, 190);
     Test.assertMessage(question == null, "the API build asked a question");
     Test.assertEqual(pending, 0);
     return true;
@@ -128,6 +132,11 @@ function api_readsTheListAsText(logger as Logger) as Boolean {
     Test.assertEqual(found[2], start + 600);
     found = request.read("[{\"beginTimestamp\":" + start + "000}]", start);
     Test.assertEqual(found[0], ApiFetch.NO_HR);
+    // A fraction rounds half up, as a JSON float does.
+    Test.assertEqual(ApiFetch.numberAfter("{\"averageHR\":130.6}", "averageHR") as Long, 131l);
+    Test.assertEqual(ApiFetch.numberAfter("{\"averageHR\":130.4}", "averageHR") as Long, 130l);
+    Test.assertEqual(ApiFetch.numberAfter("{\"averageHR\": 130}", "averageHR") as Long, 130l);
+    Test.assertMessage(ApiFetch.numberAfter("{\"averageHR\":null}", "averageHR") == null, "null is no number");
     return true;
 }
 
