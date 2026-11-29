@@ -213,9 +213,14 @@ module ApiFetch {
         }
         Rebuild.setWaking(null);
         request = null;
+        forgetKey();
+        Background.exit(null);
+    }
+
+    //! The next key() reads the setting again: at a wake's end, and in tests that change it.
+    function forgetKey() as Void {
         _key = null;
         _keyRead = false;
-        Background.exit(null);
     }
 
     //! A step that threw: journalled, and the wake ends.

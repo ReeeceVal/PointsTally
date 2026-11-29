@@ -22,12 +22,14 @@ function apiSetup(rows as Array<Array<Number>>) as Void {
     Properties.setValue("maxHrOverrideOn", true);
     Properties.setValue("maxHrOverrideBpm", 190);
     Properties.setValue(ApiFetch.KEY_PROPERTY, "abc-123~~~~");
+    ApiFetch.forgetKey();
 }
 
 function apiTeardown() as Void {
     Storage.clearValues();
     Properties.setValue("maxHrOverrideOn", false);
     Properties.setValue(ApiFetch.KEY_PROPERTY, "");
+    ApiFetch.forgetKey();
 }
 
 (:test)
@@ -75,6 +77,7 @@ function api_noKeyNoWaiting(logger as Logger) as Boolean {
     apiSetup([apiRow(600, 100, 200)] as Array<Array<Number>>);
     var withKey = ApiFetch.waiting(Time.now().value());
     Properties.setValue(ApiFetch.KEY_PROPERTY, "~~~~");
+    ApiFetch.forgetKey();
     var without = ApiFetch.waiting(Time.now().value());
     apiTeardown();
     Test.assertMessage(withKey, "a recent session with a key should wait");

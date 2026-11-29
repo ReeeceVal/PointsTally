@@ -102,6 +102,20 @@ module GlanceDemo {
         Storage.deleteValue(Store.KEY_JOB);
     }
 
+    //! The API build's demo (api-watch-spike) adds a 45-minute walk that ended 10 minutes ago, so
+    //! a temporal event in the simulator has a recent session to ask the Personal API about. The
+    //! API won't list a made-up walk, so its line says "-": what it measures is the token, the
+    //! response code and the memory. Each start replaces it with a new one, for repeat readings.
+    function seedRecent() as Void {
+        var rows = Storage.getValue(Store.KEY_SESSIONS) as Array<Array<Number>>?;
+        if (rows == null) {
+            return;
+        }
+        var start = Clock.now().value() - 55 * 60;
+        rows.add(row(start, 45, 1290, 100, 200, Store.HR_REBUILT, Store.FLAG_TENTATIVE, Activity.SPORT_WALKING));
+        Storage.setValue(Store.KEY_SESSIONS, rows as Array<Storage.ValueType>);
+    }
+
     function row(at as Number, minutes as Number, avgX10 as Number, low as Number, high as Number,
                  source as Number, flags as Number, sport as Number) as Array<Number> {
         var distance = sport == Activity.SPORT_RUNNING ? 5200 : -1;

@@ -8,7 +8,7 @@ Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
     Deploy-Watch.cmd -Project widget     PointTally Widget (apps\widget), for a vivoactive 4
     Deploy-Watch.cmd -Project widget -Device vivoactive4s    the same, for a vivoactive 4S
-    Deploy-Watch.cmd -Project api        PointTally API (appspi), beside the glance app
+    Deploy-Watch.cmd -Project api        PointTally API (apps\api), beside the glance app
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
