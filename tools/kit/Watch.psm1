@@ -216,7 +216,7 @@ function New-WatchLog($Apps, [string]$LogName, [string[]]$Patterns, [string]$Sta
 
 # The store installs of the glance app on the watch (store-log-name), by their generated names
 # (GBQA5923). The watch gives a store install an 8-character name of its own, not Tally.prg's, so
-# each settings file is read for the glance app's keys (Kit.psm1's Test-StoreTallySettings, which
+# each settings file is read for the glance app's keys (Kit.psm1's Test-StoreTallySetting, which
 # the caller imports).
 function Find-StoreTallyList($Apps, [string]$Staging) {
     $settings = $Apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'SETTINGS' } | Select-Object -First 1
@@ -228,7 +228,7 @@ function Find-StoreTallyList($Apps, [string]$Staging) {
         $script:Shell.NameSpace($Staging).CopyHere($item, $MtpFlags)
         $path = Wait-Staged $Staging 30
         if (-not $path) { Write-Host "  ! Couldn't read SETTINGS\$($item.Name) to see whether it's PointTally's" }
-        elseif (Test-StoreTallySettings $base ([IO.File]::ReadAllBytes($path))) { $found += $base.ToUpper() }
+        elseif (Test-StoreTallySetting $base ([IO.File]::ReadAllBytes($path))) { $found += $base.ToUpper() }
     }
     Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue
     return $found
