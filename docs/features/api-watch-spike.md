@@ -76,9 +76,9 @@ call 4 to 6 is a no-go, written up in Verification.
   `Communications` permission added, the glance app's products), its own `AppTraits`, and a
   jungle that compiles `../glance/source` plus `apps/api/source`, leaving out the glance app's
   `AppTraits` by `(:glance_traits)`. No glance-app source file is copied (review).
-- [ ] The glance app's and widget's builds compile no API code and no `Communications`
+- [x] The glance app's and widget's builds compile no API code and no `Communications`
   permission: their manifests are unchanged and the glance's memory line holds (CI screens).
-- [ ] `AppTraits.HR_QUESTIONS` is `true` in the glance app and widget, `false` in the API
+- [x] `AppTraits.HR_QUESTIONS` is `true` in the glance app and widget, `false` in the API
   build; with `false` no session is offered to check, and `Confirm` asks nothing (unit test
   `api_asksNoQuestions`, CI).
 - [x] Builds go to `TallyApi.prg` (its own name: the watch keeps the name an app was first
@@ -188,3 +188,8 @@ the CI scripts, Sim.cmd and Deploy-Watch.cmd. Uninstall PointTally API from the
 watch; revoke the key in Garmin Connect if it was ever exposed.
 
 ### Verification
+
+- 28-29 Nov: the API build compiles for all five watches and passes its 48 tests in CI (run
+  46227224265), with the field, glance and widget builds unchanged in behaviour (49, 142 and 45
+  tests). The glance app's and widget's manifests are untouched and the glance's memory line
+  holds (43.8 KB of 48). Not yet: the simulator run with a real key, and the watch.
