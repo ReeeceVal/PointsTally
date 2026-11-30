@@ -202,3 +202,10 @@ watch; revoke the key in Garmin Connect if it was ever exposed.
   phone's own TLS, so the watch is now the first real test. The simulator's settings file
   holding the key was deleted afterwards. The background's memory before any request was
   45.7 KB in the simulator (its figures run higher than the watch's 34.7 KB peak).
+- 30 Nov, the VA5, walk 1 (4 min, 18:13:56): the PC-written key loaded (length 133) and the token
+  came back in 4 s through the phone (200, 1,141 chars). The first ask, 4 s after the save, got
+  the previous activity (the walk hadn't synced: `-`). The retry at 18:31 matched it: JSON, 200,
+  **64 bpm, equal to the PC's `averageHR`**, 12 minutes after the end, reusing the stored token.
+  Memory 43.7 → 49.2 KB in the callback (the first ask 43.8 → 51.5 KB); HEALTH's background peak
+  51.7 KB, no killed wakes, no crash. The API app's max HR is 196 (the simulator's settings came
+  with the key file), against 158 in the store app: scores differ, the API average doesn't.
