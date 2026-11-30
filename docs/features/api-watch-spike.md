@@ -193,3 +193,12 @@ watch; revoke the key in Garmin Connect if it was ever exposed.
   46227224265), with the field, glance and widget builds unchanged in behaviour (49, 142 and 45
   tests). The glance app's and widget's manifests are untouched and the glance's memory line
   holds (43.8 KB of 48). Not yet: the simulator run with a real key, and the watch.
+- 30 Nov, the simulator with the real key: the key loaded (journalled length 133), but the token
+  request failed with `-1001` (`SECURE_CONNECTION_REQUIRED`) before reaching Garmin.
+  `personal.connectapi.garmin.com` accepts **only TLS 1.3**: curl from this PC fails its
+  handshake at TLS 1.2 and gets a 400 at TLS 1.3 (another Garmin host still takes 1.2). The
+  simulator's web requests can't reach it, so the simulator stage can't measure the token,
+  the response or its memory. On the watch the phone's Connect app makes the request with the
+  phone's own TLS, so the watch is now the first real test. The simulator's settings file
+  holding the key was deleted afterwards. The background's memory before any request was
+  45.7 KB in the simulator (its figures run higher than the watch's 34.7 KB peak).
