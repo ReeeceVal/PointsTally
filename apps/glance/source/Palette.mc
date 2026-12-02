@@ -13,7 +13,7 @@ module Palette {
     const STEPS = 0x3399FF;
     //! The week's points before today: the glance's tiles and the week ring.
     const WEEK = 0x0077CC;
-    //! Today's points: the glance's tiles, and the day list's step hint.
+    //! Today's points: the glance's tiles, and the question view's estimate.
     const TODAY = 0x55BBFF;
     const MANUAL = 0xAA66FF;
     //! Once the goal is met: the glance's tiles and the widget's ring (goal-met-colour). The

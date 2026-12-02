@@ -142,14 +142,13 @@ function sportName(sport as Number) as String {
 }
 
 //! The kind of activity that earned a day its points, the day list's title (ROADMAP #040,
-//! simplified in #047): "Steps", "Run", "Gym". The rule under it says the rest. A past day that
-//! scored nothing, with no range or unknown HR still open, is "-"; today keeps "Steps" until
-//! something beats it, since its row says how far the next step tier is (`day-list-tidy`).
-function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number,
-                         today as Boolean) as String {
+//! simplified in #047): "Steps", "Run", "Gym". The rule under it says the rest. A day that has
+//! scored nothing, with no range or unknown HR still open, is "-" (`day-list-tidy`), today
+//! included (`day-list-spacing`).
+function achievementText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
     var what = model[Week.D_CODE] & 3;
     // Same signal as ruleText's "No points", so the title and the rule underneath agree.
-    if (!today && what == Week.C_NONE && model[Week.D_HIGH] == 0 && model[Week.D_UNKNOWN] == 0) {
+    if (what == Week.C_NONE && model[Week.D_HIGH] == 0 && model[Week.D_UNKNOWN] == 0) {
         return "-";
     }
     if (what == Week.C_SESSION) {
@@ -161,23 +160,6 @@ function achievementText(model as Array<Number>, rows as Array<Array<Number>>, d
         return entry != null ? Manual.label(entry) : "Manual";
     }
     return "Steps";
-}
-
-//! What the next step tier would do for a day: [steps still needed, the points it pays, its
-//! threshold], or null when no step tier left would raise the day's low end (a 200-point
-//! session already counts, or the top tier is reached). Thresholds come from PointsConfig.
-function nextStepTier(steps as Number, dayLow as Number, schema as Schema) as Array<Number>? {
-    if (steps < 0) {
-        return null;
-    }
-    var best = null as StepTier?;
-    for (var i = 0; i < schema.stepTiers.size(); i++) {
-        var tier = schema.stepTiers[i];
-        if (tier.minSteps > steps && tier.points > dayLow && (best == null || tier.minSteps < best.minSteps)) {
-            best = tier;
-        }
-    }
-    return best != null ? [best.minSteps - steps, best.points, best.minSteps] as Array<Number> : null;
 }
 
 //! The rule that earned a day its points, for the day list (ROADMAP #038): "10k+ steps",
