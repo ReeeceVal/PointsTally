@@ -109,7 +109,7 @@ function rescore_unknownAnswerHasNoOldCeiling(logger as Logger) as Boolean {
 (:test)
 function rescore_specialCasesAsRebuilt(logger as Logger) as Boolean {
     var day = rescoreSetup(196);
-    // Few samples: the low end is the score without heart rate. 100-104 of 196 is under 60%.
+    // Few samples: the low end is the score without heart rate.
     var sparse = walkRow(day, 7, 1300, 0, 300, Store.HR_REBUILT, Store.FLAG_SPARSE);
     sparse[Store.S_SAMPLES] = 5;
     // No heart rate, abandoned: unchanged, whatever the max HR.
@@ -195,13 +195,18 @@ function rescore_usesTheAgeOnTheDay(logger as Logger) as Boolean {
 function settings_ignoredBirthDateSaysNotUsed(logger as Logger) as Boolean {
     switchesReset();
     var profile = [settingUnused("birthYear"), settingUnused("birthMonth"), settingUnused("birthDay")];
+    Properties.setValue("birthMonth", 0);
     Switches.set("birthYear", 1990);
+    var noMonth = !settingUnused("birthMonth") && settingUnused("birthDay");
+    Properties.setValue("birthMonth", 6);
     var own = [settingUnused("birthYear"), settingUnused("birthMonth"), settingUnused("birthDay")];
     Switches.set("maxHrOverride", 190);
     var override = [settingUnused("birthYear"), settingUnused("birthMonth"), settingUnused("birthDay")];
     var label = settingSublabel("birthYear");
     var others = settingUnused("maxHrOverride") || settingUnused("weeklyGoal");
     switchesReset();
+    Properties.setValue("birthMonth", 0);
+    Test.assertMessage(noMonth, "a day without a month counts for nothing");
     Test.assertMessage(!profile[0] && profile[1] && profile[2], "Garmin profile year: " + profile);
     Test.assertMessage(!own[0] && !own[1] && !own[2], "own birth year: " + own);
     Test.assertMessage(override[0] && override[1] && override[2], "override on: " + override);

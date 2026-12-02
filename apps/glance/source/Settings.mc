@@ -68,14 +68,16 @@ function snapSettings() as Void {
 }
 
 //! Whether MaxHr ignores this birth date setting as things stand (ROADMAP max-hr-box): all of
-//! them while a max HR override is on, the month and day while the year is the Garmin profile's.
+//! them while a max HR override is on, the month and day while the year is the Garmin profile's,
+//! and the day while the month isn't set.
 //! A Menu2 item can't be greyed out, so its sublabel says so; it still opens.
 function settingUnused(key as String) as Boolean {
     if (key.equals("birthYear")) {
         return Switches.overrideBpm() > 0;
     }
     if (key.equals("birthMonth") || key.equals("birthDay")) {
-        return Switches.overrideBpm() > 0 || Switches.birthYear() <= 0;
+        return Switches.overrideBpm() > 0 || Switches.birthYear() <= 0
+            || (key.equals("birthDay") && Switches.value("birthMonth") <= 0);
     }
     return false;
 }

@@ -219,9 +219,11 @@ module Rebuild {
     //! rebuilt average HR (null when unknown), with its range (D-033, D-036), and its RECON line.
     function scoreRow(entry as Array<Number>, avgHr as Float?, samples as Number, flags as Number) as Array<Number> {
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        var maxHr = resolveMaxHr();
         var start = entry[0];
         var duration = entry[1] > 0 ? entry[1] : 0;
+        // By the age on the session's day, as Rescore (ROADMAP #036), even when it's rebuilt after
+        // a birthday's midnight.
+        var maxHr = resolveMaxHr(start + (schema.sessionDayByEnd ? duration : 0));
         var distance = entry[2] >= 0 ? entry[2].toFloat() : null;
         var sport = entry[3] >= 0 ? entry[3] : null;
         // Rounded to the nearest bpm, the shape of the number the FIT file records. The log
@@ -437,12 +439,12 @@ module Rebuild {
         return (Classifier.rebuiltBand(minutes) * AppTraits.BAND_PERCENT + 99) / 100;
     }
 
-    //! The field's max HR rule, with the foreground's last resolved value as the fallback in
+    //! The field's max HR rule on the day of `at`, with the foreground's last resolved value as the fallback in
     //! case the background can't read Properties.
-    function resolveMaxHr() as Number {
+    function resolveMaxHr(at as Number) as Number {
         var maxHr = 0;
         try {
-            maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+            maxHr = MaxHr.on(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID), new Time.Moment(at));
         } catch (e) {
             maxHr = 0;
         }

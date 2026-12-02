@@ -217,7 +217,7 @@ function rebuild_runsAgainstTheSimulatorsHistory(logger as Logger) as Boolean {
     Test.assert(Store.week() != null);
 
     // Either a plausible max HR or an honest 0, never a nonsense number (0 scores as no_max_hr).
-    var maxHr = Rebuild.resolveMaxHr();
+    var maxHr = Rebuild.resolveMaxHr(Time.now().value());
     Test.assertMessage(maxHr == 0 || (maxHr >= 100 && maxHr <= 240), "max HR " + maxHr);
     Journal.printNew();
     return true;
