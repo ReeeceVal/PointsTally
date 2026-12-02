@@ -67,8 +67,24 @@ function snapSettings() as Void {
     }
 }
 
+//! Whether MaxHr ignores this birth date setting as things stand (ROADMAP max-hr-box): all of
+//! them while a max HR override is on, the month and day while the year is the Garmin profile's.
+//! A Menu2 item can't be greyed out, so its sublabel says so; it still opens.
+function settingUnused(key as String) as Boolean {
+    if (key.equals("birthYear")) {
+        return Switches.overrideBpm() > 0;
+    }
+    if (key.equals("birthMonth") || key.equals("birthDay")) {
+        return Switches.overrideBpm() > 0 || Switches.birthYear() <= 0;
+    }
+    return false;
+}
+
 //! The max HR item shows what the rules would use, which is the number that decides every score.
 function settingSublabel(key as String) as String {
+    if (settingUnused(key)) {
+        return "Not used";
+    }
     var value = Switches.value(key);
     if (key.equals("maxHrOverride") && value <= 0) {
         var maxHr = MaxHr.current(PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
@@ -119,10 +135,12 @@ function settingPicker(key as String, label as String) as WatchUi.Picker {
     return new WatchUi.Picker(options);
 }
 
-//! Saves a picked value, and keeps the background's max HR fallback in step with it.
+//! Saves a picked value, keeps the background's max HR fallback in step with it, and scores the
+//! sessions that can still change again (ROADMAP #036).
 function saveSetting(key as String, value as Number) as Void {
     Switches.set(key, value);
     storeMaxHr();
+    Rescore.apply();
 }
 
 //! A picker's up or down arrow in AppTraits.PICKER_TEXT, for watches whose own arrows don't

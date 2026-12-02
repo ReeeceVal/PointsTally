@@ -103,16 +103,28 @@ def row(setting, properties, strings):
     return f'<div class="row"><div class="line"><span>{title}</span>{control}</div>{note}</div>\n'
 
 
+def enabled_by(group, root, strings):
+    """What turns the group on, in the words of the switch it names."""
+    for setting in root.iter("setting"):
+        if setting.get("propertyKey") == group.get("enableIfTrue"):
+            title = html.escape(text_of(setting.get("title"), strings))
+            return f'Off until "{title}" is on.'
+    raise ValueError(f"settings.xml has no setting for enableIfTrue {group.get('enableIfTrue')!r}")
+
+
 def render(settings_xml, strings_xml, properties_xml):
     """The whole page, from the three files' text."""
     strings = table(strings_xml, "string")
     properties = table(properties_xml, "property")
     body = ""
-    for item in ET.fromstring(settings_xml):
+    root = ET.fromstring(settings_xml)
+    for item in root:
         if item.tag == "group":
             body += f'<h2>{html.escape(text_of(item.get("title"), strings))}</h2>\n'
             if item.get("description"):
                 body += f'<p class="description">{html.escape(text_of(item.get("description"), strings))}</p>\n'
+            if item.get("enableIfTrue"):
+                body += f'<p class="description">{enabled_by(item, root, strings)}</p>\n'
             for setting in item:
                 body += row(setting, properties, strings)
         else:

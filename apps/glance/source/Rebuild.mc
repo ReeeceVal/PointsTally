@@ -232,9 +232,33 @@ module Rebuild {
         // as both timer and elapsed time, so a paused session can be under-scored, never over.
         var session = new SessionSummary(start, duration, duration, avgBpm, distance, sport);
         var result = Classifier.classify(session, maxHr, schema);
-        var minutes = duration / 60;
-        var range = Classifier.hrRange(session, maxHr, band(minutes), schema);
+        var scored = score(session, samples, maxHr, flags, schema);
+        var low = scored[0];
+        var est = scored[1];
+        var high = scored[2];
+        flags = scored[4];
+        var avgX10 = avgHr != null ? (avgHr * 10).toNumber() : -1;
+
+        Journal.result("RECON," + start + "," + ESTIMATOR + "," + samples + "," + avgX10 + ","
+            + duration + "," + (distance != null ? distance.toNumber() : -1) + ","
+            + (sport != null ? sport : -1) + "," + maxHr + "," + est + "," + result.reason + ","
+            + boundaryBpmX10(session, maxHr, schema, false) + ","
+            + boundaryBpmX10(session, maxHr, schema, true) + "," + low + "," + high + "," + flags);
+        return [start, duration, distance != null ? distance.toNumber() : -1, sport != null ? sport : -1,
+                avgX10, samples, low, est, high, scored[3], flags,
+                Clock.now().value()] as Array<Number>;
+    }
+
+    //! [low, est, high, HR_*, flags], in the row's order from S_LOW, for a session with its
+    //! rebuilt average (null when unknown): its range over the band (D-033, D-036). Rescore uses
+    //! it too, so a session scored again can't differ from one rebuilt with that max HR.
+    function score(session as SessionSummary, samples as Number, maxHr as Number, flags as Number,
+                   schema as Schema) as Array<Number> {
+        var avgBpm = session.avgHr;
+        var duration = session.elapsedSec;
+        var range = Classifier.hrRange(session, maxHr, band(duration / 60), schema);
         var low = range[0];
+        var high = range[1];
         var known = avgBpm != null && maxHr > 0;
         if (known && samples * 100 * AppTraits.HR_SAMPLE_SEC < PointsConfig.REBUILT_MIN_COVERAGE_PCT * duration) {
             // Too few samples to trust the average at all (D-033): the low end is the score
@@ -244,21 +268,11 @@ module Rebuild {
             low = Classifier.classify(session, maxHr, schema).points;
             session.avgHr = avgBpm;
         }
-        var high = range[1];
         if (high > low) {
             flags |= Store.FLAG_TENTATIVE;
         }
-        var est = known ? result.points : low;
-        var avgX10 = avgHr != null ? (avgHr * 10).toNumber() : -1;
-
-        Journal.result("RECON," + start + "," + ESTIMATOR + "," + samples + "," + avgX10 + ","
-            + duration + "," + (distance != null ? distance.toNumber() : -1) + ","
-            + (sport != null ? sport : -1) + "," + maxHr + "," + est + "," + result.reason + ","
-            + boundaryBpmX10(session, maxHr, schema, false) + ","
-            + boundaryBpmX10(session, maxHr, schema, true) + "," + low + "," + high + "," + flags);
-        return [start, duration, distance != null ? distance.toNumber() : -1, sport != null ? sport : -1,
-                avgX10, samples, low, est, high, known ? Store.HR_REBUILT : Store.HR_NONE, flags,
-                Clock.now().value()] as Array<Number>;
+        var est = known ? Classifier.classify(session, maxHr, schema).points : low;
+        return [low, est, high, known ? Store.HR_REBUILT : Store.HR_NONE, flags] as Array<Number>;
     }
 
     function writeRow(row as Array<Number>) as Boolean {

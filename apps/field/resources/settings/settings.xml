@@ -17,7 +17,11 @@
     <setting propertyKey="@Properties.maxHrOverrideOn" title="@Strings.MaxHrOverrideOnTitle">
         <settingConfig type="boolean" />
     </setting>
-    <setting propertyKey="@Properties.maxHrOverrideBpm" title="@Strings.MaxHrOverrideTitle">
-        <settingConfig type="numeric" min="100" max="240" errorMessage="@Strings.MaxHrOverrideError" />
-    </setting>
+    <!-- A group because only groups take enableIfTrue: the box is off while its switch is
+         (ROADMAP max-hr-box). -->
+    <group id="ownMaxHr" title="@Strings.MaxHrGroupTitle" description="@Strings.MaxHrGroupDescription" enableIfTrue="@Properties.maxHrOverrideOn">
+        <setting propertyKey="@Properties.maxHrOverrideBpm" title="@Strings.MaxHrOverrideTitle">
+            <settingConfig type="numeric" min="100" max="240" errorMessage="@Strings.MaxHrOverrideError" />
+        </setting>
+    </group>
 </settings>

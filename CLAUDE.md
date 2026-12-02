@@ -300,6 +300,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     walking every bpm (that tripped the watchdog). Asked only when the answer changes the day.
     Answers live in `answers`, which **only the foreground writes**: the background rewrites
     `sessions`, so `Confirm.reapply` (every app open) puts back any answer a row lost (`heal`).
+    `Rescore.mc` (#036, foreground only): every app open and max HR or birth date change scores
+    the rows that can still change again, through `Rebuild.score` with the max HR of each row's own day
+    (`Checks.maxHrFor`), writes only those that differ and journals `RESCORE` lines.
     `Manual.mc` (#029): manual entries, 50/100/200/300 points, labels append-only, editable only
     in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,

@@ -44,9 +44,9 @@ class QuestionView extends WatchUi.View {
 
     function reload() as Void {
         var checks = new Checks();
-        maxHr = checks.maxHr;
         row = Store.sessionAt(checks.rows, start);
         var current = row;
+        maxHr = current != null ? checks.maxHrFor(current) : 0;
         question = current != null ? checks.question(current, restart) : null;
         day = current != null ? checks.dayOfRow(current) : 0;
         recordAppPeak();

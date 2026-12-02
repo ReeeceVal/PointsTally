@@ -103,6 +103,8 @@ both are on the watch both run and your alerts arrive twice.
 2. **Set it up.** The first time you open PointTally it asks once for your weekly goal and your
    birth date (your maximum heart rate comes from your age). To change them later, tap the week
    and choose *Settings*. Without a birth date it uses the birth year in your Garmin profile.
+   Changing your birth date or max heart rate re-scores this week's workouts, and last week's
+   while that week can still change.
    Installed from the store, PointTally also has the same
    settings in Garmin Connect on your phone. The last line of *Settings* says which version is
    installed: `1.0.0-b3` is the third beta, before the store release.

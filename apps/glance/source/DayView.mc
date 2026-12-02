@@ -146,7 +146,7 @@ class DayView extends WatchUi.View {
             var detail;
             if (answer != null) {
                 // The user's answer, not the watch's estimate (ROADMAP #029).
-                detail = minutes.format("%d") + " min · " + Confirm.answerText(row, answer, checks.maxHr, false) + " checked";
+                detail = minutes.format("%d") + " min · " + Confirm.answerText(row, answer, false) + " checked";
             } else if (unknown) {
                 detail = minutes.format("%d") + " min · " + ((flags & Store.FLAG_ABANDONED) != 0 ? "HR unreadable" : "no heart rate");
             } else {
