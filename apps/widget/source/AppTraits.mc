@@ -24,10 +24,6 @@ module AppTraits {
         return "off";
     }
 
-    function wakeSoon() as Boolean {
-        return false;
-    }
-
     function afterWake() as Void {
         Background.exit(null);
     }

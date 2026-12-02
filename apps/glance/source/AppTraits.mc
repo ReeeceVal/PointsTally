@@ -31,12 +31,6 @@ module AppTraits {
         return Notify.notify(body, icon);
     }
 
-    //! Whether the next temporal wake should come in 5 minutes even with no rebuild pending.
-    //! Only the API build has a reason to (a fetch waiting for the phone to sync).
-    function wakeSoon() as Boolean {
-        return false;
-    }
-
     //! Ends a background wake. The API build may first make a web request and end the wake in
     //! its callback.
     function afterWake() as Void {

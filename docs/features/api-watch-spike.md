@@ -20,6 +20,8 @@
 - It shares every screen and rule; only the heart rate source differs.
 - It logs what Garmin answered, how big it was and how long it took.
 - It changes no points yet: it only records what it would set.
+- It asks about every workout in a week that can still change.
+- It asks only when the phone is connected, never on a timer of its own.
 - A PC script puts your key on the watch, no simulator needed.
 - You do three walks with the phone nearby, then we read the log.
 
@@ -29,10 +31,12 @@
 2. Its own app, beside the store one? **Decided (28 Nov):** yes, its own app ID
 3. How a key gets onto a sideloaded watch? **Decided (28 Nov):** the friends' kit installer writes it
 4. Memory pass mark? **Default:** background peak under 56 KB, no crashes in 20 fetches
-5. Arrival pass mark? **Default:** on the watch within 60 minutes, 3 of 3 walks
+5. Arrival pass mark? **Default:** by the second hourly check with the phone connected
 6. Key pass mark? **Default:** the PC-written key works on the watch first time
 7. Later, a phone settings key box? **Default:** yes, a masked password box
 8. Time box? **Default:** two weeks from agreeing, then go or no-go
+9. Which workouts to ask about? **Decided (2 Dec):** every week that hasn't frozen
+10. Retries after a workout? **Decided (2 Dec):** none, only the app's normal checks
 
 ## Not doing
 
@@ -91,19 +95,21 @@ call 4 to 6 is a no-go, written up in Verification.
 - [ ] Token: `POST /personalapitoken-service/personal-api/personal-api-key/token` with
   `Authorization: ApiKey <key>`, plain-text response, kept in Storage for 23 h (the 24 h
   lifetime #107 measured, renewed an hour early) and dropped on a 401 (simulator).
-- [ ] For the newest session that ended in the last 6 hours with no answer, every one, not only
-  tentative ones (so every walk measures arrival): fetch
-  `/activitylist-service/activities/search/activities?start=0&limit=1` (then `limit=3` if a
-  newer activity is listed first), match by start (±2 s, as `check_sessions.py`), and journal
-  `API,<start>,<json|text>,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>`
-  (unit tests `api_reads*`, then simulator, then watch).
+- [ ] For every session with no answer in a week that hasn't frozen (not only tentative ones):
+  fetch `/activitylist-service/activities/search/activities?start=<offset>&limit=1`, starting
+  where the watch's own rows say it should be and moving along the list until it's found or shown
+  not to be there; match by start (±2 s, as `check_sessions.py`), and journal per session checked
+  `API,<start>,<json|text>,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>,<reply>`
+  (unit tests `api_findsEachSessionInTheList`, `api_reads*`, then watch).
 - [ ] If the JSON form fails with `-400` to `-403` (unparsable, too large, out of memory), the
   same request again as plain text, searched for the two fields, so both costs are measured.
 - [ ] Failure codes are journalled, never thrown: no phone (`BLE_*`), `-402`/`-403`, 401 (key
   expired), 429 (simulator, by a wrong key and with the PC offline).
-- [x] At most one request chain per wake and one per row per 10 minutes; nothing at all without
-  a key; 5-minute wakes while a session waits (`api_asksAboutTheNewestRecentRow`,
-  `api_noKeyNoWaiting`).
+- [ ] Asks only on the app's own wakes (hourly, and after a workout) and only when
+  `phoneConnected`, else journals `API_NOPHONE,<now>,<sessions due>`; nothing without a key. At
+  most 6 replies a wake, none started after 15 s. A session Garmin doesn't list is asked about
+  again after 50 min, and after 3 such replies only every 12 h; a request the phone never carried
+  isn't a try (`api_asksAboutUnansweredUnfrozenRows`, `api_lastWeekCountsUntilItFreezes`, watch).
 
 **The key on a sideloaded watch**
 - [x] `tools/api_key.py patch` writes the key into a settings file made in the simulator with a
@@ -116,8 +122,9 @@ call 4 to 6 is a no-go, written up in Verification.
   (`test_api_key.py`).
 
 **Numbers for the go/no-go**
-- [ ] 20 background fetches in the simulator, memory before and after each (Your call 4).
-- [ ] Three real walks with the phone nearby: minutes from save to a matching `API` line, and
+- [ ] 20 background fetches that got a reply, on the watch, memory before and after each
+  (Your call 4). Count distinct `<reply>` numbers per wake, not lines.
+- [ ] Three real sessions: minutes from save to a matching `API` line, and
   its average against `personal_api.py fetch` for the same walk (Your call 5).
 - [x] `quality_report.py --app api` reads `TALLYAPI*` logs as it reads the widget's.
 - [ ] Repo checks pass; no key, token or watch data committed (CI).
@@ -133,7 +140,7 @@ call 4 to 6 is a no-go, written up in Verification.
   build carries no web code (review risk, D-021) and no extra memory.
 - **The hooks.** `TallyService` ends its completed and temporal wakes with
   `AppTraits.afterWake()`: the glance app's and widget's call `Background.exit`, the API
-  build's starts `ApiFetch`. `Rebuild.scheduleNext` asks `AppTraits.wakeSoon()` too, and
+  build's starts `ApiFetch`.
   `Checks.questionWith` returns nothing when `AppTraits.HR_QUESTIONS` is false. The glance
   app's notification code moved from its `AppTraits` to `Notify.mc`, so both of the apps that
   notify call one copy. `makeWebRequest` is asynchronous, so the background must not call
@@ -161,6 +168,13 @@ call 4 to 6 is a no-go, written up in Verification.
   key); a key typed on the watch (133 characters); one app with a runtime switch (the store
   build would carry web code and its permission).
 
+- **The week lookup (2 Dec).** One activity a request, since one costs 6-8 KB. Paging from the top
+  every hour would re-read the same activities, so the search starts at the number of newer rows
+  the watch has, and walks one way; turning round means the session isn't listed. There is no
+  stored cursor: an answered or just-tried session stops being due, so the next wake moves on.
+  It replaced the 6 h window, the 10-minute retries and the `wakeSoon` hook. Walks 1 and 2 in
+  Verification were measured before it.
+
 ### Phone settings for the key (researched 28 Nov, for later)
 
 - `settingConfig type="password"` exists for string properties and can't be `readonly`, so the
@@ -182,7 +196,7 @@ call 4 to 6 is a no-go, written up in Verification.
 
 ### Rollback
 
-Delete `apps/api/`, the `AppTraits.afterWake`, `wakeSoon` and `HR_QUESTIONS` hooks (no-ops in
+Delete `apps/api/`, the `AppTraits.afterWake` and `HR_QUESTIONS` hooks (no-ops in
 the other two apps), the two `KEY_API_*` Storage keys, `tools/api_key.py`, and the `api` paths in
 the CI scripts, Sim.cmd and Deploy-Watch.cmd. Uninstall PointTally API from the
 watch; revoke the key in Garmin Connect if it was ever exposed.

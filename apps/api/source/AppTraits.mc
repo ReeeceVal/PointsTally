@@ -19,12 +19,7 @@ module AppTraits {
         return Notify.notify(body, icon);
     }
 
-    //! Every 5 minutes while a recent session still waits for the API.
-    function wakeSoon() as Boolean {
-        return ApiFetch.waiting(Clock.now().value());
-    }
-
-    //! Asks the API about the newest session that waits, and ends the wake in its callback.
+    //! Asks the API about the sessions that wait, and ends the wake in its callback.
     function afterWake() as Void {
         ApiFetch.start();
     }
