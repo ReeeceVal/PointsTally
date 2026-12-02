@@ -209,3 +209,10 @@ watch; revoke the key in Garmin Connect if it was ever exposed.
   Memory 43.7 → 49.2 KB in the callback (the first ask 43.8 → 51.5 KB); HEALTH's background peak
   51.7 KB, no killed wakes, no crash. The API app's max HR is 196 (the simulator's settings came
   with the key file), against 158 in the store app: scores differ, the API average doesn't.
+- 1 Dec, the VA5, session 2 (strength, 36 min, 17:36:17, ended 18:12): the token came back again
+  (200, 1,141 chars, the old one had expired). The first ask, 6 min after the end, got the
+  previous activity (not synced yet). The next 12 asks, 18:28 to 20:23 every 10 min, failed with
+  `-104` (`BLE_CONNECTION_UNAVAILABLE`: no phone connection), journalled, no crash. The 20:33 ask
+  matched: **128 bpm, equal to the PC's `averageHR`**, 141 minutes after the end. Arrival is
+  set by the phone connection, not the API. Memory: 43.7 → 45.6 KB on a `-104`, 43.9 → 50.3 KB
+  on a 200 with one activity; background peak still 51.7 KB. Readings so far: 16 of 20.
