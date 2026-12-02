@@ -233,7 +233,7 @@ def bpm_x10(value):
 # start there).
 TIMED_KINDS = {"COMPLETED", "UAH", "STEPS", "MAXHR", "MIGRATE", "REGISTER_FAIL", "STOREFAIL",
                "CONFIRM", "MANUAL", "HEALTH", "JOURNAL", "NOTIFY", "STEPSWAKE", "KILLED",
-               "GLANCE", "HRPROBE", "DUMP", "HISTCAP"}
+               "GLANCE", "HRPROBE", "DUMP", "HISTCAP", "RESCORE"}
 
 
 def parse_glance_log(lines):

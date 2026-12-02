@@ -9,7 +9,7 @@ function sessionTitle(row as Array<Number>) as String {
 //! "Checked 128+ bpm".
 function checkedText(checks as Checks, row as Array<Number>) as String {
     var answer = checks.answerFor(row[Store.S_START]);
-    return answer != null ? "Checked " + Confirm.answerText(row, answer, checks.maxHr, true) : "Checked";
+    return answer != null ? "Checked " + Confirm.answerText(row, answer, true) : "Checked";
 }
 
 //! "100-200?" for a tentative session, "0+?" for one with no heart rate, as the day view says.

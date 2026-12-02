@@ -12,6 +12,8 @@
     <string id="BirthMonthTitle">Month (1-12, 0 = not set)</string>
     <string id="BirthDayTitle">Day (1-31, 0 = not set)</string>
     <string id="MaxHrOverrideOnTitle">Use my own max heart rate</string>
+    <string id="MaxHrGroupTitle">My own max heart rate</string>
+    <string id="MaxHrGroupDescription">Only used while the switch above is on.</string>
     <string id="MaxHrOverrideTitle">My max heart rate (100-240)</string>
     <string id="MaxHrOverrideError">Enter 100 to 240 beats per minute.</string>
     <string id="AlertsTitle">Alerts (steps, workouts, goal, last week)</string>

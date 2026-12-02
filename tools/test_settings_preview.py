@@ -56,6 +56,16 @@ class Render(unittest.TestCase):
         self.assertIn("Takes 1920 to 2030.", self.page)
         self.assertIn('If not: "Enter a year."', self.page)
 
+    def test_a_group_names_the_switch_that_turns_it_on(self):
+        tied = SETTINGS.replace('<group id="g"', '<group id="g" enableIfTrue="@Properties.own"')
+        self.assertIn('Off until "Use my own" is on.', p.render(tied, STRINGS, PROPERTIES))
+        self.assertNotIn("Off until", self.page)
+
+    def test_a_group_tied_to_no_setting_is_refused(self):
+        tied = SETTINGS.replace('<group id="g"', '<group id="g" enableIfTrue="@Properties.nope"')
+        with self.assertRaises(ValueError):
+            p.render(tied, STRINGS, PROPERTIES)
+
     def test_a_switch_shows_its_default(self):
         self.assertIn('<span class="switch on" role="img" aria-label="On">', self.page)
         self.assertIn('<span class="switch" role="img" aria-label="Off">', self.page)

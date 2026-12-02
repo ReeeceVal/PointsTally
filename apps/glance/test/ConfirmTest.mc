@@ -83,7 +83,7 @@ function confirm_linesComeFromProbingClassifier(logger as Logger) as Boolean {
     lines = Confirm.hrLines(walk, 190, 118, 126, schema);
     Test.assertMessage(lines.size() == 0, "118-126 is all 60-69%: " + lines);
     walk.avgHr = null;
-    lines = Confirm.hrLines(walk, 190, 40, 190, schema);
+    lines = Confirm.hrLines(walk, 190, 40, Confirm.CEILING_BPM, schema);
     Test.assertMessage(lines.size() == 3 && lines[0][0] == 113 && lines[1][0] == 132 && lines[2][0] == 151,
         "an unknown 45 minutes has a line at each tier: " + lines);
     // A run fast enough for 100 on speed: the 60% line pays nothing more, so it isn't a line.
