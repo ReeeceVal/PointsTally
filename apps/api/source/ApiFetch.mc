@@ -208,37 +208,63 @@ module ApiFetch {
 
     //! The background's end of a wake: asks about the sessions due, or ends it now.
     function start() as Void {
-        var apiKey = key();
-        if (apiKey == null) {
-            end();
-            return;
-        }
         try {
-            var now = Clock.now().value();
-            var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-            var rows = Store.sessions();
-            var waiting = due(rows, seen(), unfrozenFrom(Clock.today().value(), now, schema), now, schema);
-            if (waiting.size() == 0) {
-                end();
+            request = plan(Clock.now().value());
+            if (request != null) {
+                (request as ApiRequest).begin();
                 return;
             }
-            if (!System.getDeviceSettings().phoneConnected) {
-                Journal.diag("API_NOPHONE," + now + "," + waiting.size());
-                Journal.flush();
-                end();
-                return;
-            }
-            Journal.diag("API_ASK," + now + "," + waiting[0][Store.S_START] + ",key," + apiKey.length()
-                + "," + waiting.size());
-            // On Storage before the request, and the wake marked as running again, so a process
-            // killed while it waits leaves the line and counts as KILLED at the next wake.
-            Journal.flush();
-            Rebuild.setWaking(now);
-            request = new ApiRequest(apiKey, waiting, offsetOf(rows, waiting[0][Store.S_START]), now);
-            (request as ApiRequest).begin();
         } catch (e) {
             failed("start", e);
+            return;
         }
+        end();
+    }
+
+    //! The wake's requests, or null when there's nothing to ask or no phone to ask through. Apart
+    //! from start(), so the rows and the schema are freed before the first request is measured.
+    function plan(now as Number) as ApiRequest? {
+        var apiKey = key();
+        if (apiKey == null) {
+            return null;
+        }
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var rows = Store.sessions();
+        var waiting = due(rows, seen(), unfrozenFrom(Clock.today().value(), now, schema), now, schema);
+        if (Store.get(Store.KEY_API_ASKING) != null) {
+            // The last wake that asked was killed or threw, as it may again: a try for all, so it
+            // isn't repeated every hour.
+            Journal.problem("API_UNFINISHED," + now + "," + waiting.size());
+            triedAll(waiting, 0, now);
+            Store.remove(Store.KEY_API_ASKING);
+            Journal.flush();
+            return null;
+        }
+        if (waiting.size() == 0) {
+            return null;
+        }
+        if (!System.getDeviceSettings().phoneConnected) {
+            Journal.diag("API_NOPHONE," + now + "," + waiting.size());
+            Journal.flush();
+            return null;
+        }
+        Journal.diag("API_ASK," + now + "," + waiting[0][Store.S_START] + ",key," + apiKey.length()
+            + "," + waiting.size());
+        // On Storage before the request, and the wake marked as running again, so a process
+        // killed while it waits leaves the line and counts as KILLED at the next wake.
+        Journal.flush();
+        Rebuild.setWaking(now);
+        Store.put(Store.KEY_API_ASKING, now);
+        return new ApiRequest(apiKey, waiting, offsetOf(rows, waiting[0][Store.S_START]), now);
+    }
+
+    //! Counts a reply without an answer for every session from `from` on.
+    function triedAll(rows as Array<Array<Number>>, from as Number, now as Number) as Void {
+        var all = seen();
+        for (var i = from; i < rows.size(); i++) {
+            all = withEntry(all, rows[i][Store.S_START], now, NO_ANSWER);
+        }
+        putSeen(all);
     }
 
     //! Ends a wake that asked nothing.
@@ -247,9 +273,15 @@ module ApiFetch {
         Background.exit(null);
     }
 
+    //! Ends a wake that asked, normally: nothing is left for the next one to count.
+    function finish() as Void {
+        Store.remove(Store.KEY_API_ASKING);
+        close();
+    }
+
     //! Ends the wake: the journal and the peak memory first, which the wake saved before the
     //! request began.
-    function finish() as Void {
+    function close() as Void {
         try {
             Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
             Health.save();
@@ -269,10 +301,10 @@ module ApiFetch {
         _keyRead = false;
     }
 
-    //! A step that threw: journalled, and the wake ends.
+    //! A step that threw: journalled, and the wake ends with KEY_API_ASKING left for plan().
     function failed(where as String, e as Exception) as Void {
         Journal.problem("API_FAIL," + Clock.now().value() + "," + where + "," + e.getErrorMessage());
-        finish();
+        close();
     }
 
     //! The number after "<field>": in a JSON text, rounded half up to a whole number as whole()
@@ -372,7 +404,7 @@ class ApiRequest {
         Journal.diag("API_TOKEN," + now + "," + code + "," + (token != null ? token.length() : -1));
         if (code != 200 || token == null || token.length() == 0) {
             if (ApiFetch.replied(code)) {
-                triedFrom(index);
+                ApiFetch.triedAll(rows, index, asked);
             }
             ApiFetch.finish();
             return;
@@ -433,7 +465,8 @@ class ApiRequest {
                     return;
                 }
             } else if (ApiFetch.replied(code)) {
-                triedFrom(index);
+                // It says nothing about any session (a refused key, an error).
+                ApiFetch.triedAll(rows, index, asked);
             }
         }
         ApiFetch.finish();
@@ -483,16 +516,6 @@ class ApiRequest {
             ApiFetch.putSeen(ApiFetch.withEntry(ApiFetch.seen(), rows[0][Store.S_START], asked, ApiFetch.NO_ANSWER));
         }
         return false;
-    }
-
-    //! A reply that says nothing about any session (a refused key, an error) is a try for all
-    //! of those left.
-    function triedFrom(from as Number) as Void {
-        var all = ApiFetch.seen();
-        for (var i = from; i < rows.size(); i++) {
-            all = ApiFetch.withEntry(all, rows[i][Store.S_START], asked, ApiFetch.NO_ANSWER);
-        }
-        ApiFetch.putSeen(all);
     }
 
     function journal(code as Number, avg as Number, items as Number, memAfter as Number) as Void {

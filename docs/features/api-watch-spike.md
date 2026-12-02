@@ -172,7 +172,10 @@ call 4 to 6 is a no-go, written up in Verification.
   every hour would re-read the same activities, so the search starts at the number of newer rows
   the watch has, and walks one way; turning round means the session isn't listed. There is no
   stored cursor: an answered or just-tried session stops being due, so the next wake moves on.
-  It replaced the 6 h window, the 10-minute retries and the `wakeSoon` hook. Walks 1 and 2 in
+  A wake killed or stopped by an exception while asking leaves `KEY_API_ASKING` set, and the
+  next one counts a try for every session due. **Known limit, for the real build:** a session
+  with more than 5 activities the watch has no rows for above it (another device's) isn't
+  reached, since each try starts from the same place. It replaced the 6 h window, the 10-minute retries and the `wakeSoon` hook. Walks 1 and 2 in
   Verification were measured before it.
 
 ### Phone settings for the key (researched 28 Nov, for later)
@@ -197,7 +200,7 @@ call 4 to 6 is a no-go, written up in Verification.
 ### Rollback
 
 Delete `apps/api/`, the `AppTraits.afterWake` and `HR_QUESTIONS` hooks (no-ops in
-the other two apps), the two `KEY_API_*` Storage keys, `tools/api_key.py`, and the `api` paths in
+the other two apps), the `KEY_API_*` Storage keys, `tools/api_key.py`, and the `api` paths in
 the CI scripts, Sim.cmd and Deploy-Watch.cmd. Uninstall PointTally API from the
 watch; revoke the key in Garmin Connect if it was ever exposed.
 

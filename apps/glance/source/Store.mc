@@ -51,6 +51,8 @@ module Store {
     //! HR or -1, tries] each (ApiFetch.F_*). The other builds never write them.
     const KEY_API_TOKEN = "apitoken";
     const KEY_API_SEEN = "apiseen";
+    //! When the API build began asking, cleared when that wake ends normally.
+    const KEY_API_ASKING = "apiasking";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).

@@ -66,6 +66,32 @@ function api_keyLosesItsPadding(logger as Logger) as Boolean {
     return true;
 }
 
+(:test)
+function api_noKeyAsksNothing(logger as Logger) as Boolean {
+    apiSetup([apiRow(7200, 100, 200)] as Array<Array<Number>>);
+    Properties.setValue(ApiFetch.KEY_PROPERTY, "~~~~");
+    ApiFetch.forgetKey();
+    var request = ApiFetch.plan(Time.now().value());
+    var asking = Store.get(Store.KEY_API_ASKING);
+    apiTeardown();
+    Test.assertMessage(request == null && asking == null, "it asked without a key");
+    return true;
+}
+
+(:test)
+function api_anUnfinishedAskCountsAsATry(logger as Logger) as Boolean {
+    var row = apiRow(7200, 100, 200);
+    apiSetup([row] as Array<Array<Number>>);
+    Store.put(Store.KEY_API_ASKING, 1);
+    var request = ApiFetch.plan(Time.now().value());
+    var asking = Store.get(Store.KEY_API_ASKING);
+    var entry = ApiFetch.seenIn(ApiFetch.seen(), row[Store.S_START]);
+    apiTeardown();
+    Test.assertMessage(request == null && asking == null, "it asked again at once");
+    Test.assertMessage(entry != null && entry[ApiFetch.F_TRIES] == 1, "the try wasn't counted");
+    return true;
+}
+
 //! The starts due() gives, newest first, joined with spaces, as seconds before `now`.
 function dueAgo(rows as Array<Array<Number>>, all as Array<Array<Number>>, from as Number, now as Number) as String {
     var due = ApiFetch.due(rows, all, from, now, PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
