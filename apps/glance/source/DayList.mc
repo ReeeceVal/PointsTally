@@ -34,11 +34,10 @@ class DayMenu extends WatchUi.CustomMenu {
             ], ListRow.CHECK));
         }
         var rows = Store.sessions();
-        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         for (var i = data.today < 6 ? data.today : 6; i >= 0; i--) {
             var model = data.days[i];
             if (model != null) {
-                addItem(new ListRow(i, dayRow(model, rows, data.start + i * Week.DAY, i == data.today, schema), ListRow.DAY));
+                addItem(new ListRow(i, dayRow(model, rows, data.start + i * Week.DAY, i == data.today), ListRow.DAY));
             }
         }
         var manual = data.manual > 0 ? data.manual.format("%d") + " counted this week" : "Gym, class, event";
@@ -46,10 +45,9 @@ class DayMenu extends WatchUi.CustomMenu {
         addItem(new ListRow("settings", ["Settings", ""], ListRow.PLAIN));
     }
 
-    //! [title, under, points, source, tentative, hint, bar per mille, short under] for one day:
-    //! everything the row draws, worked out once here rather than on every frame.
-    function dayRow(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number, today as Boolean,
-                    schema as Schema) as Array {
+    //! [title, under, points, source, tentative, short under] for one day: everything the row
+    //! draws, worked out once here rather than on every frame.
+    function dayRow(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number, today as Boolean) as Array {
         var what = model[Week.D_CODE] & 3;
         var low = model[Week.D_LOW];
         var high = model[Week.D_HIGH];
@@ -57,18 +55,11 @@ class DayMenu extends WatchUi.CustomMenu {
         // A manual entry's title is its label, so the rule underneath doesn't repeat it.
         var rule = what == Week.C_MANUAL ? "Manual entry" : ruleText(model, rows, dayStart);
         var when = today ? "Today" : dayName(dayStart) + " " + dayNumber(dayStart);
-        var hint = "";
-        var bar = -1;
-        var next = today ? nextStepTier(model[Week.D_STEPS], low, schema) : null;
-        if (next != null) {
-            hint = thousands(next[0]) + " steps to " + next[1].format("%d");
-            bar = model[Week.D_STEPS] * 1000 / next[2];
-        }
         // The short line for a row too narrow for the long one (fr165-layout): today's is first in
         // the list, so it needs no "Today"; a past day keeps its name, without the date.
         var brief = today ? rule : dayName(dayStart) + " · " + rule;
         return [achievementText(model, rows, dayStart, today), when + " · " + rule, pointsText(low, high, unknown),
-                low > 0 ? what : Week.C_NONE, high > low || unknown, hint, bar, brief];
+                low > 0 ? what : Week.C_NONE, high > low || unknown, brief];
     }
 
     public function drawTitle(dc as Graphics.Dc) as Void {
@@ -102,6 +93,11 @@ class ListRow extends WatchUi.CustomMenuItem {
         CHECK,
         PLAIN
     }
+
+    //! Where a row's title and grey line sit, in % of its height: far enough apart that the
+    //! two read as separate lines (`day-list-spacing`).
+    const TITLE_Y = 30;
+    const UNDER_Y = 74;
 
     var texts as Array;
     var kind as Number;
@@ -140,17 +136,16 @@ class ListRow extends WatchUi.CustomMenuItem {
         if (kind == PLAIN) {
             var sub = texts[1] as String;
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, sub.length() > 0 ? h * 36 / 100 : h / 2, Graphics.FONT_SMALL, texts[0] as String, vcenter);
+            dc.drawText(left, sub.length() > 0 ? h * TITLE_Y / 100 : h / 2, Graphics.FONT_SMALL, texts[0] as String, vcenter);
             if (sub.length() > 0) {
                 dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(left, h * 68 / 100, Graphics.FONT_XTINY, sub, vcenter);
+                dc.drawText(left, h * UNDER_Y / 100, Graphics.FONT_XTINY, sub, vcenter);
             }
             return;
         }
 
-        var hint = texts[5] as String;
-        var titleY = hint.length() > 0 ? h * 22 / 100 : h * 36 / 100;
-        var underY = hint.length() > 0 ? h * 46 / 100 : h * 68 / 100;
+        var titleY = h * TITLE_Y / 100;
+        var underY = h * UNDER_Y / 100;
         var source = texts[3] as Number;
         icon(dc, left + 10, titleY, source);
 
@@ -173,22 +168,10 @@ class ListRow extends WatchUi.CustomMenuItem {
         // 165's own menu narrows every row with its scroll bar (fr165-layout). The row's edge,
         // not `right`: the VA5's line reaches into that margin, and stays as it was.
         if (dc.getTextWidthInPixels(under, Graphics.FONT_XTINY) > w - x) {
-            under = texts[7] as String;
+            under = texts[5] as String;
         }
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
-
-        if (hint.length() > 0) {
-            dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, h * 68 / 100, Graphics.FONT_XTINY, hint, vcenter);
-            var barY = h * 86 / 100;
-            var width = right - x;
-            var bar = texts[6] as Number;
-            dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(x, barY, width, 4);
-            dc.setColor(Palette.STEPS, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(x, barY, width * (bar > 1000 ? 1000 : bar) / 1000, 4);
-        }
     }
 
     //! The source of the day's points, as a mark: steps two footprints, a session a pulse in a

@@ -97,22 +97,3 @@ function dayList_titleIsTheKindOfActivity(logger as Logger) as Boolean {
     Test.assertEqual(achievementText(unknown, rows, 0, false), "Steps");
     return true;
 }
-
-(:test)
-function dayList_nextStepTierOnlyWhenItRaisesTheDay(logger as Logger) as Boolean {
-    var schema = dayListSchema();
-    var hint = nextStepTier(7102, 50, schema) as Array<Number>;
-    Test.assertEqual(hint[0], 2898);
-    Test.assertEqual(hint[1], 100);
-    Test.assertEqual(hint[2], 10000);
-    // Under the first tier, the first tier is next.
-    var first = nextStepTier(3410, 0, schema) as Array<Number>;
-    Test.assertEqual(first[0], 1590);
-    Test.assertEqual(first[1], 50);
-    // A 100-point session already counts: 5k pays less, 10k pays the same, so no hint.
-    Test.assert(nextStepTier(3410, 100, schema) == null);
-    // The top tier is reached, or the steps aren't known.
-    Test.assert(nextStepTier(11240, 100, schema) == null);
-    Test.assert(nextStepTier(-1, 0, schema) == null);
-    return true;
-}

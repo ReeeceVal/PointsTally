@@ -163,23 +163,6 @@ function achievementText(model as Array<Number>, rows as Array<Array<Number>>, d
     return "Steps";
 }
 
-//! What the next step tier would do for a day: [steps still needed, the points it pays, its
-//! threshold], or null when no step tier left would raise the day's low end (a 200-point
-//! session already counts, or the top tier is reached). Thresholds come from PointsConfig.
-function nextStepTier(steps as Number, dayLow as Number, schema as Schema) as Array<Number>? {
-    if (steps < 0) {
-        return null;
-    }
-    var best = null as StepTier?;
-    for (var i = 0; i < schema.stepTiers.size(); i++) {
-        var tier = schema.stepTiers[i];
-        if (tier.minSteps > steps && tier.points > dayLow && (best == null || tier.minSteps < best.minSteps)) {
-            best = tier;
-        }
-    }
-    return best != null ? [best.minSteps - steps, best.points, best.minSteps] as Array<Number> : null;
-}
-
 //! The rule that earned a day its points, for the day list (ROADMAP #038): "10k+ steps",
 //! "30min+, 60% HR", "Speed", "Gym". The day view keeps the measured figures.
 function ruleText(model as Array<Number>, rows as Array<Array<Number>>, dayStart as Number) as String {
