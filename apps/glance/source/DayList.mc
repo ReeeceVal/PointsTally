@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.WatchUi;
 
@@ -94,10 +95,9 @@ class ListRow extends WatchUi.CustomMenuItem {
         PLAIN
     }
 
-    //! Where a row's title and grey line sit, in % of its height: far enough apart that the
-    //! two read as separate lines (`day-list-spacing`).
-    const TITLE_Y = 30;
-    const UNDER_Y = 74;
+    //! Clear pixels between a title's descenders and the tallest letters of the grey line
+    //! under it: tight, but never touching (`day-list-spacing`).
+    const LINE_GAP = 2;
 
     var texts as Array;
     var kind as Number;
@@ -120,6 +120,10 @@ class ListRow extends WatchUi.CustomMenuItem {
         var left = w * 8 / 100;
         var right = w - left;
         var vcenter = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        // The two lines as a pair, centred just below the row's middle.
+        var apart = lineDistance();
+        var titleY = h * 52 / 100 - apart / 2;
+        var underY = titleY + apart;
         if (boxed && isFocused()) {
             dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(left - 8, 3, right - left + 16, h - 6, 12);
@@ -136,16 +140,14 @@ class ListRow extends WatchUi.CustomMenuItem {
         if (kind == PLAIN) {
             var sub = texts[1] as String;
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left, sub.length() > 0 ? h * TITLE_Y / 100 : h / 2, Graphics.FONT_SMALL, texts[0] as String, vcenter);
+            dc.drawText(left, sub.length() > 0 ? titleY : h / 2, Graphics.FONT_SMALL, texts[0] as String, vcenter);
             if (sub.length() > 0) {
                 dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(left, h * UNDER_Y / 100, Graphics.FONT_XTINY, sub, vcenter);
+                dc.drawText(left, underY, Graphics.FONT_XTINY, sub, vcenter);
             }
             return;
         }
 
-        var titleY = h * TITLE_Y / 100;
-        var underY = h * UNDER_Y / 100;
         var source = texts[3] as Number;
         icon(dc, left + 10, titleY, source);
 
@@ -172,6 +174,17 @@ class ListRow extends WatchUi.CustomMenuItem {
         }
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, underY, fit(dc, under, Graphics.FONT_XTINY, right - x), under, vcenter);
+    }
+
+    //! From the middle of a title to the middle of its grey line, LINE_GAP clear pixels apart.
+    //! Always for the largest title font, so a title that `fit` shrinks stays in line with the
+    //! others. A font's tallest letters reach about 4/5 of its ascent (the rest is for accents).
+    function lineDistance() as Number {
+        var title = Graphics.FONT_SMALL;
+        var under = Graphics.FONT_XTINY;
+        var below = Graphics.getFontHeight(title) / 2.0;
+        var above = Graphics.getFontHeight(under) / 2.0 - Graphics.getFontAscent(under) / 5.0;
+        return Math.ceil(below + LINE_GAP + above).toNumber();
     }
 
     //! The source of the day's points, as a mark: steps two footprints, a session a pulse in a
