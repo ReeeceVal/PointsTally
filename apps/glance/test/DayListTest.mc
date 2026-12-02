@@ -70,7 +70,7 @@ function dayList_tentativeSessionsAreMarked(logger as Logger) as Boolean {
 }
 
 // The achievement log (ROADMAP #040): the title names the kind of activity that earned the day
-// (#047), and today's row says how far the next step tier is, only when it would raise the day.
+// (#047).
 
 //! A day model as Week.day returns it.
 function dayListModel(low as Number, code as Number, steps as Number) as Array<Number> {
@@ -81,19 +81,18 @@ function dayListModel(low as Number, code as Number, steps as Number) as Array<N
 function dayList_titleIsTheKindOfActivity(logger as Logger) as Boolean {
     var run = dayListRow(42, -1, Activity.SPORT_RUNNING, 100, 100, Store.HR_REBUILT);
     var rows = [run] as Array<Array<Number>>;
-    Test.assertEqual(achievementText(dayListModel(100, Week.C_SESSION, 3410), rows, 0, false), "Run");
-    Test.assertEqual(achievementText(dayListModel(100, Week.C_STEPS, 11240), rows, 0, false), "Steps");
-    // A past day with no points is a dash (`day-list-tidy`); today still says steps.
-    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, 3410), rows, 0, false), "-");
-    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, -1), rows, 0, false), "-");
-    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, 3410), rows, 0, true), "Steps");
+    Test.assertEqual(achievementText(dayListModel(100, Week.C_SESSION, 3410), rows, 0), "Run");
+    Test.assertEqual(achievementText(dayListModel(100, Week.C_STEPS, 11240), rows, 0), "Steps");
+    // A day with no points is a dash (`day-list-tidy`), today included (`day-list-spacing`).
+    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, 3410), rows, 0), "-");
+    Test.assertEqual(achievementText(dayListModel(0, Week.C_NONE, -1), rows, 0), "-");
     // A range still open is not a dash: it may yet pay.
     var open = dayListModel(0, Week.C_NONE | Week.F_TENTATIVE, 3410);
     open[Week.D_HIGH] = 100;
-    Test.assertEqual(achievementText(open, rows, 0, false), "Steps");
+    Test.assertEqual(achievementText(open, rows, 0), "Steps");
     // Nor is a session with unknown HR: it shows as +?.
     var unknown = dayListModel(0, Week.C_NONE | Week.F_UNKNOWN, 3410);
     unknown[Week.D_UNKNOWN] = 1;
-    Test.assertEqual(achievementText(unknown, rows, 0, false), "Steps");
+    Test.assertEqual(achievementText(unknown, rows, 0), "Steps");
     return true;
 }

@@ -59,7 +59,7 @@ class DayMenu extends WatchUi.CustomMenu {
         // The short line for a row too narrow for the long one (fr165-layout): today's is first in
         // the list, so it needs no "Today"; a past day keeps its name, without the date.
         var brief = today ? rule : dayName(dayStart) + " · " + rule;
-        return [achievementText(model, rows, dayStart, today), when + " · " + rule, pointsText(low, high, unknown),
+        return [achievementText(model, rows, dayStart), when + " · " + rule, pointsText(low, high, unknown),
                 low > 0 ? what : Week.C_NONE, high > low || unknown, brief];
     }
 
