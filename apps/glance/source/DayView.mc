@@ -5,7 +5,7 @@ import Toybox.WatchUi;
 //! One day of this week (ROADMAP #040): its points first, then every item that competed for
 //! them (D-027, D-034), each rebuilt session, the manual entries and the steps, as rows with a
 //! colour bar for their source (#047 took out the "✓ COUNTS" mark). A range reads "100" with
-//! "-200?" beside it and what each end means under it. When a session here is waiting for an
+//! "-200?" beside it in amber (day-view-trim took out the line saying what each end means). When a session here is waiting for an
 //! answer, a button at the bottom offers the check. Swipe up and down for the next and previous day.
 class DayView extends WatchUi.View {
 
@@ -59,11 +59,6 @@ class DayView extends WatchUi.View {
         dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, numberY, Graphics.FONT_SMALL, rest, vcenter);
         var y = numberY + dc.getFontHeight(numberFont) / 2;
-        if (rest.length() > 0) {
-            var meaning = low.format("%d") + " now · " + (high > low ? high.format("%d") + " if checked" : "could be more");
-            dc.drawText(cx, y + dc.getFontHeight(Graphics.FONT_XTINY) / 2, Graphics.FONT_XTINY, meaning, center);
-            y += dc.getFontHeight(Graphics.FONT_XTINY);
-        }
 
         var checks = new Checks();
         var items = items(dayStart, model, checks);
@@ -154,8 +149,6 @@ class DayView extends WatchUi.View {
                 detail = minutes.format("%d") + " min · ~" + bpm.format("%d") + " bpm";
                 if ((flags & Store.FLAG_SPARSE) != 0) {
                     detail += ", few samples";
-                } else if ((flags & Store.FLAG_TENTATIVE) != 0) {
-                    detail += " +/-" + Rebuild.band(minutes).format("%d");
                 }
             }
             var low = row[Store.S_LOW];
