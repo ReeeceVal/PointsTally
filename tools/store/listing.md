@@ -31,7 +31,7 @@ PointTally
 ```text
 Track your weekly {{PROGRAMME}} points on your wrist.
 
-Built for {{PROGRAMME}} members in South Africa! It uses the 2026 points table for ages 18-64. Other countries' and age groups' tables are not supported, so if that's you, the scores will be wrong.
+Built for {{PROGRAMME}} members in South Africa!
 
 WHAT IT DOES
 - Counts the week. Steps, workouts and anything you log by hand earn points, and only the best of them counts each day.
@@ -79,9 +79,6 @@ PointTally is not a medical device and is for information only. Don't use it to 
 
 SUPPORT AND FEEDBACK
 This is a free app from one developer. Email reecev.dev@gmail.com with questions or problems. Support is best effort, with no promised reply time and no guarantee that a problem will be fixed. Feedback would be much appreciated!
-
-ALREADY HAVE A COPY FROM A FRIEND?
-This is a separate install. Past weeks don't carry over. Remove the old copy once this one is working, or both will run and your alerts will arrive twice.
 
 PointTally is an independent app. It is not affiliated with, endorsed by or connected to {{PROGRAMME}} or Garmin.
 ```
