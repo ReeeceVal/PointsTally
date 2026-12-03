@@ -31,14 +31,15 @@ PointTally
 ```text
 Track your weekly {{PROGRAMME}} points on your wrist.
 
-Built for {{PROGRAMME}} members in South Africa, using the 2026 points table for ages 18-64. Other countries' and age groups' tables are not supported, so if that's you, the scores will be wrong.
+Built for {{PROGRAMME}} members in South Africa! It uses the 2026 points table for ages 18-64. Other countries' and age groups' tables are not supported, so if that's you, the scores will be wrong.
 
 WHAT IT DOES
 - Counts the week. Steps, workouts and anything you log by hand earn points, and only the best of them counts each day.
 - Shows the week's total against your goal in your glances. Open it to see each day and what earned its points.
 - Scores your workouts for you. Record them with the watch's own activities, as usual. When one ends, PointTally works out its points from the time, heart rate and speed.
-- Asks when it isn't sure. A workout close to a points line is marked to check, and a yes/no question settles it.
-- Taps your wrist when steps or a workout earn points, when you reach your goal, when a workout needs checking, and on Saturday morning with last week's result. You can turn them off in Settings (Alerts).
+- Asks when it isn't sure. Unfortunately, the app can only see limited data, so borderline workouts sometimes need confirming. A workout close to a points line is marked to check, and a yes/no question settles it once you've checked your average heart rate in Garmin Connect.
+- Lets you add a manual entry for a fitness centre visit, or anything else that earns points but the watch can't measure.
+- Alerts you when you earn points or reach your goal. You can turn them off in Settings (Alerts).
 
 GETTING STARTED
 1. Add PointTally to your glances.
@@ -59,6 +60,10 @@ LIMITS
 - It scores finished workouts. It doesn't show points during a workout.
 - When the programme changes its table, the app needs an update.
 
+UPCOMING FEATURES (POSSIBLY)
+- An option to fetch each workout's exact heart rate through your phone, so you won't need to answer heart-rate questions.
+- A reminder to log a manual entry when you're at a place you've saved, such as your gym.
+
 BATTERY
 PointTally wakes briefly after each workout and about once an hour, every five minutes only while a workout is waiting to be scored, and for a moment every 1,000 steps.
 
@@ -72,8 +77,8 @@ Once installed it needs no phone, account or internet. Your data stays on your w
 IMPORTANT
 PointTally is not a medical device and is for information only. Don't use it to diagnose, treat or monitor any health condition.
 
-SUPPORT
-This is a free app from one developer. Email reecev.dev@gmail.com with questions or problems. Support is best effort, with no promised reply time and no guarantee that a problem will be fixed.
+SUPPORT AND FEEDBACK
+This is a free app from one developer. Email reecev.dev@gmail.com with questions or problems. Support is best effort, with no promised reply time and no guarantee that a problem will be fixed. Feedback would be much appreciated!
 
 ALREADY HAVE A COPY FROM A FRIEND?
 This is a separate install. Past weeks don't carry over. Remove the old copy once this one is working, or both will run and your alerts will arrive twice.
