@@ -110,8 +110,8 @@ both are on the watch both run and your alerts arrive twice.
    installed: `1.0.0-b3` is the third beta, before the store release.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
-4. **Answer a check** when one appears: tap the week, then *To check*. The question says where to
-   look in the watch's activity history.
+4. **Answer a check** when one appears: tap the week, then *To check*. The workout's average heart
+   rate is in the watch's activity history.
 5. **Log the rest.** *Manual entries* adds points for a gym class or an event.
 
 ## Accuracy and limits
