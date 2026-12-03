@@ -21,8 +21,8 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION_MC = os.path.join(REPO_ROOT, "shared", "source", "Version.mc")
-# The store release (#021) flips this in its own PR; until then every version is a beta.
-STORE_RELEASED = False
+# Flipped by the store release (#021): from 1.0.0 on, a plain version is allowed.
+STORE_RELEASED = True
 
 VERSION_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-b([1-9]\d*))?")
 CONST_RE = re.compile(r'(const\s+VERSION\s*=\s*")([^"]*)(")')
