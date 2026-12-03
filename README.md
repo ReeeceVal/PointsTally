@@ -161,6 +161,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch except the store-only ones, the installer and the how-to |
 | `Build-Store.cmd [-Beta]` | Build the store upload file in `dist\store\` from a release, with the store's own app ID (`-Beta`: the store beta's), and print the version to type into the upload form |
+| `Fill-Store.cmd` | Write the store page's words to `dist\store\text\` as text files ready to paste, filling the placeholders from `%USERPROFILE%\.garmin\store-vars.env` on your own PC |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

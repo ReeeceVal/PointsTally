@@ -10,7 +10,10 @@ contact field too, which is where Garmin sends any rejection reasons.
 
 Fill in `{{PROGRAMME}}` when pasting, with the programme's full name as members know it, and
 never commit it. The store description is the only place it appears (D-042), so members searching
-for it find PointTally; the repo never holds it.
+for it find PointTally; the repo never holds it. `Fill-Store.cmd` fills it for you: it writes each
+box below, and the privacy note, to its own .txt in `dist\store\text\`, with the values from
+`%USERPROFILE%\.garmin\store-vars.env` (one `KEY=value` per line, such as `PROGRAMME=...` and
+`PUBLISHER=...`). Run it again after changing the words here.
 
 The publisher name is the developer account's name, so set the alias there. The published privacy
 note ([privacy.md](privacy.md)) shows the same alias in place of `{{PUBLISHER}}`, which is the one
