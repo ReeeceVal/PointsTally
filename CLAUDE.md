@@ -44,6 +44,14 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
   [Git workflow](#git-workflow) and `CONTRIBUTING.md`. The repo will become public, so nothing
   personal (watch data, logs, settings, keys) gets committed. `tools/ci/repo_checks.py` enforces this.
 
+## Talking to the user
+
+Keep chat short, with every line relevant or actionable. The user should see at a glance what
+happened, what comes next, and any critical decision that is theirs, with your recommendation.
+Leave out the working and the detail they don't need to act on. This is a principle, not a
+template: never drop a failure, a risk or something left unchecked to be brief, and go longer
+when the user asks or the decision needs it.
+
 ## Planning process
 
 Three documents, deliberately layered. Read them in this order before non-trivial work.
