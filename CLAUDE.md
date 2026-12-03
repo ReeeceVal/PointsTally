@@ -24,6 +24,8 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
   anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
   messages or PR titles. Say "the wellness rewards programme". The repo checks and the
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
+  The one place the name appears is the store description, typed in when pasting over the
+  `{{PROGRAMME}}` placeholder in `tools/store/listing.md`; the repo never holds it (D-042).
 - **Build only what has an agreed spec.** D-032 makes a production glance app the product,
   but each roadmap item (#028, #016, #032, #033, #029) is built only once its spec in
   `docs/features/` is agreed with the user (a small item's issue is its spec, see
