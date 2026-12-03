@@ -37,9 +37,9 @@ WHAT IT DOES
 - Counts the week. Steps, workouts and anything you log by hand earn points, and only the best of them counts each day.
 - Shows the week's total against your goal in your glances. Open it to see each day and what earned its points.
 - Scores your workouts for you. Record them with the watch's own activities, as usual. When one ends, PointTally works out its points from the time, heart rate and speed.
-- Asks when it isn't sure. Unfortunately, the app can only see limited data, so borderline workouts sometimes need confirming. A workout close to a points line is marked to check, and a yes/no question settles it once you've checked your average heart rate in Garmin Connect.
+- Asks when it isn't sure. A workout close to a points line is marked to check, and a yes/no question settles it once you've checked your average heart rate in Garmin Connect.
 - Lets you add a manual entry for a fitness centre visit, or anything else that earns points but the watch can't measure.
-- Alerts you when you earn points or reach your goal. You can turn them off in Settings (Alerts).
+- Alerts you when you earn points or reach your goal (turn them off in Settings).
 
 GETTING STARTED
 1. Add PointTally to your glances.
@@ -52,16 +52,16 @@ Tested on the vívoactive 5. Also designed for the vívoactive 6, Forerunner 165
 LIMITS
 - Scores are estimates. The watch keeps only a summary of each workout and occasional heart-rate samples. The programme's own tally is always the one that counts.
 - A workout close to a points line shows a range, such as 100-200?, until you answer its check. The week counts the lower number until then.
-- PointTally doesn't connect to the programme. It works from the published table and can't see your official tally or your official goal, so you set the weekly goal yourself.
+- PointTally doesn't connect to the programme. It works from the published table and can't see your official tally or goal, so you set your weekly goal yourself.
 - The week runs Saturday to Friday.
 - It starts with the week you install it in. Workouts from earlier that week are listed, but older ones aren't. If a listed workout ended longer ago than your watch remembers your heart rate, it shows as a range and PointTally may ask you about it. A fast enough run, swim or ride still counts at least its speed points.
 - Only workouts recorded on this watch count.
-- Your weeks are kept only on the watch. Uninstalling PointTally deletes them, including past weeks, and reinstalling starts fresh.
+- Your weeks are kept only on the watch. Uninstalling PointTally deletes them, and reinstalling starts fresh.
 - If the watch restarts before a workout is scored, its heart rate may be lost. The workout then shows as unknown, not zero, and PointTally asks about it.
-- It scores finished workouts. It doesn't show points during a workout.
+- It scores finished workouts, not workouts in progress.
 - When the programme changes its table, the app needs an update.
 
-UPCOMING FEATURES (POSSIBLY)
+MAYBE LATER
 - An option to fetch each workout's exact heart rate through your phone, so you won't need to answer heart-rate questions.
 - A reminder to log a manual entry when you're at a place you've saved, such as your gym.
 
