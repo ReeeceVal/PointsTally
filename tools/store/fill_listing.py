@@ -61,7 +61,8 @@ def boxes(listing):
 
 def fill(pieces, values):
     """Fill every placeholder in each (name, text). Raises with every missing key at once."""
-    missing = sorted({key for _, text in pieces for key in PLACEHOLDER.findall(text)} - set(values))
+    given = {key for key, value in values.items() if value}
+    missing = sorted({key for _, text in pieces for key in PLACEHOLDER.findall(text)} - given)
     if missing:
         raise FillError("no value for " + ", ".join(missing))
     filled = [(name, PLACEHOLDER.sub(lambda m: values[m.group(1)], text)) for name, text in pieces]
@@ -86,6 +87,9 @@ def run(vars_path, out_dir, listing_path=LISTING, privacy_path=PRIVACY):
     with open(vars_path, encoding="utf-8-sig") as f:
         filled = fill(pieces, read_vars(f.read()))
     os.makedirs(out_dir, exist_ok=True)
+    for old in os.listdir(out_dir):  # a box renamed or removed since last time leaves no stale copy
+        if old.endswith(".txt"):
+            os.remove(os.path.join(out_dir, old))
     for name, text in filled:
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             f.write(text)

@@ -98,6 +98,18 @@ class Filler(unittest.TestCase):
             self.run_fill("PROGRAMME=<Acme>\nPUBLISHER=Someone\n")
         self.assertFalse(os.path.exists(self.out))
 
+    def test_empty_value_counts_as_missing(self):
+        with self.assertRaises(fill_listing.FillError) as e:
+            self.run_fill("PROGRAMME=\nPUBLISHER=Someone\n")
+        self.assertIn("no value for PROGRAMME", str(e.exception))
+
+    def test_clears_text_files_left_from_last_time(self):
+        os.makedirs(self.out)
+        with open(os.path.join(self.out, "old-box.txt"), "w") as f:
+            f.write("stale")
+        self.run_fill("PROGRAMME=Acme\nPUBLISHER=Someone\n")
+        self.assertFalse(os.path.exists(os.path.join(self.out, "old-box.txt")))
+
     def test_bad_line_is_an_error(self):
         with self.assertRaises(fill_listing.FillError):
             self.run_fill("just some words\n")
