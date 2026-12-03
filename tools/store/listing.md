@@ -51,6 +51,7 @@ LIMITS
 - If the watch restarts before a workout is scored, its heart rate may be lost. The workout then shows as unknown, not zero, and PointTally asks about it.
 - It scores finished workouts. It doesn't show points during a workout.
 - When the programme changes its table, the app needs an update.
+- Removing the app deletes its weeks and entries. To update, don't remove it.
 
 BATTERY
 PointTally wakes briefly after each workout and about once an hour, every five minutes only while a workout is waiting to be scored, and for a moment every 1,000 steps.
