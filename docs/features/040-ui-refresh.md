@@ -92,7 +92,8 @@ know): every tentative figure stays marked, now by shape as well as colour.
 ### Day view
 
 - [x] The day's points lead in a large font. A range reads `100` with `–200?` in amber beside
-  it, and a line under it: `100 counts now · 200 if checked`.
+  it, and a line under it: `100 counts now · 200 if checked` (`day-view-trim` took that line
+  out: the amber range says it).
 - [x] Each item is a row with a colour bar for its source: title and points on the first line,
   the details on the second (`42 min · ~148 bpm`, `8,912 steps`). The counted one carries
   `✓ COUNTS`. Rebuilt heart rates keep their `~`.

@@ -6,7 +6,8 @@ import Toybox.WatchUi;
 //! them (D-027, D-034), each rebuilt session, the manual entries and the steps, as rows with a
 //! colour bar for their source (#047 took out the "✓ COUNTS" mark). A range reads "100" with
 //! "-200?" beside it in amber (day-view-trim took out the line saying what each end means).
-//! When a session here is waiting for an answer, a button at the bottom offers the check. Swipe up and down for the next and previous day.
+//! When a session here is waiting for an answer, a button at the bottom offers the check.
+//! Swipe up and down for the next and previous day.
 class DayView extends WatchUi.View {
 
     var data as WeekData;
