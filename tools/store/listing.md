@@ -56,6 +56,7 @@ LIMITS
 - The week runs Saturday to Friday.
 - It starts with the week you install it in. Workouts from earlier that week are listed, but older ones aren't. If a listed workout ended longer ago than your watch remembers your heart rate, it shows as a range and PointTally may ask you about it. A fast enough run, swim or ride still counts at least its speed points.
 - Only workouts recorded on this watch count.
+- Your weeks are kept only on the watch. Uninstalling PointTally deletes them, including past weeks, and reinstalling starts fresh.
 - If the watch restarts before a workout is scored, its heart rate may be lost. The workout then shows as unknown, not zero, and PointTally asks about it.
 - It scores finished workouts. It doesn't show points during a workout.
 - When the programme changes its table, the app needs an update.
