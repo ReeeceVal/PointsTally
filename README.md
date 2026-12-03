@@ -7,7 +7,7 @@ up a day or two later.
 [![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
-Current release: `1.0.0-b7`
+Current release: `1.0.0`
 
 ![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
@@ -107,7 +107,7 @@ both are on the watch both run and your alerts arrive twice.
    while that week can still change.
    Installed from the store, PointTally also has the same
    settings in Garmin Connect on your phone. The last line of *Settings* says which version is
-   installed: `1.0.0-b3` is the third beta, before the store release.
+   installed: one ending in `-b` and a number, such as `1.0.0-b3`, is a beta.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
 4. **Answer a check** when one appears: tap the week, then *To check*. The workout's average heart
