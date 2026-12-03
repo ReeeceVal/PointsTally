@@ -190,6 +190,43 @@ class ParseGlanceLogTest(unittest.TestCase):
             self.assertEqual(qr.detect_app([glance]), "glance")
             self.assertEqual(qr.detect_app([widget, glance]), "glance")
 
+    def write(self, folder, name, lines=()):
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+            f.write("".join(line + "\n" for line in lines))
+
+    def test_a_store_installs_log_is_its_own_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("ReconSpike.TXT", "TALLYSTORE_GBQA5923.TXT", "TALLYSTORE_GBQA5923.BAK", "TALLY.TXT"):
+                self.write(tmp, name)
+            sources = qr.log_sources([tmp])
+            self.assertEqual([os.path.basename(p) for p in sources["kit"]], ["ReconSpike.TXT", "TALLY.TXT"])
+            self.assertEqual([os.path.basename(p) for p in sources["GBQA5923"]],
+                             ["TALLYSTORE_GBQA5923.BAK", "TALLYSTORE_GBQA5923.TXT"])
+            self.assertEqual(qr.detect_app([os.path.join(tmp, "TALLYSTORE_GBQA5923.TXT")]), "glance")
+
+    def test_the_store_installs_log_is_read_once_it_has_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "ReconSpike.TXT", [health_line()])
+            self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [""])  # as the pull makes it: one newline
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "kit")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "store"), "GBQA5923")
+            self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [health_line()])
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "GBQA5923")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "kit"), "kit")
+
+    def test_of_two_store_installs_the_one_written_to_last_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [f"HEALTH,{T0 + DAY},1"])
+            self.write(tmp, "TALLYSTORE_HXYZ1234.TXT", [f"HEALTH,{T0},1"])
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "GBQA5923")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "hxyz1234"), "HXYZ1234")
+
+    def test_store_crashes_are_matched_by_its_generated_name(self):
+        crash = ["Error: Out Of Memory Error", "Time: 2026-11-29T08:00:00Z", "Filename: GBQA5923",
+                 "Appname: PointTally", "    Function: onUpdate"]
+        self.assertEqual(len(qr.parse_crash_log(crash, ("GBQA5923",), ())), 1)
+        self.assertEqual(qr.parse_crash_log(crash), [])
+
     def test_widget_crashes_are_matched_by_its_file_name(self):
         crash = ["Error: Out Of Memory Error", "Time: 2026-10-29T08:00:00Z", "Filename: TallyWidget",
                  "Appname: PointTally Widget", "    Function: onUpdate"]
@@ -488,6 +525,15 @@ class JournalTest(unittest.TestCase):
             qr.write_state(path, {"journal_last": 12})
             self.assertEqual(qr.read_state(path), {"journal_last": 12})
 
+    def test_each_copy_keeps_its_own_journal_state(self):
+        log = qr.parse_glance_log([journal_line(T0, 1, 12, 2)])
+        state = qr.next_state({"journal_last": 80}, log, "GBQA5923")
+        self.assertEqual(state, {"journal_last": 80, "journal_last_GBQA5923": 12, "journal_evicted_GBQA5923": 2})
+        self.assertEqual(qr.source_state(state, "GBQA5923"), {"journal_last": 12, "journal_evicted": 2})
+        self.assertEqual(qr.source_state(state), {"journal_last": 80})
+        # The store install's first lines aren't a break after the kit copy's line 80.
+        self.assertNotIn("LOST LOG", "\n".join(qr.health_report(log, qr.source_state({"journal_last": 80}, "GBQA5923"))))
+
 
 # ---------------------------------------------------------------- the rest of the report
 
@@ -547,6 +593,29 @@ class MainTest(unittest.TestCase):
             self.assertIn("Quality report (ROADMAP #032)", out.getvalue())
             self.assertTrue(os.path.exists(ledger))  # empty: no FIT file to compare with
             self.assertEqual(qr.read_state(os.path.join(tmp, "quality", "state.txt"))["journal_last"], 3)
+
+    def test_main_reads_the_store_installs_log_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = os.path.join(tmp, "logs")
+            os.makedirs(logs)
+            with open(os.path.join(logs, "ReconSpike.TXT"), "w", encoding="utf-8") as f:
+                f.write("\n".join([health_line(), journal_line(T0, 1, 90)]) + "\n")
+            with open(os.path.join(logs, "TALLYSTORE_GBQA5923.TXT"), "w", encoding="utf-8") as f:
+                f.write("\n".join([health_line(), journal_line(T0, 1, 3)]) + "\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"),
+                         "--ledger", os.path.join(tmp, "q", "sessions.csv")])
+            self.assertIn("Log read: the store install GBQA5923's; not read: the kit copy", out.getvalue())
+            state = qr.read_state(os.path.join(tmp, "q", "state.txt"))
+            self.assertEqual(state["journal_last_GBQA5923"], 3)
+            self.assertNotIn("journal_last", state)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"), "--source", "GBQA5932",
+                                "--ledger", os.path.join(tmp, "q", "sessions.csv")])
+            self.assertEqual(code, 1)
+            self.assertIn("Copies with a log: GBQA5923, kit", out.getvalue())
 
     def test_main_reads_a_widget_pull_with_the_widgets_band(self):
         with tempfile.TemporaryDirectory() as tmp:

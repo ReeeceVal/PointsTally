@@ -1,6 +1,8 @@
 <#
 Copies PointTally's log files and recent activity FIT files off the Vivoactive 5 over USB (MTP).
-Read-only on the watch: nothing there is changed or deleted.
+Nothing on the watch is changed or deleted. The one write: a store install of the glance app
+(found by its settings, as it has a generated name) gets a one-newline log file if it has none, since
+the watch only logs to a file that exists (store-log-name).
 
 A vivoactive 4 or 4S running PointTally Widget (ROADMAP #052, a friend's watch) goes into
 watch_data\widget\ instead, so its activities and its quality ledger stay apart from the VA5's.
@@ -34,7 +36,7 @@ function Test-Unlocked([string]$path) {
 
 # MTP copies are asynchronous and won't overwrite, so each file goes into an empty staging
 # folder, is waited on until its size settles, then moved to its real place.
-function Copy-FromWatch($item, [string]$destDir, [string]$staging) {
+function Copy-FromWatch($item, [string]$destDir, [string]$staging, [string]$prefix = '') {
     Get-ChildItem -LiteralPath $staging -Force | Remove-Item -Force -Recurse
     $shell.NameSpace($staging).CopyHere($item, 4 + 16 + 1024)
     $deadline = (Get-Date).AddSeconds(120)
@@ -47,7 +49,7 @@ function Copy-FromWatch($item, [string]$destDir, [string]$staging) {
         $lastSize = $file.Length
         # An empty file (a fresh log) looks the same as one that hasn't arrived yet, so wait longer.
         if ($stable -ge 3 -and ($file.Length -gt 0 -or $stable -ge 10)) {
-            Move-Item -LiteralPath $file.FullName -Destination (Join-Path $destDir $file.Name) -Force
+            Move-Item -LiteralPath $file.FullName -Destination (Join-Path $destDir ($prefix + $file.Name)) -Force
             return $true
         }
     }
@@ -99,6 +101,29 @@ try {
     $staging = Join-Path $Out '.staging'
     foreach ($d in $Out, $logsDir, $fitDir, $staging) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
+    # A store install of the glance app (store-log-name) has a generated name and logs only once
+    # LOGS\<name>.TXT exists, so it's found by its settings and its log made here: the one thing
+    # this ever writes to the watch. Its log is saved as TALLYSTORE_<name>.TXT, which tells
+    # quality_report.py it's that copy's, not the kit's.
+    $storeNames = @()
+    if (-not $isWidget) {
+        $apps = Get-SubFolder $garmin 'Apps'
+        $storeStaging = Join-Path $Out '.staging_store'
+        $storeNames = @(Find-StoreTallyList $apps $storeStaging)
+        foreach ($name in $storeNames) {
+            Write-Host "PointTally from the store is on the watch as $name"
+            if ($logItems | Where-Object { $_.Name -like "$name*" }) { continue }
+            if ((New-WatchLog $apps "$name.TXT" @("$name*") $storeStaging) -eq 'failed') {
+                Write-Host "  ! Couldn't create LOGS\$name.TXT on the watch, so it can't log yet"
+            } else {
+                Write-Host "  Created LOGS\$name.TXT on the watch: it logs from the next time it runs"
+                # New-WatchLog may have made LOGS itself, so read it again.
+                $logsFolder = $apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'LOGS' } | Select-Object -First 1
+                $logItems = if ($logsFolder) { @($logsFolder.GetFolder.Items() | Where-Object { -not $_.IsFolder }) } else { @() }
+            }
+        }
+    }
+
     Write-Host "Copying log files..."
     $newLogs = Join-Path $Out '.logs_new'
     if (Test-Path -LiteralPath $newLogs) { Remove-Item -LiteralPath $newLogs -Recurse -Force }
@@ -106,8 +131,9 @@ try {
     $logsOk = [bool]$logsFolder
     if (-not $logsFolder) { Write-Host "  ! No GARMIN\Apps\LOGS folder on the watch" }
     foreach ($item in $logItems) {
-        Write-Host "  $($item.Name)"
-        if (-not (Copy-FromWatch $item $newLogs $staging)) { $logsOk = $false }
+        $prefix = if ($storeNames -contains [IO.Path]::GetFileNameWithoutExtension($item.Name)) { 'TALLYSTORE_' } else { '' }
+        Write-Host "  $($item.Name)$(if ($prefix) { " (the store's, saved as $prefix$($item.Name))" })"
+        if (-not (Copy-FromWatch $item $newLogs $staging $prefix)) { $logsOk = $false }
     }
     if ($logsOk) {
         # Swap the files rather than the folder, which fails if a window has it open.

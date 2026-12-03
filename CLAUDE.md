@@ -291,7 +291,10 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
   ID as the #027 spike it grew from, and the watch keeps the file name an app was first
   installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
-  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both).
+  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both). A store install gets a
+  generated name (the VA5's beta is `GBQA5923`): `pull_watch.ps1` finds it by its settings file,
+  creates its log and saves it as `TALLYSTORE_<name>.TXT`, and the quality report reads that copy
+  once it has logged (`--source` picks one; `store-log-name`).
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
   - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened, a steps
     event at a new step tier) continues or starts a **job** that rebuilds the newest history entry with no session row, from
@@ -483,7 +486,7 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 10 = training, 11 = walk.
 - **Missed-workout check:** plug the watch in and double-click `Check-Watch.cmd`. It runs
   `tools\pull_watch.ps1` (MTP copy of `LOGS\*` and the last 28 days of FIT files into the
-  gitignored `watch_data\`, read-only on the watch), then `py tools\check_sessions.py`. That
+  gitignored `watch_data\`; its one write is a store install's missing log), then `py tools\check_sessions.py`. That
   script matches each FIT activity to a `SESSION` (start ±2 s), reports MISSING / MISMATCH /
   ORPHAN with a diagnosis from the `EVENT` trail, and prints one table per Saturday-start week
   with the PointTally total. It skips activities from before the first log line unless given
