@@ -501,6 +501,21 @@ but updating it in the last code PR (still two copies of the state, and it drift
 close-out comes after the merge), and tagging releases straight from `main` with no version
 commit (the version lives in `Version.mc`, which the apps compile, so it has to change in a PR).
 
+### D-042 — The store description names the programme; nothing else does
+
+**Status:** confirmed by the user, 2026-12-03 (`app-rename`). Narrows the brand rule for one
+place only. Several data fields on the Connect IQ store already put the programme's name in their
+own name and icon, so members search the store by it, and a listing that never names it is hard
+to find. Now: the store description names the programme in full in its first lines, and its last
+line says PointTally is independent, not affiliated with or endorsed by the programme or Garmin.
+The name stays PointTally, and the app, icon, screens, kit, code, docs and commits stay
+brand-free. The repo never holds the name either: `tools/store/listing.md` has a `{{PROGRAMME}}`
+placeholder, typed in when pasting into the store form, so the repo checks don't change
+and the public repo carries no mark. Rejected: a name built on the brand, as the other store
+apps do or as a pun on it (looks official or endorsed, the likeliest use to draw a takedown, and
+losing the listing loses its reviews too), and keeping the brand out of the description as well
+(the app couldn't be found by the one word its users search for).
+
 ## Rejected
 
 Do not revisit these without a new reason.

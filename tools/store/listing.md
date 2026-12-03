@@ -8,6 +8,10 @@ The support address and privacy link are filled in below: the support address is
 project address, which may live in the repo (decision 9 of the spec). Paste it into the form's
 contact field too, which is where Garmin sends any rejection reasons.
 
+Fill in `{{PROGRAMME}}` when pasting, with the programme's full name as members know it, and
+never commit it. The store description is the only place it appears (D-042), so members searching
+for it find PointTally; the repo never holds it.
+
 The publisher name is the developer account's name, so set the alias there. The published privacy
 note ([privacy.md](privacy.md)) shows the same alias in place of `{{PUBLISHER}}`, which is the one
 placeholder left to fill when publishing it. The version is typed into the form too: use the one
@@ -22,9 +26,9 @@ PointTally
 ## Description
 
 ```text
-Track your weekly wellness rewards points on your wrist.
+Track your weekly {{PROGRAMME}} points on your wrist.
 
-Built for members of South Africa's wellness rewards programme, using the 2026 points table for ages 18-64. Other countries' and age groups' tables are not supported, so if that's you, the scores will be wrong.
+Built for {{PROGRAMME}} members in South Africa, using the 2026 points table for ages 18-64. Other countries' and age groups' tables are not supported, so if that's you, the scores will be wrong.
 
 WHAT IT DOES
 - Counts the week. Steps, workouts and anything you log by hand earn points, and only the best of them counts each day.
@@ -63,7 +67,6 @@ Once installed it needs no phone, account or internet. Your data stays on your w
 - Notifications: for the alerts above.
 
 IMPORTANT
-PointTally is an independent app. It is not affiliated with, endorsed by or connected to Garmin, the wellness rewards programme or the company that runs it.
 PointTally is not a medical device and is for information only. Don't use it to diagnose, treat or monitor any health condition.
 
 SUPPORT
@@ -71,6 +74,8 @@ This is a free app from one developer. Email reecev.dev@gmail.com with questions
 
 ALREADY HAVE A COPY FROM A FRIEND?
 This is a separate install. Past weeks don't carry over. Remove the old copy once this one is working, or both will run and your alerts will arrive twice.
+
+PointTally is an independent app. It is not affiliated with, endorsed by or connected to {{PROGRAMME}} or Garmin.
 ```
 
 ## What's new
