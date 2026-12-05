@@ -253,5 +253,6 @@ needed. The API test app is gone either way; its history was its own.
     date, so the Garmin profile's year, 220 − age = 196 throughout. The store beta's own value went
     150 (29 Nov) → 158 (30 Nov, 1 Dec) → 196 (1 Dec 20:30 on), on one version (b5), during the
     phone settings tests: the override box, then the profile. Separate settings per app, not a
-    bug; one app removes the split.
+    bug; one app removes the split. Confirmed by the user (5 Dec): the beta's override was changed
+    during those tests.
 
