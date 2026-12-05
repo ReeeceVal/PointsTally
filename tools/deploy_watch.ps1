@@ -8,7 +8,6 @@ Usually run through Deploy-Watch.cmd in the repo root:
     Deploy-Watch.cmd -Project glance     the glance app (apps\glance) instead
     Deploy-Watch.cmd -Project widget     PointTally Widget (apps\widget), for a vivoactive 4
     Deploy-Watch.cmd -Project widget -Device vivoactive4s    the same, for a vivoactive 4S
-    Deploy-Watch.cmd -Project api        PointTally API (apps\api), beside the glance app
 
 MTP won't overwrite, so a .prg of the same name already in GARMIN\Apps (copied but not installed
 yet) is first moved off the watch into watch_data\replaced\. The copy is then read back and its
@@ -19,7 +18,7 @@ installer (ROADMAP #042).
 param(
     [switch]$NoBuild,
     # Which app to deploy: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'widget', 'api', 'spike')]
+    [ValidateSet('field', 'glance', 'widget', 'spike')]
     [string]$Project = 'field',
     # The watch model to build for, as Sim.cmd takes it: a product ID from the app's manifest.
     # The default is the Vivoactive 5, or the vivoactive 4 for the widget (-Device vivoactive4s
@@ -34,7 +33,7 @@ if ($Project -eq 'spike') {
     $Project = 'glance'
 }
 $IsGlance = $Project -eq 'glance'
-$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } 'api' { 'TallyApi.prg' } default { 'PointTally.prg' } }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
 $PrgBase = [IO.Path]::GetFileNameWithoutExtension($PrgName)
 # The on-watch log file the app writes to, which must already exist for logging to work.
 $LogName = $PrgBase.ToUpper() + '.TXT'

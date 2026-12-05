@@ -210,7 +210,7 @@ it, so merging a docs PR doesn't run the simulator either. Docs PRs don't need
 jobs from what each app is built and tested from (`APP_INPUTS`): `apps/field/` runs the field;
 `apps/glance/`, `tools/glance_demo/` or `tools/gen_shared.py` run the glance app, the widget and
 the API build, which compile its source; `tools/screens/` and `tools/ci/store_export.py` run the
-glance app; `apps/widget/` and `apps/api/` run their own; `shared/`, `tools/ci/monkeyc.sh` and
+glance app; `apps/widget/` runs its own; `shared/`, `tools/ci/monkeyc.sh` and
 `tools/ci/simrun.py` run every app. The workflow runs every app only when its simulator job or
 image pin changed. Any other path (Python tools, store images, PowerShell, the other CI scripts)
 runs no app: the repo checks and the PowerShell job cover those. `test_ci.py` fails when a

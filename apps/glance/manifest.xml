@@ -21,6 +21,9 @@
             <iq:uses-permission id="UserProfile"/>
             <!-- Step notifications (ROADMAP #043). API 5.1; the code checks it is there. -->
             <iq:uses-permission id="Notifications"/>
+            <!-- makeWebRequest through the phone, for the optional Personal API key
+                 (api-heart-rate, D-043). Nothing is asked without a key. -->
+            <iq:uses-permission id="Communications"/>
         </iq:permissions>
         <iq:languages>
             <iq:language>eng</iq:language>

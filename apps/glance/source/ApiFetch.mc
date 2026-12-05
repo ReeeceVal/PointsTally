@@ -5,38 +5,33 @@ import Toybox.Lang;
 import Toybox.PersistedContent;
 import Toybox.System;
 
-//! The spike's question (api-watch-spike): can the background fetch a finished session's exact
-//! average heart rate from the Personal API through the phone, within the background's memory?
-//! It scores nothing. Each answer is journalled as an API line beside the rebuilt row's range,
-//! for the PC to read:
+//! Each session's exact average heart rate from the Personal API, through the phone
+//! (api-heart-rate, after the api-watch-spike). Only with the user's own key, from the phone
+//! settings; without one it asks nothing and the wake ends at once.
 //!
-//!   API,<start>,<mode>,<code>,<avg|->,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>,<reply>
+//! It asks on the wakes the app has anyway (hourly, and after a workout) and once when the app
+//! opens, only when the phone is connected; never on a timer of its own. Garmin's list is newest
+//! first and is read one activity a request, from where the session should be by the watch's own
+//! rows, **always as text**: the spike ran out of memory on a run's 4 KB reply parsed into a
+//! Dictionary. A match is stored in KEY_API_SEEN and the row is scored with it at once
+//! (ApiState.scored), so the glance moves without the app being opened.
 //!
-//! mode is "json" (the list parsed into Dictionaries) or "text" (the raw body searched for the
-//! two fields), tried when JSON fails, so both costs are measured. reply numbers the replies in
-//! a wake: two lines with the same number are two sessions checked against one reply. Everything
-//! here is journalled, never thrown, and the key is never journalled, printed or shown: only its
-//! length.
+//!   API,<start>,text,<code>,<avg|-|none>,<low>,<high>,<items>,<mem before>,<mem after>,<min since end>,<offset>,<reply>
+//!   APIHR,<now>,<start>,<avg>,<old_low>,<old_high>,<low>,<high>,<max_hr>
 //!
-//! The sessions to ask about (due): every one with no answer in a week that hasn't frozen. It
-//! asks only on wakes the app has anyway (hourly, and after a workout) and only when the phone is
-//! connected. Garmin's list is newest first and is read one activity a request, from where the
-//! session should be by the watch's own rows.
-(:background)
+//! Everything here is journalled, never thrown, and the key is never journalled, printed or
+//! shown: only its length. The widget leaves this out (:glance_only): no key, no permission.
+(:background, :glance_only)
 module ApiFetch {
 
     const BASE = "https://personal.connectapi.garmin.com";
     const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
     const SEARCH_PATH = "/activitylist-service/activities/search/activities";
-    const KEY_PROPERTY = "apiKey";
-    //! tools/api_key.py pads the key to KEY_CHARS with this, so the settings file it patches
-    //! keeps its length.
-    const PAD = "~";
-    const KEY_CHARS = 200;
     //! A session Garmin doesn't list is asked about again after RETRY_SEC (just under the hourly
-    //! wake), and after QUICK_TRIES only every SLOW_SEC, so a deleted activity costs little.
+    //! wake), and after QUICK_TRIES only every SLOW_SEC, so a deleted activity costs little. A
+    //! refused key is tried again after SLOW_SEC too, in case Garmin's refusal passes.
     const RETRY_SEC = 50 * 60;
-    const QUICK_TRIES = 3;
+    const QUICK_TRIES = ApiState.QUICK_TRIES;
     const SLOW_SEC = 12 * 3600;
     //! Garmin never had a workout yet when it was asked about within minutes of its end.
     const MIN_AGE_SEC = 5 * 60;
@@ -51,67 +46,30 @@ module ApiFetch {
     //! The newest sessions asked about and remembered: more than two weeks hold.
     const KEEP = 30;
 
-    //! One entry in Store.KEY_API_SEEN.
+    //! One entry in Store.KEY_API_SEEN (ApiState reads the same layout).
     enum {
         F_START,
         F_TRIED,      // when a reply last came for it
-        F_AVG,        // the API's average HR (bpm), NO_ANSWER, or NO_HR when it lists none
+        F_AVG,        // Garmin's average HR (bpm), NO_ANSWER, or NO_HR when it lists none
         F_TRIES,      // replies without an answer
         F_SIZE
     }
-    const NO_ANSWER = -1;
+    const NO_ANSWER = ApiState.NO_ANSWER;
     const NO_HR = -2;
 
-    //! The request under way, which keeps its callbacks alive until the wake ends.
+    //! The request under way, which keeps its callbacks alive until it ends.
     var request as ApiRequest? = null;
-    //! The key as this process read it, and whether it was read. finish() forgets them.
-    var _key as String? = null;
-    var _keyRead as Boolean = false;
-
-    //! The user's key without its padding, or null when there is none. Read once per process.
-    function key() as String? {
-        if (!_keyRead) {
-            _key = readKey();
-            _keyRead = true;
-        }
-        return _key;
-    }
-
-    function readKey() as String? {
-        var value = null;
-        try {
-            value = Properties.getValue(KEY_PROPERTY);
-        } catch (e) {
-            return null;
-        }
-        return value instanceof String ? unpad(value) : null;
-    }
-
-    //! `value` without the trailing PAD, spaces or line ends, or null when nothing is left.
-    function unpad(value as String) as String? {
-        var end = value.length();
-        while (end > 0) {
-            var c = value.substring(end - 1, end) as String;
-            if (!c.equals(PAD) && !c.equals(" ") && !c.equals("\n") && !c.equals("\r")) {
-                break;
-            }
-            end--;
-        }
-        return end > 0 ? value.substring(0, end) : null;
-    }
+    //! Set while the app's own fetch runs (startForeground): it ends by calling `_done`, never
+    //! Background.exit.
+    var _foreground as Boolean = false;
+    var _done as Method? = null;
 
     function seen() as Array<Array<Number>> {
-        var value = Store.get(Store.KEY_API_SEEN);
-        return value != null ? value as Array<Array<Number>> : [] as Array<Array<Number>>;
+        return ApiState.seen();
     }
 
     function seenIn(all as Array<Array<Number>>, start as Number) as Array<Number>? {
-        for (var i = 0; i < all.size(); i++) {
-            if (all[i][F_START] == start) {
-                return all[i];
-            }
-        }
-        return null;
+        return ApiState.seenIn(all, start);
     }
 
     //! The first local midnight whose sessions can still change: this week's, or last week's
@@ -186,12 +144,12 @@ module ApiFetch {
     //! Whether a response code says Garmin replied, rather than that the phone or the network
     //! didn't carry the request: only a reply counts as a try.
     function replied(code as Number) as Boolean {
-        return code > 0 || unparsed(code);
+        return code > 0 || (code <= -400 && code >= -403);
     }
 
-    //! A reply that came but couldn't be parsed or held.
-    function unparsed(code as Number) as Boolean {
-        return code <= -400 && code >= -403;
+    //! Whether the token request's code says the key itself was refused.
+    function refused(code as Number) as Boolean {
+        return code == 401 || code == 403;
     }
 
     //! A stored token with more than an hour left, or null.
@@ -208,6 +166,7 @@ module ApiFetch {
 
     //! The background's end of a wake: asks about the sessions due, or ends it now.
     function start() as Void {
+        _foreground = false;
         try {
             request = plan(Clock.now().value());
             if (request != null) {
@@ -218,20 +177,45 @@ module ApiFetch {
             failed("start", e);
             return;
         }
-        end();
+        Background.exit(null);
     }
 
-    //! The wake's requests, or null when there's nothing to ask or no phone to ask through. Apart
-    //! from start(), so the rows and the schema are freed before the first request is measured.
+    //! The app's own ask as it opens or a key is pasted (decided 5 Dec): the same requests, which
+    //! end by calling `done` (it refreshes the screens), not Background.exit. Never throws, and
+    //! never starts a second ask while one is under way.
+    function startForeground(done as Method) as Void {
+        if (request != null) {
+            return;
+        }
+        _foreground = true;
+        _done = done;
+        try {
+            request = plan(Clock.now().value());
+            if (request != null) {
+                (request as ApiRequest).begin();
+                return;
+            }
+        } catch (e) {
+            failed("start", e);
+            return;
+        }
+        _foreground = false;
+        _done = null;
+    }
+
+    //! The requests to make, or null when there's nothing to ask, no key, a refused key, or no
+    //! phone to ask through. Apart from start(), so the rows and the schema are freed before the
+    //! first request is measured.
     function plan(now as Number) as ApiRequest? {
-        var apiKey = key();
+        var apiKey = ApiState.key();
+        var state = ApiState.sync(apiKey);
         if (apiKey == null) {
             return null;
         }
         var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
         var rows = Store.sessions();
         var waiting = due(rows, seen(), unfrozenFrom(Clock.today().value(), now, schema), now, schema);
-        if (Store.get(Store.KEY_API_ASKING) != null) {
+        if (!_foreground && Store.get(Store.KEY_API_ASKING) != null) {
             // The last wake that asked was killed or threw, as it may again: a try for all, so it
             // isn't repeated every hour.
             Journal.problem("API_UNFINISHED," + now + "," + waiting.size());
@@ -243,18 +227,23 @@ module ApiFetch {
         if (waiting.size() == 0) {
             return null;
         }
+        if (state[ApiState.K_EXPIRED] != 0 && now - state[ApiState.K_EXPIRED] < SLOW_SEC) {
+            return null;
+        }
         if (!System.getDeviceSettings().phoneConnected) {
             Journal.diag("API_NOPHONE," + now + "," + waiting.size());
             Journal.flush();
             return null;
         }
         Journal.diag("API_ASK," + now + "," + waiting[0][Store.S_START] + ",key," + apiKey.length()
-            + "," + waiting.size());
-        // On Storage before the request, and the wake marked as running again, so a process
-        // killed while it waits leaves the line and counts as KILLED at the next wake.
+            + "," + waiting.size() + "," + (_foreground ? "app" : "wake"));
         Journal.flush();
-        Rebuild.setWaking(now);
-        Store.put(Store.KEY_API_ASKING, now);
+        if (!_foreground) {
+            // The wake marked as running again and the ask marked, so a process killed while it
+            // waits counts as KILLED and API_UNFINISHED at the next wake.
+            Rebuild.setWaking(now);
+            Store.put(Store.KEY_API_ASKING, now);
+        }
         return new ApiRequest(apiKey, waiting, offsetOf(rows, waiting[0][Store.S_START]), now);
     }
 
@@ -267,48 +256,102 @@ module ApiFetch {
         putSeen(all);
     }
 
-    //! Ends a wake that asked nothing.
-    function end() as Void {
-        forgetKey();
-        Background.exit(null);
+    //! Records Garmin's refusal of the key (the glance, Settings and an alert say so, and the
+    //! questions come back), or that it took the key again.
+    function keyRefused(apiKey as String, refusedNow as Boolean, now as Number) as Void {
+        var state = ApiState.sync(apiKey);
+        var was = state[ApiState.K_EXPIRED] != 0;
+        if (refusedNow == was && !refusedNow) {
+            return;
+        }
+        state[ApiState.K_EXPIRED] = refusedNow ? now : 0;
+        ApiState.putState(state);
+        if (refusedNow != was) {
+            Journal.result("APIKEY," + now + "," + (refusedNow ? "refused" : "taken"));
+            Week.update();
+        }
     }
 
-    //! Ends a wake that asked, normally: nothing is left for the next one to count.
+    //! Scores each session Garmin answered (`found`: [start, avg] pairs) in the weeks that can
+    //! still change, then the week once. Mirrors Confirm.answer: the answer is stored first
+    //! (KEY_API_SEEN, by the caller), then the row, then Week.update and the journal.
+    function settle(found as Array<Array<Number>>, now as Number) as Void {
+        if (found.size() == 0) {
+            return;
+        }
+        var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+        var from = unfrozenFrom(Clock.today().value(), now, schema);
+        var rows = Store.sessions();
+        var changed = 0;
+        for (var i = 0; i < found.size(); i++) {
+            var row = Store.sessionAt(rows, found[i][0]);
+            if (row == null || Week.sessionDay(row, schema) < from) {
+                continue;
+            }
+            var maxHr = Rebuild.resolveMaxHr(Week.sessionDay(row, schema));
+            if (maxHr <= 0) {
+                continue;
+            }
+            var scored = ApiState.scored(row, found[i][1], maxHr, schema);
+            scored[Store.S_AT] = now;
+            if (!Store.upsertSession(scored)) {
+                Rebuild.storeFail("sessions");
+                continue;
+            }
+            rows = Store.sessions();
+            changed++;
+            Journal.result("APIHR," + now + "," + row[Store.S_START] + "," + found[i][1] + ","
+                + row[Store.S_LOW] + "," + row[Store.S_HIGH] + "," + scored[Store.S_LOW] + ","
+                + scored[Store.S_HIGH] + "," + maxHr);
+        }
+        if (changed > 0) {
+            Week.update();
+        }
+    }
+
+    //! Ends an ask normally: nothing is left for the next wake to count.
     function finish() as Void {
-        Store.remove(Store.KEY_API_ASKING);
+        if (!_foreground) {
+            Store.remove(Store.KEY_API_ASKING);
+        }
         close();
     }
 
-    //! Ends the wake: the journal and the peak memory first, which the wake saved before the
-    //! request began.
+    //! Ends the ask. The journal first: the spike's 2 Dec crash ran out of memory in the flush
+    //! after the peak was saved, losing the run's API line (api-heart-rate, Verification).
     function close() as Void {
+        var foreground = _foreground;
+        var done = _done;
+        request = null;
+        _foreground = false;
+        _done = null;
         try {
-            Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
-            Health.save();
             Journal.flush();
+            if (!foreground) {
+                Health.atLeast(Health.H_BG_PEAK, System.getSystemStats().usedMemory);
+                Health.save();
+            }
         } catch (e) {
-            // The wake ends either way.
+            // The ask ends either way.
+        }
+        if (foreground) {
+            if (done != null) {
+                done.invoke();
+            }
+            return;
         }
         Rebuild.setWaking(null);
-        request = null;
-        forgetKey();
         Background.exit(null);
     }
 
-    //! The next key() reads the setting again: at a wake's end, and in tests that change it.
-    function forgetKey() as Void {
-        _key = null;
-        _keyRead = false;
-    }
-
-    //! A step that threw: journalled, and the wake ends with KEY_API_ASKING left for plan().
+    //! A step that threw: journalled, and a background wake ends with KEY_API_ASKING left for
+    //! plan().
     function failed(where as String, e as Exception) as Void {
         Journal.problem("API_FAIL," + Clock.now().value() + "," + where + "," + e.getErrorMessage());
         close();
     }
 
-    //! The number after "<field>": in a JSON text, rounded half up to a whole number as whole()
-    //! rounds a JSON float, or null.
+    //! The number after "<field>": in a JSON text, rounded half up to a whole number, or null.
     function numberAfter(text as String, field as String) as Long? {
         var at = text.find("\"" + field + "\":");
         if (at == null) {
@@ -333,22 +376,11 @@ module ApiFetch {
         }
         return value;
     }
-
-    //! A JSON number as a whole number, or null.
-    function whole(value as Object?) as Long? {
-        if (value instanceof Number || value instanceof Long) {
-            return value.toLong();
-        }
-        if (value instanceof Float || value instanceof Double) {
-            return (value + 0.5).toLong();
-        }
-        return null;
-    }
 }
 
-//! One wake's requests: the token if needed, then the activity list, one activity a request,
-//! JSON first and text when JSON fails. Its callbacks end the wake.
-(:background)
+//! One ask's requests: the token if needed, then the activity list, one activity a request,
+//! always as text. Its callbacks end the ask.
+(:background, :glance_only)
 class ApiRequest {
 
     var apiKey as String;
@@ -360,10 +392,11 @@ class ApiRequest {
     //! 1 to older activities, -1 to newer, 0 not yet. Turning round means it isn't listed.
     var offset as Number;
     var direction as Number = 0;
-    var text as Boolean = false;
     var replies as Number = 0;
     var memBefore as Number = 0;
     var startedMs as Number;
+    //! [start, average] for each session Garmin answered, scored as the ask ends.
+    var found as Array<Array<Number>> = [] as Array<Array<Number>>;
 
     function initialize(key as String, due as Array<Array<Number>>, from as Number, now as Number) {
         apiKey = key;
@@ -402,13 +435,17 @@ class ApiRequest {
         var now = Clock.now().value();
         var token = data instanceof String ? stripQuotes(data) : null;
         Journal.diag("API_TOKEN," + now + "," + code + "," + (token != null ? token.length() : -1));
+        if (ApiFetch.refused(code)) {
+            ApiFetch.keyRefused(apiKey, true, now);
+        }
         if (code != 200 || token == null || token.length() == 0) {
-            if (ApiFetch.replied(code)) {
+            if (ApiFetch.replied(code) && !ApiFetch.refused(code)) {
                 ApiFetch.triedAll(rows, index, asked);
             }
             ApiFetch.finish();
             return;
         }
+        ApiFetch.keyRefused(apiKey, false, now);
         if (!Store.put(Store.KEY_API_TOKEN, [token, now + ApiFetch.TOKEN_LIFE_SEC] as Array<Storage.ValueType>)) {
             Journal.problem("STOREFAIL," + now + ",apitoken");
         }
@@ -429,54 +466,53 @@ class ApiRequest {
         Communications.makeWebRequest(ApiFetch.BASE + ApiFetch.SEARCH_PATH, {"start" => offset, "limit" => 1}, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :headers => {"Authorization" => "Bearer " + token, "Accept" => "application/json"},
-            :responseType => text ? Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
-                                  : Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
         }, method(:onList));
     }
 
     function onList(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
         var memAfter = System.getSystemStats().usedMemory;
         try {
-            var found = code == 200 ? read(data as Object?) : [-1, ApiFetch.NO_ANSWER, -1] as Array<Number>;
+            var activity = code == 200 ? read(data as Object?) : [-1, ApiFetch.NO_ANSWER, -1] as Array<Number>;
             data = null;
-            listCame(code, found, memAfter);
+            listCame(code, activity, memAfter);
         } catch (e) {
             ApiFetch.failed("list", e);
         }
     }
 
-    function listCame(code as Number, found as Array<Number>, memAfter as Number) as Void {
+    function listCame(code as Number, activity as Array<Number>, memAfter as Number) as Void {
         replies++;
-        if (code == 200 && found[2] >= 0) {
-            if (check(found, memAfter) && again()) {
+        if (code == 200) {
+            var state = ApiState.sync(apiKey);
+            state[ApiState.K_REPLIED] = Clock.now().value();
+            ApiState.putState(state);
+        }
+        if (code == 200 && activity[2] >= 0) {
+            if (check(activity, memAfter) && again()) {
                 return;
             }
         } else {
-            journal(code, ApiFetch.NO_ANSWER, found[2], memAfter);
+            journal(code, ApiFetch.NO_ANSWER, activity[2], memAfter);
             if (code == 401) {
-                // The token (or the key behind it) no longer works: the next wake makes a new one.
+                // The token (or the key behind it) no longer works: the next ask makes a new one,
+                // and a refused key shows there.
                 Store.remove(Store.KEY_API_TOKEN);
             }
-            if (!text && (ApiFetch.unparsed(code) || code == 200)) {
-                // JSON couldn't be parsed, held or read as a list: try the raw text, which costs
-                // only its length.
-                text = true;
-                if (again()) {
-                    return;
-                }
-            } else if (ApiFetch.replied(code)) {
-                // It says nothing about any session (a refused key, an error).
+            if (ApiFetch.replied(code)) {
+                // It says nothing about any session (a refused token, an error, an unreadable reply).
                 ApiFetch.triedAll(rows, index, asked);
             }
         }
+        ApiFetch.settle(found, Clock.now().value());
         ApiFetch.finish();
     }
 
     //! Checks the listed activity ([start, average, items], start -1 past the list's end)
     //! against the sessions due, recording each one settled. Returns whether another activity
     //! is needed, with offset set to it.
-    function check(found as Array<Number>, memAfter as Number) as Boolean {
-        var at = found[0];
+    function check(activity as Array<Number>, memAfter as Number) as Boolean {
+        var at = activity[0];
         var all = ApiFetch.seen();
         var settled = false;
         var more = false;
@@ -484,14 +520,17 @@ class ApiRequest {
             var start = rows[index][Store.S_START];
             var match = at >= 0 && (at - start).abs() <= ApiFetch.MATCH_SEC;
             var way = at > start ? 1 : -1;
-            journal(200, match ? found[1] : ApiFetch.NO_ANSWER, found[2], memAfter);
+            journal(200, match ? activity[1] : ApiFetch.NO_ANSWER, activity[2], memAfter);
             if (!match && direction != -way && (way == 1 || offset > 0)) {
                 direction = way;
                 offset += way;
                 more = true;
             } else {
                 // Found, or the activities either side of it are listed and it isn't.
-                all = ApiFetch.withEntry(all, start, asked, match ? found[1] : ApiFetch.NO_ANSWER);
+                all = ApiFetch.withEntry(all, start, asked, match ? activity[1] : ApiFetch.NO_ANSWER);
+                if (match && activity[1] > 0) {
+                    found.add([start, activity[1]] as Array<Number>);
+                }
                 settled = true;
                 index++;
                 direction = 0;
@@ -503,7 +542,7 @@ class ApiRequest {
         return more;
     }
 
-    //! Asks again if this wake may. One that stops before settling any session counts a try for
+    //! Asks again if this ask may. One that stops before settling any session counts a try for
     //! the first, so a session that can't be reached never holds up the others.
     function again() as Boolean {
         var token = ApiFetch.token(Clock.now().value());
@@ -519,53 +558,24 @@ class ApiRequest {
     }
 
     function journal(code as Number, avg as Number, items as Number, memAfter as Number) as Void {
-        var row = rows[index];
-        Journal.result("API," + row[Store.S_START] + "," + (text ? "text" : "json") + "," + code + ","
+        var row = rows[index < rows.size() ? index : rows.size() - 1];
+        Journal.result("API," + row[Store.S_START] + ",text," + code + ","
             + (avg >= 0 ? avg.toString() : (avg == ApiFetch.NO_HR ? "none" : "-")) + ","
             + row[Store.S_LOW] + "," + row[Store.S_HIGH] + "," + items + "," + memBefore + "," + memAfter + ","
             + (Clock.now().value() - row[Store.S_START] - row[Store.S_DURATION]) / 60 + "," + offset + "," + replies);
     }
 
-    //! [start, average HR or NO_HR, items] of the listed activity: start -1 and 0 items past the
-    //! list's end, items -1 when it can't be read.
+    //! [start, average HR or NO_HR, items] of the listed activity, from the reply's text: start
+    //! -1 and 0 items past the list's end, items -1 when it can't be read.
     function read(data as Object?) as Array<Number> {
-        if (data instanceof String) {
-            var begin = ApiFetch.numberAfter(data, "beginTimestamp");
-            if (begin == null) {
-                return [-1, ApiFetch.NO_ANSWER, data.find("{") == null ? 0 : -1] as Array<Number>;
-            }
-            return activity(begin, ApiFetch.numberAfter(data, "averageHR"), 1);
-        }
-        var items = null;
-        if (data instanceof Array) {
-            items = data;
-        } else if (data instanceof Dictionary) {
-            // Some services wrap the list; take the first array value.
-            var values = data.values();
-            for (var i = 0; i < values.size() && items == null; i++) {
-                if (values[i] instanceof Array) {
-                    items = values[i] as Array;
-                }
-            }
-        }
-        if (items == null) {
+        if (!(data instanceof String)) {
             return [-1, ApiFetch.NO_ANSWER, -1] as Array<Number>;
         }
-        if (items.size() == 0) {
-            return [-1, ApiFetch.NO_ANSWER, 0] as Array<Number>;
+        var begin = ApiFetch.numberAfter(data, "beginTimestamp");
+        if (begin == null) {
+            return [-1, ApiFetch.NO_ANSWER, data.find("{") == null ? 0 : -1] as Array<Number>;
         }
-        var item = items[0] as Object?;
-        if (item instanceof Dictionary) {
-            var fields = item as Dictionary;
-            var begin = ApiFetch.whole(fields["beginTimestamp"] as Object?);
-            if (begin != null) {
-                return activity(begin, ApiFetch.whole(fields["averageHR"] as Object?), items.size());
-            }
-        }
-        return [-1, ApiFetch.NO_ANSWER, -1] as Array<Number>;
-    }
-
-    function activity(beginMs as Long, avg as Long?, items as Number) as Array<Number> {
-        return [(beginMs / 1000).toNumber(), avg != null ? avg.toNumber() : ApiFetch.NO_HR, items] as Array<Number>;
+        var avg = ApiFetch.numberAfter(data, "averageHR");
+        return [(begin / 1000).toNumber(), avg != null ? avg.toNumber() : ApiFetch.NO_HR, 1] as Array<Number>;
     }
 }

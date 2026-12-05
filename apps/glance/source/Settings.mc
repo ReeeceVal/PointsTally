@@ -280,6 +280,11 @@ class SettingsMenu extends WatchUi.Menu2 {
             addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"},
                 "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
         }
+        if (AppTraits.API_OPTION) {
+            // The Personal API key's state (api-heart-rate); the key itself goes in the phone
+            // settings. Picking it does nothing.
+            addItem(new WatchUi.MenuItem("Garmin heart rate", apiStatus(), "api", null));
+        }
         // Developer items: left out of the store's release build (hide-dev-settings).
         if (DevItems.SHOWN) {
             addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
@@ -297,6 +302,13 @@ class SettingsMenu extends WatchUi.Menu2 {
                 item.setSubLabel(settingSublabel(SETTING_KEYS[i]));
             }
         }
+        var api = findItemById("api");
+        if (api >= 0) {
+            var item = getItem(api);
+            if (item != null) {
+                item.setSubLabel(apiStatus());
+            }
+        }
         WatchUi.requestUpdate();
     }
 }
@@ -312,7 +324,7 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as MenuItem) as Void {
         var id = item.getId() as String;
-        if (id.equals("version")) {
+        if (id.equals("version") || id.equals("api")) {
             return;
         }
         if (id.equals("health")) {
@@ -336,4 +348,25 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
         openSettingPicker(id, item.getLabel(), _menu);
     }
+}
+
+//! The Settings row's words for the Personal API key (api-heart-rate): none, refused, or when
+//! Garmin last replied.
+function apiStatus() as String {
+    if (ApiState.key() == null) {
+        return "Off: no key";
+    }
+    var state = ApiState.sync(ApiState.key());
+    if (state[ApiState.K_EXPIRED] != 0) {
+        return "Key expired";
+    }
+    var replied = state[ApiState.K_REPLIED];
+    if (replied == 0) {
+        return "On, no reply yet";
+    }
+    var info = Gregorian.info(new Time.Moment(replied), Time.FORMAT_MEDIUM);
+    if (replied >= Clock.today().value()) {
+        return "Updated " + (info.hour as Number).format("%02d") + ":" + (info.min as Number).format("%02d");
+    }
+    return "Updated " + info.day + " " + info.month;
 }

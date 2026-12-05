@@ -69,7 +69,6 @@ if ($MonkeyC) {
     Invoke-Check 'Monkey C build and unit tests: field' { & "$PSScriptRoot\sim.ps1" test -Project field }
     Invoke-Check 'Monkey C build and unit tests: glance' { & "$PSScriptRoot\sim.ps1" test -Project glance }
     Invoke-Check 'Monkey C build and unit tests: widget' { & "$PSScriptRoot\sim.ps1" test -Project widget }
-    Invoke-Check 'Monkey C build and unit tests: api' { & "$PSScriptRoot\sim.ps1" test -Project api }
 } else {
     # The pre-push hook runs the same compile for the commits it pushes (ROADMAP #045).
     Invoke-Check 'Monkey C compile (no simulator)' { py tools/ci/compile_check.py local }

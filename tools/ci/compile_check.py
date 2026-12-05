@@ -11,8 +11,7 @@ unit-test build, which compiles everything the release build does plus the tests
 strict type checking as CI (-l 3); the glance app also gets the screens and catalogue builds, and a release
 and a screens build for each other watch model in its manifest (the friends' kit models, ROADMAP
 #042), so a model can't silently stop building. The widget (#052) builds its tests for the
-vivoactive 4 and a release build for each other model, and the API build (api-watch-spike) its
-tests for the Vivoactive 5 and a release build for each other model. They run a few at a time, into a temporary
+vivoactive 4 and a release build for each other model. They run a few at a time, into a temporary
 folder, so nothing the simulator remembers is touched.
 
 It finds the SDK the way Sim.cmd does (current-sdk.cfg on Windows), or monkeyc on PATH. Without
@@ -36,7 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DEVICE = "vivoactive5"
 # Each app's .prg name, and the watch its tests build for when it isn't DEVICE: the widget is
 # only for watches without glances (ROADMAP #052).
-PRG = {"field": "PointTally.prg", "glance": "Tally.prg", "widget": "TallyWidget.prg", "api": "TallyApi.prg"}
+PRG = {"field": "PointTally.prg", "glance": "Tally.prg", "widget": "TallyWidget.prg"}
 TEST_DEVICE = {"widget": "vivoactive4"}
 KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
 # Paths whose change can break a build. Python tools, docs and images under tools/ can't.
@@ -104,10 +103,10 @@ def build_list(apps, out_dir):
         main_device = TEST_DEVICE.get(app, DEVICE)
         builds.append((f"{app} tests", f"apps/{app}/monkey.jungle", os.path.join(out_dir, app, prg), ["--unit-test"],
                        main_device))
-        if app in ("widget", "api"):
+        if app == "widget":
             for device in products(app):
                 if device != main_device:
-                    builds.append((f"{app} {device}", f"apps/{app}/monkey.jungle",
+                    builds.append((f"widget {device}", f"apps/{app}/monkey.jungle",
                                    os.path.join(out_dir, device, prg), [], device))
         if app == "glance":
             builds.append(("glance screens", "tools/screens/screens.jungle", os.path.join(out_dir, "screens", prg), [],
@@ -128,8 +127,8 @@ def build_list(apps, out_dir):
 
 
 def prepare(apps):
-    """The generated sources the glance, widget and API builds compile, as tools/ci/monkeyc.sh makes them."""
-    if not {"glance", "widget", "api"} & set(apps):
+    """The generated sources the glance and widget builds compile, as tools/ci/monkeyc.sh makes them."""
+    if "glance" not in apps and "widget" not in apps:
         return
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_shared.py")], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
@@ -196,7 +195,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     if argv[0] == "all":
-        return run(["field", "glance", "widget", "api"])
+        return run(["field", "glance", "widget"])
     if argv[0] == "local":
         paths = local_paths(argv[1] if len(argv) > 1 else "origin/main")
     else:

@@ -17,7 +17,8 @@ module AppTraits {
     const PICKER_TEXT = 0x000000;
     //! Its own "OK" and arrows are white on that white too.
     const PICKER_OWN_CONTROLS = true;
-    const HR_QUESTIONS = true;
+    //! No Personal API option (api-heart-rate): sideloads get no phone settings for the key.
+    const API_OPTION = false;
 
     //! Never shows anything; StepAlert journals the tier as "off".
     function notify(body as String, icon as Number) as String {
@@ -26,5 +27,8 @@ module AppTraits {
 
     function afterWake() as Void {
         Background.exit(null);
+    }
+
+    function askGarmin(done as Method) as Void {
     }
 }

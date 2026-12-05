@@ -23,6 +23,9 @@ module Alerts {
         AL_STARTS
     }
 
+    //! A workout's points while Garmin's exact heart rate waits for the phone (decided 5 Dec).
+    const PENDING = "Points pending\nphone sync";
+
     //! The recap comes at the first wake from this many seconds into the week's first day.
     const RECAP_FROM_SEC = 9 * 3600;
 
@@ -34,6 +37,9 @@ module Alerts {
     var _state as Array<Number>? = null;
     var _handled as Array<Number>? = null;
     var _rows as Array<Array<Number>>? = null;
+    //! Garmin's answers and whether the key works (api-heart-rate), read once per check().
+    var _apiSeen as Array<Array<Number>> = [] as Array<Array<Number>>;
+    var _apiWorking as Boolean = false;
 
     //! Returns whether this wake already used its one alert. Never throws: it must not cost a
     //! wake its health counters and journal flush.
@@ -59,6 +65,9 @@ module Alerts {
             _handled = handled;
             _rows = rows;
 
+            _apiSeen = ApiState.seen();
+            _apiWorking = ApiState.working();
+            apiKey();
             recap(state, start, today, Clock.now().value());
             goal(state, summary, start, schema);
             workouts(rows, handled, today, schema);
@@ -164,7 +173,9 @@ module Alerts {
         }
         if (state[AL_GOAL_NUDGE] != start && weekTotal(summary, true, schema) >= target) {
             state[AL_GOAL_NUDGE] = start;
-            offer("goalnudge", start, low, target, "Goal in reach\nCheck your workouts", StepAlert.ICON_NUDGE);
+            // With a working key the answer comes from Garmin, not from the user (api-heart-rate).
+            offer("goalnudge", start, low, target,
+                "Goal in reach\n" + (_apiWorking ? PENDING : "Check your workouts"), StepAlert.ICON_NUDGE);
         }
     }
 
@@ -192,10 +203,13 @@ module Alerts {
             var daySteps = Week.stepsOn(steps, day);
             var dayLow = Week.day(day, rows, daySteps, manual, schema)[Week.D_LOW];
             if (unsure(row)) {
-                // Answering can only raise the day: its low end is already counted.
+                // Answering can only raise the day: its low end is already counted. A row waiting
+                // for Garmin gets its range at once, with no question (decided 5 Dec).
                 if (row[Store.S_HIGH] > dayLow) {
-                    offer("nudge", start, row[Store.S_LOW], row[Store.S_HIGH],
-                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?\nCheck your workout", StepAlert.ICON_NUDGE);
+                    var waits = ApiState.waits(row, _apiSeen, _apiWorking, Clock.now().value());
+                    offer(waits ? "pending" : "nudge", start, row[Store.S_LOW], row[Store.S_HIGH],
+                        "+" + row[Store.S_LOW] + " or +" + row[Store.S_HIGH] + "?\n"
+                        + (waits ? PENDING : "Check your workout"), StepAlert.ICON_NUDGE);
                 } else {
                     journal("nudge", start, row[Store.S_LOW], row[Store.S_HIGH], "none");
                 }
@@ -220,7 +234,23 @@ module Alerts {
 
     //! A row the user could still settle: a band across a tier line, or no heart rate at all.
     function unsure(row as Array<Number>) as Boolean {
-        return (row[Store.S_FLAGS] & Store.FLAG_TENTATIVE) != 0 || row[Store.S_HR_SOURCE] == Store.HR_NONE;
+        return ApiState.unsure(row);
+    }
+
+    //! Once per key that Garmin refused (decided 5 Dec): the questions are back, and the user
+    //! needs a new key. Marked in KEY_API_STATE before it's offered, as every alert is.
+    function apiKey() as Void {
+        if (ApiState.key() == null) {
+            return;
+        }
+        var state = ApiState.state();
+        if (state[ApiState.K_EXPIRED] == 0 || state[ApiState.K_ALERTED] == state[ApiState.K_KEY]) {
+            return;
+        }
+        state[ApiState.K_ALERTED] = state[ApiState.K_KEY];
+        ApiState.putState(state);
+        offer("apikey", state[ApiState.K_EXPIRED], 0, 0, "API key expired\nPaste a new one in\nphone settings",
+            StepAlert.ICON_NUDGE);
     }
 
     //! The week's total on its low (or high) end: the days before today, and today's best of

@@ -52,7 +52,7 @@ class Patch(unittest.TestCase):
                 self.assertNotIn(KEY, str(caught.exception))
 
     def test_matches_the_app(self):
-        with open(os.path.join(ROOT, "apps", "api", "source", "ApiFetch.mc"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "apps", "glance", "source", "ApiState.mc"), encoding="utf-8") as f:
             text = f.read()
         self.assertEqual(int(re.search(r"const KEY_CHARS = (\d+);", text).group(1)), ak.KEY_CHARS)
         self.assertEqual(re.search(r'const PAD = "(.)";', text).group(1), ak.PAD)

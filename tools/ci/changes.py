@@ -5,7 +5,7 @@
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths (a workflow
                                                       # path counts as every app: it can't look inside)
-    py tools/ci/changes.py ci [field|glance|widget|api]   # all of it, as GitHub step outputs
+    py tools/ci/changes.py ci [field|glance|widget]   # all of it, as GitHub step outputs
     py tools/ci/changes.py release                    # whether the watch checks run, likewise
 
 "release" prints "run=true" for a PR that changes the version, which every release does, and for
@@ -15,9 +15,9 @@ A change is docs-only when every changed path is Markdown or under docs/. CI the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
 
 "affected" names the apps whose simulator job a change needs (ROADMAP #041, ci-path-filter):
-some of ["field", "glance", "widget", "api"]. Each app runs only for the paths it is built or
-tested from (APP_INPUTS); the widget (#052) and the API build (api-watch-spike) compile the glance
-app's source, so a glance change runs them too. Any other path, a Python tool, a store image or a PowerShell script, runs no app: the
+some of ["field", "glance", "widget"]. Each app runs only for the paths it is built or
+tested from (APP_INPUTS); the widget (#052) compiles the glance
+app's source, so a glance change runs it too. Any other path, a Python tool, a store image or a PowerShell script, runs no app: the
 repo checks and the PowerShell job cover those. The workflow runs every app only when the
 simulator job or its image changed. A release (watch_checks_needed) runs every app and the store
 export whatever it changed, so a gap in APP_INPUTS is caught before anything ships. test_ci.py fails if a monkey.jungle builds from a folder its
@@ -50,7 +50,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS_DIRS = ("docs/",)
 DOCS_SUFFIXES = (".md",)
-APPS = ("field", "glance", "widget", "api")
+APPS = ("field", "glance", "widget")
 # Release.cmd changes this in every release, whichever PR carries it.
 RELEASE_FILE = "shared/source/Version.mc"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -62,7 +62,6 @@ APP_INPUTS = {
     "field": ("apps/field/", "shared/"),
     "glance": _GLANCE_SOURCE + ("tools/screens/", "tools/ci/store_export.py"),
     "widget": ("apps/widget/",) + _GLANCE_SOURCE,
-    "api": ("apps/api/",) + _GLANCE_SOURCE,
 }
 # The simulator jobs' own machinery, which every app runs through.
 EVERY_APP = ("tools/ci/monkeyc.sh", "tools/ci/simrun.py")
@@ -71,7 +70,6 @@ JUNGLES = {
     "field": ("apps/field/monkey.jungle",),
     "glance": ("apps/glance/monkey.jungle", "tools/screens/screens.jungle", "tools/screens/catalogue.jungle"),
     "widget": ("apps/widget/monkey.jungle",),
-    "api": ("apps/api/monkey.jungle",),
 }
 # What the store export reads beyond the shared source: a packaging error or a scaled launcher
 # icon shows up when one of these changes, so the export runs then, as well as for a release.

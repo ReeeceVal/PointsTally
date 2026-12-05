@@ -46,13 +46,21 @@ module Store {
     const KEY_SEEN = "seen";
     //! Set once the first-open prompt has been shown (ROADMAP first-open-prompt). Foreground only.
     const KEY_PROMPTED = "prompted";
-    //! The API build only (api-watch-spike), written by its background: the Personal API token
-    //! as [token, expiry epoch], and the rows it has asked about, as [start, last try, average
-    //! HR or -1, tries] each (ApiFetch.F_*). The other builds never write them.
+    //! The Personal API option (api-heart-rate), only with a key: the token as [token, expiry
+    //! epoch], and the rows asked about, as [start, last try, average HR or ApiFetch.NO_*,
+    //! tries] each (ApiFetch.F_*). KEY_API_SEEN is Garmin's answers: the background writes it,
+    //! and the app's own fetch on opening, never Confirm. An average there is applied over any
+    //! hand answer on every path that writes a row (ApiState.apply).
     const KEY_API_TOKEN = "apitoken";
     const KEY_API_SEEN = "apiseen";
-    //! When the API build began asking, cleared when that wake ends normally.
+    //! When a background wake began asking, cleared when that wake ends normally.
     const KEY_API_ASKING = "apiasking";
+    //! The key's state, in ApiState.K_*: which key it is (a fingerprint, never the key), when
+    //! Garmin refused it, when Garmin last replied, and which key's expiry was alerted.
+    const KEY_API_STATE = "apistate";
+    //! What the glance shows about the API: [sessions waiting for the phone, 1 if the key
+    //! expired], written by Week.update with a key, removed without one.
+    const KEY_API_GLANCE = "apiglance";
 
     const VERSION = 1;
     //! Rows are kept long enough to rewrite last week until it freezes (5 days after it ends).
@@ -78,7 +86,8 @@ module Store {
     enum {
         HR_NONE,       // no heart rate: unknown, shown as "+?", never 0
         HR_REBUILT,    // from the watch's minute samples
-        HR_CONFIRMED   // entered or confirmed by the user (ROADMAP #029)
+        HR_CONFIRMED,  // entered or confirmed by the user (ROADMAP #029)
+        HR_API         // Garmin's exact average, from the Personal API (api-heart-rate)
     }
 
     const FLAG_TENTATIVE = 1;

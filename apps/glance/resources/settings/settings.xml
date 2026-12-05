@@ -38,4 +38,10 @@
     <setting propertyKey="@Properties.stepAlerts" title="@Strings.AlertsTitle">
         <settingConfig type="boolean" />
     </setting>
+
+    <!-- A password box: the phone masks it and can't show it back (Garmin, Properties and App
+         Settings). Optional: without a key the app works as before (api-heart-rate). -->
+    <setting propertyKey="@Properties.apiKey" title="@Strings.ApiKeyTitle">
+        <settingConfig type="password" maxLength="200"/>
+    </setting>
 </settings>

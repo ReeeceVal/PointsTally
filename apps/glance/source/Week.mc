@@ -146,6 +146,7 @@ module Week {
             Rebuild.storeFail("week");
         }
         updatePastWeek(start - 7 * DAY, rows, steps, manual, schema);
+        ApiState.updateGlance(rows);
     }
 
     //! Writes the week starting `start` (last week) to the past weeks: the first time it's

@@ -70,6 +70,30 @@ module Lifecycle {
         } catch (e) {
             System.println("STOREFAIL," + Clock.now().value() + ",print");
         }
+        // Garmin's exact heart rates, at once rather than at the next wake (api-heart-rate).
+        askGarmin();
+    }
+
+    //! Asks Garmin about the sessions that wait, if the app has the option and a key; the
+    //! screens reload when it ends. Never throws.
+    function askGarmin() as Void {
+        try {
+            AppTraits.askGarmin(new Lang.Method(Lifecycle, :garminAnswered));
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",apiask");
+        }
+    }
+
+    //! The end of the app's own ask: its lines printed, then what's on show reloaded, as after a
+    //! phone settings change.
+    function garminAnswered() as Void {
+        try {
+            Journal.printNew();
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",print");
+        }
+        reloadViews();
+        Refresh.all();
     }
 
     //! Phone settings changed while the app is open (ROADMAP phone-settings): what the watch
@@ -80,6 +104,19 @@ module Lifecycle {
         StepAlert.storeSetting();
         storeMaxHr();
         Rescore.apply();
+        // A key pasted or removed (api-heart-rate): a new key starts clean, and is tried at once.
+        try {
+            ApiState.sync(ApiState.key());
+            ApiState.updateGlance(Store.sessions());
+        } catch (e) {
+            System.println("STOREFAIL," + Clock.now().value() + ",apikey");
+        }
+        reloadViews();
+        askGarmin();
+    }
+
+    //! The screen on show reloads, since the views keep what they loaded. Nothing here may throw.
+    function reloadViews() as Void {
         try {
             if (WatchUi has :getCurrentView) {
                 var view = WatchUi.getCurrentView()[0];

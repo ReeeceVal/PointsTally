@@ -87,11 +87,26 @@ class TallyGlance extends WatchUi.GlanceView {
             doubt = "+" + pending.format("%d") + "?";
         }
         var stale = staleSince();
-        var suffix = stale != null ? "since " + stale : "points";
+        // The Personal API option (api-heart-rate): a refused key, or workouts waiting for the
+        // phone, after a stale rebuild, which matters more.
+        var api = apiGlance();
+        var suffix = "points";
+        var short = "";
+        if (stale != null) {
+            suffix = "since " + stale;
+            short = stale;
+        } else if (api[1] != 0) {
+            suffix = "key expired";
+            short = "key!";
+        } else if (api[0] > 0) {
+            suffix = "phone sync";
+            short = "sync";
+        }
+        var warn = !short.equals("");
         var font = Graphics.FONT_GLANCE;
         var used = dc.getTextWidthInPixels(total, TOTAL_FONT) + GOAL_GAP + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
         if (used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
-            suffix = stale != null ? stale : "";
+            suffix = short;
         }
         if (used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             font = Graphics.FONT_XTINY;
@@ -99,7 +114,7 @@ class TallyGlance extends WatchUi.GlanceView {
         if (doubt.length() > 0 && used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             doubt = "?";
         }
-        if (stale != null && used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
+        if (warn && used + partWidth(dc, doubt, font) + partWidth(dc, suffix, font) > room) {
             suffix = "!";
         }
 
@@ -118,7 +133,7 @@ class TallyGlance extends WatchUi.GlanceView {
             x += partWidth(dc, doubt, font);
         }
         if (suffix.length() > 0) {
-            dc.setColor(stale != null ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(warn ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x + GAP, y, font, suffix, vcenter);
         }
 
@@ -201,6 +216,13 @@ class TallyGlance extends WatchUi.GlanceView {
 
     //! "14:20" when the rebuild hasn't run for STALE_SEC, so a stalled app says so rather than
     //! showing an old total as current (VISION principle 3).
+    //! [workouts waiting for the phone, 1 if Garmin refused the key], as Week.update stored them
+    //! (ApiState.updateGlance); [0, 0] without a key.
+    function apiGlance() as Array<Number> {
+        var value = Store.get(Store.KEY_API_GLANCE);
+        return value instanceof Array && value.size() == 2 ? value as Array<Number> : [0, 0] as Array<Number>;
+    }
+
     function staleSince() as String? {
         var week = Store.week();
         if (week == null) {

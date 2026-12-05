@@ -40,11 +40,7 @@ module Confirm {
 
     //! The row's session as Classifier takes it, with no heart rate set.
     function session(row as Array<Number>) as SessionSummary {
-        var duration = row[Store.S_DURATION];
-        var distance = row[Store.S_DISTANCE];
-        var sport = row[Store.S_SPORT];
-        return new SessionSummary(row[Store.S_START], duration, duration, null,
-            distance >= 0 ? distance.toFloat() : null, sport >= 0 ? sport : null);
+        return ApiState.session(row);
     }
 
     //! The window a rebuilt row's range came from (D-033, D-036): its band, or from FLOOR_BPM
@@ -194,8 +190,9 @@ module Confirm {
     function answer(start as Number, yes as Boolean, line as Number, restart as Boolean) as Boolean {
         var checks = new Checks();
         var row = Store.sessionAt(checks.rows, start);
-        // A frozen week never changes (Week.FREEZE_SEC), whatever the screens offer.
-        if (row == null || !checks.editable(row)) {
+        // A frozen week never changes (Week.FREEZE_SEC), whatever the screens offer, and
+        // Garmin's exact average is never answered over (api-heart-rate).
+        if (row == null || !checks.editable(row) || checks.apiAverage(start) > 0) {
             return false;
         }
         var maxHr = checks.maxHrFor(row);
@@ -206,7 +203,7 @@ module Confirm {
         if (!putAnswer(checks.answers, answer, start)) {
             return false;
         }
-        var scored = applied(row, answer, maxHr, checks.schema);
+        var scored = ApiState.apply(applied(row, answer, maxHr, checks.schema), checks.apiSeen, maxHr, checks.schema);
         if (!Store.upsertSession(scored)) {
             Rebuild.storeFail("sessions");
         }
@@ -224,7 +221,10 @@ module Confirm {
         var row = Store.sessionAt(rows, start);
         var all = answers();
         var answer = answerIn(all, start);
-        if (row == null || answer == null || !new Checks().editable(row)) {
+        var checks = new Checks();
+        // A session Garmin settled offers no "Answer again" (decided 5 Dec): clearing would only
+        // drop the hand answer under it.
+        if (row == null || answer == null || !checks.editable(row) || checks.apiAverage(start) > 0) {
             return false;
         }
         var restored = rebuiltRow(row, answer);
@@ -243,29 +243,40 @@ module Confirm {
         return true;
     }
 
-    //! Applies every stored answer whose row doesn't show it: after a kill between the two
-    //! writes, or a background wake that wrote the rows back without it. Runs at every app
-    //! open. Returns how many rows it mended. A frozen week's rows are left alone, or a new max
-    //! HR would move them.
+    //! Applies every stored answer, and every average Garmin gave (api-heart-rate), whose row
+    //! doesn't show it: after a kill between two writes, or a wake that wrote the rows back
+    //! without it. Garmin's average goes last, over any answer. Runs at every app open. Returns
+    //! how many rows it mended. A frozen week's rows are left alone, or a new max HR would move
+    //! them.
     function reapply() as Number {
         var checks = new Checks();
         var mended = 0;
-        for (var i = 0; i < checks.answers.size(); i++) {
-            var answer = checks.answers[i];
-            var row = Store.sessionAt(checks.rows, answer[Store.A_START]);
-            if (row == null || !checks.editable(row)) {
+        for (var i = 0; i < checks.rows.size(); i++) {
+            var row = checks.rows[i];
+            var start = row[Store.S_START];
+            var answer = checks.answerFor(start);
+            var avg = checks.apiAverage(start);
+            if ((answer == null && avg <= 0) || !checks.editable(row)) {
                 continue;
             }
             var maxHr = checks.maxHrFor(row);
             if (maxHr <= 0) {
                 continue;
             }
-            var scored = applied(row, answer, maxHr, checks.schema);
+            var scored = answer != null ? applied(row, answer, maxHr, checks.schema) : row;
+            scored = ApiState.apply(scored, checks.apiSeen, maxHr, checks.schema);
             if (shows(row, scored)) {
                 continue;
             }
             if (Store.upsertSession(scored)) {
-                journal("heal", -1, answer, row, scored, maxHr);
+                if (answer != null) {
+                    journal("heal", -1, answer, row, scored, maxHr);
+                }
+                if (avg > 0) {
+                    Journal.result("APIHR," + Clock.now().value() + "," + start + "," + avg + ","
+                        + row[Store.S_LOW] + "," + row[Store.S_HIGH] + "," + scored[Store.S_LOW] + ","
+                        + scored[Store.S_HIGH] + "," + maxHr);
+                }
                 mended++;
             } else {
                 Rebuild.storeFail("sessions");
@@ -357,6 +368,10 @@ class Checks {
     var manual as Array<Array<Number>>;
     var steps as Array<Number>;
     var live as Number;
+    //! Garmin's answers (KEY_API_SEEN), and whether a key is set that Garmin hasn't refused.
+    var apiSeen as Array<Array<Number>>;
+    var apiWorking as Boolean;
+    var now as Number;
 
     public function initialize() {
         schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
@@ -367,6 +382,19 @@ class Checks {
         var stored = Store.get(Store.KEY_STEPS);
         steps = stored != null ? stored as Array<Number> : [] as Array<Number>;
         live = Week.liveSteps(today);
+        apiSeen = ApiState.seen();
+        apiWorking = ApiState.working();
+        now = Clock.now().value();
+    }
+
+    //! Garmin's average for the session, or -1.
+    function apiAverage(start as Number) as Number {
+        return ApiState.averageIn(apiSeen, start);
+    }
+
+    //! Whether the row still waits for Garmin, and so gets no question (decided 5 Dec).
+    function apiWaits(row as Array<Number>) as Boolean {
+        return ApiState.waits(row, apiSeen, apiWorking, now);
     }
 
     function answerFor(start as Number) as Array<Number>? {
@@ -411,8 +439,9 @@ class Checks {
     //! could change the day: the lowest line in the window whose points beat the best low of
     //! everything else that day (D-033). `answer` is the window so far, null for none.
     function questionWith(row as Array<Number>, answer as Array<Number>?) as Array<Number>? {
-        // The API build asks nothing: a tentative row waits for the exact average.
-        if (!AppTraits.HR_QUESTIONS || row[Store.S_HIGH] <= row[Store.S_LOW]) {
+        // A row waiting for Garmin's exact average gets no question until it stops waiting
+        // (api-heart-rate); a row Garmin settled is firm, so it has none either.
+        if (row[Store.S_HIGH] <= row[Store.S_LOW] || apiWaits(row)) {
             return null;
         }
         var maxHr = maxHrFor(row);

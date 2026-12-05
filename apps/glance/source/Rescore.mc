@@ -50,6 +50,8 @@ module Rescore {
                 answersChanged = saveRebuilt(answer, scored) || answersChanged;
                 scored = Confirm.applied(scored, answer, maxHr, checks.schema);
             }
+            // Garmin's exact average goes over everything (api-heart-rate).
+            scored = ApiState.apply(scored, checks.apiSeen, maxHr, checks.schema);
             if (Confirm.shows(row, scored)) {
                 continue;
             }

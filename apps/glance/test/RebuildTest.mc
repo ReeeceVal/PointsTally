@@ -54,7 +54,8 @@ class FakeSource extends HrSource {
 const TEST_KEYS = ["sessions", "job", "thisweek", "weeks", "daysteps", "manual", "health", "jnl", "jseq",
                    "jprinted", "jevicted", "jpage", "jnl0", "jnl1", "jnl2", "jnl3", "results", "done", "v",
                    "installed", "answers",
-                   "stepalert", "stepalertson", "alerts", "waking"] as Array<String>;
+                   "stepalert", "stepalertson", "alerts", "waking",
+                   "apitoken", "apiseen", "apiasking", "apistate", "apiglance"] as Array<String>;
 
 //! A clean app with max HR 190, and one history entry: a walk that started 2 hours ago.
 function rebuildSetup(minutes as Number) as Array<Number> {
@@ -67,6 +68,8 @@ function rebuildSetup(minutes as Number) as Array<Number> {
     Storage.setValue("v", Store.VERSION);
     Storage.setValue("installed", Time.now().value() - 30 * 86400);
     Properties.setValue("maxHrOverride", 190);
+    // No Personal API key unless a test sets one (api-heart-rate): with one, questions wait.
+    Properties.setValue("apiKey", "");
     var start = Time.now().value() - 2 * 3600 - minutes * 60;
     var entry = [start, minutes * 60, 3000, Activity.SPORT_WALKING] as Array<Number>;
     Rebuild.historyForTest = [entry] as Array<Array<Number>>;

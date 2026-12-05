@@ -8,8 +8,8 @@ the watch, so the key travels in the settings file the watch reads at GARMIN\\Ap
 The settings file's format is Garmin's and undocumented, so this never decodes it. Once, in the
 simulator, PointTally API's "Personal API key" is set to the placeholder (KEY_CHARS "~"), and
 the simulator writes its settings file (%TEMP%\\com.garmin.connectiq\\GARMIN\\APPS\\SETTINGS\\
-TALLYAPI.SET). `patch` swaps the key in for the placeholder, padded with "~" to the same length,
-so every length the file records stays true; the app strips the padding (ApiFetch.unpad). The
+the glance app's .SET). `patch` swaps the key in for the placeholder, padded with "~" to the same length,
+so every length the file records stays true; the app strips the padding (ApiState.unpad). The
 template holds no key, so it can be shared, and the friends' kit installer can do the same swap.
 
 The key comes from personal_api.py's places (~/.garmin/personal_api_key or
@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from personal_api import HOWTO, describe_key, find_key  # noqa: E402
 
-# ApiFetch.KEY_CHARS and ApiFetch.PAD in apps/api/source/ApiFetch.mc.
+# ApiState.KEY_CHARS and ApiState.PAD in apps/glance/source/ApiState.mc.
 KEY_CHARS = 200
 PAD = "~"
 EXIT_NO_KEY = 2
@@ -83,7 +83,7 @@ def main(argv=None):
     sub.add_parser("placeholder", help="print the placeholder to paste into the simulator's setting")
     p = sub.add_parser("patch", help="write a settings file with your key in it")
     p.add_argument("template", help="the simulator's settings file, made with the placeholder")
-    p.add_argument("out", help="the settings file to write, for GARMIN\\Apps\\SETTINGS\\TALLYAPI.SET")
+    p.add_argument("out", help="the settings file to write, for GARMIN\\Apps\\SETTINGS\\the glance app's .SET")
     p.add_argument("--replace", action="store_true", help="overwrite <out> if it exists")
     args = ap.parse_args(argv)
 
@@ -102,7 +102,7 @@ def main(argv=None):
         print(f"api_key: {exc}", file=sys.stderr)
         return EXIT_BAD
     print(f"Wrote {args.out} with your key ({describe_key(key)}). Copy it to the watch as "
-          "GARMIN\\Apps\\SETTINGS\\TALLYAPI.SET, next to the installed app.")
+          "GARMIN\\Apps\\SETTINGS\\the glance app's .SET, next to the installed app.")
     return 0
 
 

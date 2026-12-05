@@ -277,7 +277,14 @@ module Rebuild {
         return [low, est, high, known ? Store.HR_REBUILT : Store.HR_NONE, flags] as Array<Number>;
     }
 
+    //! Writes a rebuilt row, with Garmin's exact average over it if there is one, as every path
+    //! that writes a row does (api-heart-rate).
     function writeRow(row as Array<Number>) as Boolean {
+        var all = ApiState.seen();
+        if (all.size() > 0) {
+            var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+            row = ApiState.apply(row, all, resolveMaxHr(Week.sessionDay(row, schema)), schema);
+        }
         if (Store.upsertSession(row)) {
             return true;
         }

@@ -36,8 +36,8 @@
 9. How it's tested and released? **Decided (5 Dec):** a private store beta, in this change
 10. Ask Garmin first? **Decided (5 Dec):** no
 11. The vívoactive 4 widget? **Decided (5 Dec):** unchanged, keeps the questions
-12. Workout alert while waiting? **Default:** held until Garmin answers, then the exact points
-13. Hand answer change on an exact workout? **Default:** not offered, the figure is exact
+12. Workout alert while waiting? **Decided (5 Dec):** the range now, 'Points pending phone sync'
+13. Hand answer change on an exact workout? **Decided (5 Dec):** not offered, it's exact
 
 ## Not doing
 
@@ -117,8 +117,10 @@ Everything below is for the agent building this; the user doesn't need to read i
   tests `api_questionsHiddenWhileWaiting`, `api_questionsBackAfter48h`, `api_questionsBackWhenNotListed`).
 - [ ] The glance shows how many workouts wait for the phone (`1 waiting for phone`), from a
   count `Week.update` adds to the summary; none shown without a key (screens, CI).
-- [ ] The workout alert for a waiting row is held (row stays out of `handled`) until Garmin
-  answers or the questions return, then the usual workout or nudge alert (unit test) (Your call 12).
+- [ ] A waiting row's workout alert goes out at once with its range and no question:
+  `+100 or +200
+Points pending phone sync` (the nudge's `Check your workout` only once the
+  questions are back); a firm row's alert is unchanged (unit test) (Your call 12).
 
 **The key**
 - [ ] The phone settings' masked `apiKey` box moves to the glance app (store beta).
@@ -228,3 +230,28 @@ to their range. Check that a row with an unknown source draws without a crash be
 needed. The API test app is gone either way; its history was its own.
 
 ### Verification
+
+- 5 Dec, the spike's three loose ends, from `TallyApi.TXT`/`.BAK` and `GBQA5923.TXT`:
+  - **The missed retry after the 2 Dec crash.** The journal's sequence numbers run on with no
+    gap (62, 63, 64), so no line was lost after the crash. The `HEALTH` line printed 17 minutes
+    later already has the background peak 52,704 bytes, which only `ApiFetch.close()` saves,
+    after `finish()` has removed `KEY_API_ASKING`. So the callback got through: `check()` wrote
+    the run into `KEY_API_SEEN`, `finish()` cleared the mark, `close()` saved the peak, and the
+    process ran out of memory in `Journal.flush()`, losing the run's `API` line and leaving
+    `KEY_WAKING` (hence `KILLED` at the next open, and no `API_UNFINISHED`: the mark was gone).
+    The run counted as asked (most likely with its average), so it was never due again. Fix:
+    text replies (far less memory), and `close()` flushes the journal before anything else.
+  - **The late 53 bpm rebuild.** The test app was installed after the run (29 Nov 07:21) and
+    rebuilt it 28 h later (30 Nov 11:41): 36 samples inside the run's window, average 53.2, where
+    the store beta, rebuilding minutes after the run, had 147.8 and Garmin 151. The read is by
+    timestamp (`SensorSource.stream` skips by `lastAt`, no index to drift), so the samples
+    themselves were different a day later. Cause not found in our code; most likely the watch
+    keeps different values for older history. Only rows rebuilt long after the workout are
+    exposed (a fresh install, a watch off for a day), and with a key Garmin's average replaces
+    the rebuilt one. Worth an idea of its own (offered to the user).
+  - **The two max HRs.** The test app had its own app ID, so its own empty settings: no birth
+    date, so the Garmin profile's year, 220 − age = 196 throughout. The store beta's own value went
+    150 (29 Nov) → 158 (30 Nov, 1 Dec) → 196 (1 Dec 20:30 on), on one version (b5), during the
+    phone settings tests: the override box, then the profile. Separate settings per app, not a
+    bug; one app removes the split.
+

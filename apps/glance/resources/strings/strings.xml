@@ -17,4 +17,6 @@
     <string id="MaxHrOverrideTitle">My max heart rate (100-240)</string>
     <string id="MaxHrOverrideError">Enter 100 to 240 beats per minute.</string>
     <string id="AlertsTitle">Alerts (steps, workouts, goal, last week)</string>
+    <!-- api-heart-rate: the optional key box. -->
+    <string id="ApiKeyTitle">Personal API key (optional, for exact workout heart rate)</string>
 </strings>

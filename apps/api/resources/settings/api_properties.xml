@@ -1,8 +1,0 @@
-<properties>
-    <!-- The user's own Personal API key (api-watch-spike), read only by ApiFetch in the
-         background and never journalled, printed or shown. A sideloaded watch gets it from a
-         settings file tools/api_key.py writes: the simulator makes that file with this property
-         set to a placeholder of ApiFetch.KEY_CHARS "~", the script swaps the key in, padded
-         with "~", and ApiFetch strips the padding. -->
-    <property id="apiKey" type="string"></property>
-</properties>

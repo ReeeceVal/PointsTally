@@ -18,4 +18,9 @@
     <property id="maxHrOverrideBpm" type="number">190</property>
     <property id="birthYearFromProfile" type="boolean">true</property>
     <property id="birthYearValue" type="number">1990</property>
+    <!-- The user's own Personal API key (api-heart-rate), from a masked phone box: read only by
+         ApiState, never journalled, printed or shown. Empty means the option is off. A sideloaded
+         watch gets it from a settings file tools/api_key.py writes (a placeholder of
+         ApiState.KEY_CHARS "~", padding the key, stripped by ApiState). -->
+    <property id="apiKey" type="string"></property>
 </properties>

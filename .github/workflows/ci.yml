@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [field, glance, widget, api]
+        app: [field, glance, widget]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,8 +152,7 @@ jobs:
           docker pull --quiet "$TESTER_IMAGE"
           wait $key
 
-      # The widget and the API build compile the glance app's source and the same copies
-      # (ROADMAP #052, api-watch-spike).
+      # The widget compiles the glance app's source and the same copies (ROADMAP #052).
       - name: Generate the glance app's annotated copies of the rules
         if: steps.need.outputs.run == 'true' && matrix.app != 'field'
         run: python3 tools/gen_shared.py
