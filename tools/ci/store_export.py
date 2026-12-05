@@ -3,8 +3,9 @@
     python3 tools/ci/store_export.py [--key <key.der>] [--out <dir>/Tally.iq] [--jungle <file>] [--local]
 
 CI runs it inside the simulator image, after the glance job's tests, with that job's throwaway
-key and generated rules (tools/gen_shared.py must have run). It builds every watch in the
-manifest, so a packaging error fails the PR rather than the day of a release.
+key and generated rules (tools/gen_shared.py must have run), for a release's PR, a manual run,
+or a change to what packaging reads (changes.py STORE_INPUTS, ci-path-filter). It builds every
+watch in the manifest, so a packaging error fails that PR rather than the day of a release.
 
 Build-Store.cmd (tools/store/build_store.py, build-store) runs it on this PC with --local: the
 SDK's Java with a smaller heap in place of monkeyc, crash files in the temp folder, and plain

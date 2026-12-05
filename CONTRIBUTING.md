@@ -282,8 +282,8 @@ new area appears.
 | **Repo checks** | CI, pre-push, `Check-Repo.cmd` | brand names (the rule in `CLAUDE.md`), private files (keys, builds, watch data, logs), secrets, file size, line endings, XML, `PointsConfig.mc` tiers against `reference/*.csv`, no simulator demo patch in `source/`, the README's hero image matches the approved screens, and every image the README shows exists |
 | **Python tests and lint** | CI, pre-push, `Check-Repo.cmd` | `tools/test_check_sessions.py`, `tools/test_quality_report.py`, `tools/ci/test_ci.py`, `ruff` |
 | **Monkey C compile** | pre-push, `Check-Repo.cmd` | `tools/ci/compile_check.py`: the strict (`-l 3`) test build of each app the change touches, and the glance's screens build, side by side and with no simulator (about 20 s). Skipped with a warning where there's no SDK or key (cloud sessions) |
-| **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings |
-| **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did. The glance job then builds the store upload file for every listed watch (`tools/ci/store_export.py`) and fails on a packaging error or a scaled launcher icon |
+| **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings; then the kit's tests. CI runs it only when a `.ps1`, `.psm1` or `.psd1`, `tools/kit/` or the workflow changes |
+| **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did. For a release, a manual run, or a change to what packaging reads (the glance manifest, `monkey.jungle`, `icons/`, `resources/drawables/`, the per-watch `palette/` and `layout/`, or `store_export.py`), the glance job then builds the store upload file for every listed watch (`tools/ci/store_export.py`) and fails on a packaging error or a scaled launcher icon |
 | **Other watches (glance)** | CI | `tools/ci/watch_checks.py`: every watch in the glance app's manifest but the VA5 builds, launches and keeps the glance within its memory budget through the screens tour. Runs for a release (a PR that changes `shared/source/Version.mc`), or by hand with `gh workflow run ci.yml --ref <branch> -f watches=true`; otherwise it passes in seconds |
 | **Screens tour (other watches)** | CI | `tools/ci/screen_sets.py`: builds and tours one watch of each other screen type on the launch list (below). Like Other watches, only for a release or on request (`py tools/ci/ci_test.py --watches`); otherwise it passes in seconds. Green when only the screens differ: Screens reports that |
 | **Screens** | CI | the glance app's screens match the approved ones on every screen set (below) and the glance fits its memory budget. Red here with a green build means "look and approve", not "broken" |
@@ -292,14 +292,31 @@ new area appears.
 **Docs fast path.** When every file a PR changes is Markdown or under `docs/`
 (`tools/ci/changes.py`), CI skips the simulator and PowerShell jobs, so the PR is green in
 well under a minute. The repo checks still run, because brand names are most likely to slip
-into docs. **CI passed** accepts the skipped jobs only for a docs-only change. A push to `main`
-is judged the same way, by what it changed since the commit before it, so merging a docs PR
-doesn't run the simulator either. Docs PRs don't need `Check-Repo.cmd -MonkeyC`.
+into docs. **CI passed** accepts a skipped PowerShell job only when `changes.py` said it isn't
+needed. A push to `main` is judged the same way, by what it changed since the commit before
+it, so merging a docs PR doesn't run the simulator either. Docs PRs don't need
+`Check-Repo.cmd -MonkeyC`.
 
-**Only the apps a change touches.** `changes.py affected` picks the simulator jobs: a change
-under `apps/field/` runs the field; one under `apps/glance/`, `tools/glance_demo/`,
-`tools/screens/` or `tools/gen_shared.py` runs the glance app; `shared/`, `tools/ci/`, the
-workflow and any other path run both.
+**Only the apps a change reaches** (`ci-path-filter`). `changes.py affected` picks the simulator
+jobs from what each app is built and tested from (`APP_INPUTS`): `apps/field/` runs the field;
+`apps/glance/`, `tools/glance_demo/` or `tools/gen_shared.py` run the glance app, the widget and
+the API build, which compile its source; `tools/screens/` and `tools/ci/store_export.py` run the
+glance app; `apps/widget/` and `apps/api/` run their own; `shared/`, `tools/ci/monkeyc.sh` and
+`tools/ci/simrun.py` run every app. The workflow runs every app only when its simulator job or
+image pin changed. Any other path (Python tools, store images, PowerShell, the other CI scripts)
+runs no app: the repo checks and the PowerShell job cover those. `test_ci.py` fails when a
+`monkey.jungle` builds from a folder its app's inputs leave out, so add a new source folder to
+`APP_INPUTS` with it.
+
+**A release runs everything.** A release (a PR that changes `shared/source/Version.mc`, or a
+manual run with the watches input) runs every app's simulator job, the store export, the other
+watches and the other screen sets, whatever it changed, so a gap in the path filter is caught
+before anything ships. The release is the version-bump PR, not the tag.
+
+**No second run after a merge.** The push to `main` that squash-merges a PR skips the
+simulator and PowerShell jobs when **CI passed** succeeded on the PR's head and that head has
+the same tree as the merge (the branch was up to date). A branch that was behind gets the full
+run, since main's changes and its own meet there for the first time.
 
 **Screens.** The glance job also captures the glance app's screens in the simulator, in set
 states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
