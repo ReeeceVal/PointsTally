@@ -503,8 +503,8 @@ commit (the version lives in `Version.mc`, which the apps compile, so it has to 
 
 ### D-041 — The Personal API version is a second build of the glance app
 
-**Status:** decided by the user, 2026-11-28 (`api-watch-spike`), for the spike and the build
-after it. A new reason to revisit D-019 and D-021: the Personal API (Oct 2026) needs no server
+**Status:** superseded by D-044 (2026-12-05). Was decided by the user, 2026-11-28
+(`api-watch-spike`), for the spike and the build after it. A new reason to revisit D-019 and D-021: the Personal API (Oct 2026) needs no server
 or application, and since D-032 the rebuilt average is only an estimate, so the API's exact one
 does buy accuracy (it matched the FIT file 40 of 40, `personal-api`). It runs after the workout
 and never replaces a working path in the store app, so D-021's mid-run failure doesn't apply.
@@ -549,6 +549,24 @@ process lives in `docs/MAINTAINING.md`, loaded only on the maintainer's machine 
 uncommitted `CLAUDE.local.md`. Rejected: a fresh public repo with no history and planning kept
 in this one, private (considered on 8 Dec; two repos to keep in step, `#NN` references that would
 mean a different repo, and the board and PR flow split across them).
+
+### D-044 — The Personal API is an option in the store app, not a second build
+
+**Status:** decided by the user, 2026-12-05 (`api-heart-rate`). Supersedes D-041.
+The spike (`api-watch-spike`) showed the API's average equal to the FIT file for 3 of 3 sessions,
+arriving as soon as the phone connects. Two builds would mean two listings, a second history and
+a sideloaded key; a key box in the phone settings exists only for store installs. So the glance
+app carries the API code, off until the user pastes their own Personal API key into a masked
+phone setting. With a key it asks only on the app's normal wakes and when the app is opened,
+with the phone connected; a Garmin average settles the session exactly and replaces any hand
+answer. The heart-rate questions are hidden while Garmin can still answer, and come back when it
+can't, when the key expires, or 48 h after the workout. Without a key nothing changes. The
+vivoactive 4 widget compiles none of it. Accepted costs: every user sees the Communications
+permission, about 5 KB more background memory with the option off, and a possible store
+security-scan rejection. Garmin was not asked first, though its FAQ says the Personal API is
+not meant for apps serving many users; each user's key stays theirs, and the request goes from
+their phone to Garmin with no server of ours. Rejected: keeping two builds (D-041), and a key
+typed on the watch.
 
 ## Rejected
 
