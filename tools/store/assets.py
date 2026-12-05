@@ -3,7 +3,8 @@
     py tools/store/assets.py                          # writes tools/store/assets/
     py tools/store/assets.py --approved <folder>      # take the screens from another folder
 
-It writes the store icon (500 x 500), the banner (1440 x 720, no text, so one version serves
+It writes the store icon (500 x 500), the on-watch store icon (128 x 128, on a black disc as
+the glance draws it), the banner (1440 x 720, no text, so one version serves
 every language) and five square screenshots. The screens are one-off captures in
 tools/store/screens/ (the store-* names) and approved ones from tools/screens/approved/, shown
 in the simulator's pictures of the watches (frames.py); the icon is the launcher icon's drawing
@@ -66,6 +67,10 @@ GLANCE_BOTTOM = 116
 # Where the icon sits in the 390 px frame: its 54 px box's top-left corner and size.
 GLANCE_ICON_BOX = (34, 46, 54)
 GLANCE_ICON_REACH = 31     # the disc's radius around the icon, in frame pixels
+# The on-watch store icon, for browsing the store on the watch (optional on the form): the
+# launcher icon on a round black disc, in the glance's proportions (GLANCE_ICON_BOX inside
+# GLANCE_ICON_REACH), transparent outside the disc.
+WATCH_ICON_SIZE = 128
 # The banner's two watches: (watch, screen, shape, the screen's centre, scale). The scales make
 # them equally wide and run both straps off the top and bottom.
 BANNER = (1440, 720)
@@ -183,6 +188,25 @@ def glance_face(approved_dir, name):
     return bytes(out)
 
 
+def watch_icon(size=WATCH_ICON_SIZE):
+    """The on-watch store icon as (size, size, RGBA): the launcher icon centred on a black
+    disc that fills the square, sized as the glance draws it."""
+    side = size * GLANCE_ICON_BOX[2] / (2 * GLANCE_ICON_REACH)
+    offset = (size - side) / 2
+    _, _, icon = launcher_icon.draw(size, scale=side / launcher_icon.DESIGN, origin=(offset, offset))
+    out = bytearray(size * size * 4)
+    for y in range(size):
+        for x in range(size):
+            disc = _cover(size / 2 - math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2))
+            i = (y * size + x) * 4
+            alpha = icon[i + 3] / 255
+            total = alpha + disc * (1 - alpha)  # the icon over the black disc
+            if total:
+                out[i:i + 3] = bytes(round(icon[i + c] * alpha / total) for c in range(3))
+            out[i + 3] = round(total * 255)
+    return size, size, bytes(out)
+
+
 def _cover(distance):
     """Anti-aliased coverage for a signed distance in pixels (positive inside)."""
     return _clamp(distance + 0.5)
@@ -218,9 +242,9 @@ def banner(approved_dir=APPROVED):
     return image.convert("RGB")
 
 
-def _write(path, image, filtered=False):
+def _write(path, image, alpha=False, filtered=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    png.write_png(path, *image, filtered=filtered)
+    png.write_png(path, *image, alpha=alpha, filtered=filtered)
     print(f"{os.path.basename(path)}: {image[0]} x {image[1]}, {os.path.getsize(path) // 1024} KB")
 
 
@@ -234,6 +258,8 @@ def build(out_dir=OUT, approved_dir=APPROVED):
     import frames
     paths = {"icon": os.path.join(out_dir, "icon.png"), "banner": os.path.join(out_dir, "banner.png")}
     _write(paths["icon"], launcher_icon.store_icon(500, 10, ICON_BACKGROUND), filtered=True)
+    paths["watch-icon"] = os.path.join(out_dir, "watch-icon.png")
+    _write(paths["watch-icon"], watch_icon(), alpha=True, filtered=True)
     _save(paths["banner"], banner(approved_dir))
     for file, device, name, shape in SCREENSHOTS:
         paths[file] = os.path.join(out_dir, f"screenshot-{file}.png")
