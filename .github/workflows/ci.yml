@@ -73,6 +73,7 @@ jobs:
           python tools/test_version.py
           python tools/test_roadmap.py
           python tools/test_store_assets.py
+          python tools/test_fill_listing.py
           python tools/screens/test_catalogue.py
           python tools/ci/test_ci.py
 

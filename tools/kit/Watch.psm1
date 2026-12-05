@@ -204,7 +204,8 @@ function New-WatchLog($Apps, [string]$LogName, [string[]]$Patterns, [string]$Sta
     if ($logs) { return 'exists' }
     Reset-Staging $Staging
     $empty = Join-Path $Staging $LogName
-    [IO.File]::WriteAllBytes($empty, [byte[]]@())
+    # One newline, not an empty file: MTP silently skips a zero-byte copy (VA5, 28 Nov 2026).
+    [IO.File]::WriteAllBytes($empty, [byte[]]@(10))
     $logFolder.CopyHere($empty, $MtpFlags)
     $base = [IO.Path]::GetFileNameWithoutExtension($LogName)
     $made = Wait-Until { $logFolder.Items() | Where-Object { $_.Name -like "$base*" } } 30
@@ -213,5 +214,26 @@ function New-WatchLog($Apps, [string]$LogName, [string[]]$Patterns, [string]$Sta
     return 'failed'
 }
 
+# The store installs of the glance app on the watch (store-log-name), by their generated names
+# (GBQA5923). The watch gives a store install an 8-character name of its own, not Tally.prg's, so
+# each settings file is read for the glance app's keys (Kit.psm1's Test-StoreTallySetting, which
+# the caller imports).
+function Find-StoreTallyList($Apps, [string]$Staging) {
+    $settings = $Apps.Items() | Where-Object { $_.IsFolder -and $_.Name -eq 'SETTINGS' } | Select-Object -First 1
+    if (-not $settings) { return @() }
+    $found = @()
+    foreach ($item in @($settings.GetFolder.Items() | Where-Object { -not $_.IsFolder })) {
+        $base = [IO.Path]::GetFileNameWithoutExtension($item.Name)
+        Reset-Staging $Staging
+        $script:Shell.NameSpace($Staging).CopyHere($item, $MtpFlags)
+        $path = Wait-Staged $Staging 30
+        if (-not $path) { Write-Host "  ! Couldn't read SETTINGS\$($item.Name) to see whether it's PointTally's" }
+        elseif (Test-StoreTallySetting $base ([IO.File]::ReadAllBytes($path))) { $found += $base.ToUpper() }
+    }
+    Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue
+    return $found
+}
+
 Export-ModuleMember -Function Set-WaitHook, New-KitProblem, Get-KitProblem, Wait-Until, Get-SubFolder, Find-WatchFile,
-    Get-DeviceNameList, Find-GarminDeviceList, Read-WatchModel, Move-OldCopy, Copy-ToWatch, New-WatchLog
+    Get-DeviceNameList, Find-GarminDeviceList, Read-WatchModel, Move-OldCopy, Copy-ToWatch, New-WatchLog,
+    Find-StoreTallyList

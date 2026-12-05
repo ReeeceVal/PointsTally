@@ -193,6 +193,25 @@ if ($devices -and (Test-Path -LiteralPath $devices)) {
     }
 }
 
+# --- A store install, found by its settings (store-log-name) -------------------------------------
+
+# A .SET as the watch writes it: binary, with the property keys as ASCII among it.
+function New-SetFileContent([string[]]$Keys) {
+    return [byte[]](@(0, 1, 2) + ($Keys | ForEach-Object { [Text.Encoding]::ASCII.GetBytes($_) + @(0, 7) }))
+}
+$tallyKeys = 'birthYear', 'weeklyGoal', 'stepAlerts', 'maxHrOverrideOn'
+Test-That 'store: a generated name holding the glance app''s keys is a store install' {
+    Test-StoreTallySetting 'GBQA5923' (New-SetFileContent $tallyKeys)
+}
+Test-That 'store: the field''s settings are not' {
+    -not (Test-StoreTallySetting 'F25E2033' (New-SetFileContent 'maxHrOverride', 'birthYear', 'birthMonth'))
+}
+Test-That 'store: the kit''s own copy is not, though its keys match' {
+    -not (Test-StoreTallySetting 'ReconSpike' (New-SetFileContent $tallyKeys)) -and
+        -not (Test-StoreTallySetting 'tally' (New-SetFileContent $tallyKeys))
+}
+Test-That 'store: an empty file is not' { -not (Test-StoreTallySetting 'GBQA5923' ([byte[]]@())) }
+
 Write-Host "$($script:Count - $script:Failures) of $($script:Count) kit tests passed."
 if ($script:Failures) { exit 1 }
 exit 0

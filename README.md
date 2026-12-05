@@ -7,7 +7,7 @@ up a day or two later.
 [![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
-Current release: `1.0.0-b5`
+Current release: `1.0.0`
 
 ![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
@@ -103,13 +103,15 @@ both are on the watch both run and your alerts arrive twice.
 2. **Set it up.** The first time you open PointTally it asks once for your weekly goal and your
    birth date (your maximum heart rate comes from your age). To change them later, tap the week
    and choose *Settings*. Without a birth date it uses the birth year in your Garmin profile.
+   Changing your birth date or max heart rate re-scores this week's workouts, and last week's
+   while that week can still change.
    Installed from the store, PointTally also has the same
    settings in Garmin Connect on your phone. The last line of *Settings* says which version is
-   installed: `1.0.0-b3` is the third beta, before the store release.
+   installed: one ending in `-b` and a number, such as `1.0.0-b3`, is a beta.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
-4. **Answer a check** when one appears: tap the week, then *To check*. The question says where to
-   look in the watch's activity history.
+4. **Answer a check** when one appears: tap the week, then *To check*. The workout's average heart
+   rate is in the watch's activity history.
 5. **Log the rest.** *Manual entries* adds points for a gym class or an event.
 
 ## Accuracy and limits
@@ -160,6 +162,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch except the store-only ones, the installer and the how-to |
 | `Build-Store.cmd [-Beta]` | Build the store upload file in `dist\store\` from a release, with the store's own app ID (`-Beta`: the store beta's), and print the version to type into the upload form |
+| `Fill-Store.cmd` | Write the store page's words to `dist\store\text\` as text files ready to paste, filling the placeholders from `%USERPROFILE%\.garmin\store-vars.env` on your own PC |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

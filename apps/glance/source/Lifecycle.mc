@@ -50,6 +50,9 @@ module Lifecycle {
         Switches.migrate(thisYear());
         snapSettings();
         StepAlert.storeSetting();
+        // A max HR or birth date changed while the app was closed (ROADMAP #036). Before the
+        // wake, so a goal it reaches is marked silently, not alerted later.
+        Rescore.apply();
         try {
             Rebuild.wake(Rebuild.TRIGGER_OPENED);
         } catch (e) {
@@ -76,6 +79,7 @@ module Lifecycle {
         snapSettings();
         StepAlert.storeSetting();
         storeMaxHr();
+        Rescore.apply();
         try {
             if (WatchUi has :getCurrentView) {
                 var view = WatchUi.getCurrentView()[0];
@@ -83,6 +87,10 @@ module Lifecycle {
                     view.show(view.data.age);
                 } else if (view instanceof SettingsMenu) {
                     view.refresh();
+                } else if (view instanceof DayView) {
+                    view.onShow();
+                } else if (view instanceof QuestionView) {
+                    view.reload();
                 }
             }
         } catch (e) {

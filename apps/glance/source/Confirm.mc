@@ -19,6 +19,10 @@ module Confirm {
     //! The bottom of the window when the average isn't known or isn't trusted: low enough to
     //! score nothing on heart rate, so the window's low end is the session's no-HR score.
     const FLOOR_BPM = 40;
+    //! The top of an unknown session's window: above any max HR, where the score is the same as
+    //! at 100%. Not the max HR itself, which a stored answer would keep after it changed
+    //! (ROADMAP #036).
+    const CEILING_BPM = 240;
 
     function answers() as Array<Array<Number>> {
         var value = Store.get(Store.KEY_ANSWERS);
@@ -46,11 +50,11 @@ module Confirm {
     //! The window a rebuilt row's range came from (D-033, D-036): its band, or from FLOOR_BPM
     //! when the samples were too few to trust (its low end is the no-HR score) or there was no
     //! heart rate at all.
-    function rebuiltWindow(row as Array<Number>, maxHr as Number) as Array<Number> {
+    function rebuiltWindow(row as Array<Number>) as Array<Number> {
         var avgX10 = row[Store.S_AVG_X10];
         var band = Rebuild.band(row[Store.S_DURATION] / 60);
         if (row[Store.S_HR_SOURCE] == Store.HR_NONE || avgX10 < 0) {
-            return [FLOOR_BPM, maxHr] as Array<Number>;
+            return [FLOOR_BPM, CEILING_BPM] as Array<Number>;
         }
         // Rounded as Rebuild.scoreRow rounds the average it scored.
         var avg = (avgX10 + 5) / 10;
@@ -75,8 +79,8 @@ module Confirm {
     }
 
     //! A new answer for a row as rebuilt, its window not yet narrowed.
-    function freshAnswer(rebuilt as Array<Number>, maxHr as Number) as Array<Number> {
-        var window = rebuiltWindow(rebuilt, maxHr);
+    function freshAnswer(rebuilt as Array<Number>) as Array<Number> {
+        var window = rebuiltWindow(rebuilt);
         return [rebuilt[Store.S_START], window[0], window[1], rebuilt[Store.S_LOW], rebuilt[Store.S_EST],
                 rebuilt[Store.S_HIGH], rebuilt[Store.S_FLAGS], rebuilt[Store.S_HR_SOURCE], 0] as Array<Number>;
     }
@@ -84,8 +88,8 @@ module Confirm {
     //! The answer a yes or no to `line` leaves: yes, the window starts at the line; no, it ends
     //! just below it. `restart` drops earlier answers first ("Answer again").
     function narrowed(row as Array<Number>, old as Array<Number>?, yes as Boolean, line as Number,
-                      restart as Boolean, maxHr as Number) as Array<Number> {
-        var answer = old != null && !restart ? old.slice(0, null) : freshAnswer(rebuiltRow(row, old), maxHr);
+                      restart as Boolean) as Array<Number> {
+        var answer = old != null && !restart ? old.slice(0, null) : freshAnswer(rebuiltRow(row, old));
         if (yes) {
             answer[Store.A_FROM] = line;
         } else {
@@ -191,19 +195,23 @@ module Confirm {
         var checks = new Checks();
         var row = Store.sessionAt(checks.rows, start);
         // A frozen week never changes (Week.FREEZE_SEC), whatever the screens offer.
-        if (row == null || checks.maxHr <= 0 || !checks.editable(row)) {
+        if (row == null || !checks.editable(row)) {
             return false;
         }
-        var answer = narrowed(row, checks.answerFor(start), yes, line, restart, checks.maxHr);
+        var maxHr = checks.maxHrFor(row);
+        if (maxHr <= 0) {
+            return false;
+        }
+        var answer = narrowed(row, checks.answerFor(start), yes, line, restart);
         if (!putAnswer(checks.answers, answer, start)) {
             return false;
         }
-        var scored = applied(row, answer, checks.maxHr, checks.schema);
+        var scored = applied(row, answer, maxHr, checks.schema);
         if (!Store.upsertSession(scored)) {
             Rebuild.storeFail("sessions");
         }
         Week.update();
-        journal(yes ? "yes" : "no", line, answer, row, scored, checks.maxHr);
+        journal(yes ? "yes" : "no", line, answer, row, scored, maxHr);
         finish();
         return true;
     }
@@ -237,25 +245,27 @@ module Confirm {
 
     //! Applies every stored answer whose row doesn't show it: after a kill between the two
     //! writes, or a background wake that wrote the rows back without it. Runs at every app
-    //! open. Returns how many rows it mended.
+    //! open. Returns how many rows it mended. A frozen week's rows are left alone, or a new max
+    //! HR would move them.
     function reapply() as Number {
         var checks = new Checks();
-        if (checks.maxHr <= 0) {
-            return 0;
-        }
         var mended = 0;
         for (var i = 0; i < checks.answers.size(); i++) {
             var answer = checks.answers[i];
             var row = Store.sessionAt(checks.rows, answer[Store.A_START]);
-            if (row == null) {
+            if (row == null || !checks.editable(row)) {
                 continue;
             }
-            var scored = applied(row, answer, checks.maxHr, checks.schema);
+            var maxHr = checks.maxHrFor(row);
+            if (maxHr <= 0) {
+                continue;
+            }
+            var scored = applied(row, answer, maxHr, checks.schema);
             if (shows(row, scored)) {
                 continue;
             }
             if (Store.upsertSession(scored)) {
-                journal("heal", -1, answer, row, scored, checks.maxHr);
+                journal("heal", -1, answer, row, scored, maxHr);
                 mended++;
             } else {
                 Rebuild.storeFail("sessions");
@@ -317,13 +327,13 @@ module Confirm {
 
     //! "128+ bpm", "under 128 bpm" or "128-131 bpm": what the answers say about the average.
     //! Without `unit`, the same without " bpm", where the round screen is short of room.
-    function answerText(row as Array<Number>, answer as Array<Number>, maxHr as Number, unit as Boolean) as String {
-        var text = answerWindow(row, answer, maxHr);
+    function answerText(row as Array<Number>, answer as Array<Number>, unit as Boolean) as String {
+        var text = answerWindow(row, answer);
         return unit ? text + " bpm" : text;
     }
 
-    function answerWindow(row as Array<Number>, answer as Array<Number>, maxHr as Number) as String {
-        var rebuilt = rebuiltWindow(rebuiltRow(row, answer), maxHr);
+    function answerWindow(row as Array<Number>, answer as Array<Number>) as String {
+        var rebuilt = rebuiltWindow(rebuiltRow(row, answer));
         var from = answer[Store.A_FROM];
         var to = answer[Store.A_TO];
         if (from > rebuilt[0] && to < rebuilt[1]) {
@@ -341,7 +351,6 @@ module Confirm {
 class Checks {
 
     var schema as Schema;
-    var maxHr as Number;
     var today as Number;
     var rows as Array<Array<Number>>;
     var answers as Array<Array<Number>>;
@@ -351,15 +360,6 @@ class Checks {
 
     public function initialize() {
         schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
-        maxHr = 0;
-        try {
-            maxHr = MaxHr.current(schema);
-        } catch (e) {
-            maxHr = 0;
-        }
-        if (maxHr <= 0) {
-            maxHr = Store.number(Store.KEY_MAX_HR, 0);
-        }
         today = Clock.today().value();
         rows = Store.sessions();
         answers = Confirm.answers();
@@ -371,6 +371,17 @@ class Checks {
 
     function answerFor(start as Number) as Array<Number>? {
         return Confirm.answerIn(answers, start);
+    }
+
+    //! The max HR on the session's own day (MaxHr.on), or the last one resolved; 0 for none.
+    function maxHrFor(row as Array<Number>) as Number {
+        var maxHr = 0;
+        try {
+            maxHr = MaxHr.on(schema, new Time.Moment(Week.sessionDay(row, schema)));
+        } catch (e) {
+            maxHr = 0;
+        }
+        return maxHr > 0 ? maxHr : Store.number(Store.KEY_MAX_HR, 0);
     }
 
     function dayOfRow(row as Array<Number>) as Number {
@@ -401,7 +412,11 @@ class Checks {
     //! everything else that day (D-033). `answer` is the window so far, null for none.
     function questionWith(row as Array<Number>, answer as Array<Number>?) as Array<Number>? {
         // The API build asks nothing: a tentative row waits for the exact average.
-        if (!AppTraits.HR_QUESTIONS || maxHr <= 0 || row[Store.S_HIGH] <= row[Store.S_LOW]) {
+        if (!AppTraits.HR_QUESTIONS || row[Store.S_HIGH] <= row[Store.S_LOW]) {
+            return null;
+        }
+        var maxHr = maxHrFor(row);
+        if (maxHr <= 0) {
             return null;
         }
         var rest = dayWith(row, true)[Week.D_LOW];
@@ -409,7 +424,7 @@ class Checks {
             return null;
         }
         var window = answer != null ? [answer[Store.A_FROM], answer[Store.A_TO]] as Array<Number>
-                                    : Confirm.rebuiltWindow(row, maxHr);
+                                    : Confirm.rebuiltWindow(row);
         var lines = Confirm.hrLines(Confirm.session(row), maxHr, window[0], window[1], schema);
         for (var i = 0; i < lines.size(); i++) {
             if (lines[i][2] > rest) {
@@ -435,8 +450,8 @@ class Checks {
 
     //! What answering would do: [the day's low points after it, 1 if another question follows].
     function preview(row as Array<Number>, yes as Boolean, line as Number, restart as Boolean) as Array<Number> {
-        var answer = Confirm.narrowed(row, answerFor(row[Store.S_START]), yes, line, restart, maxHr);
-        var scored = Confirm.applied(row, answer, maxHr, schema);
+        var answer = Confirm.narrowed(row, answerFor(row[Store.S_START]), yes, line, restart);
+        var scored = Confirm.applied(row, answer, maxHrFor(row), schema);
         // The day as it would be, then the question as it would be on that day.
         var saved = rows;
         rows = [] as Array<Array<Number>>;

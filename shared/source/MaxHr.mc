@@ -9,6 +9,11 @@ module MaxHr {
     //! Today's max HR from the settings and the Garmin profile. Reads Properties and
     //! UserProfile, so callers that need it every second should cache it.
     function current(schema as Schema) as Number {
+        return on(schema, Time.now());
+    }
+
+    //! The max HR on the day of `when`: today's settings, with the age on that day (ROADMAP #036).
+    function on(schema as Schema, when as Time.Moment) as Number {
         // Each a switch plus a box (ROADMAP settings-switches); Switches says which applies.
         var overrideBpm = Switches.overrideBpm();
         var birthYear = Switches.birthYear();
@@ -23,7 +28,7 @@ module MaxHr {
                 birthYear = profileYear;
             }
         }
-        var today = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        var today = Gregorian.info(when, Time.FORMAT_SHORT);
         var age = ageOn(birthYear, birthMonth, birthDay, today.year as Number, today.month as Number, today.day);
         return resolve(overrideBpm, age, schema.maxHrFormula);
     }

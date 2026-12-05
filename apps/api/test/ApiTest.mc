@@ -38,7 +38,7 @@ function api_asksNoQuestions(logger as Logger) as Boolean {
     var row = apiRow(3600, 100, 200);
     apiSetup([row] as Array<Array<Number>>);
     var checks = new Checks();
-    var maxHr = checks.maxHr;
+    var maxHr = checks.maxHrFor(row);
     var question = checks.question(row, false);
     var pending = checks.pending().size();
     apiTeardown();

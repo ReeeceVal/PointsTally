@@ -98,7 +98,8 @@ glance to publish", which narrows D-032's two listings to one for now.
       with its throwaway key when `apps/glance` or `shared/` changes, so a packaging error fails
       the PR. `ci-store-export` (PR #176), `build-store` (issue #168, PR #186).
 - [x] Store assets under `tools/store/assets/`, made by `tools/store/assets.py` from the
-      approved screens: icon 500×500, hero 1440×720, five square screenshots, each within the
+      screens in the simulator's watch pictures (store-day-shots, 3 Dec): icon 500×500,
+      hero 1440×720, five square screenshots, each within the
       size limits below. Repo checks: no brand words in them or in the listing text.
       `store-images` (issue #169, PR #180).
 - [x] `tools/store/listing.md`: the description, what's new and the permission notes, ready to
@@ -226,8 +227,8 @@ wake. Strings need titles and descriptions; keep the on-watch menu as the main p
 | Asset | Size | Limit | Source |
 |---|---|---|---|
 | Store icon | 500×500 sRGB, 10 px padding, solid non-black background, no Garmin marks | 300 KB | the launcher icon's tally-mark ring, redrawn large |
-| Hero image | 1440×720 | ~2 MB | a VA5 frame with the glance and the week; no text, so one version serves all languages |
-| Screenshots | square (non-square is stretched) | 150 KB each, PNG | `tools/screens/approved/`: glance, week, a day, the check question, goal reached |
+| Hero image | 1440×720 | ~2 MB | the simulator's watch pictures: the glance on a VA5, the week on a fenix 7X; no text of our own, so one version serves all languages |
+| Screenshots | square (non-square is stretched) | 150 KB each, PNG | in the simulator's watch pictures, VA5 and fenix 7X taking turns (user, 3 Dec): week, a day, the day list, the check question, the glance |
 | On-watch store icon | 128×128 | optional | skip |
 
 **Listing text** must, by the App Review Guidelines (4a, 4b, 1c, 3c, 2b): list every feature and

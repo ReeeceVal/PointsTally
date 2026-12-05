@@ -24,6 +24,8 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
   anywhere: app name, icon, strings, colours, store metadata, code, comments, docs, commit
   messages or PR titles. Say "the wellness rewards programme". The repo checks and the
   commit-msg hook enforce this, with no exceptions. The parent folder name is legacy and doesn't count.
+  The one place the name appears is the store description, typed in when pasting over the
+  `{{PROGRAMME}}` placeholder in `tools/store/listing.md`; the repo never holds it (D-042).
 - **Build only what has an agreed spec.** D-032 makes a production glance app the product,
   but each roadmap item (#028, #016, #032, #033, #029) is built only once its spec in
   `docs/features/` is agreed with the user (a small item's issue is its spec, see
@@ -43,6 +45,14 @@ wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.m
 - **Never commit or push to `main`.** Every change goes through a squash-merged PR. See
   [Git workflow](#git-workflow) and `CONTRIBUTING.md`. The repo will become public, so nothing
   personal (watch data, logs, settings, keys) gets committed. `tools/ci/repo_checks.py` enforces this.
+
+## Talking to the user
+
+Keep chat short, with every line relevant or actionable. The user should see at a glance what
+happened, what comes next, and any critical decision that is theirs, with your recommendation.
+Leave out the working and the detail they don't need to act on. This is a principle, not a
+template: never drop a failure, a risk or something left unchecked to be brief, and go longer
+when the user asks or the decision needs it.
 
 ## Planning process
 
@@ -281,7 +291,10 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
   ID as the #027 spike it grew from, and the watch keeps the file name an app was first
   installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
-  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both).
+  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both). A store install gets a
+  generated name (the VA5's beta is `GBQA5923`): `pull_watch.ps1` finds it by its settings file,
+  creates its log and saves it as `TALLYSTORE_<name>.TXT`, and the quality report reads that copy
+  once it has logged (`--source` picks one; `store-log-name`).
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
   - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened, a steps
     event at a new step tier) continues or starts a **job** that rebuilds the newest history entry with no session row, from
@@ -300,6 +313,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     walking every bpm (that tripped the watchdog). Asked only when the answer changes the day.
     Answers live in `answers`, which **only the foreground writes**: the background rewrites
     `sessions`, so `Confirm.reapply` (every app open) puts back any answer a row lost (`heal`).
+    `Rescore.mc` (#036, foreground only): every app open and max HR or birth date change scores
+    the rows that can still change again, through `Rebuild.score` with the max HR of each row's own day
+    (`Checks.maxHrFor`), writes only those that differ and journals `RESCORE` lines.
     `Manual.mc` (#029): manual entries, 50/100/200/300 points, labels append-only, editable only
     in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
@@ -470,7 +486,7 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 10 = training, 11 = walk.
 - **Missed-workout check:** plug the watch in and double-click `Check-Watch.cmd`. It runs
   `tools\pull_watch.ps1` (MTP copy of `LOGS\*` and the last 28 days of FIT files into the
-  gitignored `watch_data\`, read-only on the watch), then `py tools\check_sessions.py`. That
+  gitignored `watch_data\`; its one write is a store install's missing log), then `py tools\check_sessions.py`. That
   script matches each FIT activity to a `SESSION` (start ±2 s), reports MISSING / MISMATCH /
   ORPHAN with a diagnosis from the `EVENT` trail, and prints one table per Saturday-start week
   with the PointTally total. It skips activities from before the first log line unless given

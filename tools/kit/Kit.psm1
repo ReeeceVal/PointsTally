@@ -133,5 +133,15 @@ function Get-KitVersion([string]$Version, [string]$Commit, [string[]]$Tags, [swi
     return $null
 }
 
-Export-ModuleMember -Function Get-Problem, Read-KitModelList, Get-KitApp, Find-KitModel, Test-KitUnzipped, Format-InstallReport, Get-KitVersion `
+# Whether a watch's settings file (GARMIN\Apps\SETTINGS\<name>.SET) is a store install of the
+# glance app (store-log-name): it holds the glance app's own keys, which the field's and other
+# apps' don't, under a name none of the repo's sideloaded apps use. Name is the file's name
+# without its extension.
+function Test-StoreTallySetting([string]$Name, [byte[]]$Bytes) {
+    if (@('PointTally', 'ReconSpike', 'Tally', 'TallyWidget') -contains $Name) { return $false }
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($Bytes)
+    return $text.Contains('weeklyGoal') -and $text.Contains('stepAlerts')
+}
+
+Export-ModuleMember -Function Get-Problem, Read-KitModelList, Get-KitApp, Find-KitModel, Test-KitUnzipped, Format-InstallReport, Get-KitVersion, Test-StoreTallySetting `
     -Variable Problems, StillStuck, ReportName

@@ -9,12 +9,11 @@ import Toybox.WatchUi;
 //! headline (ROADMAP #040):
 //!
 //!            TUE 6 · WALK 45 MIN
-//!             Was your average
+//!             Check average HR
 //!                133+ bpm?
 //!        ----|-----[==o==]--------    133 = 70% over the watch's ~129 +/-4
-//!        From the activity's history
 //!          [  No   ]   [  Yes  ]
-//!          [100 pts]   [200 pts]
+//!          [  100  ]   [  200  ]
 //!
 //! The strip shows why it asks: the watch's estimate and its band reach across the line. Tapping
 //! No or Yes answers; Start, or a tap elsewhere, opens the answer list, which says what each
@@ -44,9 +43,9 @@ class QuestionView extends WatchUi.View {
 
     function reload() as Void {
         var checks = new Checks();
-        maxHr = checks.maxHr;
         row = Store.sessionAt(checks.rows, start);
         var current = row;
+        maxHr = current != null ? checks.maxHrFor(current) : 0;
         question = current != null ? checks.question(current, restart) : null;
         day = current != null ? checks.dayOfRow(current) : 0;
         recordAppPeak();
@@ -77,14 +76,13 @@ class QuestionView extends WatchUi.View {
             return;
         }
         var bpm = q[0];
-        line(dc, h * 24 / 100, Graphics.FONT_TINY, "Was your average", Graphics.COLOR_WHITE);
-        line(dc, h * 34 / 100, Graphics.FONT_LARGE, bpm.format("%d") + "+ bpm?", Palette.PENDING);
+        line(dc, h * 26 / 100, Graphics.FONT_TINY, "Check average HR", Graphics.COLOR_WHITE);
+        line(dc, h * 37 / 100, Graphics.FONT_LARGE, bpm.format("%d") + "+ bpm?", Palette.PENDING);
         if (current[Store.S_HR_SOURCE] == Store.HR_NONE || current[Store.S_AVG_X10] < 0) {
-            line(dc, h * 50 / 100, Graphics.FONT_TINY, "The watch kept no", Graphics.COLOR_WHITE);
-            line(dc, h * 58 / 100, Graphics.FONT_TINY, "heart rate for it", Palette.PENDING);
+            line(dc, h * 51 / 100, Graphics.FONT_TINY, "The watch kept no", Graphics.COLOR_WHITE);
+            line(dc, h * 59 / 100, Graphics.FONT_TINY, "heart rate for it", Palette.PENDING);
         } else {
-            strip(dc, h * 52 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Rebuild.band(minutes));
-            line(dc, h * 67 / 100, Graphics.FONT_XTINY, "From the activity's history", Palette.DIM);
+            strip(dc, h * 55 / 100, bpm, (current[Store.S_AVG_X10] + 5) / 10, Rebuild.band(minutes));
         }
         buttons(dc, h * 72 / 100, q);
     }
@@ -120,7 +118,7 @@ class QuestionView extends WatchUi.View {
         dc.drawText(lx, y - small * 9 / 10, font, bpm.format("%d") + " = " + pct.format("%d") + "%", center);
     }
 
-    //! No and Yes, side by side, each with the points the session would earn.
+    //! No and Yes, side by side, each with the points the session would earn (just the number).
     function buttons(dc as Graphics.Dc, top as Number, q as Array<Number>) as Void {
         var w = dc.getWidth();
         var cx = w / 2;
@@ -138,7 +136,7 @@ class QuestionView extends WatchUi.View {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x + bw / 2, top + bh * 33 / 100, Graphics.FONT_TINY, labels[i], center);
             dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + bw / 2, top + bh * 74 / 100, Graphics.FONT_XTINY, points[i].format("%d") + " pts", center);
+            dc.drawText(x + bw / 2, top + bh * 74 / 100, Graphics.FONT_XTINY, points[i].format("%d"), center);
         }
         buttonsTop = top;
     }

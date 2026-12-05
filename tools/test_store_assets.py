@@ -55,7 +55,7 @@ class CommittedImages(unittest.TestCase):
 
     def test_screenshots_are_square_png_of_one_size_under_150_kb(self):
         self.assertEqual(len(assets.SCREENSHOTS), 5)
-        for file, _, _ in assets.SCREENSHOTS:
+        for file, _, _, _ in assets.SCREENSHOTS:
             name = f"screenshot-{file}.png"
             width, height = dimensions(path(name))
             self.assertEqual((width, height), (assets.SHOT_SIZE, assets.SHOT_SIZE), name)
@@ -77,7 +77,7 @@ class Drawing(unittest.TestCase):
             self.assertLessEqual(abs(got - want), 2)
 
     def test_glance_screenshot_is_on_plain_black_and_fills_the_width(self):
-        pixels = assets.screenshot(assets.APPROVED, "midweek-glance", "glance")
+        pixels = assets.glance_face(assets.APPROVED, "midweek-glance")
         size = assets.SHOT_SIZE
         lit = [x for y in range(size) for x in range(size) if any(pixels[(y * size + x) * 3:(y * size + x) * 3 + 3])]
         self.assertGreaterEqual((max(lit) - min(lit)) / size, 0.85)
@@ -87,7 +87,7 @@ class Drawing(unittest.TestCase):
 
     def test_a_missing_screen_says_which(self):
         with self.assertRaisesRegex(FileNotFoundError, "midweek-glance"):
-            assets.screen(os.path.join(HERE, "nowhere"), "midweek-glance", "card")
+            assets._load(os.path.join(HERE, "nowhere"), "vivoactive5", "midweek-glance")
 
 
 if __name__ == "__main__":
