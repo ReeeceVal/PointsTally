@@ -49,6 +49,26 @@ class CommittedImages(unittest.TestCase):
                 for y in range(size) for x in range(size) if min(x, y, size - 1 - x, size - 1 - y) < 10]
         self.assertTrue(all(p == background for p in edge))
 
+    def test_watch_icon_is_128_square_on_a_black_disc(self):
+        self.assertEqual(dimensions(path("watch-icon-24bit.png")), (128, 128))
+        size, _, pixels = png.read_png(path("watch-icon-24bit.png"), alpha=True)
+        self.assertEqual(pixels[3], 0, "transparent outside the disc")
+        inside = (6 * size + 64) * 4  # inside the disc, above the ring
+        self.assertEqual(pixels[inside:inside + 4], bytes((0, 0, 0, 255)))
+
+    def test_watch_icons_are_under_300_kb(self):
+        for name in ("watch-icon-24bit.png", "watch-icon-64color.png"):
+            self.assertLessEqual(os.path.getsize(path(name)), 300 * KB, name)
+
+    def test_64_colour_watch_icon_is_opaque_and_only_uses_the_palette(self):
+        self.assertEqual(dimensions(path("watch-icon-64color.png")), (128, 128))
+        with open(path("watch-icon-64color.png"), "rb") as f:
+            self.assertEqual(f.read(26)[25], 2, "colour type 2 is RGB: no alpha channel")
+        size, _, pixels = png.read_png(path("watch-icon-64color.png"))
+        self.assertEqual(set(pixels) - set(assets.MIP_LEVELS), set())
+        self.assertEqual(pixels[:3], bytes(3), "black outside the disc")
+        self.assertEqual((size, size, pixels), assets.watch_icon_64(), "run py tools/store/assets.py to rewrite it")
+
     def test_banner_is_1440_by_720_under_2_mb(self):
         self.assertEqual(dimensions(path("banner.png")), (1440, 720))
         self.assertLessEqual(os.path.getsize(path("banner.png")), 2000 * KB)
@@ -73,6 +93,17 @@ class Drawing(unittest.TestCase):
         size, _, pixels = launcher_icon.draw(56)
         self.assertEqual(pixels[3], 0)
         top = (5 * size + 28) * 4  # the ring's start, at the top
+        for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
+            self.assertLessEqual(abs(got - want), 2)
+
+    def test_watch_icon_matches_the_committed_one_and_draws_the_ring(self):
+        icon = assets.watch_icon()
+        self.assertEqual(icon, png.read_png(path("watch-icon-24bit.png"), alpha=True),
+                         "run py tools/store/assets.py to rewrite it")
+        size, _, pixels = icon
+        side = size * assets.GLANCE_ICON_BOX[2] / (2 * assets.GLANCE_ICON_REACH)
+        y = round((size - side) / 2 + 5 * side / launcher_icon.DESIGN)  # the ring's start, at the top
+        top = (y * size + size // 2) * 4
         for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
             self.assertLessEqual(abs(got - want), 2)
 
