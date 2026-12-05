@@ -3,7 +3,8 @@
     py tools/ci/changes.py docs-only <base> <head>    # prints "true" or "false"
     py tools/ci/changes.py docs-only --paths a.md b   # the same, for a list of paths
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
-    py tools/ci/changes.py affected --paths a b       # the same, for a list of paths
+    py tools/ci/changes.py affected --paths a b       # the same, for a list of paths (a workflow
+                                                      # path counts as every app: it can't look inside)
     py tools/ci/changes.py ci [field|glance|widget|api]   # all of it, as GitHub step outputs
     py tools/ci/changes.py release                    # whether the watch checks run, likewise
 
@@ -72,10 +73,13 @@ JUNGLES = {
     "widget": ("apps/widget/monkey.jungle",),
     "api": ("apps/api/monkey.jungle",),
 }
-# What the store export reads beyond the source: a packaging error or a scaled launcher icon
-# shows up when one of these changes, so the export runs then, as well as for a release.
+# What the store export reads beyond the shared source: a packaging error or a scaled launcher
+# icon shows up when one of these changes, so the export runs then, as well as for a release.
+# palette/ and layout/ hold the code only some watches build, and the export is CI's only build
+# of every watch outside a release (compile_check.py builds them before a push, where there's an SDK).
 STORE_INPUTS = ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/",
-                "apps/glance/resources/drawables/", "tools/ci/store_export.py")
+                "apps/glance/resources/drawables/", "apps/glance/palette/", "apps/glance/layout/",
+                "tools/ci/store_export.py")
 POWERSHELL_SUFFIXES = (".ps1", ".psm1", ".psd1")
 POWERSHELL_PATHS = ("tools/kit/", WORKFLOW)
 API = "https://api.github.com"
@@ -198,9 +202,11 @@ def simulator_job(text):
 
 def simulator_job_changed(base, head):
     """Whether the workflow's change between two commits reaches the app jobs. Anything that
-    can't be read counts as a change."""
+    can't be read counts as a change. Like changed_paths, it compares head with where it left
+    base, so a simulator change main made since then doesn't count."""
     try:
-        before = _git("show", f"{base}:{WORKFLOW}")
+        fork = _git("merge-base", base, head).strip()
+        before = _git("show", f"{fork}:{WORKFLOW}")
         after = _git("show", f"{head}:{WORKFLOW}")
     except subprocess.CalledProcessError:
         return True

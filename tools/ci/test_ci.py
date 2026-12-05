@@ -303,7 +303,8 @@ class ChangesTest(unittest.TestCase):
 
     def test_store_inputs(self):
         for path in ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/54/x.png",
-                     "apps/glance/resources/drawables/launcher_icon.png", "tools/ci/store_export.py"):
+                     "apps/glance/resources/drawables/launcher_icon.png", "tools/ci/store_export.py",
+                     "apps/glance/palette/mip/Colours.mc", "apps/glance/layout/fr165/Layout.mc"):
             self.assertTrue(ch.store_inputs_changed([path]), path)
         self.assertFalse(ch.store_inputs_changed(["apps/glance/source/Week.mc",
                                                   "apps/glance/resources/strings/strings.xml"]))
