@@ -12,7 +12,7 @@
 - Needs first: your Personal API key (you have one from the PC check)
 - Affects: decides whether the API version gets built for real
 - Runs alongside: publishing the store app, which it doesn't touch
-- Verdict (5 Dec): **go**, on condition the real build reads replies as text, not JSON
+- Verdict (5 Dec): **go**, if replies are read as text
 - Next: the real build's spec, starting with a private store beta
 
 ## Changes
@@ -22,7 +22,7 @@
 - It logs what Garmin answered, how big it was and how long it took.
 - It changes no points yet: it only records what it would set.
 - It asks about every workout in a week that can still change.
-- It asks only when the phone is connected, never on a timer of its own.
+- It asks only with the phone connected, never on a timer.
 - A PC script puts your key on the watch, no simulator needed.
 - You do three walks with the phone nearby, then we read the log.
 
