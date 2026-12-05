@@ -12,7 +12,8 @@
 - Needs first: your Personal API key (you have one from the PC check)
 - Affects: decides whether the API version gets built for real
 - Runs alongside: publishing the store app, which it doesn't touch
-- Next: you agree this; the agent builds the test build
+- Verdict (5 Dec): **go**, on condition the real build reads replies as text, not JSON
+- Next: the real build's spec, starting with a private store beta
 
 ## Changes
 
@@ -90,9 +91,9 @@ call 4 to 6 is a no-go, written up in Verification.
   `api`; `changes.py affected` maps `apps/glance/` changes to it too (`test_ci.py`).
 
 **The fetch (background, simulator over the PC's internet)**
-- [ ] A string property `apiKey` (a `password` setting), read only in the background, never
+- [x] A string property `apiKey` (a `password` setting), read only in the background, never
   journalled, printed or shown: `API_ASK` records only its length (review, simulator).
-- [ ] Token: `POST /personalapitoken-service/personal-api/personal-api-key/token` with
+- [x] Token: `POST /personalapitoken-service/personal-api/personal-api-key/token` with
   `Authorization: ApiKey <key>`, plain-text response, kept in Storage for 23 h (the 24 h
   lifetime #107 measured, renewed an hour early) and dropped on a 401 (simulator).
 - [ ] For every session with no answer in a week that hasn't frozen (not only tentative ones):
@@ -105,7 +106,7 @@ call 4 to 6 is a no-go, written up in Verification.
   same request again as plain text, searched for the two fields, so both costs are measured.
 - [ ] Failure codes are journalled, never thrown: no phone (`BLE_*`), `-402`/`-403`, 401 (key
   expired), 429 (simulator, by a wrong key and with the PC offline).
-- [ ] Asks only on the app's own wakes (hourly, and after a workout) and only when
+- [x] Asks only on the app's own wakes (hourly, and after a workout) and only when
   `phoneConnected`, else journals `API_NOPHONE,<now>,<sessions due>`; nothing without a key. At
   most 6 replies a wake, none started after 15 s. A session Garmin doesn't list is asked about
   again after 50 min, and after 3 such replies only every 12 h; a request the phone never carried
@@ -116,7 +117,7 @@ call 4 to 6 is a no-go, written up in Verification.
   fixed-length placeholder (`apiKey` = 200 × `~`, `api_key.py placeholder`), padding the key
   with `~`; the app strips trailing `~`. Placeholder found once (ASCII or UTF-16), length
   unchanged, else refuse (`test_api_key.py`).
-- [ ] The patched file loads in the simulator (copied to its SETTINGS folder) and on the VA5
+- [x] The patched file loads in the simulator (copied to its SETTINGS folder) and on the VA5
   (`GARMIN\Apps\SETTINGS\TALLYAPI.SET`), shown by the journalled key length (simulator, watch).
 - [x] The script never prints the key and overwrites nothing without `--replace`
   (`test_api_key.py`).
@@ -124,7 +125,7 @@ call 4 to 6 is a no-go, written up in Verification.
 **Numbers for the go/no-go**
 - [ ] 20 background fetches that got a reply, on the watch, memory before and after each
   (Your call 4). Count distinct `<reply>` numbers per wake, not lines.
-- [ ] Three real sessions: minutes from save to a matching `API` line, and
+- [x] Three real sessions: minutes from save to a matching `API` line, and
   its average against `personal_api.py fetch` for the same walk (Your call 5).
 - [x] `quality_report.py --app api` reads `TALLYAPI*` logs as it reads the widget's.
 - [ ] Repo checks pass; no key, token or watch data committed (CI).
@@ -238,3 +239,36 @@ watch; revoke the key in Garmin Connect if it was ever exposed.
   set by the phone connection, not the API. Memory: 43.7 → 45.6 KB on a `-104`, 43.9 → 50.3 KB
   on a 200 with one activity; background peak still 51.7 KB. Fetches that got a reply so far: 4 of
   20 (the 12 `-104` asks carried no response, so they don't count towards the memory mark).
+- 5 Dec, the VA5 logs (`TallyApi.TXT` and `.BAK`, 30 Nov to 5 Dec):
+  - Session 3 (strength, 45 min, 3 Dec 16:02, ended 16:47): no phone at 17:51 and 18:51
+    (`API_NOPHONE`); the 19:51 ask matched, **103 bpm, equal to the FIT file's average**, 183
+    minutes after the end. The token was renewed (200, 1,182 chars: its length varies). Memory
+    44.9 → 51.7 KB.
+  - **Out of memory, 2 Dec 19:51:21** (`CIQ_LOG.BAK`, `Failed invoking <symbol>`, PointTally
+    API): 8 s after asking about the 29 Nov run (5 km, offset 1). The next wake logged `KILLED`.
+    A run's summary is about 4.0 KB as JSON (80 fields) against 2.0–2.8 KB for strength, walks
+    and indoor cardio (the PC's stored summaries, Oct–Nov), so the run is the largest reply and
+    the only one asked about that crashed. The JSON-to-text fallback can't help: out of memory
+    ends the process, it doesn't return `-403`. Background peak 52.7 KB before the crash.
+  - After the crash the 29 Nov run was never asked about again, and no `API_UNFINISHED` line was
+    journalled; by 3 Dec only the newest session was due. Not explained; for the real build.
+  - The `-104` failures (no phone) were journalled every time, no crash. Not seen: a 401, a 429,
+    a token dropped on a 401.
+
+### Verdict (5 Dec 2026): go, with conditions
+
+- Heart rate (the point of the spike): **3 of 3** sessions matched the FIT file and the PC's
+  `averageHR` to the bpm (64, 128, 103).
+- Arrival (Your call 5): met all three times. Every match came at the first ask with the phone
+  connected (12, 141 and 183 minutes after the end); the wait is the phone, not Garmin.
+- Key (Your call 6): met. The PC-written key loaded first time (length 133) and every token
+  exchange returned 200.
+- Memory (Your call 4): **not met.** 5 replies of the 20, and one crash, on a run. Walks and
+  strength sessions fit (peak 51.7 KB of 64).
+- Go, because the heart rate is exact and arrives as soon as the phone connects. Conditions
+  for the real build:
+  1. Read every reply as text, searched for the two fields, never parsed into a Dictionary,
+     and measure a run's reply before anything else.
+  2. Explain the missed retry after the crash, the late 53 bpm rebuild of the 29 Nov run and the
+     two max HRs (196 against 158 or 150) before the API settles any score.
+  3. Test a 401 (expired key) and the key box in the phone settings in a private store beta.
