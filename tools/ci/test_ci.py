@@ -251,20 +251,67 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), pair)
         self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair)
 
-    def test_affected_both(self):
-        both = ["field", "glance", "widget", "api"]
-        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), both)
-        self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), both)
-        self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), both)
-        self.assertEqual(ch.affected_apps(["tools/ci/monkeyc.sh"]), both)
-        self.assertEqual(ch.affected_apps([".github/workflows/ci.yml"]), both)
-        self.assertEqual(ch.affected_apps(["reference/2027.csv"]), both)
-        self.assertEqual(ch.affected_apps(["something/new.txt"]), both)
+    def test_affected_every_app(self):
+        every = ["field", "glance", "widget", "api"]
+        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), every)
+        self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), every)
+        self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), every)
+        self.assertEqual(ch.affected_apps(["shared/source/Version.mc"]), every)
+        self.assertEqual(ch.affected_apps(["tools/ci/monkeyc.sh"]), every)
+        self.assertEqual(ch.affected_apps(["tools/ci/simrun.py"]), every)
+        self.assertEqual(ch.affected_apps([".github/workflows/ci.yml"]), every)
+
+    def test_paths_no_app_builds_run_no_app(self):
+        for path in ("tools/quality_report.py", "tools/test_quality_report.py", "tools/sim.ps1",
+                     "tools/kit/Kit.psm1", "tools/store/assets/banner.png", "tools/store/assets.py",
+                     "tools/ci/test_ci.py", "tools/ci/changes.py", "tools/ci/repo_checks.py",
+                     "tools/ci/watch_checks.py", "reference/2027.csv", "Check-Watch.cmd",
+                     "something/new.txt"):
+            self.assertEqual(ch.affected_apps([path]), [], path)
+        self.assertEqual(ch.affected_apps([".github/workflows/ci.yml"], workflow_reaches_apps=False), [])
+
+    def test_the_store_export_runs_only_the_glance(self):
+        self.assertEqual(ch.affected_apps(["tools/ci/store_export.py"]), ["glance"])
+
+    def test_every_jungle_builds_only_from_its_apps_inputs(self):
+        # A new folder in a monkey.jungle must join APP_INPUTS, or its changes wouldn't run CI.
+        self.assertEqual(ch.uncovered_jungle_paths(), [])
+        for jungles in ch.JUNGLES.values():
+            for jungle in jungles:
+                self.assertTrue(ch.jungle_paths(jungle), jungle)
+
+    def test_jungle_paths_fill_in_variables(self):
+        self.assertIn("tools/glance_demo", ch.jungle_paths("tools/screens/screens.jungle"))
+        self.assertIn("apps/glance/source", ch.jungle_paths("apps/widget/monkey.jungle"))
+        self.assertIn("apps/field/manifest.xml", ch.jungle_paths("apps/field/monkey.jungle"))
+
+    def test_simulator_job_reads_the_image_and_the_job(self):
+        text = ("env:\n  TESTER_IMAGE: img@1\njobs:\n  repo:\n    runs-on: x\n"
+                "  simulator:\n    name: Build\n    steps: []\n  watches:\n    runs-on: y\n")
+        self.assertEqual(ch.simulator_job(text),
+                         ["  TESTER_IMAGE: img@1", "  simulator:", "    name: Build", "    steps: []"])
+        other = text.replace("runs-on: x", "runs-on: z").replace("runs-on: y", "runs-on: w")
+        self.assertEqual(ch.simulator_job(text), ch.simulator_job(other))
+        self.assertNotEqual(ch.simulator_job(text), ch.simulator_job(text.replace("img@1", "img@2")))
+
+    def test_powershell_runs_only_for_powershell(self):
+        for paths in (["tools/sim.ps1"], ["tools/kit/Kit.psm1"], ["tools/ci/PSScriptAnalyzerSettings.psd1"],
+                      ["tools/kit/models.json"], [".github/workflows/ci.yml"]):
+            self.assertTrue(ch.powershell_needed(paths), paths)
+        for paths in (["apps/glance/source/Week.mc"], ["tools/quality_report.py"], ["Check-Watch.cmd"], []):
+            self.assertFalse(ch.powershell_needed(paths), paths)
+
+    def test_store_inputs(self):
+        for path in ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/54/x.png",
+                     "apps/glance/resources/drawables/launcher_icon.png", "tools/ci/store_export.py"):
+            self.assertTrue(ch.store_inputs_changed([path]), path)
+        self.assertFalse(ch.store_inputs_changed(["apps/glance/source/Week.mc",
+                                                  "apps/glance/resources/strings/strings.xml"]))
 
     def test_affected_docs_only_runs_neither(self):
         self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
 
-    def test_affected_no_paths_runs_both(self):
+    def test_affected_no_paths_runs_every_app(self):
         self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget", "api"])
         self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget", "api"])
 
@@ -284,8 +331,88 @@ class ChangesTest(unittest.TestCase):
 
     def test_ci_runs_everything_without_a_range(self):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
-                         ["docs-only=false", 'apps=["field","glance","widget","api"]'])
+                         ["docs-only=false", 'apps=["field","glance","widget","api"]', "powershell=true",
+                          "store=true", "tested="])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
+
+    def _outputs(self, event_name, paths, tested=None, workflow_changed=True):
+        event = ({"pull_request": {"base": {"sha": "a"}, "head": {"sha": "b"}}} if event_name == "pull_request"
+                 else {"before": "a", "after": "b"})
+        with mock.patch.object(ch, "event_range", return_value=("a", "b")), \
+                mock.patch.object(ch, "changed_paths", return_value=paths), \
+                mock.patch.object(ch, "simulator_job_changed", return_value=workflow_changed), \
+                mock.patch.object(ch, "tested_as_pr", return_value=tested) as asked:
+            lines = ch.ci_outputs(event_name, event, "glance")
+        return dict(line.split("=", 1) for line in lines), asked
+
+    def test_ci_a_glance_change(self):
+        out, _ = self._outputs("pull_request", ["apps/glance/source/Week.mc"])
+        self.assertEqual((out["apps"], out["powershell"], out["store"], out["run"]),
+                         ('["glance","widget","api"]', "false", "false", "true"))
+
+    def test_ci_a_tool_change_runs_no_app(self):
+        out, _ = self._outputs("pull_request", ["tools/quality_report.py", "tools/kit/Kit.psm1"])
+        self.assertEqual((out["apps"], out["powershell"], out["run"]), ("[]", "true", "false"))
+
+    def test_ci_the_store_export_runs_for_a_release_or_packaging(self):
+        out, _ = self._outputs("pull_request", ["shared/source/Version.mc"])
+        self.assertEqual(out["store"], "true")
+        out, _ = self._outputs("pull_request", ["apps/glance/manifest.xml"])
+        self.assertEqual(out["store"], "true")
+
+    def test_ci_a_release_runs_every_app_whatever_it_changed(self):
+        every = '["field","glance","widget","api"]'
+        out, _ = self._outputs("pull_request", ["shared/source/Version.mc", "tools/version.py"])
+        self.assertEqual((out["apps"], out["store"]), (every, "true"))
+        # The sweep itself, not shared/'s inputs: a release that only touched a tool still runs all.
+        with mock.patch.object(ch, "watch_checks_needed", return_value=True):
+            out, _ = self._outputs("pull_request", ["tools/quality_report.py"])
+        self.assertEqual((out["apps"], out["store"], out["run"]), (every, "true", "true"))
+        lines = ch.ci_outputs("workflow_dispatch", {"inputs": {"watches": "true"}}, "field")
+        self.assertIn(f"apps={every}", lines)
+        self.assertEqual(lines[-1], "run=true")
+
+    def test_ci_a_workflow_change_outside_the_simulator_job_runs_no_app(self):
+        out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=False)
+        self.assertEqual((out["apps"], out["powershell"]), ("[]", "true"))
+        out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=True)
+        self.assertEqual(out["apps"], '["field","glance","widget","api"]')
+
+    def test_ci_a_tested_merge_runs_nothing_again(self):
+        out, _ = self._outputs("push", ["apps/glance/source/Week.mc", "tools/sim.ps1"], tested=215)
+        self.assertEqual((out["apps"], out["powershell"], out["store"], out["tested"], out["run"]),
+                         ("[]", "false", "false", "215", "false"))
+        out, _ = self._outputs("push", ["apps/glance/source/Week.mc"], tested=None)
+        self.assertEqual((out["apps"], out["tested"]), ('["glance","widget","api"]', ""))
+
+    def test_ci_a_pr_never_asks_whether_it_was_tested(self):
+        _, asked = self._outputs("pull_request", ["apps/glance/source/Week.mc"])
+        asked.assert_not_called()
+
+    def test_tested_as_pr(self):
+        tree = ch._git("rev-parse", "HEAD^{tree}").strip()
+        sha = ch._git("rev-parse", "HEAD").strip()
+        pulls = [{"number": 7, "merge_commit_sha": sha, "head": {"sha": "h"}}]
+        passed = {"check_runs": [{"conclusion": "success"}]}
+
+        def api(answers):
+            return lambda path: next(value for prefix, value in answers if path.startswith(prefix))
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "o/r"}):
+            cases = (
+                ([("commits/" + sha, pulls), ("git/commits/h", {"tree": {"sha": tree}}),
+                  ("commits/h/check-runs", passed)], 7),
+                ([("commits/" + sha, pulls), ("git/commits/h", {"tree": {"sha": "other"}})], None),
+                ([("commits/" + sha, pulls), ("git/commits/h", {"tree": {"sha": tree}}),
+                  ("commits/h/check-runs", {"check_runs": [{"conclusion": "failure"}]})], None),
+                ([("commits/" + sha, [dict(pulls[0], merge_commit_sha="x")])], None),
+            )
+            for answers, expected in cases:
+                with mock.patch.object(ch, "_api", side_effect=api(answers)):
+                    self.assertEqual(ch.tested_as_pr(sha), expected, answers)
+            with mock.patch.object(ch, "_api", side_effect=OSError("offline")):
+                self.assertIsNone(ch.tested_as_pr(sha))
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": ""}):
+            self.assertIsNone(ch.tested_as_pr(sha))
 
     def test_watch_checks_run_for_a_release_or_on_request(self):
         pr = {"pull_request": {"base": {"sha": "abc"}, "head": {"sha": "def"}}}

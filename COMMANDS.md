@@ -65,7 +65,7 @@ then runs as it does in CI, inside the pinned image (`TESTER_IMAGE` in `.github/
 | `python3 tools/gen_shared.py` | Generate the glance app's copies of the rules (before building it) |
 | `docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance` | Build an app (`field` or `glance`) and run its unit tests in the simulator. `$KEY` is any DER key, such as a throwaway made the way `ci.yml` makes one |
 | `python3 -m ruff check tools` | Python lint, at CI's version |
-| `python3 tools/ci/changes.py affected --paths <files>` | Which apps' simulator jobs CI runs for a change |
+| `python3 tools/ci/changes.py affected --paths <files>` | Which apps' simulator jobs CI runs for a change (only the apps those paths are built from) |
 | `docker run --rm -e SCREENS=1 ... tools/ci/monkeyc.sh glance` | The same for the glance app, then capture its screens and compare them with `tools/screens/approved/` (the summary line says what changed; `tools/screens/bin/new/` has the images) |
 | `python3 tools/screens/approve.py` | Accept the captured screens: copy them over the approved ones and rebuild the README's hero strip, to commit with the UI change. `--device fenix7x` (or another set in `compare.py`'s `SETS`) approves that watch's set from `bin/new/<watch>/` into `approved/<watch>/`. It refuses a set whose tour didn't finish (`INCOMPLETE.txt` in its folder) |
 | `bash tools/ci/screen_sets.sh` | Inside the same image: build and tour every other screen set (VA6, FR165, fenix 7X), each compared with `tools/screens/approved/<watch>/`. Exit 1 when a build fails or a tour doesn't finish |
