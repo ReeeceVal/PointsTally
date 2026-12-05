@@ -15,9 +15,10 @@
            (store-screens). Compare a capture with py tools\screens\compare.py --device <id> --new <dir>.
 
     -Project picks the app: field (default, apps\field), glance (apps\glance, the device
-    app with the glance) or widget (apps\widget, PointTally Widget for watches without glances,
-    ROADMAP #052). The glance's and the widget's builds first regenerate the annotated copies of
-    the shared rule files (tools\gen_shared.py); see that script for why they exist. For both,
+    app with the glance), widget (apps\widget, PointTally Widget for watches without glances,
+    ROADMAP #052) or api (apps\api, PointTally API, the Personal API build, api-watch-spike, whose
+    -Demo adds a walk that just ended). All three first regenerate the annotated copies of
+    the shared rule files (tools\gen_shared.py); see that script for why they exist. For each,
     -Demo seeds Storage with a demo week (tools\glance_demo\GlanceDemo.mc), since the
     simulator has no activity history to rebuild. -Project spike is the old name for glance,
     kept for now. -Device picks another watch model from the app's manifest (the friends' kit
@@ -44,7 +45,7 @@ param(
     [ValidateSet('open', 'close', 'test', 'build', 'screens')]
     [string]$Action = 'open',
     # Which app: the data field (default), the glance app or the widget. 'spike' is the old name for glance.
-    [ValidateSet('field', 'glance', 'widget', 'spike')]
+    [ValidateSet('field', 'glance', 'widget', 'api', 'spike')]
     [string]$Project = 'field',
     [switch]$Demo,
     # The demo's average HR and elapsed time. Max HR is fixed at 190 (age 30).
@@ -77,15 +78,17 @@ if ($Project -eq 'spike') {
 }
 $IsGlance = $Project -eq 'glance'
 $IsWidget = $Project -eq 'widget'
-# Both compile the generated copies of the rules and can seed the demo week.
-$UsesGlanceSource = $IsGlance -or $IsWidget
+$IsApi = $Project -eq 'api'
+# All three compile the generated copies of the rules; the glance app and the widget can seed
+# the demo week.
+$UsesGlanceSource = $IsGlance -or $IsWidget -or $IsApi
 $DefaultDevice = if ($IsWidget) { 'vivoactive4' } else { 'vivoactive5' }
 if (-not $PSBoundParameters.ContainsKey('Device')) {
     $Device = $DefaultDevice
 }
 $ProjectDir = Join-Path $Root "apps\$Project"
 $Jungle = Join-Path $ProjectDir 'monkey.jungle'
-$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } default { 'PointTally.prg' } }
+$PrgName = switch ($Project) { 'glance' { 'Tally.prg' } 'widget' { 'TallyWidget.prg' } 'api' { 'TallyApi.prg' } default { 'PointTally.prg' } }
 $DeviceDir = if ($Device -eq $DefaultDevice) { '' } else { "$Device\" }
 $Prg = Join-Path $ProjectDir "bin\$DeviceDir$PrgName"
 $TestPrg = Join-Path $ProjectDir "bin\test\$DeviceDir$PrgName"
@@ -211,8 +214,8 @@ function Invoke-GlanceDemoBuild {
     # the repo's layout.
     New-Item -ItemType Directory "$dir\apps\field" | Out-Null
     Copy-Item apps\glance -Destination "$dir\apps" -Recurse
-    if ($IsWidget) {
-        Copy-Item apps\widget -Destination "$dir\apps" -Recurse
+    if ($IsWidget -or $IsApi) {
+        Copy-Item "apps\$Project" -Destination "$dir\apps" -Recurse
     }
     Copy-Item apps\field\resources -Destination "$dir\apps\field" -Recurse
     Copy-Item shared -Destination $dir -Recurse
@@ -220,14 +223,17 @@ function Invoke-GlanceDemoBuild {
     Copy-Item tools\glance_demo\GlanceDemo.mc "$app\source\"
     New-Item -ItemType Directory -Force "$app\bin" | Out-Null
 
+    # The API build starts from the glance app's own TallyApp, and its demo adds a walk that
+    # just ended, for the fetch to ask about (api-watch-spike).
     $entry = if ($IsWidget) { 'WidgetApp' } else { 'TallyApp' }
-    $source = "$app\source\$entry.mc"
+    $source = if ($IsApi) { "$dir\apps\glance\source\$entry.mc" } else { "$app\source\$entry.mc" }
+    $seed = if ($IsApi) { 'GlanceDemo.seed(); GlanceDemo.seedRecent();' } else { 'GlanceDemo.seed();' }
     $anchor = '    public function onStart(state as Dictionary?) as Void {'
     $text = [IO.File]::ReadAllText($source)
     if (-not $text.Contains($anchor)) {
         throw "Demo: the line to patch in $entry.onStart() has changed; update tools\sim.ps1."
     }
-    [IO.File]::WriteAllText($source, $text.Replace($anchor, "$anchor`n        GlanceDemo.seed(); // DEMO: seeded week"))
+    [IO.File]::WriteAllText($source, $text.Replace($anchor, "$anchor`n        $seed // DEMO: seeded week"))
 
     Invoke-Compiler "$app\monkey.jungle" "$app\bin\$PrgName"
     return "$app\bin\$PrgName"

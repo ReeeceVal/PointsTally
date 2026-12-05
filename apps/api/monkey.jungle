@@ -1,0 +1,23 @@
+project.manifest = manifest.xml
+
+# PointTally API (api-watch-spike) compiles the glance app's own source, not a copy, as the
+# widget does (ROADMAP #052): every screen, rule, Storage layout and journal line is shared. It
+# leaves out only the glance app's AppTraits, which carries the (:glance_traits) annotation, and
+# adds its own AppTraits and ApiFetch from source/. Its resources are the glance app's plus its
+# own name and the key setting from resources/. gen/shared is tools/gen_shared.py's annotated
+# copy of the rules (run "py tools/gen_shared.py"; Sim.cmd and Deploy-Watch.cmd do it for you).
+#
+# Tests: the rules' own (shared/test) and this build's (test/). The glance app's tests stay in
+# its own build, which also builds every line this one shares.
+sources = ../glance/gen/shared;../glance/source;source;test;../../shared/test
+base.sourcePath = $(sources);../glance/palette/amoled;../glance/layout/standard
+fr165.sourcePath = $(sources);../glance/palette/amoled;../glance/layout/fr165
+fr165m.sourcePath = $(sources);../glance/palette/amoled;../glance/layout/fr165
+fenix7x.sourcePath = $(sources);../glance/palette/mip;../glance/layout/standard
+base.excludeAnnotations = $(base.excludeAnnotations);glance_traits
+
+base.resourcePath = ../glance/resources;resources
+fr165.resourcePath = ../glance/resources;resources;../glance/icons/54
+fr165m.resourcePath = ../glance/resources;resources;../glance/icons/54
+vivoactive6.resourcePath = ../glance/resources;resources;../glance/icons/54
+fenix7x.resourcePath = ../glance/resources;resources;../glance/icons/40

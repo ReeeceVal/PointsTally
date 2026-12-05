@@ -1,3 +1,4 @@
+import Toybox.Background;
 import Toybox.Lang;
 
 //! What differs from the glance app, whose source this widget compiles (ROADMAP #052). The glance
@@ -16,9 +17,14 @@ module AppTraits {
     const PICKER_TEXT = 0x000000;
     //! Its own "OK" and arrows are white on that white too.
     const PICKER_OWN_CONTROLS = true;
+    const HR_QUESTIONS = true;
 
     //! Never shows anything; StepAlert journals the tier as "off".
     function notify(body as String, icon as Number) as String {
         return "off";
+    }
+
+    function afterWake() as Void {
+        Background.exit(null);
     }
 }

@@ -48,7 +48,7 @@ SCREENS_JOBS = {"Screens", "CI passed"}
 ROLLUP_JOBS = {"CI passed", "Build and unit tests (vivoactive5)"}
 # Conclusions that say nothing about the code, so a run that ended so is never reused.
 UNUSABLE = {"cancelled", "timed_out", "startup_failure", "stale"}
-APP_JOB_RE = re.compile(r"^Build and unit tests \((?P<app>field|glance|widget)\)$")
+APP_JOB_RE = re.compile(r"^Build and unit tests \((?P<app>field|glance|widget|api)\)$")
 # `gh run view --log` lines: "<job>\t<step>\t<timestamp> <text>".
 LOG_LINE_RE = re.compile(r"^(?P<job>[^\t]*)\t[^\t]*\t(?:\S+Z )?(?P<text>.*)$")
 TEST_RESULT_RE = re.compile(r"^(?P<name>\w+)\s+(?P<result>FAIL|ERROR)\s*$")

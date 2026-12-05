@@ -4,7 +4,7 @@
     py tools/ci/changes.py docs-only --paths a.md b   # the same, for a list of paths
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths
-    py tools/ci/changes.py ci [field|glance|widget]   # both, as GitHub step outputs
+    py tools/ci/changes.py ci [field|glance|widget|api]   # both, as GitHub step outputs
     py tools/ci/changes.py release                    # whether the watch checks run, likewise
 
 "release" prints "run=true" for a PR that changes the version, which every release does, and for
@@ -14,8 +14,9 @@ A change is docs-only when every changed path is Markdown or under docs/. CI the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
 
 "affected" names the apps whose simulator job a change needs (ROADMAP #041): some of
-["field", "glance", "widget"], or [] for a docs-only change. A path under one app's folder runs
-that app, and the glance app's folder runs the widget too, which compiles it (#052); shared/,
+["field", "glance", "widget", "api"], or [] for a docs-only change. A path under one app's folder
+runs that app, and the glance app's folder runs the widget (#052) and the API build
+(api-watch-spike) too, which compile it; shared/,
 tools/ci/, the workflow and any path this list doesn't know run every app.
 
 "ci" reads the GitHub event and prints "docs-only=..." and "apps=..." for $GITHUB_OUTPUT. A PR
@@ -33,17 +34,19 @@ import sys
 
 DOCS_DIRS = ("docs/",)
 DOCS_SUFFIXES = (".md",)
-APPS = ("field", "glance", "widget")
+APPS = ("field", "glance", "widget", "api")
 # Release.cmd changes this in every release, whichever PR carries it.
 RELEASE_FILE = "shared/source/Version.mc"
 # Paths that only some apps build, first match wins. The widget compiles the glance app's
-# source, generated rules and demo (ROADMAP #052), but not its screens tour. Everything else
+# source, generated rules and demo (ROADMAP #052), and so does the API build (api-watch-spike),
+# but neither its screens tour. Everything else
 # (shared/, tools/ci/, the workflow, a new folder) is assumed to reach every app.
 APP_PATHS = (
     (("apps/field/",), {"field"}),
     (("apps/widget/",), {"widget"}),
+    (("apps/api/",), {"api"}),
     (("tools/screens/",), {"glance"}),
-    (("apps/glance/", "tools/glance_demo/", "tools/gen_shared.py"), {"glance", "widget"}),
+    (("apps/glance/", "tools/glance_demo/", "tools/gen_shared.py"), {"glance", "widget", "api"}),
 )
 
 

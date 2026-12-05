@@ -52,6 +52,7 @@ SCOPES = {
     "watch-check": "Check-Watch.cmd, pull_watch, check_sessions, fit_session",
     "glance": "apps/glance: the device app and its glance (D-032)",
     "widget": "apps/widget: PointTally Widget for watches without glances (ROADMAP #052)",
+    "api": "apps/api: PointTally API, the Personal API build (api-watch-spike)",
     "shared": "shared/: the rule code and tests both apps compile",
     "spike": "retired with spikes/ (ROADMAP #027); still accepted so old commits pass",
     "hooks": ".githooks and tools/ci",

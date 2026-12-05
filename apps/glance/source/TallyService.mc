@@ -21,12 +21,12 @@ class TallyService extends System.ServiceDelegate {
     public function onActivityCompleted(
             activity as { :sport as Activity.Sport, :subSport as Activity.SubSport }) as Void {
         Rebuild.onActivityCompleted(activity[:sport], activity[:subSport]);
-        Background.exit(null);
+        AppTraits.afterWake();
     }
 
     public function onTemporalEvent() as Void {
         Rebuild.wake(Rebuild.TRIGGER_TEMPORAL);
-        Background.exit(null);
+        AppTraits.afterWake();
     }
 
     //! Fired at every 1,000 steps. Usually stops at once; at a new step tier it runs a full wake,

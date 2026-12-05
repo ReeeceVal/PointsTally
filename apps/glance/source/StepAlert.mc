@@ -20,7 +20,7 @@ module StepAlert {
         A_ANNOUNCED    // the step points already announced (or marked) that day
     }
 
-    //! Which picture an alert carries. AppTraits.iconFor lists them in this order; a number
+    //! Which picture an alert carries. Notify.iconFor lists them in this order; a number
     //! because the widget, which has no pictures, compiles these alerts too.
     enum {
         ICON_STEPS,
