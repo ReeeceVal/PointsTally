@@ -98,6 +98,11 @@ def row(setting, properties, strings):
         control = f'<span class="value">{html.escape(default)}</span>'
         limits = limits_of(config, strings)
         note = f'<p class="limits">{limits}</p>' if limits else ""
+    elif kind == "password":
+        # Masked, and the phone never shows the value back (api-heart-rate); empty by default.
+        dots = "&bull;" * 6 if default else "&nbsp;"
+        control = f'<span class="value" role="img" aria-label="Masked">{dots}</span>'
+        note = '<p class="limits">Masked; optional</p>'
     else:
         raise ValueError(f"settings.xml has a {kind!r} setting; teach tools/settings_preview.py to draw it")
     return f'<div class="row"><div class="line"><span>{title}</span>{control}</div>{note}</div>\n'

@@ -22,6 +22,9 @@ Current release: `1.0.1`
   heart rate and speed, using the programme's published tables.
 - **Asks when it isn't sure.** A workout close to a points line is marked to check, and one
   yes/no question settles it ("was your average heart rate 132 or more?").
+- **Or asks Garmin instead (optional).** Paste your own Garmin Personal API key into the
+  settings in Garmin Connect on your phone, and each workout takes its exact average heart rate
+  from Garmin once your phone connects, with no question. Without a key nothing changes.
 - **Taps you on the wrist** when today's steps or a workout earn points, when you reach the
   week's goal, when a workout needs checking, and on Saturday morning with last week's result.
   *Settings → Alerts* turns them all off.
@@ -112,7 +115,9 @@ on the watch both run and your alerts arrive twice.
 3. **Train as usual.** Record workouts with the watch's own activities. A few minutes after one
    ends, it appears in the week.
 4. **Answer a check** when one appears: tap the week, then *To check*. The workout's average heart
-   rate is in the watch's activity history.
+   rate is in the watch's activity history. With a Personal API key, a workout waits for your
+   phone instead (the glance says *phone sync*), and only asks if Garmin can't answer within two
+   days. *Settings → Garmin heart rate* shows when Garmin last answered, or that the key expired.
 5. **Log the rest.** *Manual entries* adds points for a gym class or an event.
 
 ## Accuracy and limits

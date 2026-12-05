@@ -77,6 +77,12 @@ class Render(unittest.TestCase):
     def test_text_is_escaped(self):
         self.assertIn("Tally &amp; Co settings", self.page)
 
+    def test_a_password_box_is_masked(self):
+        settings = SETTINGS.replace('<settingConfig type="boolean" />', '<settingConfig type="password" />', 1)
+        page = p.render(settings, STRINGS, PROPERTIES)
+        self.assertIn('aria-label="Masked"', page)
+        self.assertNotIn(">true<", page)
+
     def test_the_page_has_no_scripts(self):
         self.assertNotIn("<script", self.page)
 

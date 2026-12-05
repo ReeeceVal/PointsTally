@@ -38,6 +38,7 @@ WHAT IT DOES
 - Shows the week's total against your goal in your glances. Open it to see each day and what earned its points.
 - Scores your workouts for you. Record them with the watch's own activities, as usual. When one ends, PointTally works out its points from the time, heart rate and speed.
 - Asks when it isn't sure. A workout close to a points line is marked to check, and a yes/no question settles it once you've checked your average heart rate in Garmin Connect.
+- Optional: exact heart rate from Garmin. Paste your own Garmin Personal API key into the app's settings in Garmin Connect, and each workout takes its exact average heart rate once your phone connects, so you won't need to answer heart-rate questions.
 - Lets you add a manual entry for a fitness centre visit, or anything else that earns points but the watch can't measure.
 - Alerts you when you earn points or reach your goal (turn them off in Settings).
 
@@ -62,18 +63,18 @@ LIMITS
 - When the programme changes its table, the app needs an update.
 
 MAYBE LATER
-- An option to fetch each workout's exact heart rate through your phone, so you won't need to answer heart-rate questions.
 - A reminder to log a manual entry when you're at a place you've saved, such as your gym.
 
 BATTERY
 PointTally wakes briefly after each workout and about once an hour, every five minutes only while a workout is waiting to be scored, and for a moment every 1,000 steps.
 
 PRIVACY AND PERMISSIONS
-Once installed it needs no phone, account or internet. Your data stays on your watch. Privacy note: https://reeeceval.github.io/pointtally-privacy/
+Once installed it needs no phone, account or internet. Your data stays on your watch. With a Personal API key, it asks Garmin through your phone for your own workouts' average heart rate; the key goes only to Garmin, never to the developer. Privacy note: https://reeeceval.github.io/pointtally-privacy/
 - Background: to score a workout after it ends and to update the week.
 - Heart-rate history: to work out a workout's average heart rate.
 - Your Garmin profile and activity history: to find finished workouts, and your birth year if you don't enter a birth date.
 - Notifications: for the alerts above.
+- Communications: only if you add a Personal API key, to ask Garmin for your workouts' heart rate through your phone.
 
 IMPORTANT
 PointTally is not a medical device and is for information only. Don't use it to diagnose, treat or monitor any health condition.
