@@ -219,7 +219,8 @@ class PickerValue extends WatchUi.Drawable {
         var last = _fonts.size() - 1;
         var font = _fonts[last];
         for (var i = 0; i < last; i++) {
-            if (dc.getTextWidthInPixels(_text, _fonts[i]) <= dc.getWidth()) {
+            if (dc.getTextWidthInPixels(_text, _fonts[i]) <= dc.getWidth()
+                && Graphics.getFontHeight(_fonts[i]) <= dc.getHeight()) {
                 font = _fonts[i];
                 break;
             }
