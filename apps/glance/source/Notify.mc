@@ -8,9 +8,6 @@ import Toybox.Notifications;
 (:background, :glance_only)
 module Notify {
 
-    //! Every alert's title (ROADMAP recap-wording): the app's name, as the watch shows it.
-    const TITLE = "PointTally";
-
     //! Shows an alert: "sent", or "fail" when the watch refuses or lacks the API (below Connect
     //! IQ 5.1).
     //!
@@ -45,7 +42,7 @@ module Notify {
         if (icon != null) {
             options[:icon] = icon;
         }
-        Notifications.showNotification(TITLE, body.substring(0, body.find("\n")) as String, options);
+        Notifications.showNotification(AppTraits.notifyTitle(), body.substring(0, body.find("\n")) as String, options);
     }
 
     //! The picture for each StepAlert.ICON_* (drawn by tools/alert_icons.py), in that order.

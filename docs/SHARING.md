@@ -196,7 +196,7 @@ packaging and a few things a stranger hits that the author never does:
 | Ages outside 18–64 | Wrong tiers, silently. | #012, or the how-to says 18–64 only for now |
 | Other watch models: the Forerunner 165 and the fenix 7X Sapphire Solar (12 Oct) | Builds, but layout, button-only input and HR history are unchecked off the VA5. The FR165 is near the VA5; the fenix 7X's glance is under half the height, on a MIP screen. | #042's supported-watches criteria (#022, limited to those); #041's screenshots make it cheap |
 | An unaffiliated, no-warranty note | Sharing is distribution, even privately. | The how-to and the zip; the full version is #023 |
-| The log file name | `Deploy-Watch -Project glance` creates `TALLY.TXT`, but the VA5 logs to `ReconSpike.TXT` for an app first installed under that name. A friend's first install is `Tally.prg`, so theirs should be `TALLY.TXT`; confirm on the first friend's watch. | #032 |
+| The log file name | `Deploy-Watch -Project glance` creates `TALLY.TXT`, but the VA5 logs to `ReconSpike.TXT` for an app first installed under that name. A friend's first install is `Tally.prg`, so theirs should be `TALLY.TXT`; still unconfirmed on a friend's watch (the kit is dormant). `docs/CHANNELS.md` has every build's log name. | #032 |
 | The data field | Being cut down (#033); not needed for the week. | Leave it out of the friends' kit until #033 is done. |
 
 **Suggested order:** finish **#032** (part A, then part B: the health screen is the one gap

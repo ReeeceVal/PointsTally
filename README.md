@@ -83,17 +83,16 @@ More watches are planned; see the [roadmap](https://github.com/users/ReeeceVal/p
 
 ## Install
 
-PointTally isn't in the Connect IQ store yet. For now it is installed by copying it onto the
-watch from a PC (sideloading). If you were sent a Tally kit (a zip), unzip it and follow
-*How to install* inside: on Windows an installer does the copying, with no developer tools.
-A school or work laptop may block the installer; the how-to also shows how to copy the app by
-hand.
-Otherwise it needs the developer tools below. A store listing is on the
-[roadmap](https://github.com/users/ReeeceVal/projects/2).
+PointTally is in the Connect IQ store: install it from the Connect IQ app on your phone.
 
-Once it is listed, the store copy will be a separate install from a kit copy. Past weeks won't
-carry over, so keep the kit copy until you no longer need them. Then remove it, because while
-both are on the watch both run and your alerts arrive twice.
+It can also be copied onto the watch from a PC (sideloading). If you were sent a Tally kit (a
+zip), unzip it and follow *How to install* inside: on Windows an installer does the copying,
+with no developer tools. A school or work laptop may block the installer; the how-to also shows
+how to copy the app by hand. Otherwise it needs the developer tools below.
+
+The store copy is a separate install from a sideloaded one. Past weeks don't carry over, so
+keep the sideloaded copy until you no longer need them. Then remove it, because while both are
+on the watch both run and your alerts arrive twice.
 
 ## Using it
 
@@ -159,11 +158,16 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
 | `Approve-Screens.cmd` | Approve a UI change's new screenshots from its CI run |
 | `Catalogue.cmd` | Capture every screen on every watch in GitHub's CI and open one page showing each with the numbers it should show |
-| `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB |
+| `Deploy-Watch.cmd -Project glance` | Build and copy the app to a watch plugged in over USB, where it shows as Tally Dev |
 | `Build-Kit.cmd` | Build the friends' kit zip in `dist\` from a release: the app for every supported watch except the store-only ones, the installer and the how-to |
-| `Build-Store.cmd [-Beta]` | Build the store upload file in `dist\store\` from a release, with the store's own app ID (`-Beta`: the store beta's) and, in the release only, Settings' Health and Write log left out, and print the version to type into the upload form |
+| `Build-Store.cmd [-Beta]` | Build the store upload file in `dist\store\` from a release, with the store's own app ID (`-Beta`: the store beta's) and, in the release only, Settings' Health and Write log left out, and print the version to type into the upload form. A release needs a store beta of its version first |
 | `Fill-Store.cmd` | Write the store page's words to `dist\store\text\` as text files ready to paste, filling the placeholders from `%USERPROFILE%\.garmin\store-vars.env` on your own PC |
 | `Release.cmd -Beta` | Release the next version: opens its pull request (`-Here` puts it in the current branch's instead), and `-Tag` marks it once merged |
+
+Every build from the repo is the dev build: on the watch it is a separate app from the store's,
+named Tally Dev with a DEV badge on its icon, and its logs say `dev` and the commit. Only
+`Build-Store.cmd` makes the store's beta and release. [CHANNELS.md](docs/CHANNELS.md) explains
+the three builds and how a change goes from one to the next.
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
 [COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
@@ -191,6 +195,7 @@ products in each app's `manifest.xml`, so adding a watch to an app means adding 
   about it. `tools/roadmap.py` raises, notes and moves items ([CONTRIBUTING.md](CONTRIBUTING.md#roadmap)).
 - [features/](docs/features/): the spec for each feature, agreed before it's built.
   `Spec.cmd` shows one as a page in the browser, from whichever worktree is building it.
+- [CHANNELS.md](docs/CHANNELS.md): the dev, beta and release builds, and how a change ships.
 - [DECISIONS.md](docs/DECISIONS.md): the choices behind the design, and why.
 - [PLATFORM.md](docs/PLATFORM.md): the Connect IQ facts those decisions rest on.
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, commit messages, pull requests and CI.

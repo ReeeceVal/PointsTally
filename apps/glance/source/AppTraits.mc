@@ -26,6 +26,12 @@ module AppTraits {
     //! build waits for the exact average instead and asks nothing.
     const HR_QUESTIONS = true;
 
+    //! Every alert's title (ROADMAP recap-wording): the app's name, as the watch shows it, so
+    //! the dev build's alerts say Tally Dev beside the store app's (dev-channel).
+    function notifyTitle() as String {
+        return Build.NAME;
+    }
+
     //! Shows an alert: "sent" or "fail" (Notify.notify).
     function notify(body as String, icon as Number) as String {
         return Notify.notify(body, icon);

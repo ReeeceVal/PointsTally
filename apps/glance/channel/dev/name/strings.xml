@@ -1,0 +1,6 @@
+<strings>
+    <!-- The dev build's name in the watch's app list (dev-channel, docs/CHANNELS.md). It
+         overrides resources/strings's AppName, as the folder comes later in the jungle's
+         resource path; Build-Store.cmd leaves this folder out, so the store keeps that name. -->
+    <string id="AppName">Tally Dev</string>
+</strings>

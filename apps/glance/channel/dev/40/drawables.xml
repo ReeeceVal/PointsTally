@@ -1,0 +1,5 @@
+<drawables>
+    <!-- The dev build's icon: the launcher icon with a DEV badge (dev-channel), drawn by
+         tools/store/launcher_icon.py with its dev option. Store builds leave this folder out. -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+</drawables>

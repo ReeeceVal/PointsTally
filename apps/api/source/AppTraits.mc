@@ -15,6 +15,11 @@ module AppTraits {
     //! No yes/no questions: a tentative session waits for the API's exact average (decided 28 Nov).
     const HR_QUESTIONS = false;
 
+    //! Alerts keep the plain name: this test build isn't marked as dev (dev-channel).
+    function notifyTitle() as String {
+        return "PointTally";
+    }
+
     function notify(body as String, icon as Number) as String {
         return Notify.notify(body, icon);
     }
