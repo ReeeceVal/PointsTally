@@ -69,6 +69,14 @@ class CommittedImages(unittest.TestCase):
         self.assertEqual(pixels[:3], bytes(3), "black outside the disc")
         self.assertEqual((size, size, pixels), assets.watch_icon_64(), "run py tools/store/assets.py to rewrite it")
 
+    def test_64_colour_watch_icon_is_flat(self):
+        # Only black and the icon's own flat colours: no bands from a gradient, no edge fringes.
+        size, _, pixels = png.read_png(path("watch-icon-64color.png"))
+        colours = {pixels[i:i + 3] for i in range(0, len(pixels), 3)}
+        self.assertEqual(colours, {bytes(3)} | {bytes(c) for c in assets.MIP_COLOURS.values()})
+        top = (19 * size + size // 2 + 4) * 3  # on the ring, just after its start at the top
+        self.assertEqual(pixels[top:top + 3], bytes(assets.MIP_COLOURS[launcher_icon.PINK]))
+
     def test_banner_is_1440_by_720_under_2_mb(self):
         self.assertEqual(dimensions(path("banner.png")), (1440, 720))
         self.assertLessEqual(os.path.getsize(path("banner.png")), 2000 * KB)
