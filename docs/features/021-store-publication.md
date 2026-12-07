@@ -227,7 +227,7 @@ wake. Strings need titles and descriptions; keep the on-watch menu as the main p
 | Asset | Size | Limit | Source |
 |---|---|---|---|
 | Store icon | 500×500 sRGB, 10 px padding, solid non-black background, no Garmin marks | 300 KB | the launcher icon's tally-mark ring, redrawn large |
-| Hero image | 1440×720 | ~2 MB | the simulator's watch pictures: the glance on a VA5, the week on a fenix 7X; no text of our own, so one version serves all languages |
+| Hero image | 1440×720 | ~2 MB | three of the simulator's watches and the owner's wrist, with the name and an English tagline (`store-hero-banner`, #225); the copy to upload names the programme and is built locally (`assets.py --upload`) |
 | Screenshots | square (non-square is stretched) | 150 KB each, PNG | in the simulator's watch pictures, VA5 and fenix 7X taking turns (user, 3 Dec): week, a day, the day list, the check question, the glance |
 | On-watch store icon | 128×128 | optional | skip |
 

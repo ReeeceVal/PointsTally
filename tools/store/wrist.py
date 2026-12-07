@@ -1,0 +1,73 @@
+"""The banner's wrist: a photo of a vivoactive 5 being worn, cut out of its background, with the
+app's screen laid over the watch's own, for assets.py (store-hero-banner).
+
+photos/wrist-va5.jpg is the owner's photo, saved upright with its metadata stripped. The watch
+there shows the week screen, whose ring the app draws at the very edge of the display, so the
+ring found in the photo (RING_CENTRE, RING_RADIUS: the middle of its stroke) places the display
+exactly. A capture of the same screen has that stroke's middle RING_IN_CAPTURE pixels from its
+centre. Needs Pillow and numpy, like frames.py; CI only checks the finished images.
+"""
+
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PHOTO = os.path.join(HERE, "photos", "wrist-va5.jpg")
+RING_CENTRE = (778.9, 1091.6)   # in the photo's pixels
+RING_RADIUS = 157.9
+RING_IN_CAPTURE = 183.5        # in the capture's pixels
+# The cut-out: skin is warm (red well above blue and green), the strap and the watch are dark
+# and grey, and only near the watch. The pillow behind is a pale, cool grey-blue.
+SKIN_RED_OVER_BLUE = 40
+SKIN_RED_MIN = 110
+STRAP_BOX = (560, 770, 1010, 1370)   # left, top, right, bottom
+STRAP_DARK = 330                     # r + g + b below this
+WATCH_REACH = 215                    # everything this close to the ring's centre is watch
+
+
+def cut_out(screen):
+    """The photo as RGBA with `screen` (a square RGB capture of the week screen) on the watch,
+    and everything but the arm and the watch transparent. Returns (image, the watch's centre)."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter, ImageOps
+    photo = ImageOps.exif_transpose(Image.open(PHOTO)).convert("RGB")
+    a = np.asarray(photo).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    left, top, right, bottom = STRAP_BOX
+    cx, cy = RING_CENTRE
+    keep = ((r - b > SKIN_RED_OVER_BLUE) & (r > SKIN_RED_MIN)) \
+        | ((xs > left) & (xs < right) & (ys > top) & (ys < bottom) & (r + g + b < STRAP_DARK)) \
+        | (np.hypot(xs - cx, ys - cy) < WATCH_REACH)
+    mask = Image.fromarray((keep * 255).astype(np.uint8))
+    mask = mask.filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(7))
+    arm = _connected(np.asarray(mask) > 128, (round(cy), round(cx)))
+    alpha = Image.fromarray((_fill_holes(arm) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))
+    # The display: the capture scaled so its ring lands on the photo's.
+    radius = RING_RADIUS * (screen.width / 2) / RING_IN_CAPTURE
+    side = round(2 * radius)
+    face = screen.resize((side, side), Image.LANCZOS)
+    disc = Image.new("L", face.size, 0)
+    ImageDraw.Draw(disc).ellipse((1, 1, side - 2, side - 2), fill=255)
+    photo.paste(face, (round(cx - side / 2), round(cy - side / 2)), disc.filter(ImageFilter.GaussianBlur(1.2)))
+    photo.putalpha(alpha)
+    return photo, RING_CENTRE
+
+
+def _connected(mask, seed):
+    """The pixels of `mask` reachable from `seed` (row, column), four ways."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    image = Image.fromarray(mask.astype(np.uint8) * 100).copy()  # a view of the array ignores floodfill
+    ImageDraw.floodfill(image, (seed[1], seed[0]), 255)
+    return np.asarray(image) == 255
+
+
+def _fill_holes(mask):
+    """`mask` with every gap it encloses filled: what the border can't reach is inside."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    padded = np.pad(~mask, 1, constant_values=True)
+    image = Image.fromarray(padded.astype(np.uint8) * 100).copy()
+    ImageDraw.floodfill(image, (0, 0), 255)
+    outside = np.asarray(image)[1:-1, 1:-1] == 255
+    return ~outside
