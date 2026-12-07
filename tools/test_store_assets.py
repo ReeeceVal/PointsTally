@@ -153,8 +153,11 @@ class Banner(unittest.TestCase):
             with self.assertRaises(KeyError):
                 assets.programme_name(vars_path)
             with open(vars_path, "a", encoding="utf-8") as f:
-                f.write('PROGRAMME="Acme"\n')
-            self.assertEqual(assets.programme_name(vars_path), "Acme")
+                f.write('PROGRAMME="Acme Rewards"\n')
+            self.assertEqual(assets.programme_name(vars_path), "Acme Rewards")
+            with open(vars_path, "a", encoding="utf-8") as f:
+                f.write("PROGRAMME_SHORT=Acme\n")
+            self.assertEqual(assets.programme_name(vars_path), "Acme", "the short name wins")
 
     def test_the_wrist_photo_carries_no_metadata(self):
         import wrist

@@ -107,7 +107,8 @@ TEXT_RIGHT = 680  # the words end before this, clear of the wrist: a long name s
 # The store's banner names the programme in its tagline, and the repo must never hold that name
 # (D-042), so the committed banner leaves it out. --upload reads it from the same file as the
 # store text (fill_listing.py) and writes the banner to upload into dist/, which git ignores.
-PROGRAMME_KEY = "PROGRAMME"
+# The tagline wants the short form of the name; the store text keeps the full one.
+PROGRAMME_KEYS = ("PROGRAMME_SHORT", "PROGRAMME")  # the first one the file has
 UPLOAD = os.path.join(REPO, "dist", "store", "banner.png")
 
 
@@ -308,15 +309,17 @@ def _font(name, size):
 
 
 def programme_name(vars_path):
-    """The programme's name from the store's vars file (fill_listing.py), never printed."""
+    """The programme's short name (or else its name) from the store's vars file (fill_listing.py),
+    never printed."""
     import fill_listing
     if not os.path.exists(vars_path):
-        raise FileNotFoundError(f"no {vars_path}: it holds {PROGRAMME_KEY}=<name> (see Fill-Store.cmd)")
+        raise FileNotFoundError(f"no {vars_path}: it holds {PROGRAMME_KEYS[0]}=<name> (see Fill-Store.cmd)")
     with open(vars_path, encoding="utf-8") as f:
-        value = fill_listing.read_vars(f.read()).get(PROGRAMME_KEY)
-    if not value:
-        raise KeyError(f"{vars_path} has no {PROGRAMME_KEY}")
-    return value
+        values = fill_listing.read_vars(f.read())
+    for key in PROGRAMME_KEYS:
+        if values.get(key):
+            return values[key]
+    raise KeyError(f"{vars_path} has none of {', '.join(PROGRAMME_KEYS)}")
 
 
 def _write(path, image, alpha=False, filtered=False):
