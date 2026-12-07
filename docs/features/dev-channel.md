@@ -90,7 +90,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 **Agent context**
 - [x] `docs/CHANNELS.md` exists and CLAUDE.md links it in a short "Builds on the watch" section with the one rule: say which build a log or report is from.
 - [x] The stale lines the baseline quiz found are fixed (list below), and CLAUDE.md's glance log-name history moves to `CHANNELS.md`.
-- [ ] A fresh Sonnet agent, given only the repo, answers the ten quiz questions below correctly with high confidence, reading at most 4 files for any one answer. Record its result in Verification.
+- [x] A fresh Sonnet agent, given only the repo, answers the ten quiz questions below correctly with high confidence, reading at most 4 files for any one answer. Record its result in Verification.
 
 ### Approach
 
@@ -145,3 +145,8 @@ Revert the PR. The dev install keeps its ID either way, so a redeploy restores t
 
 - 7 Dec: baseline quiz run (above); code map of every touch point done.
 - 7 Dec: spec agreed in chat; Your call 6 to 10 decided.
+- 7 Dec: built. All 19 Monkey C builds compile (`compile_check.py all`); the built `Tally.prg` holds "Tally Dev" and no "PointTally", so the duplicate AppName overrides. Badge drawn at 40, 54 and 56 px and looked at, enlarged.
+- 7 Dec: `read_iq_prgs` tried on a real store file (`Tally-1.0.0-b6.iq`): 8 `.prg` files listed and read, each holding "PointTally" in plain bytes, so the Tally Dev check can see the name.
+- 7 Dec: `BUILDS.txt` tried on a copy of the real pull. It found the API build's log saved as a store install's (fixed) and two gone store installs' logs (now labelled).
+- 7 Dec: Check-Repo passes (Python, kit and CI tests, lint, compile). `/code-review high`: 5 nits; 4 fixed, the Version row's length left for the watch check.
+- 7 Dec: quiz rerun with a fresh Sonnet agent: all ten answered, high confidence on nine (medium-high on the version, because older logs carry no build), at most 4 files per answer. Still easy to slip on: beta and release share the TALLYSTORE_ prefix (only BUILDS.txt or the version tells them apart), and logs from before this change or from gone installs.

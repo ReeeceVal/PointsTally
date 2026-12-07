@@ -423,9 +423,14 @@ def log_sources(logs, app="glance"):
 
 
 def _unprefixed(name):
-    """A log's name on the watch: TALLYDEV_RECONSPIKE.TXT is RECONSPIKE.TXT."""
+    """A log's name on the watch: TALLYDEV_RECONSPIKE.TXT is RECONSPIKE.TXT, and an old pull's
+    TALLYSTORE_TALLYAPI.TXT (the API build, taken for a store install) is TALLYAPI.TXT."""
     name = name.upper()
-    return name[len(DEV_PREFIX):] if name.startswith(DEV_PREFIX) else name
+    if name.startswith(DEV_PREFIX):
+        return name[len(DEV_PREFIX):]
+    if name.startswith(STORE_PREFIX) and not store_name(name):
+        return name[len(STORE_PREFIX):]
+    return name
 
 
 # ---------------------------------------------------------------- which build wrote each log
@@ -440,7 +445,9 @@ def last_health(path):
         for line in f:
             parts = line.strip().split(",")
             if parts[0] == "HEALTH" and len(parts) >= 3 and maybe_int(parts[1]):
-                found = (int(parts[1]), parts[-1])
+                # Lines before #046 end with a counter, not a version.
+                version = parts[-1] if app_version.parse(split_version(parts[-1])[0]) else None
+                found = (int(parts[1]), version)
     return found
 
 
@@ -515,6 +522,7 @@ def choose_source(sources, wanted=None):
     daily driver, dev-channel), else the dev build's. Reading both would count every activity
     twice, since both rebuild it. With several store installs (the beta and the release), the one
     written to last."""
+    wanted = wanted.lower() if wanted else wanted
     if wanted in (DEV, "kit"):
         return DEV
     if wanted and wanted != "store":

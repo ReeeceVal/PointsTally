@@ -460,6 +460,8 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   `Install-Tally.cmd`) and `How to install.html` (`tools\kit\howto\`). The installer's words and
   model matching are in `Kit.psm1` (tested by `test_kit.ps1`); the USB steps are in `Watch.psm1`,
   which `deploy_watch.ps1` shares. Every failure is a numbered problem screen, never a raw error.
+  The kit is dormant (use it only when the user names it) and is the dev build, so it shows as
+  Tally Dev (`docs/CHANNELS.md`).
 - To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`; `-Project glance` for the
   glance app, which installs as Tally Dev). It builds, copies the app's `.prg` (the field's
   `apps\field\bin\PointTally.prg`, the glance app's `Tally.prg`) to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's

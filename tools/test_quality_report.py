@@ -215,6 +215,7 @@ class ParseGlanceLogTest(unittest.TestCase):
             self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "dev"), "dev")
             # The dev build was the kit copy before dev-channel, and --source still takes that.
             self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "kit"), "dev")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "Dev"), "dev")
 
     # dev-channel: pull_watch.ps1 saves the dev build's log as TALLYDEV_<its name on the watch>.
     def test_the_dev_builds_log_is_found_by_its_prefix(self):
@@ -234,7 +235,7 @@ class ParseGlanceLogTest(unittest.TestCase):
     def test_builds_txt_names_the_build_of_every_log(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.write(tmp, "TALLYDEV_ReconSpike.TXT", [health_line() + ",1.0.1+dev.3f2a9c1"])
-            self.write(tmp, "TALLYDEV_TALLY.TXT", [""])
+            self.write(tmp, "TALLYDEV_TALLY.TXT", [health_line()])
             self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [health_line() + ",1.0.1-b5+beta"])
             self.write(tmp, "TALLYSTORE_HXYZ1234.TXT", [health_line() + ",1.0.0"])
             self.write(tmp, "POINTTALLY.TXT", ["SESSION,1"])
@@ -251,7 +252,7 @@ class ParseGlanceLogTest(unittest.TestCase):
         self.assertEqual(qr.build_of("GC3K1411.TXT", "1.0.0-b7"), "glance app, install not found")
         self.assertIn("the data field", rows["POINTTALLY.TXT"])
         self.assertRegex(rows["TALLYDEV_ReconSpike.TXT"], r"ReconSpike\.TXT\s+dev\s.*1\.0\.1\+dev\.3f2a9c1$")
-        self.assertRegex(rows["TALLYDEV_TALLY.TXT"], r"TALLY\.TXT\s+dev\s+none\s+-$")
+        self.assertRegex(rows["TALLYDEV_TALLY.TXT"], r"TALLY\.TXT\s+dev\s+2026-\S+ \S+\s+-$")
         self.assertRegex(rows["TALLYSTORE_GBQA5923.TXT"], r"GBQA5923\.TXT\s+store beta\s")
         self.assertIn("store (its build not logged yet)", rows["TALLYSTORE_HXYZ1234.TXT"])
 
@@ -259,6 +260,10 @@ class ParseGlanceLogTest(unittest.TestCase):
         # Pulls before dev-channel saved the API test build's log as if a store install's.
         self.assertIsNone(qr.store_name("TALLYSTORE_TallyApi.TXT"))
         self.assertEqual(qr.log_owner("TALLYSTORE_TallyApi.TXT"), "api")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "TALLYSTORE_TallyApi.TXT")
+            self.assertEqual(list(qr.log_sources([tmp], "api")), ["dev"])
+            self.assertEqual(qr.log_sources([tmp]), {})
         self.assertEqual(qr.store_name("TALLYSTORE_GC460442.TXT"), "GC460442")
 
     def test_the_build_is_split_off_the_version(self):
