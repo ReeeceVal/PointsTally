@@ -7,7 +7,7 @@ up a day or two later.
 [![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
-Current release: `1.0.0`
+Current release: `1.0.1`
 
 ![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
