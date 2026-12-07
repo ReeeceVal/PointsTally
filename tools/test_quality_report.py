@@ -227,10 +227,6 @@ class ParseGlanceLogTest(unittest.TestCase):
             self.assertEqual([os.path.basename(p) for p in sources["dev"]],
                              ["TALLYDEV_RECONSPIKE.BAK", "TALLYDEV_RECONSPIKE.TXT", "TALLYDEV_TALLY.TXT"])
             self.assertEqual(sorted(sources), ["GBQA5923", "dev"])
-            self.assertTrue(qr.dev_log("TALLYDEV_RECONSPIKE.TXT"))
-            self.assertTrue(qr.dev_log("ReconSpike.TXT"))
-            self.assertFalse(qr.dev_log("TALLYSTORE_GBQA5923.TXT"))
-            self.assertFalse(qr.dev_log("TALLYWIDGET.TXT"))
 
     def test_builds_txt_names_the_build_of_every_log(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -443,6 +439,22 @@ class PersonalApiTest(unittest.TestCase):
         rows = self.api_rows([(T0, 143.0)])
         self.assertEqual(qr.update_ledger({}, rows, BANDS, "2026-12-07", channel="dev")[T0]["channel"], "dev")
         self.assertEqual(qr.update_ledger({}, rows, BANDS, "2026-12-07")[T0]["channel"], "")
+
+    def test_another_builds_rebuild_never_blends_into_an_entry(self):
+        # The dev build and the store beta both rebuild the same activity, under the same start.
+        beta = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07", channel="beta")
+        kept = dict(beta[T0])
+        qr.update_ledger(beta, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="dev")
+        self.assertEqual(beta[T0], kept)
+        # A store log that names no build yet, and an entry from before dev-channel, still update.
+        store = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07", channel="store")
+        qr.update_ledger(store, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="beta")
+        self.assertEqual((store[T0]["channel"], store[T0]["last_seen"]), ("beta", "2026-12-08"))
+        old = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07")
+        qr.update_ledger(old, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="dev")
+        self.assertEqual(old[T0]["channel"], "dev")
+        self.assertFalse(qr.same_build("beta", "release"))
+        self.assertFalse(qr.same_build("store", "dev"))
 
     def test_an_old_ledger_without_the_column_loads_and_is_filled(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -742,6 +754,12 @@ class SharedTest(unittest.TestCase):
         self.assertIn('return Version.VERSION + " dev 3f2a9c1";', text)
         self.assertIn('const NAME = "Tally Dev";', text)
         self.assertIn("(:background, :glance)\nmodule Build {", text)
+
+    def test_a_dirty_dev_build_logs_dirty_and_shows_a_star(self):
+        # The Version row stays the length checked on the watch; the log keeps the word.
+        text = ss.build_text("dev", "3f2a9c1-dirty")
+        self.assertIn('return Version.VERSION + "+dev.3f2a9c1-dirty";', text)
+        self.assertIn('return Version.VERSION + " dev 3f2a9c1*";', text)
 
     def test_store_builds_log_their_channel_and_show_the_plain_version(self):
         for channel in ("beta", "release"):

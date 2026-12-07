@@ -118,11 +118,12 @@ def commit(root=REPO_ROOT):
 
 def build_text(channel, sha):
     """Build.mc for one channel: dev logs "+dev.<sha>" and shows " dev <sha>"; beta and release
-    log "+beta" / "+release" and show the version plain."""
+    log "+beta" / "+release" and show the version plain. On the watch a dirty build's "-dirty" is
+    a "*", so the Version row stays as long as the one checked on the VA5 (1.0.1 dev bdc4775)."""
     if channel not in CHANNELS:
         raise ValueError(f"channel must be one of {', '.join(CHANNELS)}, not {channel!r}")
     logged = f"+dev.{sha}" if channel == "dev" else f"+{channel}"
-    shown = f" dev {sha}" if channel == "dev" else ""
+    shown = f" dev {sha.replace('-dirty', '*')}" if channel == "dev" else ""
     return BUILD_TEMPLATE.format(channel=channel, commit=sha, name=NAMES[channel], logged=logged,
                                  shown=shown, version_example="1.0.1" + logged)
 

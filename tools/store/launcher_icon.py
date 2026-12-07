@@ -238,9 +238,13 @@ def draw_dev(size):
     """The dev build's icon: the watch's launcher icon of that size, as it is on disk, with the
     DEV badge over its bottom-right corner (RGBA)."""
     width, height, data = png.read_png(LAUNCHER_ICONS[size], alpha=True)
+    if (width, height) != (size, size):
+        # The badge is placed for this size: on another, it would land in the wrong pixels.
+        raise ValueError(f"{os.path.relpath(LAUNCHER_ICONS[size], REPO)} is {width} x {height} px, "
+                         f"not {size} x {size}; redraw it at its size first")
     out = bytearray(data)
     for (x, y), colour in dev_badge_pixels(size).items():
-        i = (y * size + x) * 4
+        i = (y * width + x) * 4
         out[i:i + 4] = bytes((*colour, 255))
     return width, height, bytes(out)
 

@@ -374,13 +374,6 @@ def store_name(path):
     return rest or None
 
 
-def dev_log(path):
-    """Whether this is the dev build's log as pull_watch.ps1 saves it (TALLYDEV_RECONSPIKE.TXT),
-    or as the watch names it, in a pull from before dev-channel (ReconSpike.TXT, TALLY.TXT)."""
-    name = os.path.splitext(os.path.basename(path).upper())[0]
-    return name.startswith(DEV_PREFIX) or name in APPS["glance"]["files"]
-
-
 def log_owner(path):
     """The app whose log file this is, by the longest of APPS' names it starts with (so
     TALLYWIDGET.TXT is the widget's, not the glance app's TALLY), or None. A store install's log
@@ -772,12 +765,18 @@ def read_ledger(path):
 def update_ledger(ledger, rows, bands, today, app="glance", channel=""):
     """Upserts one entry per rebuilt session in this pull, labelled with the app that rebuilt it.
     A pull's newer facts replace older ones, an empty value never overwrites a known one,
-    first_seen is kept, and entries that have rotated out of the log stay. Returns the ledger."""
+    first_seen is kept, and entries that have rotated out of the log stay. Returns the ledger.
+
+    Every build on the watch rebuilds the same activity (dev-channel), under the same start: an
+    entry stays the build's that first wrote it, so another build's rebuild never blends into it
+    (see same_build)."""
     for row in rows:
         if row.recon is None:
             continue
         new = ledger_row(row, bands, today, app, channel)
         old = ledger.get(new["start"])
+        if old is not None and not same_build(old.get("channel", ""), channel):
+            continue
         if old is not None:
             for key, value in old.items():
                 if key in new and new[key] in ("", None) and value not in ("", None):
@@ -787,6 +786,16 @@ def update_ledger(ledger, rows, bands, today, app="glance", channel=""):
             new["version"] = old.get("version") or new["version"]
         ledger[new["start"]] = {k: str(v) for k, v in new.items()}
     return ledger
+
+
+def same_build(old, new):
+    """Whether a ledger entry written from channel `old` may take a pull's facts from channel
+    `new`. An empty channel (an entry from before dev-channel, or a caller that names none) and
+    "store" (a store install whose log names no build yet, so it may be beta or release) match
+    any store build; dev never matches a store build, nor beta release."""
+    if not old or not new or old == new:
+        return True
+    return "store" in (old, new) and DEV not in (old, new)
 
 
 def fill_api(ledger, api):

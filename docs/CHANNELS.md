@@ -15,7 +15,7 @@ something the user saw on their watch, sideload, or ship to the store (`dev-chan
 | Name in the app list | **Tally Dev**, icon with an orange **DEV** badge | PointTally | PointTally |
 | Notification title | Tally Dev | PointTally | PointTally |
 | Settings' Health and Write log | Shown | Shown | Hidden (`DevItems.mc`, `hide-dev-settings`) |
-| Version row (Settings, Health) | `1.0.1 dev 3f2a9c1` (the commit; `-dirty` if built from uncommitted changes) | `1.0.1-b5` | `1.0.1` |
+| Version row (Settings, Health) | `1.0.1 dev 3f2a9c1` (the commit; `*` after it if built from uncommitted changes, which the `HEALTH` line spells `-dirty`) | `1.0.1-b5` | `1.0.1` |
 | `HEALTH` line's last column | `1.0.1+dev.3f2a9c1` | `1.0.1-b5+beta` | `1.0.1+release` |
 | Log on the watch (`GARMIN\Apps\LOGS\`) | `ReconSpike.TXT` on the user's VA5 (the name it was first installed under, as the #027 spike); `TALLY.TXT` on a fresh install | `<generated>.TXT` (a store install gets a generated file name, like `GC460442`) | `<generated>.TXT` |
 | Saved by a watch pull (`watch_data\logs\`) | `TALLYDEV_ReconSpike.TXT` | `TALLYSTORE_<generated>.TXT` | `TALLYSTORE_<generated>.TXT` |

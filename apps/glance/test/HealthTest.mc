@@ -193,7 +193,10 @@ function health_unknownThisWeekCountsOnlyThisWeeksPlusQuestion(logger as Logger)
 function build_repoBuildIsMarkedDev(logger as Logger) as Boolean {
     Test.assertEqual(Build.CHANNEL, "dev");
     Test.assertEqual(Build.logged(), Version.VERSION + "+dev." + Build.COMMIT);
-    Test.assertEqual(Build.shown(), Version.VERSION + " dev " + Build.COMMIT);
+    // The Version row: the commit, with a dirty build's "-dirty" shortened to "*".
+    var shown = Version.VERSION + " dev " + (Build.COMMIT.substring(0, 7) as String);
+    Test.assertEqual(Build.shown().substring(0, shown.length()) as String, shown);
+    Test.assertMessage(Build.shown().length() <= shown.length() + 1, "the Version row should stay short");
     Test.assertEqual(AppTraits.notifyTitle(), "Tally Dev");
     return true;
 }
