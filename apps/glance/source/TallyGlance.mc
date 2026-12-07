@@ -214,8 +214,6 @@ class TallyGlance extends WatchUi.GlanceView {
         return [prevLow + todayLow, todayLow, prevHigh + todayHigh - prevLow - todayLow, unknown] as Array<Number>;
     }
 
-    //! "14:20" when the rebuild hasn't run for STALE_SEC, so a stalled app says so rather than
-    //! showing an old total as current (VISION principle 3).
     //! [workouts waiting for the phone, 1 if Garmin refused the key], as Week.update stored them
     //! (ApiState.updateGlance); [0, 0] without a key.
     function apiGlance() as Array<Number> {
@@ -223,6 +221,8 @@ class TallyGlance extends WatchUi.GlanceView {
         return value instanceof Array && value.size() == 2 ? value as Array<Number> : [0, 0] as Array<Number>;
     }
 
+    //! "14:20" when the rebuild hasn't run for STALE_SEC, so a stalled app says so rather than
+    //! showing an old total as current (VISION principle 3).
     function staleSince() as String? {
         var week = Store.week();
         if (week == null) {

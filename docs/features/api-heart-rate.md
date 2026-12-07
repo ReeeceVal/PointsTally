@@ -231,6 +231,10 @@ needed. The API test app is gone either way; its history was its own.
 
 ### Verification
 
+- 7 Dec, CI screens: the glance peaked at 53.0 KB (main 44.0), over its 48 KB budget, since the
+  glance loads the background's code and the fetch code is about 9 KB. The user raised the
+  budget to 56 KB (`tools/screens/compare.py`; the watch's limit is 64). Trimming the code is
+  left for later.
 - 5 Dec, the spike's three loose ends, from `TallyApi.TXT`/`.BAK` and `GBQA5923.TXT`:
   - **The missed retry after the 2 Dec crash.** The journal's sequence numbers run on with no
     gap (62, 63, 64), so no line was lost after the crash. The `HEALTH` line printed 17 minutes

@@ -34,9 +34,10 @@ DEFAULT_NEW = os.path.join(HERE, "bin", "new")
 DEFAULT_APPROVED = os.path.join(HERE, "approved")
 # Peak memory per screen kind, in bytes. The glance's limit is 64 KB on every supported watch;
 # #016 set 40 KB, raised to 48 (three quarters) when #020's alerts took the glance to 40.2,
-# since the glance loads the background's code too. The app views have no budget yet, so only
-# their peak is reported.
-BUDGETS = {"glance": 48 * 1024}
+# since the glance loads the background's code too, and to 56 (seven eighths) when
+# api-heart-rate's fetch code took it to 53. The app views have no budget yet, so only their peak
+# is reported.
+BUDGETS = {"glance": 56 * 1024}
 # The screen sets CI checks (store-screens): one watch per screen type on the store's launch list
 # (the glance app's manifest), each against its own approved images in approved/<folder>/.
 # "covers" are the listed watches it stands for; test_ci.py checks each is in exactly one set.

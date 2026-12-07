@@ -504,13 +504,13 @@ class ScreensCompareTest(unittest.TestCase):
         return cmp.compare(new, approved)
 
     def test_a_glance_near_its_budget_warns_but_passes(self):
-        problems, warnings, _ = self.compare(int(47 * 1024))
+        problems, warnings, _ = self.compare(int(55 * 1024))
         self.assertEqual(problems, [])
-        self.assertEqual(warnings, ["NEAR BUDGET,glance,47.0 KB of 48 (98%)"])
+        self.assertEqual(warnings, ["NEAR BUDGET,glance,55.0 KB of 56 (98%)"])
 
     def test_well_under_is_quiet_and_over_fails(self):
         self.assertEqual(self.compare(int(40.2 * 1024))[:2], ([], []))  # #020's peak on 4 Nov
-        problems, warnings, _ = self.compare(49 * 1024)
+        problems, warnings, _ = self.compare(57 * 1024)
         self.assertEqual(warnings, [])
         self.assertTrue(problems[0].startswith("OVER BUDGET,goal-glance"))
 
@@ -543,7 +543,7 @@ class ScreenSetsTest(unittest.TestCase):
         problems, _, summary = cmp.compare(new, approved, "fr165")
         self.assertEqual(problems, ["NEW,fr165/goal-week,no approved image",
                                     "MISSING,fr165/stale-glance,approved but not captured"])
-        self.assertEqual(summary, "SCREENS,fr165,2 checked,1 changed,glance peak 1.0 KB of 48,app peak 60.0 KB")
+        self.assertEqual(summary, "SCREENS,fr165,2 checked,1 changed,glance peak 1.0 KB of 56,app peak 60.0 KB")
 
     def test_the_screens_jobs_lines_cover_every_set(self):
         log = "\n".join([
@@ -621,7 +621,7 @@ class ScreenSetsFailureTest(unittest.TestCase):
         (captured, matched, lines), _ = self.check(side_effect=full)
         self.assertEqual((captured, matched), (True, True))
         self.assertIsNone(cmp.incomplete(self.new))
-        self.assertEqual(lines, ["SCREENS,fr165,2 checked,0 changed,glance peak 1.0 KB of 48"])
+        self.assertEqual(lines, ["SCREENS,fr165,2 checked,0 changed,glance peak 1.0 KB of 56"])
 
     def test_finish(self):
         result = os.path.join(self.tmp, "result.txt")
@@ -762,7 +762,7 @@ class WatchChecksTest(unittest.TestCase):
 
     def test_report_line(self):
         line = wc.report_line("fr165", [], {"glance": 43 * 1024, "app": 89 * 1024}, None, 5.2, 14.8)
-        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 48,app peak 89.0 KB,background: no wake ran")
+        self.assertEqual(line, "WATCH,fr165,ok,launch 5 s,tour 15 s,glance peak 43.0 KB of 56,app peak 89.0 KB,background: no wake ran")
         self.assertTrue(wc.report_line("fr165", ["bad"], {}, 2048, 1, 0).startswith("WATCH,fr165,FAILED"))
 
     def test_a_simulator_failure_is_only_that_watchs_problem(self):
