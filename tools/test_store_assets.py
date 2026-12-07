@@ -129,5 +129,41 @@ class Drawing(unittest.TestCase):
             assets._load(os.path.join(HERE, "nowhere"), "vivoactive5", "midweek-glance")
 
 
+class Banner(unittest.TestCase):
+    """The committed banner never names the programme (D-042); only --upload's copy does."""
+
+    def test_tagline_names_the_programme_only_when_given_one(self):
+        self.assertEqual(assets.tagline(), "Weekly points tracker")
+        self.assertEqual(assets.tagline("Acme"), "Acme weekly points tracker")
+
+    def test_the_banner_to_upload_goes_where_git_ignores_it(self):
+        relative = os.path.relpath(assets.UPLOAD, assets.REPO).replace(os.sep, "/")
+        self.assertTrue(relative.startswith("dist/"), relative)
+        with open(os.path.join(assets.REPO, ".gitignore"), encoding="utf-8") as f:
+            self.assertIn("dist/", f.read().split())
+
+    def test_programme_name_comes_from_the_vars_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            vars_path = os.path.join(folder, "store-vars.env")
+            with self.assertRaises(FileNotFoundError):
+                assets.programme_name(vars_path)
+            with open(vars_path, "w", encoding="utf-8") as f:
+                f.write("# test\nOTHER=x\n")
+            with self.assertRaises(KeyError):
+                assets.programme_name(vars_path)
+            with open(vars_path, "a", encoding="utf-8") as f:
+                f.write('PROGRAMME="Acme"\n')
+            self.assertEqual(assets.programme_name(vars_path), "Acme")
+
+    def test_the_wrist_photo_carries_no_metadata(self):
+        import wrist
+        with open(wrist.PHOTO, "rb") as f:
+            data = f.read()
+        self.assertTrue(data.startswith(b"\xff\xd8"), "a JPEG")
+        for marker in (b"Exif\x00\x00", b"Photoshop 3.0", b"http://ns.adobe.com/xap", b"ICC_PROFILE"):
+            self.assertNotIn(marker, data, marker)
+
+
 if __name__ == "__main__":
     unittest.main()

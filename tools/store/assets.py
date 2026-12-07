@@ -2,19 +2,21 @@
 
     py tools/store/assets.py                          # writes tools/store/assets/
     py tools/store/assets.py --approved <folder>      # take the screens from another folder
+    py tools/store/assets.py --upload                 # the banner to upload, naming the programme
 
 It writes the store icon (500 x 500), the two on-watch store icons (128 x 128, on a black disc
-as the glance draws it: 24-bit colour, and the 64-colour palette for MIP screens), the banner (1440 x 720, no text, so one version serves
-every language) and five square screenshots. The screens are one-off captures in
+as the glance draws it: 24-bit colour, and the 64-colour palette for MIP screens), the banner
+(1440 x 720: three watches, the owner's wrist (wrist.py), the name and an English tagline) and
+five square screenshots. The screens are one-off captures in
 tools/store/screens/ (the store-* names) and approved ones from tools/screens/approved/, shown
 in the simulator's pictures of the watches (frames.py); the icon is the launcher icon's drawing
 (launcher_icon.py). --approved changes only where the approved ones come from. It
-needs Pillow and the SDK's vivoactive5 and fenix7x device files. Limits are the
+needs Pillow, numpy, and the SDK's device files and fonts. Limits are the
 store form's: icon 300 KB, banner about 2 MB, screenshots 150 KB each. test_store_assets.py
 checks them.
 
 Everything the page shows is set in the constants below: the icon's background colour, the
-banner's two watches and the five screenshots.
+banner's layout and words, and the five screenshots.
 """
 
 import argparse
@@ -81,23 +83,41 @@ MIP_COLOURS = {
     launcher_icon.BLUE: (85, 170, 255),
     launcher_icon.REST: (85, 85, 85),  # the dark rest of the ring: grey, not the nearest (purple)
 }
-# The banner's two watches: (watch, screen, shape, the screen's centre, scale). The scales make
-# them equally wide and run both straps off the top and bottom.
+# The banner (store-hero-banner): three of the simulator's watches fanned out in the top left,
+# the owner's wrist (wrist.py) in the bottom right, and the app's name and tagline in the bottom
+# left. Each watch: (watch, screen, screen's centre, scale, degrees turned anticlockwise), back
+# to front.
 BANNER = (1440, 720)
 BANNER_WATCHES = [
-    ("vivoactive5", "store-glance", "glance", (380, 360), 0.95),
-    ("fenix7x", "store-week", "face", (1060, 360), 1.3),
+    ("fr165", "tocheck-question", (170, 245), 0.57, 12),
+    ("fenix7x", "store-day", (580, 238), 0.70, -12),
+    ("vivoactive5", "store-days", (375, 215), 0.645, 0),
 ]
-SKY = ((34, 24, 62), (10, 14, 38))                  # the backdrop, top-left to bottom-right
-GLOWS = (((255, 79, 163), 0.24), ((59, 168, 255), 0.22))  # behind the left and the right watch
+WRIST_SCREEN = "store-week"          # the VA5 capture laid on the photographed watch
+WRIST = ((1230, 470), 0.78, 42)      # where the watch's centre goes, scale, degrees turned
+SKY = ((34, 24, 62), (10, 14, 38))   # the backdrop, top-left to bottom-right
+# Soft glows: (centre, colour, strength, reach): blue behind the watches, pink behind the wrist.
+GLOWS = (((380, 260), (59, 168, 255), 0.30, 560), ((1150, 560), (255, 79, 163), 0.26, 600))
+# The words, in the watches' own fonts from the SDK's Fonts folder (never copied into the repo):
+# the name in Bionic (the fenix 7X's), the tagline in Garmin's Roboto (the VA5's).
+FONTS = os.path.join(os.environ.get("APPDATA", ""), "Garmin", "ConnectIQ", "Fonts")
+NAME = ("PointTally", "Bionic_Bold.ttf", 78, (72, 540), (255, 255, 255))
+TAGLINE = ("Garmin_Roboto_Bold.ttf", 32, (76, 632), (190, 205, 235))
+TEXT_RIGHT = 680  # the words end before this, clear of the wrist: a long name shrinks the tagline
+# The store's banner names the programme in its tagline, and the repo must never hold that name
+# (D-042), so the committed banner leaves it out. --upload reads it from the same file as the
+# store text (fill_listing.py) and writes the banner to upload into dist/, which git ignores.
+PROGRAMME_KEY = "PROGRAMME"
+UPLOAD = os.path.join(REPO, "dist", "store", "banner.png")
+
+
+def tagline(programme=None):
+    """The banner's tagline, with the programme's name in front when there is one."""
+    return f"{programme} weekly points tracker" if programme else "Weekly points tracker"
 
 
 def _clamp(v, low=0.0, high=1.0):
     return min(max(v, low), high)
-
-
-def _mix(a, b, t):
-    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
 def _load(approved_dir, device, name):
@@ -245,24 +265,58 @@ def face(approved_dir, device, name, shape):
     return big.resize((size, size), Image.LANCZOS)
 
 
-def banner(approved_dir=APPROVED):
-    """The banner as a Pillow image."""
-    from PIL import Image
+def banner(approved_dir=APPROVED, programme=None):
+    """The banner as a Pillow image, naming `programme` in the tagline when given."""
+    import numpy as np
+    from PIL import Image, ImageDraw
     import frames
+    import wrist
     width, height = BANNER
-    out = bytearray()
-    for y in range(height):
-        for x in range(width):
-            # The backdrop: a diagonal blend, with a soft glow behind each watch.
-            colour = _mix(SKY[0], SKY[1], (x / width + y / height) / 2)
-            for (_, _, _, (cx, cy), _), (glow, strength) in zip(BANNER_WATCHES, GLOWS):
-                d = math.hypot(x - cx, y - cy)
-                colour = _mix(colour, glow, strength * _clamp(1 - d / 520) ** 2)
-            out += bytes(round(v) for v in colour)
-    image = Image.frombytes("RGB", (width, height), bytes(out)).convert("RGBA")
-    for device, name, shape, centre, scale in BANNER_WATCHES:
-        frames.on_banner(image, device, face(approved_dir, device, name, shape), centre, scale)
+    ys, xs = np.mgrid[0:height, 0:width].astype(float)
+    start, end = np.array(SKY[0], float), np.array(SKY[1], float)
+    sky = start + (end - start) * ((xs / width + ys / height) / 2)[..., None]
+    for (cx, cy), colour, strength, reach in GLOWS:
+        k = (strength * np.clip(1 - np.hypot(xs - cx, ys - cy) / reach, 0, 1) ** 2)[..., None]
+        sky = sky * (1 - k) + np.array(colour, float) * k
+    image = Image.fromarray(np.rint(sky).clip(0, 255).astype(np.uint8)).convert("RGBA")
+    # The wrist first: its arm runs under nothing, and the watches stay clear of it.
+    photo, (px, py) = wrist.cut_out(face(approved_dir, "vivoactive5", WRIST_SCREEN, "face"))
+    at, scale, angle = WRIST
+    photo = photo.resize((round(photo.width * scale), round(photo.height * scale)), Image.LANCZOS)
+    frames.place(image, photo, (px * scale, py * scale), at, angle, drop=18, blur=26, offset=-10)
+    for device, name, centre, scale, angle in BANNER_WATCHES:
+        frames.on_banner(image, device, face(approved_dir, device, name, "face"), centre, scale, angle)
+    draw = ImageDraw.Draw(image)
+    text, font, size, where, colour = NAME
+    draw.text(where, text, font=_font(font, size), fill=colour)
+    font, size, where, colour = TAGLINE
+    words = tagline(programme)
+    while draw.textlength(words, font=_font(font, size)) > TEXT_RIGHT - where[0]:
+        size -= 1
+    draw.text(where, words, font=_font(font, size), fill=colour)
     return image.convert("RGB")
+
+
+def _font(name, size):
+    """One of the SDK's fonts (FONTS), at `size` pixels."""
+    from PIL import ImageFont
+    path = os.path.join(FONTS, name)
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"no {name} in {FONTS}: this needs the Connect IQ SDK's fonts on Windows "
+                                "(the SDK manager downloads them with the devices)")
+    return ImageFont.truetype(path, size)
+
+
+def programme_name(vars_path):
+    """The programme's name from the store's vars file (fill_listing.py), never printed."""
+    import fill_listing
+    if not os.path.exists(vars_path):
+        raise FileNotFoundError(f"no {vars_path}: it holds {PROGRAMME_KEY}=<name> (see Fill-Store.cmd)")
+    with open(vars_path, encoding="utf-8") as f:
+        value = fill_listing.read_vars(f.read()).get(PROGRAMME_KEY)
+    if not value:
+        raise KeyError(f"{vars_path} has no {PROGRAMME_KEY}")
+    return value
 
 
 def _write(path, image, alpha=False, filtered=False):
@@ -285,7 +339,10 @@ def build(out_dir=OUT, approved_dir=APPROVED):
     _write(paths["watch-icon-24bit"], watch_icon(), alpha=True, filtered=True)
     paths["watch-icon-64color"] = os.path.join(out_dir, "watch-icon-64color.png")
     _write(paths["watch-icon-64color"], watch_icon_64(), filtered=True)
-    _save(paths["banner"], banner(approved_dir))
+    # In 256 colours: the photo puts full colour over the repo's 512 KB a file. The store gets
+    # --upload's full-colour copy.
+    from PIL import Image
+    _save(paths["banner"], banner(approved_dir).quantize(256, method=Image.Quantize.MEDIANCUT))
     for file, device, name, shape in SCREENSHOTS:
         paths[file] = os.path.join(out_dir, f"screenshot-{file}.png")
         _save(paths[file], frames.screenshot(device, face(approved_dir, device, name, shape), SHOT_SIZE))
@@ -293,11 +350,20 @@ def build(out_dir=OUT, approved_dir=APPROVED):
 
 
 def main(argv):
+    import fill_listing
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--approved", default=APPROVED,
                         help="folder of approved screens (the store-* ones always come from tools/store/screens)")
     parser.add_argument("--out", default=OUT, help="folder to write into")
+    parser.add_argument("--upload", action="store_true",
+                        help=f"write only the banner to upload, naming the programme, to {os.path.relpath(UPLOAD, REPO)}")
+    parser.add_argument("--vars", default=fill_listing.DEFAULT_VARS,
+                        help="the store's vars file, for --upload (default: %(default)s)")
     args = parser.parse_args(argv)
+    if args.upload:
+        os.makedirs(os.path.dirname(UPLOAD), exist_ok=True)
+        _save(UPLOAD, banner(args.approved, programme_name(args.vars)))
+        return 0
     build(args.out, args.approved)
     return 0
 

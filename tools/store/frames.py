@@ -89,19 +89,45 @@ def cut_out(image):
     return out
 
 
-def on_banner(banner, device, face, centre, scale):
-    """Draws the watch on the banner with its screen's centre at `centre`, over a soft shadow."""
+LEFTOVER = 150         # a pale pixel past the screen's top and bottom: background the cut-out missed
+LEFTOVER_REACH = 0.62  # "past": further from the screen's centre than this many screen heights
+
+
+def on_banner(banner, device, face, centre, scale, angle=0):
+    """Draws the watch on the banner with its screen's centre at `centre`, turned `angle` degrees
+    anticlockwise, over a soft shadow."""
     # Cut out before the screen goes in, so white text on it is never taken for background.
     empty, (cx, cy) = watch(device, Image.new("RGB", face.size))
     filled, _ = watch(device, face)
-    filled.putalpha(cut_out(empty).getchannel("A"))
+    alpha = cut_out(empty).getchannel("A")
+    # The fenix's bracelet ends in a pale patch the cut-out keeps; nothing that pale belongs
+    # to a watch that far from its screen.
+    r, g, b = empty.convert("RGB").split()
+    pale = ImageChops.darker(ImageChops.darker(r, g), b)
+    reach = face.height * LEFTOVER_REACH
+    far = Image.new("L", empty.size, 255)
+    ImageDraw.Draw(far).rectangle((0, cy - reach, empty.width, cy + reach), fill=0)
+    stray = ImageChops.multiply(pale.point(lambda v: 255 if v > LEFTOVER else 0), far)
+    filled.putalpha(ImageChops.subtract(alpha, stray))
     image = filled.resize((round(filled.width * scale), round(filled.height * scale)), Image.LANCZOS)
-    at = (round(centre[0] - cx * scale), round(centre[1] - cy * scale))
+    place(banner, image, (cx * scale, cy * scale), centre, angle, drop=14, blur=22)
+
+
+def place(banner, image, anchor, centre, angle=0, drop=14, blur=22, offset=0):
+    """Draws an RGBA `image` on the banner, turned `angle` degrees anticlockwise about its
+    centre, so that its point `anchor` lands on `centre`, over a shadow `drop` pixels below
+    (and `offset` to the side), blurred by `blur`."""
+    import math
+    turned = image.rotate(angle, resample=Image.BICUBIC, expand=True)
+    t = math.radians(angle)
+    dx, dy = anchor[0] - image.width / 2, anchor[1] - image.height / 2
+    x = turned.width / 2 + dx * math.cos(t) + dy * math.sin(t)
+    y = turned.height / 2 - dx * math.sin(t) + dy * math.cos(t)
     layer = Image.new("RGBA", banner.size)
-    layer.paste(image, at)
+    layer.paste(turned, (round(centre[0] - x), round(centre[1] - y)))
     lower = Image.new("L", banner.size)
-    lower.paste(layer.getchannel("A"), (0, 14))
+    lower.paste(layer.getchannel("A"), (offset, drop))
     shadow = Image.new("RGBA", banner.size)
-    shadow.putalpha(lower.filter(ImageFilter.GaussianBlur(22)).point(lambda v: v * 55 // 100))
+    shadow.putalpha(lower.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * 55 // 100))
     banner.alpha_composite(shadow)
     banner.alpha_composite(layer)
