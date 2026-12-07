@@ -940,6 +940,23 @@ class BuildStoreTest(unittest.TestCase):
         self.assertEqual(bs.manifest_id(swapped), self.RELEASE)
         self.assertEqual(swapped, self.MANIFEST.replace("e6b284d17cc5419c80eb12c6145b42e8", self.RELEASE))
 
+    def test_every_build_from_the_repo_shows_the_dev_items(self):
+        with open(os.path.join(bs.REPO, bs.DEV_ITEMS_MC), encoding="utf-8") as f:
+            source = f.read()
+        self.assertEqual(source.count(bs.DEV_ITEMS_ON), 1)
+        self.assertNotIn(bs.DEV_ITEMS_OFF, source)
+
+    def test_the_release_hides_the_dev_items(self):
+        with open(os.path.join(bs.REPO, bs.DEV_ITEMS_MC), encoding="utf-8") as f:
+            source = f.read()
+        hidden = bs.hide_dev_items(source)
+        self.assertEqual(hidden, source.replace(bs.DEV_ITEMS_ON, bs.DEV_ITEMS_OFF))
+
+    def test_a_tag_without_the_dev_items_switch_is_refused(self):
+        for text in ("", "const SHOWN = false;", "const SHOWN = true;\nconst SHOWN = true;"):
+            with self.assertRaisesRegex(bs.StoreError, "hide-dev-settings", msg=text):
+                bs.hide_dev_items(text)
+
     def test_a_manifest_without_one_id_is_refused(self):
         with self.assertRaises(bs.StoreError):
             bs.swap_id("<iq:manifest/>", self.RELEASE)
@@ -1012,7 +1029,8 @@ class BuildStoreTest(unittest.TestCase):
         self.temp = os.path.join(self.folder, "temp")
         self.calls = []
 
-    def fake_run_git(self, status="", local=COMMIT, remote=COMMIT, ancestor=True, fetch_ok=True, version="1.0.0"):
+    def fake_run_git(self, status="", local=COMMIT, remote=COMMIT, ancestor=True, fetch_ok=True, version="1.0.0",
+                     dev_items="module DevItems { const SHOWN = true; }\n"):
         def run_git(*args, cwd=None):
             self.calls.append(args)
             command = args[0]
@@ -1030,7 +1048,10 @@ class BuildStoreTest(unittest.TestCase):
             if args[:2] == ("worktree", "add"):
                 source = args[-2]
                 for path, text in ((bs.VERSION_MC, f'module Version {{ const VERSION = "{version}"; }}\n'),
-                                   (bs.MANIFEST, self.MANIFEST), (os.path.join("tools", "gen_shared.py"), "")):
+                                   (bs.MANIFEST, self.MANIFEST), (os.path.join("tools", "gen_shared.py"), ""),
+                                   (bs.DEV_ITEMS_MC, dev_items)):
+                    if text is None:
+                        continue
                     os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
                     with open(os.path.join(source, path), "w", encoding="utf-8") as f:
                         f.write(text)
@@ -1039,8 +1060,12 @@ class BuildStoreTest(unittest.TestCase):
 
     def build(self, beta=False, tag="v1.0.0", export_problems=(), built_id=None, **git):
         """Runs build() in the fake. Returns (path or StoreError, what it printed)."""
-        def export(_key, out, _jungle, local):
+        def export(_key, out, jungle, local):
             self.assertTrue(local)
+            # What the export compiled: DevItems.mc in the tag's temporary copy.
+            path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(jungle))), bs.DEV_ITEMS_MC)
+            with open(path, encoding="utf-8") as f:
+                self.exported_dev_items = f.read()
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with open(out, "wb") as f:
                 f.write(b"iq")
@@ -1078,6 +1103,24 @@ class BuildStoreTest(unittest.TestCase):
         self.assertTrue(os.path.exists(self.out()))
         self.assertIn(("worktree", "add", "--detach", "--quiet", os.path.join(self.temp, "src"), self.COMMIT), self.calls)
         self.assertIn("Version to type into the upload form: 1.0.0", printed)
+        self.assert_cleaned_up()
+
+    def test_the_release_is_built_without_the_dev_items(self):
+        result, _ = self.build()
+        self.assertEqual(result, self.out())
+        self.assertIn(bs.DEV_ITEMS_OFF, self.exported_dev_items)
+        self.assertNotIn(bs.DEV_ITEMS_ON, self.exported_dev_items)
+
+    def test_the_beta_keeps_the_dev_items(self):
+        result, _ = self.build(beta=True, tag="v1.0.0-b4", version="1.0.0-b4")
+        self.assertEqual(result, self.out("beta"))
+        self.assertIn(bs.DEV_ITEMS_ON, self.exported_dev_items)
+
+    def test_a_release_tag_without_dev_items_is_refused(self):
+        result, _ = self.build(dev_items=None)
+        self.assertIsInstance(result, bs.StoreError)
+        self.assertIn("hide-dev-settings", str(result))
+        self.assertFalse(os.path.exists(self.out()))
         self.assert_cleaned_up()
 
     def test_a_beta_says_to_type_the_numbers_only_version(self):

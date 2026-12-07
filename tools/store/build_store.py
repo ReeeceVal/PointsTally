@@ -14,7 +14,8 @@ pushes it), on a commit merged into origin/main, and match its own Version.mc. A
 on an unmerged branch is refused, with no way round it. It also refuses uncommitted changes, a
 beta version for the real build, and a release for the beta (so the beta's versions keep
 rising). It checks the tag out into a temporary worktree, swaps the ID into that copy's
-manifest, makes the generated rules there, runs tools/ci/store_export.py --local with the
+manifest (for the release, it also hides Settings' Health and Write log there: DevItems.mc,
+hide-dev-settings), makes the generated rules there, runs tools/ci/store_export.py --local with the
 developer key (outside the repo), then reads the ID back out of the finished file (a 7-Zip
 archive, read with Windows' tar). Last, it prints the version to type into the upload form: the
 manifest has none, Version.mc holds it. A beta's is numbers only (1.0.0-b5 is typed as 1.0.5,
@@ -42,6 +43,10 @@ import version as versions  # noqa: E402
 
 IDS_FILE = os.path.join(HERE, "app_ids.json")
 MANIFEST = os.path.join("apps", "glance", "manifest.xml")
+# Whether Settings lists Health and Write log (hide-dev-settings): the release form turns it off.
+DEV_ITEMS_MC = os.path.join("apps", "glance", "source", "DevItems.mc")
+DEV_ITEMS_ON = "const SHOWN = true;"
+DEV_ITEMS_OFF = "const SHOWN = false;"
 JUNGLE = os.path.join("apps", "glance", "monkey.jungle")
 VERSION_MC = os.path.join("shared", "source", "Version.mc")
 OUT_DIR = os.path.join(REPO, "dist", "store")
@@ -90,6 +95,15 @@ def swap_id(manifest_text, app_id):
     """The manifest's text with its application ID replaced by app_id."""
     manifest_id(manifest_text)
     return MANIFEST_ID_RE.sub(lambda m: m.group(1) + app_id + m.group(3), manifest_text, count=1)
+
+
+def hide_dev_items(source_text):
+    """DevItems.mc's text with the developer items turned off. Raises StoreError unless the
+    switch is there exactly once, so a release can't ship them by a renamed line."""
+    if source_text.count(DEV_ITEMS_ON) != 1:
+        raise StoreError(f"{DEV_ITEMS_MC} should hold '{DEV_ITEMS_ON}' once, so the release can hide Health "
+                         f"and Write log; a tag from before hide-dev-settings can't be built for the store.")
+    return source_text.replace(DEV_ITEMS_ON, DEV_ITEMS_OFF)
 
 
 def version_problems(version, beta):
@@ -250,6 +264,16 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
             text = f.read()
         with open(manifest, "w", encoding="utf-8", newline="") as f:
             f.write(swap_id(text, app_id))
+        if not beta:
+            dev_items = os.path.join(source, DEV_ITEMS_MC)
+            try:
+                with open(dev_items, encoding="utf-8", newline="") as f:
+                    text = f.read()
+            except FileNotFoundError:
+                text = ""
+            hidden = hide_dev_items(text)
+            with open(dev_items, "w", encoding="utf-8", newline="") as f:
+                f.write(hidden)
         products = [el.get("id") for el in ET.parse(manifest).iter() if el.tag.split("}")[-1] == "product"]
         if subprocess.run([sys.executable, os.path.join(source, "tools", "gen_shared.py")], cwd=source,
                           stdout=subprocess.DEVNULL, check=False).returncode != 0:

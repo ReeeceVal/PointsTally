@@ -333,7 +333,8 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     and from #032 part B killed wakes, activities waiting and the app's peak, appended so old
     arrays load). A wake marks Storage (`waking`) as it starts and clears it as it ends; a mark
     over a minute old means the last wake was killed (`KILLED`). Settings → Health
-    (`HealthView.mc`) shows them in words. The glance says `since 14:05` after 6 h without a wake.
+    (`HealthView.mc`) shows them in words. Health and Write log are developer items: the store's
+    release build leaves them out (`DevItems.mc`, set by `build_store.py`; `hide-dev-settings`). The glance says `since 14:05` after 6 h without a wake.
     `RECON` keeps the spike's 13 columns plus low, high and flags, for `tools/quality_report.py`.
   - Views: `TallyGlance` (no rule code; draws the stored summary plus live steps), `WeekView`
     (ring, total, day columns; swipe for past weeks), `DayMenu`, `DayView`, `Settings.mc`, and
