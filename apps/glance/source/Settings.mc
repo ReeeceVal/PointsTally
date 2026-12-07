@@ -264,8 +264,8 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
     }
 }
 
-//! The settings, the Step alerts toggle (ROADMAP #043), and "Write log", which reprints the
-//! whole journal to the log file for a pull.
+//! The settings, the Step alerts toggle (ROADMAP #043), and outside the store's release build
+//! (DevItems) Health and "Write log", which reprints the whole journal to the log file for a pull.
 class SettingsMenu extends WatchUi.Menu2 {
 
     public function initialize() {
@@ -280,8 +280,11 @@ class SettingsMenu extends WatchUi.Menu2 {
             addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"},
                 "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
         }
-        addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
-        addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
+        // Developer items: left out of the store's release build (hide-dev-settings).
+        if (DevItems.SHOWN) {
+            addItem(new WatchUi.MenuItem("Health", "Is the app keeping up?", "health", null));
+            addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
+        }
         // Which build is installed (ROADMAP #046). Picking it does nothing.
         addItem(new WatchUi.MenuItem("Version", Version.VERSION, "version", null));
     }
