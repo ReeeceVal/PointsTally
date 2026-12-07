@@ -190,13 +190,43 @@ class SettingNumberFactory extends WatchUi.PickerFactory {
     public function getDrawable(index as Number, isSelected as Boolean) as Drawable? {
         var value = _range.valueAt(index);
         var isWord = value == 0 && _range.zeroLabel != null;
-        return new WatchUi.Text({
-            :text => _range.label(value),
-            :font => isWord ? Graphics.FONT_MEDIUM : Graphics.FONT_NUMBER_MEDIUM,
-            :color => AppTraits.PICKER_TEXT,
-            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-            :locY => WatchUi.LAYOUT_VALIGN_CENTER
-        });
+        return new PickerValue(_range.label(value), isWord ? PICKER_WORD_FONTS : PICKER_NUMBER_FONTS);
+    }
+}
+
+//! A picker value's fonts, largest first: PickerValue uses the first that fits its column.
+const PICKER_NUMBER_FONTS = [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE,
+    Graphics.FONT_MEDIUM] as Array<Graphics.FontDefinition>;
+const PICKER_WORD_FONTS = [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY,
+    Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
+
+//! A setting picker's value, centred in its column in the largest of its fonts that fits
+//! (f7x-birth-year). The picker hands it a dc exactly the column's size, and on the fenix 7X
+//! an OK column beside it leaves too little room for a year in the number font, which it
+//! clipped to "97". Where the first font fits, it draws as the WatchUi.Text it replaces did.
+class PickerValue extends WatchUi.Drawable {
+
+    private var _text as String;
+    private var _fonts as Array<Graphics.FontDefinition>;
+
+    public function initialize(text as String, fonts as Array<Graphics.FontDefinition>) {
+        Drawable.initialize({});
+        _text = text;
+        _fonts = fonts;
+    }
+
+    public function draw(dc as Graphics.Dc) as Void {
+        var last = _fonts.size() - 1;
+        var font = _fonts[last];
+        for (var i = 0; i < last; i++) {
+            if (dc.getTextWidthInPixels(_text, _fonts[i]) <= dc.getWidth()) {
+                font = _fonts[i];
+                break;
+            }
+        }
+        dc.setColor(AppTraits.PICKER_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() / 2, font, _text,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
