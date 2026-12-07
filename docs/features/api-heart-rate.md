@@ -231,6 +231,10 @@ needed. The API test app is gone either way; its history was its own.
 
 ### Verification
 
+- 7 Dec, on the watch with the key: the app's ask on opening read the key (133 characters) and
+  asked about 5 sessions, but Garmin's token request answered **504** with a 6.5 KB error page,
+  and that counted as a try for all five. A server error now counts as no try
+  (`ApiFetch.replied`, `api_serverErrorIsNotATry`), so it can't bring the questions back.
 - 7 Dec, CI screens: the glance peaked at 53.0 KB (main 44.0), over its 48 KB budget, since the
   glance loads the background's code and the fetch code is about 9 KB. The user raised the
   budget to 56 KB (`tools/screens/compare.py`; the watch's limit is 64). Trimming the code is

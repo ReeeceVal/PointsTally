@@ -142,9 +142,10 @@ module ApiFetch {
     }
 
     //! Whether a response code says Garmin replied, rather than that the phone or the network
-    //! didn't carry the request: only a reply counts as a try.
+    //! didn't carry the request: only a reply counts as a try. A server error (5xx) doesn't
+    //! either: it says nothing about the sessions, and the next wake asks again (the 7 Dec 504).
     function replied(code as Number) as Boolean {
-        return code > 0 || (code <= -400 && code >= -403);
+        return (code > 0 && code < 500) || (code <= -400 && code >= -403);
     }
 
     //! Whether the token request's code says the key itself was refused.

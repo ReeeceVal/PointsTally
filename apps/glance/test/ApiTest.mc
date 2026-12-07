@@ -52,6 +52,20 @@ function api_keyLosesItsPadding(logger as Logger) as Boolean {
     return true;
 }
 
+//! A server error is Garmin failing, not an answer, so it never counts as a try (7 Dec, a 504
+//! from the token request on the watch).
+(:test)
+function api_serverErrorIsNotATry(logger as Logger) as Boolean {
+    Test.assert(ApiFetch.replied(200));
+    Test.assert(ApiFetch.replied(404));
+    Test.assert(ApiFetch.replied(401));
+    Test.assert(ApiFetch.replied(-402));
+    Test.assert(!ApiFetch.replied(500));
+    Test.assert(!ApiFetch.replied(504));
+    Test.assert(!ApiFetch.replied(-104));
+    return true;
+}
+
 (:test)
 function api_noKeyAsksNothing(logger as Logger) as Boolean {
     apiSetup([apiRow(7200, 100, 200)] as Array<Array<Number>>);
