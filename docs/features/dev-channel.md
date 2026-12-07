@@ -68,15 +68,15 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 **On the watch (VA5, via `Deploy-Watch.cmd -Project glance`)**
-- [ ] The app list and glance carousel show "Tally Dev" with the DEV badge; the store install still shows "PointTally" with the plain icon.
-- [ ] The dev install keeps its data: weeks before the deploy are still in the week view, and the log is still `ReconSpike.TXT`.
-- [ ] A step notification from dev is titled "Tally Dev".
-- [ ] Settings → Version and Settings → Health show `1.0.1 dev <sha>`.
+- [x] The app list and glance carousel show "Tally Dev" with the DEV badge; the store install still shows "PointTally" with the plain icon.
+- [x] The dev install keeps its data: weeks before the deploy are still in the week view, and the log is still `ReconSpike.TXT`.
+- [x] A step notification from dev is titled "Tally Dev".
+- [x] Settings → Version and Settings → Health show `1.0.1 dev <sha>`.
 
 **Builds and the store**
 - [x] `HEALTH` lines end in `<version>+dev.<sha7>[-dirty]` for any repo build, and `<version>+beta` / `<version>+release` for `Build-Store.cmd` builds (unit test on the formatter; CI).
 - [x] `Build-Store.cmd` (and `-Beta`) builds with the release name and plain icon and refuses a file holding the dev name or a dev channel (test in `tools/ci/test_ci.py` with the fake worktree given the new files).
-- [ ] The screens tour, store assets and approved screens are unchanged (CI screens line: no change).
+- [x] The screens tour, store assets and approved screens are unchanged (CI screens line: no change).
 - [x] The widget and API builds are unchanged (compile check; their resource paths don't list the channel folder).
 - [x] `Build-Store.cmd` (release) refuses a version with no beta tag `v<x.y.z>-bN` on GitHub, naming the flag; `-SkipBeta` builds it anyway and prints that the beta was skipped (tests in `test_ci.py`).
 - [x] `tools/ci/changes.py` treats the channel folder as glance and store input (it's under `apps/glance/`, and added to `STORE_INPUTS`); `test_ci.py` updated. The strings-not-store-input assertion stands: `resources/strings/` still isn't one.
@@ -150,3 +150,4 @@ Revert the PR. The dev install keeps its ID either way, so a redeploy restores t
 - 7 Dec: `BUILDS.txt` tried on a copy of the real pull. It found the API build's log saved as a store install's (fixed) and two gone store installs' logs (now labelled).
 - 7 Dec: Check-Repo passes (Python, kit and CI tests, lint, compile). `/code-review high`: 5 nits; 4 fixed, the Version row's length left for the watch check.
 - 7 Dec: quiz rerun with a fresh Sonnet agent: all ten answered, high confidence on nine (medium-high on the version, because older logs carry no build), at most 4 files per answer. Still easy to slip on: beta and release share the TALLYSTORE_ prefix (only BUILDS.txt or the version tells them apart), and logs from before this change or from gone installs.
+- 7 Dec: CI green on the rebased branch (glance 151, widget 45, API 51 tests; screens unchanged). Deployed to the VA5 (`1.0.1 dev bdc4775`); the user checked the name and badge, kept weeks, notification title and Version row: all good.
