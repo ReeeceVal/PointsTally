@@ -14,6 +14,7 @@ something the user saw on their watch, sideload, or ship to the store (`dev-chan
 | How it gets on the watch | `Deploy-Watch.cmd -Project glance` over USB | Uploaded to the beta listing; Garmin installs and updates it | Uploaded to the store; Garmin installs and updates it |
 | Name in the app list | **Tally Dev**, icon with an orange **DEV** badge | PointTally | PointTally |
 | Notification title | Tally Dev | PointTally | PointTally |
+| Settings' Health and Write log | Shown | Shown | Hidden (`DevItems.mc`, `hide-dev-settings`) |
 | Version row (Settings, Health) | `1.0.1 dev 3f2a9c1` (the commit; `-dirty` if built from uncommitted changes) | `1.0.1-b5` | `1.0.1` |
 | `HEALTH` line's last column | `1.0.1+dev.3f2a9c1` | `1.0.1-b5+beta` | `1.0.1+release` |
 | Log on the watch (`GARMIN\Apps\LOGS\`) | `ReconSpike.TXT` on the user's VA5 (the name it was first installed under, as the #027 spike); `TALLY.TXT` on a fresh install | `<generated>.TXT` (a store install gets a generated file name, like `GC460442`) | `<generated>.TXT` |
@@ -21,7 +22,7 @@ something the user saw on their watch, sideload, or ship to the store (`dev-chan
 
 The store's builds come only from `Build-Store.cmd`, which swaps the store's ID into a temporary
 copy of the tag, strips every `channel/dev` path from that copy's jungle, makes its `Build.mc` say
-beta or release, and deletes the file if a `.prg` inside it still holds "Tally Dev".
+beta or release, turns the developer items off for the release, and deletes the file if a `.prg` inside it still holds "Tally Dev".
 
 Logs from before `dev-channel` carry no `+build` in their version, so the store's beta and
 release can only be told apart by it from then on. A watch can also hold logs of store installs
