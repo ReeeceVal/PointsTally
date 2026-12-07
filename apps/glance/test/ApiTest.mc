@@ -32,7 +32,7 @@ function apiTeardown() as Void {
 
 //! Garmin's answer for `start`, as a reply would store it.
 function apiAnswer(start as Number, avg as Number) as Void {
-    ApiFetch.putSeen(ApiFetch.withEntry(ApiFetch.seen(), start, Time.now().value(), avg));
+    ApiFetch.putSeen(ApiFetch.withEntry(ApiFetch.seen(), start, Time.now().value(), avg, true));
 }
 
 function expectUnpad(value as String, expected as String?) as Void {
@@ -116,20 +116,65 @@ function api_asksAboutUnansweredUnfrozenRows(logger as Logger) as Boolean {
     var both = (now - recent[Store.S_START]) + " " + (now - old[Store.S_START]);
     Test.assertEqual(dueAgo(rows, all, from, now), both);
     // Answered, with or without a heart rate: never again.
-    all = ApiFetch.withEntry(all, old[Store.S_START], now - 86400, 131);
-    all = ApiFetch.withEntry(all, recent[Store.S_START], now - 86400, ApiFetch.NO_HR);
+    all = ApiFetch.withEntry(all, old[Store.S_START], now - 86400, 131, true);
+    all = ApiFetch.withEntry(all, recent[Store.S_START], now - 86400, ApiFetch.NO_HR, true);
     Test.assertEqual(dueAgo(rows, all, from, now), "");
     // Not listed: again after RETRY_SEC, and after QUICK_TRIES only every SLOW_SEC.
     all = [ApiFetch.seenIn(all, old[Store.S_START])] as Array<Array<Number>>;
     var one = (now - recent[Store.S_START]).toString();
-    all = ApiFetch.withEntry(all, recent[Store.S_START], now - 60, ApiFetch.NO_ANSWER);
+    all = ApiFetch.withEntry(all, recent[Store.S_START], now - 60, ApiFetch.NO_ANSWER, true);
     Test.assertEqual(dueAgo(rows, all, from, now), "");
-    all = ApiFetch.withEntry(all, recent[Store.S_START], now - ApiFetch.RETRY_SEC, ApiFetch.NO_ANSWER);
+    all = ApiFetch.withEntry(all, recent[Store.S_START], now - ApiFetch.RETRY_SEC, ApiFetch.NO_ANSWER, true);
     Test.assertEqual(dueAgo(rows, all, from, now), one);
-    all = ApiFetch.withEntry(all, recent[Store.S_START], now - ApiFetch.RETRY_SEC, ApiFetch.NO_ANSWER);
+    all = ApiFetch.withEntry(all, recent[Store.S_START], now - ApiFetch.RETRY_SEC, ApiFetch.NO_ANSWER, true);
     Test.assertEqual(dueAgo(rows, all, from, now), "");
     all[all.size() - 1][ApiFetch.F_TRIED] = now - ApiFetch.SLOW_SEC;
     Test.assertEqual(dueAgo(rows, all, from, now), one);
+    return true;
+}
+
+//! In a workout's first hour it's asked about again after 10 minutes, and those tries don't
+//! count, so the quick tries are left for after it (decided 7 Dec).
+(:test)
+function api_firstHourAsksSoonerAndFree(logger as Logger) as Boolean {
+    var now = Time.now().value();
+    var row = apiRow(20 * 60, 100, 200);
+    var rows = [row] as Array<Array<Number>>;
+    var from = now - 5 * 86400;
+    var start = row[Store.S_START];
+    var all = ApiFetch.withEntry([] as Array<Array<Number>>, start, now - 5 * 60, ApiFetch.NO_ANSWER,
+        !ApiState.fast(row, now - 5 * 60));
+    Test.assertMessage(all[0][ApiFetch.F_TRIES] == 0, "a first-hour try was counted");
+    Test.assertEqual(dueAgo(rows, all, from, now), "");
+    all[0][ApiFetch.F_TRIED] = now - ApiFetch.FAST_RETRY_SEC;
+    Test.assertEqual(dueAgo(rows, all, from, now), (now - start).toString());
+    // After the first hour: RETRY_SEC again, and tries count.
+    var later = now + ApiState.FAST_SEC;
+    all[0][ApiFetch.F_TRIED] = later - ApiFetch.FAST_RETRY_SEC;
+    Test.assertEqual(dueAgo(rows, all, from, later), "");
+    all = ApiFetch.withEntry(all, start, later, ApiFetch.NO_ANSWER, !ApiState.fast(row, later));
+    Test.assertEqual(all[0][ApiFetch.F_TRIES], 1);
+    return true;
+}
+
+//! The background wakes every 5 minutes only while a workout in its first hour waits for
+//! Garmin, with a working key.
+(:test)
+function api_wakesFastOnlyWhileWaiting(logger as Logger) as Boolean {
+    var now = Time.now().value();
+    var row = apiRow(20 * 60, 100, 200);
+    apiSetup([row] as Array<Array<Number>>);
+    var rows = [row] as Array<Array<Number>>;
+    var waiting = ApiState.fastPending(rows, now);
+    var later = ApiState.fastPending(rows, now + ApiState.FAST_SEC);
+    apiAnswer(row[Store.S_START], 131);
+    var answered = ApiState.fastPending(rows, now);
+    Store.remove(Store.KEY_API_SEEN);
+    Properties.setValue(ApiState.KEY_PROPERTY, "");
+    var noKey = ApiState.fastPending(rows, now);
+    apiTeardown();
+    Test.assertMessage(waiting, "a waiting workout didn't wake it fast");
+    Test.assertMessage(!later && !answered && !noKey, "it woke fast with nothing to ask");
     return true;
 }
 
@@ -148,7 +193,7 @@ function api_seenKeepsTheNewest(logger as Logger) as Boolean {
     var all = [] as Array<Array<Number>>;
     // Asked about newest first: the oldest sessions still go first.
     for (var i = ApiFetch.KEEP + 2; i >= 0; i--) {
-        all = ApiFetch.withEntry(all, 1000 + i, 0, ApiFetch.NO_ANSWER);
+        all = ApiFetch.withEntry(all, 1000 + i, 0, ApiFetch.NO_ANSWER, true);
     }
     Test.assertEqual(all.size(), ApiFetch.KEEP);
     Test.assertMessage(ApiFetch.seenIn(all, 1002) == null, "an old session was kept");

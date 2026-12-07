@@ -31,6 +31,9 @@ module ApiFetch {
     //! wake), and after QUICK_TRIES only every SLOW_SEC, so a deleted activity costs little. A
     //! refused key is tried again after SLOW_SEC too, in case Garmin's refusal passes.
     const RETRY_SEC = 50 * 60;
+    //! In a workout's first hour (ApiState.FAST_SEC) it's asked about again sooner, as the
+    //! background wakes every 5 minutes then.
+    const FAST_RETRY_SEC = 10 * 60;
     const QUICK_TRIES = ApiState.QUICK_TRIES;
     const SLOW_SEC = 12 * 3600;
     //! Garmin never had a workout yet when it was asked about within minutes of its end.
@@ -90,12 +93,19 @@ module ApiFetch {
                 continue;
             }
             var entry = seenIn(all, row[Store.S_START]);
-            if (entry == null || (entry[F_AVG] == NO_ANSWER
-                    && now - entry[F_TRIED] >= (entry[F_TRIES] < QUICK_TRIES ? RETRY_SEC : SLOW_SEC))) {
+            if (entry == null || (entry[F_AVG] == NO_ANSWER && now - entry[F_TRIED] >= retryAfter(row, entry, now))) {
                 found.add(row);
             }
         }
         return found;
+    }
+
+    //! How long after a reply without an answer the session is asked about again.
+    function retryAfter(row as Array<Number>, entry as Array<Number>, now as Number) as Number {
+        if (ApiState.fast(row, now)) {
+            return FAST_RETRY_SEC;
+        }
+        return entry[F_TRIES] < QUICK_TRIES ? RETRY_SEC : SLOW_SEC;
     }
 
     //! Where Garmin's list should have the session: after every newer one the watch has.
@@ -110,10 +120,11 @@ module ApiFetch {
     }
 
     //! `all` with the entry for `start` set to [start, tried, avg, tries], at most KEEP, the
-    //! oldest sessions dropped first. A reply without an answer counts as a try.
-    function withEntry(all as Array<Array<Number>>, start as Number, tried as Number, avg as Number)
-            as Array<Array<Number>> {
-        var tries = avg == NO_ANSWER ? 1 : 0;
+    //! oldest sessions dropped first. A reply without an answer counts as a try, unless
+    //! `counts` is false (the workout's first hour, ApiState.FAST_SEC).
+    function withEntry(all as Array<Array<Number>>, start as Number, tried as Number, avg as Number,
+            counts as Boolean) as Array<Array<Number>> {
+        var tries = avg == NO_ANSWER && counts ? 1 : 0;
         var kept = [] as Array<Array<Number>>;
         for (var i = 0; i < all.size(); i++) {
             if (all[i][F_START] == start) {
@@ -252,7 +263,7 @@ module ApiFetch {
     function triedAll(rows as Array<Array<Number>>, from as Number, now as Number) as Void {
         var all = seen();
         for (var i = from; i < rows.size(); i++) {
-            all = withEntry(all, rows[i][Store.S_START], now, NO_ANSWER);
+            all = withEntry(all, rows[i][Store.S_START], now, NO_ANSWER, !ApiState.fast(rows[i], now));
         }
         putSeen(all);
     }
@@ -528,7 +539,8 @@ class ApiRequest {
                 more = true;
             } else {
                 // Found, or the activities either side of it are listed and it isn't.
-                all = ApiFetch.withEntry(all, start, asked, match ? activity[1] : ApiFetch.NO_ANSWER);
+                all = ApiFetch.withEntry(all, start, asked, match ? activity[1] : ApiFetch.NO_ANSWER,
+                    !ApiState.fast(rows[index], asked));
                 if (match && activity[1] > 0) {
                     found.add([start, activity[1]] as Array<Number>);
                 }
@@ -553,7 +565,8 @@ class ApiRequest {
             return true;
         }
         if (index == 0) {
-            ApiFetch.putSeen(ApiFetch.withEntry(ApiFetch.seen(), rows[0][Store.S_START], asked, ApiFetch.NO_ANSWER));
+            ApiFetch.putSeen(ApiFetch.withEntry(ApiFetch.seen(), rows[0][Store.S_START], asked, ApiFetch.NO_ANSWER,
+                !ApiState.fast(rows[0], asked)));
         }
         return false;
     }

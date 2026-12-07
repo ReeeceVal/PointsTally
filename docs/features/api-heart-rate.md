@@ -38,6 +38,7 @@
 11. The vívoactive 4 widget? **Decided (5 Dec):** unchanged, keeps the questions
 12. Workout alert while waiting? **Decided (5 Dec):** the range now, 'Points pending phone sync'
 13. Hand answer change on an exact workout? **Decided (5 Dec):** not offered, it's exact
+14. How soon after a workout? **Decided (7 Dec):** every 5–10 minutes in its first hour
 
 ## Not doing
 
@@ -231,6 +232,12 @@ needed. The API test app is gone either way; its history was its own.
 
 ### Verification
 
+- 7 Dec, the first ask came about an hour after the workout: the wake as it ends skips a
+  workout under 5 minutes old, and the next one was hourly. Your call 14: while a workout in its
+  first hour waits (`ApiState.fastPending`), the background wakes every 5 minutes
+  (`Rebuild.JOB_MINUTES`), asks again 10 minutes after "not listed" (`ApiFetch.FAST_RETRY_SEC`),
+  and those tries don't count (`withEntry`'s `counts`). The `API` line's minutes since the end
+  measure how long upload, sync and the ask take; the user wants that figure from the watch.
 - 7 Dec, on the watch with the key: the app's ask on opening read the key (133 characters) and
   asked about 5 sessions, but Garmin's token request answered **504** with a 6.5 KB error page,
   and that counted as a try for all five. A server error now counts as no try

@@ -94,7 +94,9 @@ module Rebuild {
         }
         Health.save();
         Journal.flush();
-        scheduleNext(pending);
+        // A workout waiting for Garmin in its first hour wakes it every 5 minutes too
+        // (api-heart-rate, decided 7 Dec).
+        scheduleNext(pending || ApiState.fastPending(Store.sessions(), Clock.now().value()));
         setWaking(null);
         return pending;
     }

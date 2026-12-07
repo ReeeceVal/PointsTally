@@ -21,6 +21,10 @@ module ApiState {
     const WAIT_SEC = 48 * 3600;
     //! Replies without an answer after which a session stops waiting (ApiFetch.QUICK_TRIES).
     const QUICK_TRIES = 3;
+    //! The first hour after a workout ends (decided 7 Dec): the background wakes every 5
+    //! minutes while one waits for Garmin, it's asked about again 10 minutes after "not listed",
+    //! and those tries don't count towards QUICK_TRIES, since Garmin often hasn't had it yet.
+    const FAST_SEC = 3600;
 
     //! KEY_API_STATE.
     enum {
@@ -145,6 +149,30 @@ module ApiState {
         }
         var entry = seenIn(all, row[Store.S_START]);
         return entry == null || (entry[F_AVG] == NO_ANSWER && entry[F_TRIES] < QUICK_TRIES);
+    }
+
+    //! Whether `now` is in the first hour after the row's workout ended (FAST_SEC).
+    function fast(row as Array<Number>, now as Number) as Boolean {
+        return now - row[Store.S_START] - row[Store.S_DURATION] < FAST_SEC;
+    }
+
+    //! Whether a workout in its first hour still waits for Garmin's average, with a working key:
+    //! the background then wakes every 5 minutes (Rebuild.scheduleNext).
+    function fastPending(rows as Array<Array<Number>>, now as Number) as Boolean {
+        if (!working()) {
+            return false;
+        }
+        var all = seen();
+        for (var i = rows.size() - 1; i >= 0; i--) {
+            var row = rows[i];
+            if (row[Store.S_DURATION] > 0 && fast(row, now)) {
+                var entry = seenIn(all, row[Store.S_START]);
+                if (entry == null || entry[F_AVG] == NO_ANSWER) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     //! The row scored with Garmin's exact average: the window [avg, avg], as an answer's window
