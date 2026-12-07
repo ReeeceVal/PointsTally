@@ -137,10 +137,18 @@ def _shapes():
     return shapes
 
 
-def draw(size, background=None, scale=None, origin=None):
+def _nearest(colour, choices):
+    return min(choices, key=lambda c: sum((colour[i] - c[i]) ** 2 for i in range(3)))
+
+
+def draw(size, background=None, scale=None, origin=None, flat=None):
     """The icon as (size, size, pixels): RGBA with a transparent background, or RGB over
     `background`. By default the 56 design units fill the canvas; `scale` (pixels per unit) and
-    `origin` (the pixel where design point 0,0 lands) place it elsewhere, for padding."""
+    `origin` (the pixel where design point 0,0 lands) place it elsewhere, for padding.
+
+    `flat` draws it in a few flat colours instead, for a small palette: a dict from the
+    drawing's colours (PINK, PURPLE, BLUE, REST) to what to paint them. Each gradient pixel takes
+    the nearest of those, and edges are hard (no anti-aliasing), so no other colour appears."""
     scale = scale or size / DESIGN
     ox, oy = origin or (0.0, 0.0)
     shapes = _shapes()
@@ -158,10 +166,10 @@ def draw(size, background=None, scale=None, origin=None):
                 if x < x0 or x > x1 or y < y0 or y > y1:
                     continue
                 cover = distance(x, y) * scale + 0.5
-                if cover <= 0:
+                if cover <= 0 or (flat and cover < 0.5):
                     continue
-                cover = min(cover, 1.0)
-                sr, sg, sb = colour(x, y)
+                cover = 1.0 if flat else min(cover, 1.0)
+                sr, sg, sb = flat[_nearest(colour(x, y), flat)] if flat else colour(x, y)
                 total = cover + a * (1 - cover)
                 r = (sr * cover + r * a * (1 - cover)) / total
                 g = (sg * cover + g * a * (1 - cover)) / total

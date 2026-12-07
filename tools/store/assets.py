@@ -71,9 +71,16 @@ GLANCE_ICON_REACH = 31     # the disc's radius around the icon, in frame pixels
 # launcher icon on a round black disc, in the glance's proportions (GLANCE_ICON_BOX inside
 # GLANCE_ICON_REACH). The form has two slots, 128 px each: "24 bit Color" (the AMOLED
 # watches), transparent outside the disc, and "64 Color" (MIP screens such as the fenix 7X),
-# every pixel on the 64-colour palette, so opaque, black outside the disc.
+# opaque and black outside the disc. A gradient snapped to 64 colours bands badly, so that one is
+# drawn flat: each colour of the drawing painted as one palette colour, with hard edges.
 WATCH_ICON_SIZE = 128
 MIP_LEVELS = (0, 85, 170, 255)  # the 64-colour palette: each channel on one of these
+MIP_COLOURS = {
+    launcher_icon.PINK: (255, 85, 170),
+    launcher_icon.PURPLE: (170, 85, 255),
+    launcher_icon.BLUE: (85, 170, 255),
+    launcher_icon.REST: (85, 85, 85),  # the dark rest of the ring: grey, not the nearest (purple)
+}
 # The banner's two watches: (watch, screen, shape, the screen's centre, scale). The scales make
 # them equally wide and run both straps off the top and bottom.
 BANNER = (1440, 720)
@@ -191,12 +198,18 @@ def glance_face(approved_dir, name):
     return bytes(out)
 
 
+def _watch_icon_place(size):
+    """(scale, origin) of the launcher icon on the on-watch store icon, as the glance draws it."""
+    side = size * GLANCE_ICON_BOX[2] / (2 * GLANCE_ICON_REACH)
+    offset = (size - side) / 2
+    return side / launcher_icon.DESIGN, (offset, offset)
+
+
 def watch_icon(size=WATCH_ICON_SIZE):
     """The on-watch store icon as (size, size, RGBA): the launcher icon centred on a black
     disc that fills the square, sized as the glance draws it."""
-    side = size * GLANCE_ICON_BOX[2] / (2 * GLANCE_ICON_REACH)
-    offset = (size - side) / 2
-    _, _, icon = launcher_icon.draw(size, scale=side / launcher_icon.DESIGN, origin=(offset, offset))
+    scale, origin = _watch_icon_place(size)
+    _, _, icon = launcher_icon.draw(size, scale=scale, origin=origin)
     out = bytearray(size * size * 4)
     for y in range(size):
         for x in range(size):
@@ -211,15 +224,10 @@ def watch_icon(size=WATCH_ICON_SIZE):
 
 
 def watch_icon_64(size=WATCH_ICON_SIZE):
-    """The 64-colour on-watch store icon as (size, size, RGB): watch_icon over black, each
-    channel snapped to the nearest of MIP_LEVELS, with no dithering (as the watch draws it)."""
-    _, _, rgba = watch_icon(size)
-    out = bytearray(size * size * 3)
-    for p in range(size * size):
-        alpha = rgba[p * 4 + 3] / 255
-        for c in range(3):
-            out[p * 3 + c] = min(MIP_LEVELS, key=lambda level: abs(level - rgba[p * 4 + c] * alpha))
-    return size, size, bytes(out)
+    """The 64-colour on-watch store icon as (size, size, RGB): the same icon drawn flat in
+    MIP_COLOURS on black, the black disc merging with the black corners."""
+    scale, origin = _watch_icon_place(size)
+    return launcher_icon.draw(size, background=(0, 0, 0), scale=scale, origin=origin, flat=MIP_COLOURS)
 
 
 def _cover(distance):
