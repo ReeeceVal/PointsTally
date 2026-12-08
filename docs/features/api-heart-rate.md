@@ -232,6 +232,16 @@ needed. The API test app is gone either way; its history was its own.
 
 ### Verification
 
+- 8 Dec, the probe build (`tools/apiprobe`, sideloaded, never shipped) on the VA5:
+  - T1, the app: 30 list reads back to back, all 200, 39 s; a read 0.56–3.9 s (most under
+    1 s), the token 3.5 s. No 429. Replies 2.0–4.1 KB, about that much memory held, none
+    building up.
+  - T3, by day (`startDate` = `endDate`): one read found each workout (5 Dec run 121, 8 Dec
+    walk 123, 3 Dec 103); a day with nothing more at that offset is `[]`, 2 bytes.
+  - T2, a background wake: 61,368 bytes in all, **49.8 KB used before any work** (the code),
+    51.2 KB after the wake's rebuild. One read (2.7 KB, 5.5 s) left 6.1 KB free, so one read a
+    wake is all that fits; the 7 Dec out-of-memory was the fifth read and the scoring.
+  - On 7 Dec the background answered the 5 Dec run as 121, equal to the FIT file.
 - 7 Dec, the first ask came about an hour after the workout: the wake as it ends skips a
   workout under 5 minutes old, and the next one was hourly. Your call 14: while a workout in its
   first hour waits (`ApiState.fastPending`), the background wakes every 5 minutes

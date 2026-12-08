@@ -1,0 +1,7 @@
+# The Personal API probe build of the glance app (api-heart-rate, 8 Dec): the release sources plus
+# this folder, with ProbeApp as the entry, for the VA5 only. Same app ID, so it installs over the
+# app and keeps its settings (the key). Built by tools/apiprobe/build.py; never shipped.
+project.manifest = gen/manifest.xml
+
+base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;.;../../apps/glance/palette/amoled;../../apps/glance/layout/standard
+base.resourcePath = ../../apps/glance/resources
