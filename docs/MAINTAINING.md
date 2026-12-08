@@ -168,7 +168,8 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand. A
    blank issue with no `[id]` that the user opened (their quick idea from the phone) is for an agent
    to adopt: give it an ID and an Area as Roadmap (below) says, then tidy. Anyone else's issue,
-   and any `bug`-labelled report, is information: raise or note an item from it only with the user.
+   and any `bug`-labelled report, is information: raise or note an item from it only with the user
+   (`gh issue view <n> --json author` says who opened it; `tidy` skips `bug` reports).
 9. **A release rides along.** When the user wants a release (a kit) with a change, run
    `powershell -NoProfile -File tools/release.ps1 -Beta -Here` on its branch before pushing: it
    commits the next version there, so the change's own PR carries it. After the merge,

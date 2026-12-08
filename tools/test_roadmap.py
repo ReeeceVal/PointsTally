@@ -351,6 +351,15 @@ class Tidy(unittest.TestCase):
         run(fake, "tidy")
         self.assertFalse(fake.made("issue", "edit"))
 
+    def test_a_bug_report_auto_added_to_the_board_is_left_alone(self):
+        bug = {**issue(12, "Glance blank after update", "### What happened\n\nBlank."),
+               "labels": [{"name": r.BUG_LABEL}]}
+        fake = FakeGh([bug], [{"content": {"type": "Issue", "number": 12}, "status": None, "area": None}])
+        _, out, _ = run(fake, "tidy")
+        self.assertFalse(fake.made("issue", "edit"))
+        self.assertFalse(fake.made("project", "item-edit"))
+        self.assertNotIn("#12", out)
+
 
 class CheckIssue(unittest.TestCase):
 

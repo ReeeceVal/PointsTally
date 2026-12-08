@@ -55,6 +55,7 @@ FORM_PLACEHOLDER_ID = "short-id"  # the form's title until it's edited
 CLOSED_STATUS = {"done": "completed", "parked": "not planned"}
 BRAND_LABEL = "needs-fix"
 TITLE_ID_RE = re.compile(r"\s*\[([^\]\s]+)\]\s*$")
+BUG_LABEL = "bug"  # the Bug report form's label (fresh-public-repo)
 CLAUDE_MARK = "\U0001F916 **Claude:**"  # starts every comment this script posts (issue-comments)
 
 
@@ -193,7 +194,7 @@ def title_id(title):
 def issues():
     """Every issue in the repo, open and closed."""
     return gh_json(["issue", "list", "--repo", REPO, "--state", "all", "--limit", "1000",
-                    "--json", "id,number,title,state,url,body"])
+                    "--json", "id,number,title,state,url,body,labels"])
 
 
 def find(item_id, all_issues=None):
@@ -499,6 +500,8 @@ def cmd_tidy(a):
         form_area = next((lines for h, lines in sections if h == FORM_AREA), None)
         if item_id is None and number not in on_board and form_area is None:
             continue  # not a roadmap item
+        if item_id is None and BUG_LABEL in [lbl["name"] for lbl in issue.get("labels") or []]:
+            continue  # a bug report (the Bug report form), even if Auto-add put it on the board
         if issue["state"] == "CLOSED" and number not in on_board:
             continue  # archived from the board (the item list leaves those out): leave it there
         if item_id is None or item_id == FORM_PLACEHOLDER_ID:
