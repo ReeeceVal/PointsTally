@@ -243,7 +243,7 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   whose values come from the pure `NumberRange`. Accepting a value saves it and calls
   `PointTallyApp.onSettingsChanged()`. Keep its ranges in step with `settings.xml`.
 
-**The log is the product in M1.** Every commit `System.println`s the CSV header plus a
+**The field's log** (it was the product in Milestone 1, before the glance app). Every commit `System.println`s the CSV header plus a
 `SESSION,…` line holding start, timer and elapsed seconds, avg HR, HR%×10, max HR, points, a
 reason code, the schema id and which callback committed it (`stop` | `reset`). A session is
 logged twice, once per commit; `check_sessions.py` keeps the last line per start epoch, and a
@@ -288,7 +288,7 @@ in CI instead). CI (`.github/workflows/ci.yml`) runs
 `tools/ci/monkeyc.sh field` and `tools/ci/monkeyc.sh glance` side by side in the pinned
 `ghcr.io/matco/connectiq-tester` image, each only when the change touches that app
 (`tools/ci/changes.py affected`). Cloud sessions run the same script: the session-start hook
-starts Docker and turns on the Git hooks (`COMMANDS.md`, Cloud sessions). When the SDK
+starts Docker and turns on the Git hooks (`COMMANDS.md`, Linux and macOS). When the SDK
 version changes, bump that image's tag and digest to match.
 
 CLI, for the field (from `apps/field`; the glance app is the same from `apps/glance`, as
@@ -352,9 +352,10 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   The glance app's builds have their own (`docs/CHANNELS.md`).
   `GARMIN\Apps\DATA\PointTally.DAT` is encrypted on the device, so the log file is the only
   readable output. `CIQ_LOG.BAK`/`.YML` in `LOGS` is where on-device crashes go.
-- **Sideloaded apps don't appear in the Garmin Connect phone app, so there are no phone
-  settings.** Set them on the watch instead, from an activity's settings (Connect IQ Settings →
-  PointTally Live, `SettingsMenu.mc`); verified on the VA5. The settings belong to the app, so a
+- **Sideloaded apps don't appear in the Garmin Connect phone app, so they get no phone
+  settings** (the store's installs do: the glance app's `settings.xml`). On a sideload, set the
+  glance app's from its own Settings menu, and the data field's from an activity's settings
+  (Connect IQ Settings → PointTally Live, `SettingsMenu.mc`); verified on the VA5. The settings belong to the app, so a
   change made from one activity profile applies to all of them. In the simulator:
   Simulation → Trigger App Settings. Fallback: edit them in the simulator, then copy its
   `%TEMP%\com.garmin.connectiq\GARMIN\APPS\SETTINGS\POINTTALLY.SET` to the watch as

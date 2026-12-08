@@ -137,8 +137,9 @@ scoring code, and that code is tested on its own, off the watch.
 
 Clone or fork it and change what you like, by hand or with a coding agent: agents read
 [AGENTS.md](AGENTS.md), and the maintainer's own process ([MAINTAINING.md](docs/MAINTAINING.md))
-isn't needed. The shortcuts below are Windows `.cmd` files; on Linux or macOS use the Docker
-image instead ([COMMANDS.md](COMMANDS.md), Cloud sessions).
+isn't needed. The shortcuts below are Windows `.cmd` files. On Linux or macOS you need only
+Docker, Python 3 and Git: [COMMANDS.md](COMMANDS.md#linux-and-macos-docker) has the commands that
+build and test there.
 
 **Set up, once:**
 
@@ -169,12 +170,28 @@ demo week; `Deploy-Watch.cmd -Project glance` puts it on a watch plugged in over
 fails its screenshots until you look at the new pictures and approve them with
 `Approve-Screens.cmd`), and the commit messages follow [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
 
-**Publishing your own version on the store:** the app IDs in the repo belong to the published
-PointTally, and its "never change them" notes are about that app. For your own, replace them
-once: the four `apps/*/manifest.xml` files and `tools/store/app_ids.json` (the test in
-`tools/ci/test_ci.py` that names the glance app's ID too). Then follow the release steps in
-CONTRIBUTING.md (Versions and releases, written for the maintainer but the same for a fork): the store build only takes a version tag that is on
-GitHub, and a release needs a beta before it unless you pass `-SkipBeta`.
+**Publishing your own version on the store:**
+
+1. Get a Connect IQ developer account (Garmin's
+   [publishing guide](https://developer.garmin.com/connect-iq/core-topics/publishing-to-the-store/)
+   covers it) and keep your developer key safe: the store ties every future update to the key
+   that signed the first upload.
+2. Make it your own app. The app IDs in the repo belong to the published PointTally, and the
+   "never change them" notes are about that app. Replace them once: the four
+   `apps/*/manifest.xml` files, `tools/store/app_ids.json`, and the test in
+   `tools/ci/test_ci.py` that names the glance app's ID. Change the name in each app's
+   `resources/strings/strings.xml`, and swap the store words, privacy note link and pictures in
+   `tools/store/` (the banner photo is the maintainer's wrist) for your own.
+3. Release a version: the steps in CONTRIBUTING.md (Versions and releases) are written for the
+   maintainer but work the same on a fork. The store build takes only a version tag that is on
+   GitHub, and a release needs a beta first unless you pass `-SkipBeta`.
+4. Fill in the store words: `Fill-Store.cmd` reads the values the repo never holds from
+   `~/.garmin/store-vars.env`, one `KEY=value` per line, with every `{{KEY}}` in
+   `tools/store/listing.md` needing one (today `PROGRAMME` and `PUBLISHER`).
+
+The repo checks refuse the wellness programme's brand names everywhere (`BRAND_WORDS` in
+`tools/ci/repo_checks.py`). That is this project's rule, to stay clear of its trademarks; keep
+it unless you have a reason not to.
 
 ### Layout
 
@@ -197,7 +214,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | Shortcut | What it does |
 |---|---|
 | `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week); `-Project widget` for the widget |
-| `CI-Test.cmd` | Run the unit tests and screenshots of each app the branch changes in GitHub's CI, and print the result (`--new` runs every app) |
+| `CI-Test.cmd` | Run the unit tests and screenshots of each app the branch changes in GitHub's CI, and print the result (`--new` starts a fresh manual run, which tests every app) |
 | `Sim.cmd test -Project glance` | Run the unit tests in the local simulator (slow; for working offline) |
 | `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |

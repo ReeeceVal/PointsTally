@@ -126,9 +126,9 @@ pushes nothing.
 | `deploy` | `Deploy-Watch.cmd`, `tools/deploy_watch.ps1` |
 | `watch-check` | `Check-Watch.cmd`, `pull_watch`, `check_sessions`, `fit_session` |
 | `glance` | `apps/glance`: the device app and its glance (D-032) |
-| `widget` | `apps/widget`: PointTally Widget for watches without glances (ROADMAP #052) |
+| `widget` | `apps/widget`: PointTally Widget for watches without glances |
 | `shared` | `shared/`: the rule code and tests both apps compile |
-| `spike` | retired with `spikes/` (ROADMAP #027); still accepted so old commits pass |
+| `spike` | retired with `spikes/` ; still accepted so old commits pass |
 | `hooks` | `.githooks/`, `tools/ci/` |
 | `deps` | dependency bumps (Dependabot) |
 | `release` | version bumps and store releases |
@@ -166,7 +166,7 @@ new area appears.
 ## Versions and releases (maintainer)
 
 - One version for all three apps, in `shared/source/Version.mc` and nowhere else by hand
-  (ROADMAP #046). The watch shows it in Settings and on the health screen; logs carry it.
+  The watch shows it in Settings and on the health screen; logs carry it.
 - `MAJOR.MINOR.PATCH`, with `-bN` for a beta. Until the store release every release is a beta
   of 1.0.0 (`1.0.0-b1`, `1.0.0-b2`, …); the repo checks refuse a plain version until then.
 - After the store: patch for fixes, minor for features, each tried as betas first
@@ -176,7 +176,7 @@ new area appears.
   `Release.cmd -Beta` opens a release PR of its own. Either way, once merged,
   `Release.cmd -Tag` tags the commit that set the version `v<version>`. The friends' kit builds
   only from a tagged release. Other PRs never touch the version.
-- **Claude Code agents:** call `EnterWorktree` with the name `<type>-<slug>`. Claude Code names
+- **Claude Code agents** (the maintainer's, docs/MAINTAINING.md; anyone may use the same flow): call `EnterWorktree` with the name `<type>-<slug>`. Claude Code names
   the local branch `worktree-<type>-<slug>`, so push it under its real name:
   `git push -u origin HEAD:<type>/<slug>` (`py tools/ci/conventions.py remote-branch <local>`
   prints it). The pre-push hook blocks the `worktree-...` name and suggests the right one.
@@ -228,7 +228,7 @@ run, since main's changes and its own meet there for the first time.
 
 **Screens.** The glance job also captures the glance app's screens in the simulator, in set
 states with demo data, and compares them pixel for pixel with `tools/screens/approved/`
-(ROADMAP #041). The result is its own **Screens** check, so the glance's build-and-tests job
+The result is its own **Screens** check, so the glance's build-and-tests job
 stays green when only the screens differ. Screens fails on any change, on a screen that was
 still changing when captured, and on a glance over its 48 KB memory budget; over 95% of it
 only warns. On a failure the run uploads a `screens` artifact: the new images, a side-by-side
@@ -240,7 +240,7 @@ opens the contact sheet and, after a yes, approves and commits; then push. In a 
 run the glance job with `SCREENS=1` and `tools/ci/screen_sets.sh` (`COMMANDS.md`), then
 `python3 tools/screens/approve.py` (with `--device <watch>` for each other set), and commit
 `tools/screens/approved/`. Approving also rebuilds
-the README's hero strip, `docs/images/readme-hero.png` (`tools/screens/hero.py`, ROADMAP #023);
+the README's hero strip, `docs/images/readme-hero.png` (`tools/screens/hero.py`);
 commit it too, or the repo checks fail. The README's screenshot gallery links the approved
 images directly, so it updates with them.
 
@@ -262,7 +262,7 @@ approve: the Screens tour job itself fails, Screens says "Screens not captured o
 `ci_test.py` exits 1, and `Approve-Screens.cmd` and `approve.py` refuse that set, since its
 missing screens would delete approved ones. Run CI again once the cause is fixed. The VA5's
 tour in the glance job doesn't have this guard yet. A watch added to the manifest needs a place in `SETS` (`test_ci.py`
-checks), and a new set needs the user's look before it's approved.
+checks), and a new set needs a person's look before it's approved.
 
 CI builds with a throwaway signing key in a pinned container
 (`ghcr.io/matco/connectiq-tester`, SDK 9.2.0). It needs no secrets, so PRs from forks run it too.
