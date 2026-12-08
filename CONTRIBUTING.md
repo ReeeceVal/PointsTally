@@ -167,9 +167,9 @@ new area appears.
 
 - One version for all three apps, in `shared/source/Version.mc` and nowhere else by hand
   The watch shows it in Settings and on the health screen; logs carry it.
-- `MAJOR.MINOR.PATCH`, with `-bN` for a beta. Until the store release every release is a beta
-  of 1.0.0 (`1.0.0-b1`, `1.0.0-b2`, …); the repo checks refuse a plain version until then.
-- After the store: patch for fixes, minor for features, each tried as betas first
+- `MAJOR.MINOR.PATCH`, with `-bN` for a beta. Before the first store release every release was
+  a beta of 1.0.0 (`1.0.0-b1`, `1.0.0-b2`, …).
+- Since the store: patch for fixes, minor for features, each tried as betas first
   (`1.1.0-b1`) before its plain release.
 - To release with a change, run `Release.cmd -Beta -Here` on its branch: it commits the next
   version there, so the change's own PR carries the release. With nothing else to ship,

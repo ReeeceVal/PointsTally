@@ -147,12 +147,14 @@ build and test there.
    (`gh`, signed in: the CI and screenshot shortcuts use it).
 2. Install the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) with Garmin's SDK
    Manager (it needs a free Garmin account), set SDK 9.2.0 as current, put its `bin` folder on
-   your PATH, and download the device files for the watches you'll build for (at least the
-   vívoactive 5).
+   your PATH, and download the device files for every supported watch: `Check-Repo.cmd`
+   compiles them all (vívoactive 5 and 6, Forerunner 165 and 165 Music, fenix 7X, vívoactive 4
+   and 4S). The SDK runs on Windows, macOS and Linux; only the `.cmd` shortcuts are Windows-only,
+   and AGENTS.md (Commands) has the plain `monkeyc` / `monkeydo` commands they wrap.
 3. Make a developer key and keep it outside the repo, where the scripts look for it:
 
    ```powershell
-   mkdir $HOME\.garmin
+   mkdir -Force $HOME\.garmin
    openssl genrsa -out $HOME\.garmin\developer_key.pem 4096
    openssl pkcs8 -topk8 -inform PEM -outform DER -in $HOME\.garmin\developer_key.pem -out $HOME\.garmin\developer_key.der -nocrypt
    ```
@@ -163,31 +165,39 @@ build and test there.
    `Check-Repo.cmd`.
 5. On your fork, turn on GitHub Actions (the Actions tab), so `CI-Test.cmd` can run the tests.
 
-**Try a change:** `Sim.cmd open -Project glance -Demo` shows the app in the simulator with a
-demo week; `Deploy-Watch.cmd -Project glance` puts it on a watch plugged in over USB, as Tally Dev.
+**Try a change:** the screens' code is in `apps/glance/source/` (the week is `WeekView.mc`,
+the glance `TallyGlance.mc`), and every colour is in `apps/glance/source/Palette.mc`.
+`Sim.cmd open -Project glance -Demo` shows the app in the simulator with a demo week; `Deploy-Watch.cmd -Project glance` puts it on a watch plugged in over USB, as Tally Dev.
 
 **A change is done when** `Check-Repo.cmd` passes, `CI-Test.cmd` passes (a change to a screen
 fails its screenshots until you look at the new pictures and approve them with
 `Approve-Screens.cmd`), and the commit messages follow [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
 
-**Publishing your own version on the store:**
+**Publishing your own version on the store** is possible but not streamlined yet: the tools are
+built around the published PointTally. What it takes:
 
-1. Get a Connect IQ developer account (Garmin's
-   [publishing guide](https://developer.garmin.com/connect-iq/core-topics/publishing-to-the-store/)
-   covers it) and keep your developer key safe: the store ties every future update to the key
-   that signed the first upload.
-2. Make it your own app. The app IDs in the repo belong to the published PointTally, and the
-   "never change them" notes are about that app. Replace them once: the four
-   `apps/*/manifest.xml` files, `tools/store/app_ids.json`, and the test in
-   `tools/ci/test_ci.py` that names the glance app's ID. Change the name in each app's
-   `resources/strings/strings.xml`, and swap the store words, privacy note link and pictures in
-   `tools/store/` (the banner photo is the maintainer's wrist) for your own.
-3. Release a version: the steps in CONTRIBUTING.md (Versions and releases) are written for the
-   maintainer but work the same on a fork. The store build takes only a version tag that is on
-   GitHub, and a release needs a beta first unless you pass `-SkipBeta`.
-4. Fill in the store words: `Fill-Store.cmd` reads the values the repo never holds from
-   `~/.garmin/store-vars.env`, one `KEY=value` per line, with every `{{KEY}}` in
-   `tools/store/listing.md` needing one (today `PROGRAMME` and `PUBLISHER`).
+1. A Connect IQ developer account (Garmin's
+   [publishing guide](https://developer.garmin.com/connect-iq/core-topics/publishing-to-the-store/)),
+   and your developer key kept safe: the store ties every future update to the key that signed
+   the first upload.
+2. Your own app IDs, 32 hex digits each (any random UUID without the dashes). The IDs in the repo
+   are the published app's, and the "never change them" notes and tests guard that app. Replace
+   every copy (`git grep -n` each old ID finds them: the four `apps/*/manifest.xml`,
+   `tools/screens/gen/manifest.xml`, `tools/store/app_ids.json`), then update the tests in
+   `tools/ci/test_ci.py` that pin them, which will fail until you do.
+3. Your own name, words and pictures: `AppName` in each app's `resources/strings/strings.xml`,
+   the dev build's name (`apps/glance/channel/dev/name/` and `DEV_NAME` in
+   `tools/store/build_store.py`), the launcher icons in `apps/*/resources/drawables/` and
+   `apps/glance/icons/`, and in `tools/store/` the description (written for one programme), the
+   privacy note (its contact, and a page of your own to host it), the store images and the
+   banner photo (the maintainer's wrist). `tools/store/assets.py` redraws the images; it needs
+   the SDK's device files and fonts.
+4. Releases: the steps in CONTRIBUTING.md (Versions and releases) are written for the maintainer
+   but work the same on a fork. The store build takes only a version tag that is on GitHub
+   (`Release.cmd -Tag` pushes it), and a release needs a beta first unless you pass `-SkipBeta`.
+5. The store words' values the repo never holds: `Fill-Store.cmd` reads them from
+   `~/.garmin/store-vars.env`, one `KEY=value` per line, one for every `{{KEY}}` left in
+   `tools/store/listing.md` (today `PROGRAMME` and `PUBLISHER`).
 
 The repo checks refuse the wellness programme's brand names everywhere (`BRAND_WORDS` in
 `tools/ci/repo_checks.py`). That is this project's rule, to stay clear of its trademarks; keep
