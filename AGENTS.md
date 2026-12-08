@@ -13,8 +13,9 @@ finished workout from the watch's activity and heart-rate history and keeps the 
 `docs/VISION.md` says what the product is for, `docs/DECISIONS.md` records the choices behind
 it and why, and `docs/PLATFORM.md` holds the Connect IQ facts they rest on. Read them before
 non-trivial work. `PROJECT_BRIEF.md`, `docs/NEXT_FEATURES.md` and `docs/ROADMAP-HISTORY.md` are
-frozen history. A `#NN` in the docs, code or commits names an issue or PR in the maintainer's
-private planning repo, `ReeeceVal/PointsTally`, not in this one.
+frozen history. In the docs and code, `#001` to `#053` (also written `ROADMAP #052`) are old
+roadmap IDs: the issue titled `[052]` holds that item. Other numbers, and a named ID like
+`install-cutoff`, lead to this repo's issues and PRs, where each piece was planned.
 
 **Making it yours.** Fork or clone it and change what you like: README (For developers) has the
 setup. Build with your own developer key. Repo builds are the **dev** build (Tally Dev, with a
@@ -89,7 +90,8 @@ never inside our app (D-030). Both apps live in this repo, sharing rule code (D-
 
 ## Architecture
 
-(`#NN` and `ROADMAP #NN` below name issues in the maintainer's private planning repo: history, not something to open.)
+(`#033`, `ROADMAP #052` and the like below are old roadmap IDs: the issue titled `[033]` has
+the item. See Project above.)
 
 Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), `apps/field/`
 (the data field) and `apps/glance/` (the device app with the glance), each app with its own

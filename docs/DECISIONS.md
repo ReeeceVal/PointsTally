@@ -533,22 +533,22 @@ apps do or as a pun on it (looks official or endorsed, the likeliest use to draw
 losing the listing loses its reviews too), and keeping the brand out of the description as well
 (the app couldn't be found by the one word its users search for).
 
-### D-043 — Public code with fresh history; planning stays private
+### D-043 — The repo goes public as it is
 
-**Status:** confirmed by the user, 2026-12-08 (`fresh-public-repo`). Supersedes the choice of
-28 Oct (023) to keep the history and flip the repo public. The code goes public as a new repo
-whose first commit is a snapshot of `main`, with no history. The private repo,
-`ReeeceVal/PointsTally`, keeps the history, the issues and the roadmap board, and is never
-archived (that would make its issues read-only). A `#NN` in docs, code and commits keeps meaning
-that repo's issue or PR. The public repo is meant to be cloned and changed with any agent, not
-only contributed to: `AGENTS.md` holds what any developer needs (`CLAUDE.md` only imports it, so
-Claude reads it even when a `CLAUDE.local.md` exists), and the maintainer's process lives in
-`docs/MAINTAINING.md`, loaded only on the maintainer's machine through an uncommitted
-`CLAUDE.local.md`. Rejected: making the old repo public with its history (the history is the
-maintainer's working record, and 023's history scan found two items worth not publishing);
-moving the issues to the public repo (every issue would be renumbered, breaking hundreds of
-`#NN` references, and the maintainer's notes would go public); renaming the old repo and reusing
-its name for the new one (only needed if issues moved).
+**Status:** confirmed by the user, 2026-12-08 (`fresh-public-repo`). Confirms the choice of 28 Oct
+(023) not to rewrite history: this repo is made public as it stands, with its history, issues,
+PRs and comments, and the roadmap board stays private for now. There is no fresh copy and no
+second repo, so every `#NN` keeps pointing at the right issue or PR, and `tools/roadmap.py`,
+the board and the PR flow carry on unchanged. The exposure the user accepted, after a history
+scan: the author email on 251 old commits (from before the GitHub no-reply address),
+the brand names in the first commit's files (from before the brand checks; removed the same
+day), and every issue, PR and comment. The repo is meant to be cloned and changed with any
+agent, not only contributed to: `AGENTS.md` holds what any developer needs (`CLAUDE.md` only
+imports it, so Claude reads it even when a `CLAUDE.local.md` exists), and the maintainer's
+process lives in `docs/MAINTAINING.md`, loaded only on the maintainer's machine through an
+uncommitted `CLAUDE.local.md`. Rejected: a fresh public repo with no history and planning kept
+in this one, private (considered on 8 Dec; two repos to keep in step, `#NN` references that would
+mean a different repo, and the board and PR flow split across them).
 
 ## Rejected
 

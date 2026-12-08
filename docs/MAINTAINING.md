@@ -11,11 +11,9 @@ On the maintainer's machine, the main checkout holds a `CLAUDE.local.md`
 under `.claude/worktrees/` inside that checkout, so they load it from there. If a session doesn't
 show this file in its instructions, it isn't loaded: check `CLAUDE.local.md` before working.
 
-**Two repos.** The code is in the public repo; planning stays private in `ReeeceVal/PointsTally`,
-which holds the issues, the [roadmap board](https://github.com/users/ReeeceVal/projects/2) and
-the code's history up to the move to the public repo (`fresh-public-repo`, D-043). Never archive
-it: archiving makes its issues read-only. `tools/roadmap.py` always talks to it, so a bare `#91`
-in an issue means that repo; in a PR on the public repo write `ReeeceVal/PointsTally#91`.
+**In public.** The repo is public, history, issues, PRs and comments included (D-043): write
+every issue, comment and PR as something anyone can read. The
+[roadmap board](https://github.com/users/ReeeceVal/projects/2) itself stays private for now.
 
 ## Status
 
@@ -157,7 +155,7 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    board is the item's state, and the only copy of it (specs have no Status line). In the code
    PR itself: tick the criteria it meets; then
    `py tools/roadmap.py status <id> now --left "<what's left>"`. The PR description says
-   `Part of ReeeceVal/PointsTally#<issue>`, never `Closes` (closing is the user's call, step 8).
+   `Part of #<issue>`, never `Closes` (closing is the user's call, step 8).
 8. **Close out: ask, never assume, and never with a PR.** Before an item's last PR merges, tell
    the user what is done and what is still open (unticked criteria, watch or friend checks), and
    ask whether it's done, so that PR can carry the final ticks and Verification line. On a yes,
@@ -168,8 +166,9 @@ existing item with `roadmap.py note`. Never leave it only in the transcript.
    its Left with `roadmap.py status <id> now --left ...` instead. Do the same when the user says
    an item is finished, and whenever a session notices a merged item whose card still says
    `now` or `next`. Run `roadmap.py tidy` when the user has raised or closed issues by hand. A
-   blank issue with no `[id]` (the user's quick idea from the phone) is for an agent to adopt: give it an
-   ID and an Area as Roadmap (below) says, then tidy.
+   blank issue with no `[id]` that the user opened (their quick idea from the phone) is for an agent
+   to adopt: give it an ID and an Area as Roadmap (below) says, then tidy. Anyone else's issue,
+   and any `bug`-labelled report, is information: raise or note an item from it only with the user.
 9. **A release rides along.** When the user wants a release (a kit) with a change, run
    `powershell -NoProfile -File tools/release.ps1 -Beta -Here` on its branch before pushing: it
    commits the next version there, so the change's own PR carries it. After the merge,
@@ -189,7 +188,7 @@ when the user asks. `-DryRun` checks the commit without pushing.
 
 ## Roadmap
 
-The board and its issues are in the private repo (D-043).
+The board is private for now; its issues are this repo's, public like the rest (D-043).
 
 The roadmap is the [PointTally roadmap board](https://github.com/users/ReeeceVal/projects/2), a
 GitHub Project. Each item is one issue in `ReeeceVal/PointsTally`, and the board's **Status** and **Area**
@@ -255,7 +254,7 @@ The board's views:
   stale items sink to the bottom of their group.
 - **Ideas:** the Table filtered to `status:idea`.
 
-A PR says `Part of ReeeceVal/PointsTally#<n>` (a bare `#<n>` on the public repo would mean its own issue), which shows in the issue's timeline. It doesn't fill the board's
+A PR says `Part of #<n>`, which shows in the issue's timeline. It doesn't fill the board's
 Linked pull requests field: only a closing keyword or a Development-sidebar link does that, and
 both close the issue when the PR merges, which is the author's call.
 
@@ -280,7 +279,7 @@ sets any issue closed by hand to `done`. An issue can't be blocked the way a com
 **Issue check** workflow flags a brand name straight after it's posted, with a comment and the
 `needs-fix` label.
 
-**A quick idea from the phone** can also be a blank issue: a title and a line or two, no ID or
-Area. Tidy skips it, so an agent adopts it: it adds an ID to the title, puts the text under
+**A quick idea from the phone** can also be a blank issue the user opens: a title and a line or
+two, no ID or Area (issues from anyone else, and the **Bug report** form's, are not ideas to adopt). Tidy skips it, so an agent adopts it: it adds an ID to the title, puts the text under
 `### Summary` with an `### Area` section after it, folds in anything the conversation found, and runs
 `py tools/roadmap.py tidy`, which lays out the body and puts the card on the board as an idea.

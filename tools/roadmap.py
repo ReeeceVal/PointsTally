@@ -543,8 +543,8 @@ def cmd_check_issue(a):
     problems = brand_problems(title=issue.get("title"), body=issue.get("body"))
     labelled = BRAND_LABEL in [lbl["name"] for lbl in issue.get("labels", [])]
     number = str(issue["number"])
-    # The repo the issue was posted in, not the planning repo: on the public code repo or a fork
-    # the number means that repo's own issue (fresh-public-repo, D-043).
+    # The repo the issue was posted in: on a fork, the number is the fork's own issue, and
+    # REPO (this project's) would flag the wrong one.
     repo = os.environ.get("GITHUB_REPOSITORY") or REPO
     if problems and not labelled:
         run_gh(["issue", "comment", number, "--repo", repo, "--body-file", "-"],
