@@ -23,11 +23,11 @@ copy) is already solved in `tools/deploy_watch.ps1`.
 | Fact | Source | What it means |
 |---|---|---|
 | A `.prg` is built for one device (`monkeyc -d vivoactive5`). | docs | One file per watch model. A friend with a Forerunner 255 needs a Forerunner 255 build. |
-| The VA5, like most current watches, mounts over **MTP**, with no drive letter. | measured (CLAUDE.md) | There's no path for a friend to choose. An installer has to find the watch itself, which `deploy_watch.ps1` already does. |
+| The VA5, like most current watches, mounts over **MTP**, with no drive letter. | measured (AGENTS.md) | There's no path for a friend to choose. An installer has to find the watch itself, which `deploy_watch.ps1` already does. |
 | Windows Explorer can copy into an MTP device by drag and drop. macOS can't without a third-party MTP app (OpenMTP, Android File Transfer). | docs, forum | Drag and drop is the universal fallback on Windows only. Mac friends need an extra download. |
 | There's no supported way to sideload a `.prg` from a phone. | forum | Every option except the store needs a PC. |
 | Store **beta** apps can be downloaded only by the account that uploaded them. Developers share betas by emailing the `.prg` to sideload. | forum ([1], [2]) | There's no private store channel for friends. |
-| Sideloaded apps get no phone settings. | measured (CLAUDE.md) | Friends set the goal and birth date on the watch, from the app's Settings. |
+| Sideloaded apps get no phone settings. | measured (AGENTS.md) | Friends set the goal and birth date on the watch, from the app's Settings. |
 | Gmail and Outlook block `.exe`, `.cmd`, `.bat` and `.ps1` attachments, even inside a zip. Windows marks downloaded files, so SmartScreen warns on unsigned scripts and programs. | docs | An installer can't go as an email attachment. Send a download link, and warn about the SmartScreen prompt in the how-to. |
 | An update built with the same app ID and developer key keeps the app's data. | measured (every `Deploy-Watch` run keeps the week) | Friends' builds are signed with the key outside the repo, never a new one, so updates are safe. The key itself is never sent. |
 

@@ -34,3 +34,6 @@ __pycache__/
 Thumbs.db
 # The friends' kit zips (Build-Kit.cmd, ROADMAP #042).
 dist/
+
+# The maintainer's local instructions (docs/MAINTAINING.md, Loading it)
+CLAUDE.local.md

@@ -19,7 +19,7 @@ below, where its Status and Area fields live. The issue's body is the item's cur
 the sections of SECTIONS, edited in place: a note never rebuilds it, so edits made on github.com
 survive. Comments hold the dated research log and the user's own remarks, and show prints them
 for every agent. gh posts as the user, so a comment this script posts starts with CLAUDE_MARK.
-CONTRIBUTING.md (Roadmap) has the rules.
+docs/MAINTAINING.md (Roadmap) has the rules.
 
 Stdlib only, like the other tools. It talks to GitHub through gh, which needs the project scope
 (gh auth refresh -s project). Without it, the issue is still written and the card is left for the

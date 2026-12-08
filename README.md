@@ -79,7 +79,7 @@ and manual entries, shown in the watch's list of widgets. It has no alerts, beca
 watches can't show them, and it asks about more workouts near a points line, because they keep
 heart rate only every two minutes.
 
-More watches are planned; see the [roadmap](https://github.com/users/ReeeceVal/projects/2).
+More watches are planned.
 
 ## Install
 
@@ -133,6 +133,15 @@ on the watch both run and your alerts arrive twice.
 PointTally is written in Monkey C for Garmin Connect IQ (SDK 9.2.0). The apps share their
 scoring code, and that code is tested on its own, off the watch.
 
+### Make it yours
+
+Clone or fork it and change what you like, by hand or with a coding agent: agents read
+[AGENTS.md](AGENTS.md). Install the tools below, make your own developer key, try it in the
+simulator (`Sim.cmd open -Project glance -Demo`), and put it on your watch with
+`Deploy-Watch.cmd -Project glance`. A change to a screen fails the screenshot check until you
+approve the new pictures (`Approve-Screens.cmd`). To publish your own version on the store, give
+it your own app IDs (the manifests and `tools/store/app_ids.json`), never this one's.
+
 ### Layout
 
 | Path | What it holds |
@@ -173,7 +182,7 @@ named Tally Dev with a DEV badge on its icon, and its logs say `dev` and the com
 the three builds and how a change goes from one to the next.
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
-[COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
+[COMMANDS.md](COMMANDS.md) for every command and [AGENTS.md](AGENTS.md) for the architecture
 in depth.
 
 The store ties the app to the developer key that signed its first upload: without that exact
@@ -194,8 +203,8 @@ products in each app's `manifest.xml`, so adding a watch to an app means adding 
 ### Docs
 
 - [VISION.md](docs/VISION.md): what the product is for, and how to judge a design.
-- [The roadmap board](https://github.com/users/ReeeceVal/projects/2): every feature as an issue, with its status and what's known
-  about it. `tools/roadmap.py` raises, notes and moves items ([CONTRIBUTING.md](CONTRIBUTING.md#roadmap)).
+- [AGENTS.md](AGENTS.md): the architecture in depth and the rules for any coding agent (or person).
+- [MAINTAINING.md](docs/MAINTAINING.md): the maintainer's process: a private roadmap board, specs and releases. You don't need it to change the app.
 - [features/](docs/features/): the spec for each feature, agreed before it's built.
   `Spec.cmd` shows one as a page in the browser, from whichever worktree is building it.
 - [CHANNELS.md](docs/CHANNELS.md): the dev, beta and release builds, and how a change ships.

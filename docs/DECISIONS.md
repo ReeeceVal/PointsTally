@@ -7,8 +7,8 @@ contradicts one.
 Extracted from `PROJECT_BRIEF.md`, which is kept frozen as the origination document.
 
 **Scope.** Decisions and reasoning only. Rule *values* live in `source/PointsConfig.mc` and
-`reference/*.csv`; how the code is arranged lives in `CLAUDE.md`; what is built and what is next
-lives on the [roadmap board](https://github.com/users/ReeeceVal/projects/2); why the product exists lives in [VISION.md](VISION.md).
+`reference/*.csv`; how the code is arranged lives in `AGENTS.md`; what is built and what is next
+lives on the maintainer's private [roadmap board](https://github.com/users/ReeeceVal/projects/2); why the product exists lives in [VISION.md](VISION.md).
 
 **Status vocabulary.** `confirmed` — checked against the programme's own rules or observed on the
 device. `assumed` — chosen deliberately without confirmation; the app behaves this way until
@@ -532,6 +532,23 @@ and the public repo carries no mark. Rejected: a name built on the brand, as the
 apps do or as a pun on it (looks official or endorsed, the likeliest use to draw a takedown, and
 losing the listing loses its reviews too), and keeping the brand out of the description as well
 (the app couldn't be found by the one word its users search for).
+
+### D-043 — Public code with fresh history; planning stays private
+
+**Status:** confirmed by the user, 2026-12-08 (`fresh-public-repo`). Supersedes the choice of
+28 Oct (023) to keep the history and flip the repo public. The code goes public as a new repo
+whose first commit is a snapshot of `main`, with no history. The private repo,
+`ReeeceVal/PointsTally`, keeps the history, the issues and the roadmap board, and is never
+archived (that would make its issues read-only). A `#NN` in docs, code and commits keeps meaning
+that repo's issue or PR. The public repo is meant to be cloned and changed with any agent, not
+only contributed to: `AGENTS.md` holds what any developer needs (`CLAUDE.md` only imports it, so
+Claude reads it even when a `CLAUDE.local.md` exists), and the maintainer's process lives in
+`docs/MAINTAINING.md`, loaded only on the maintainer's machine through an uncommitted
+`CLAUDE.local.md`. Rejected: making the old repo public with its history (the history is the
+maintainer's working record, and 023's history scan found two items worth not publishing);
+moving the issues to the public repo (every issue would be renumbered, breaking hundreds of
+`#NN` references, and the maintainer's notes would go public); renaming the old repo and reusing
+its name for the new one (only needed if issues moved).
 
 ## Rejected
 

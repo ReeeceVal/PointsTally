@@ -1,5 +1,5 @@
 <strings>
-    <!-- Never name the rewards programme or its provider here; see CLAUDE.md. -->
+    <!-- Never name the rewards programme or its provider here; see AGENTS.md. -->
     <string id="AppName">PointTally Live</string>
     <string id="FieldLabel">Session pts</string>
 

@@ -8,7 +8,7 @@ See CONTRIBUTING.md for the types and scopes.
 
 ## README
 
-<!-- What this PR changes in README.md and why, or "No change" (CLAUDE.md, Git workflow). -->
+<!-- What this PR changes in README.md and why, or "No change" (docs/MAINTAINING.md, Git workflow). -->
 
 ## How it was tested
 

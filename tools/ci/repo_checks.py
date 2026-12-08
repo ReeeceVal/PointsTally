@@ -305,7 +305,7 @@ def check_roadmap_history(files, texts):
     problems = []
     if OLD_ROADMAP in files:
         problems.append(f"{OLD_ROADMAP}: the roadmap is on the board now; raise items with "
-                        "py tools/roadmap.py (CONTRIBUTING.md, Roadmap)")
+                        "py tools/roadmap.py (docs/MAINTAINING.md, Roadmap)")
     if ROADMAP_HISTORY not in files:
         problems.append(f"{ROADMAP_HISTORY}: missing; it keeps the roadmap's history")
     elif history_sha256(texts.get(ROADMAP_HISTORY) or "") != ROADMAP_HISTORY_SHA256:

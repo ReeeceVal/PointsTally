@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Connect IQ SDK 9.2.0 (the version in CLAUDE.md), device files from 2026-08-31, the simulator
+  # Connect IQ SDK 9.2.0 (the version in AGENTS.md), device files from 2026-08-31, the simulator
   # and Xvfb. Pinned by digest: update the tag and the digest together.
   TESTER_IMAGE: ghcr.io/matco/connectiq-tester:v2.10.0@sha256:64958e8fd2925d0c4986d72a9aa9d8e2101297a881354aab0118be2f1dc22105
   RUFF_VERSION: "0.16.7"
