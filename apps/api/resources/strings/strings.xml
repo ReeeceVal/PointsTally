@@ -1,5 +1,5 @@
 <strings>
-    <!-- Never name the rewards programme or its provider here; see CLAUDE.md (D-017). The
+    <!-- Never name the rewards programme or its provider here; see AGENTS.md (D-017). The
          glance app's strings are shared; these are the API build's own (api-watch-spike). -->
     <string id="ApiAppName">PointTally API</string>
     <string id="ApiKeyTitle">Personal API key</string>

@@ -71,7 +71,7 @@ $Sdk = (Get-Content "$env:APPDATA\Garmin\ConnectIQ\current-sdk.cfg" -Raw).Trim()
 $SdkBin = Join-Path $Sdk 'bin'
 $Key = Join-Path $HOME '.garmin\developer_key.der'
 # Keep each app's .prg file name the same everywhere: the simulator remembers an app by the
-# first file name it saw (see CLAUDE.md).
+# first file name it saw (see AGENTS.md).
 if ($Project -eq 'spike') {
     Write-Host '-Project spike is now -Project glance; the old name will go.' -ForegroundColor Yellow
     $Project = 'glance'

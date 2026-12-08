@@ -45,7 +45,7 @@ Left and Links, with this spec linked.
 Progress goes in Verification. Delete a section only when it has nothing to say. Each PR that
 builds this ticks the criteria it meets and keeps Where it sits and the board's card in step.
 Ask the user whether it's done before the last PR merges, so that PR can carry the final ticks;
-marking it done is then only the board (CLAUDE.md, Git workflow, step 8), never a PR of its own.
+marking it done is then only the board (docs/MAINTAINING.md, Git workflow, step 8), never a PR of its own.
 -->
 
 # <id> — <Feature name>

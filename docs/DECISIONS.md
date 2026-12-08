@@ -7,8 +7,8 @@ contradicts one.
 Extracted from `PROJECT_BRIEF.md`, which is kept frozen as the origination document.
 
 **Scope.** Decisions and reasoning only. Rule *values* live in `source/PointsConfig.mc` and
-`reference/*.csv`; how the code is arranged lives in `CLAUDE.md`; what is built and what is next
-lives on the [roadmap board](https://github.com/users/ReeeceVal/projects/2); why the product exists lives in [VISION.md](VISION.md).
+`reference/*.csv`; how the code is arranged lives in `AGENTS.md`; what is built and what is next
+lives on the maintainer's private [roadmap board](https://github.com/users/ReeeceVal/projects/2); why the product exists lives in [VISION.md](VISION.md).
 
 **Status vocabulary.** `confirmed` — checked against the programme's own rules or observed on the
 device. `assumed` — chosen deliberately without confirmation; the app behaves this way until
@@ -532,6 +532,23 @@ and the public repo carries no mark. Rejected: a name built on the brand, as the
 apps do or as a pun on it (looks official or endorsed, the likeliest use to draw a takedown, and
 losing the listing loses its reviews too), and keeping the brand out of the description as well
 (the app couldn't be found by the one word its users search for).
+
+### D-043 — The repo goes public as it is
+
+**Status:** confirmed by the user, 2026-12-08 (`fresh-public-repo`). Confirms the choice of 28 Oct
+(023) not to rewrite history: this repo is made public as it stands, with its history, issues,
+PRs and comments, and the roadmap board stays private for now. There is no fresh copy and no
+second repo, so every `#NN` keeps pointing at the right issue or PR, and `tools/roadmap.py`,
+the board and the PR flow carry on unchanged. The exposure the user accepted, after a history
+scan: the author email on 251 old commits (from before the GitHub no-reply address),
+the brand names in the first commit's files (from before the brand checks; removed the same
+day), and every issue, PR and comment. The repo is meant to be cloned and changed with any
+agent, not only contributed to: `AGENTS.md` holds what any developer needs (`CLAUDE.md` only
+imports it, so Claude reads it even when a `CLAUDE.local.md` exists), and the maintainer's
+process lives in `docs/MAINTAINING.md`, loaded only on the maintainer's machine through an
+uncommitted `CLAUDE.local.md`. Rejected: a fresh public repo with no history and planning kept
+in this one, private (considered on 8 Dec; two repos to keep in step, `#NN` references that would
+mean a different repo, and the board and PR flow split across them).
 
 ## Rejected
 

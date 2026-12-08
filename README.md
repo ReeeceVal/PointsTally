@@ -79,7 +79,7 @@ and manual entries, shown in the watch's list of widgets. It has no alerts, beca
 watches can't show them, and it asks about more workouts near a points line, because they keep
 heart rate only every two minutes.
 
-More watches are planned; see the [roadmap](https://github.com/users/ReeeceVal/projects/2).
+More watches are planned.
 
 ## Install
 
@@ -133,6 +133,76 @@ on the watch both run and your alerts arrive twice.
 PointTally is written in Monkey C for Garmin Connect IQ (SDK 9.2.0). The apps share their
 scoring code, and that code is tested on its own, off the watch.
 
+### Make it yours
+
+Clone or fork it and change what you like, by hand or with a coding agent: agents read
+[AGENTS.md](AGENTS.md), and the maintainer's own process ([MAINTAINING.md](docs/MAINTAINING.md))
+isn't needed. The shortcuts below are Windows `.cmd` files. On Linux or macOS you need only
+Docker, Python 3 and Git: [COMMANDS.md](COMMANDS.md#linux-and-macos-docker) has the commands that
+build and test there.
+
+**Set up, once:**
+
+1. Install a JDK (Temurin 21), Python 3, Git and the [GitHub CLI](https://cli.github.com/)
+   (`gh`, signed in: the CI and screenshot shortcuts use it).
+2. Install the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) with Garmin's SDK
+   Manager (it needs a free Garmin account), set SDK 9.2.0 as current, put its `bin` folder on
+   your PATH, and download the device files for every supported watch: `Check-Repo.cmd`
+   compiles them all (vívoactive 5 and 6, Forerunner 165 and 165 Music, fenix 7X, vívoactive 4
+   and 4S). The SDK runs on Windows, macOS and Linux; only the `.cmd` shortcuts are Windows-only,
+   and AGENTS.md (Commands) has the plain `monkeyc` / `monkeydo` commands they wrap.
+3. Make a developer key and keep it outside the repo, where the scripts look for it:
+
+   ```powershell
+   mkdir -Force $HOME\.garmin
+   openssl genrsa -out $HOME\.garmin\developer_key.pem 4096
+   openssl pkcs8 -topk8 -inform PEM -outform DER -in $HOME\.garmin\developer_key.pem -out $HOME\.garmin\developer_key.der -nocrypt
+   ```
+
+   (`openssl` comes with Git for Windows. VS Code's Monkey C extension can also make a key:
+   *Monkey C: Generate a Developer Key*.)
+4. Turn on the Git hooks and check everything builds: `Check-Repo.cmd -InstallHooks`, then
+   `Check-Repo.cmd`.
+5. On your fork, turn on GitHub Actions (the Actions tab), so `CI-Test.cmd` can run the tests.
+
+**Try a change:** the screens' code is in `apps/glance/source/` (the week is `WeekView.mc`,
+the glance `TallyGlance.mc`), and every colour is in `apps/glance/source/Palette.mc`.
+`Sim.cmd open -Project glance -Demo` shows the app in the simulator with a demo week; `Deploy-Watch.cmd -Project glance` puts it on a watch plugged in over USB, as Tally Dev.
+
+**A change is done when** `Check-Repo.cmd` passes, `CI-Test.cmd` passes (a change to a screen
+fails its screenshots until you look at the new pictures and approve them with
+`Approve-Screens.cmd`), and the commit messages follow [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
+
+**Publishing your own version on the store** is possible but not streamlined yet: the tools are
+built around the published PointTally. What it takes:
+
+1. A Connect IQ developer account (Garmin's
+   [publishing guide](https://developer.garmin.com/connect-iq/core-topics/publishing-to-the-store/)),
+   and your developer key kept safe: the store ties every future update to the key that signed
+   the first upload.
+2. Your own app IDs, 32 hex digits each (any random UUID without the dashes). The IDs in the repo
+   are the published app's, and the "never change them" notes and tests guard that app. Replace
+   every copy (`git grep -n` each old ID finds them: the four `apps/*/manifest.xml`,
+   `tools/screens/gen/manifest.xml`, `tools/store/app_ids.json`), then update the tests in
+   `tools/ci/test_ci.py` that pin them, which will fail until you do.
+3. Your own name, words and pictures: `AppName` in each app's `resources/strings/strings.xml`,
+   the dev build's name (`apps/glance/channel/dev/name/` and `DEV_NAME` in
+   `tools/store/build_store.py`), the launcher icons in `apps/*/resources/drawables/` and
+   `apps/glance/icons/`, and in `tools/store/` the description (written for one programme), the
+   privacy note (its contact, and a page of your own to host it), the store images and the
+   banner photo (the maintainer's wrist). `tools/store/assets.py` redraws the images; it needs
+   the SDK's device files and fonts.
+4. Releases: the steps in CONTRIBUTING.md (Versions and releases) are written for the maintainer
+   but work the same on a fork. The store build takes only a version tag that is on GitHub
+   (`Release.cmd -Tag` pushes it), and a release needs a beta first unless you pass `-SkipBeta`.
+5. The store words' values the repo never holds: `Fill-Store.cmd` reads them from
+   `~/.garmin/store-vars.env`, one `KEY=value` per line, one for every `{{KEY}}` left in
+   `tools/store/listing.md` (today `PROGRAMME` and `PUBLISHER`).
+
+The repo checks refuse the wellness programme's brand names everywhere (`BRAND_WORDS` in
+`tools/ci/repo_checks.py`). That is this project's rule, to stay clear of its trademarks; keep
+it unless you have a reason not to.
+
 ### Layout
 
 | Path | What it holds |
@@ -154,7 +224,7 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 | Shortcut | What it does |
 |---|---|
 | `Sim.cmd open -Project glance [-Demo]` | Build, start the simulator and load the app (`-Demo` seeds a demo week); `-Project widget` for the widget |
-| `CI-Test.cmd` | Run the unit tests and screenshots of each app the branch changes in GitHub's CI, and print the result (`--new` runs every app) |
+| `CI-Test.cmd` | Run the unit tests and screenshots of each app the branch changes in GitHub's CI, and print the result (`--new` starts a fresh manual run, which tests every app) |
 | `Sim.cmd test -Project glance` | Run the unit tests in the local simulator (slow; for working offline) |
 | `Sim.cmd screens -Project glance -Device <id>` | Capture every screen for another supported watch, to look at by hand |
 | `Check-Repo.cmd [-MonkeyC]` | Run CI's checks locally, compiling the apps a change touches (`-MonkeyC` adds every app's tests) |
@@ -173,7 +243,7 @@ named Tally Dev with a DEV badge on its icon, and its logs say `dev` and the com
 the three builds and how a change goes from one to the next.
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See
-[COMMANDS.md](COMMANDS.md) for every command and [CLAUDE.md](CLAUDE.md) for the architecture
+[COMMANDS.md](COMMANDS.md) for every command and [AGENTS.md](AGENTS.md) for the architecture
 in depth.
 
 The store ties the app to the developer key that signed its first upload: without that exact
@@ -194,8 +264,8 @@ products in each app's `manifest.xml`, so adding a watch to an app means adding 
 ### Docs
 
 - [VISION.md](docs/VISION.md): what the product is for, and how to judge a design.
-- [The roadmap board](https://github.com/users/ReeeceVal/projects/2): every feature as an issue, with its status and what's known
-  about it. `tools/roadmap.py` raises, notes and moves items ([CONTRIBUTING.md](CONTRIBUTING.md#roadmap)).
+- [AGENTS.md](AGENTS.md): the architecture in depth and the rules for any coding agent (or person).
+- [MAINTAINING.md](docs/MAINTAINING.md): the maintainer's process: a private roadmap board, specs and releases. You don't need it to change the app.
 - [features/](docs/features/): the spec for each feature, agreed before it's built.
   `Spec.cmd` shows one as a page in the browser, from whichever worktree is building it.
 - [CHANNELS.md](docs/CHANNELS.md): the dev, beta and release builds, and how a change ships.

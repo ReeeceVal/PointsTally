@@ -1,7 +1,8 @@
 # Commands
 
-Run from the repo root. In Claude Code, prefix with `!` (e.g. `! ./Sim.cmd open`). The `.cmd`
-files also work by double-click.
+Run from the repo root. The `.cmd` files are Windows shortcuts (they also work by double-click);
+on Linux or macOS see [Linux and macOS](#linux-and-macos-docker) below. With no `-Project`, a
+shortcut works on the data field; the product is `-Project glance`.
 
 | Command | What it does |
 |---|---|
@@ -56,16 +57,31 @@ files also work by double-click.
 VS Code: the jungles are in `apps/<app>/`, so set `"monkeyC.jungleFiles": "apps/field/monkey.jungle"`
 in `.vscode/settings.json` (or open `apps/field` as the folder).
 
-## Cloud sessions (Linux)
+## Linux and macOS (Docker)
 
-A Claude Code cloud session runs `.claude/hooks/session-start.sh` when it starts: it starts
-Docker, turns on the Git hooks (`core.hooksPath .githooks`) and installs CI's ruff. The simulator
-then runs as it does in CI, inside the pinned image (`TESTER_IMAGE` in `.github/workflows/ci.yml`):
+The Windows shortcuts don't run here, but everything CI does does: the SDK, device files and
+simulator come in a pinned Docker image (`TESTER_IMAGE` in `.github/workflows/ci.yml`), so you
+need only Docker, Python 3 and Git. To start:
+
+```bash
+git config core.hooksPath .githooks          # the Git hooks, once per clone
+python3 tools/ci/repo_checks.py              # the repo checks
+python3 tools/ci/test_ci.py                  # the CI checks' own tests (the other tools/test_*.py likewise)
+openssl genrsa -out /tmp/key.pem 4096 && openssl pkcs8 -topk8 -inform PEM -outform DER -in /tmp/key.pem -out /tmp/key.der -nocrypt
+KEY=/tmp/key.der TESTER_IMAGE=$(grep -m1 'TESTER_IMAGE:' .github/workflows/ci.yml | awk '{print $2}')
+python3 tools/gen_shared.py
+docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance
+```
+
+That throwaway key builds and tests; to put a build on your own watch, sign it with your own
+developer key (README, Make it yours). A Claude Code cloud session does the setup itself:
+`.claude/hooks/session-start.sh` starts Docker, turns on the hooks and installs CI's ruff.
+
 
 | Command | What it does |
 |---|---|
 | `python3 tools/gen_shared.py` | Generate the glance app's copies of the rules (before building it) |
-| `docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance` | Build an app (`field` or `glance`) and run its unit tests in the simulator. `$KEY` is any DER key, such as a throwaway made the way `ci.yml` makes one |
+| `docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash "$TESTER_IMAGE" tools/ci/monkeyc.sh glance` | Build an app (`field`, `glance`, `widget` or `api`) and run its unit tests in the simulator. `$KEY` is any DER key, such as a throwaway made the way `ci.yml` makes one |
 | `python3 -m ruff check tools` | Python lint, at CI's version |
 | `python3 tools/ci/changes.py affected --paths <files>` | Which apps' simulator jobs CI runs for a change (only the apps those paths are built from) |
 | `docker run --rm -e SCREENS=1 ... tools/ci/monkeyc.sh glance` | The same for the glance app, then capture its screens and compare them with `tools/screens/approved/` (the summary line says what changed; `tools/screens/bin/new/` has the images) |

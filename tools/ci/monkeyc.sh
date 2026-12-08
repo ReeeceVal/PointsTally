@@ -15,7 +15,7 @@ DEFAULT_DEVICE=vivoactive5
 [[ $APP == widget ]] && DEFAULT_DEVICE=vivoactive4
 DEVICE=${DEVICE:-$DEFAULT_DEVICE}
 KEY=${KEY:-/key.der}
-# The same PRG names as Sim.cmd (CLAUDE.md explains why they never change).
+# The same PRG names as Sim.cmd (AGENTS.md explains why they never change).
 case $APP in
     field) PRG=PointTally.prg ;;
     glance) PRG=Tally.prg ;;

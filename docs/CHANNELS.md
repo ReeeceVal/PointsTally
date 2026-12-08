@@ -1,5 +1,9 @@
 # Builds of the glance app: dev, beta and release
 
+_On a clone or fork only the **dev** build matters: every build from the repo is dev. The rest of
+this page is the maintainer's: "the user" means the maintainer, and the beta and release are the
+maintainer's store listings._
+
 The glance app (PointTally) exists as three builds, each a separate app on the watch with its
 own app ID, so its own data, settings and log. Read this before you read a watch log, act on
 something the user saw on their watch, sideload, or ship to the store (`dev-channel`, #238).

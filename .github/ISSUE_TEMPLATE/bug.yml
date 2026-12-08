@@ -1,0 +1,35 @@
+# A bug report from anyone (fresh-public-repo). It carries the bug label, so the roadmap tools
+# never take it for the maintainer's quick idea from the phone (docs/MAINTAINING.md, Roadmap).
+name: Bug report
+description: Something on the watch or in the tools doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Say "the wellness rewards programme", never its brand names, and
+        leave out anything personal (birth date, heart rate history, logs with your data).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: What you did before it happened, so someone else can try it.
+  - type: input
+    id: watch
+    attributes:
+      label: Watch
+      description: The model, for example vívoactive 5. Write "PC" for a problem with the tools.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: In the app, Settings → Version (for example 1.0.1).

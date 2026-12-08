@@ -351,6 +351,15 @@ class Tidy(unittest.TestCase):
         run(fake, "tidy")
         self.assertFalse(fake.made("issue", "edit"))
 
+    def test_a_bug_report_auto_added_to_the_board_is_left_alone(self):
+        bug = {**issue(12, "Glance blank after update", "### What happened\n\nBlank."),
+               "labels": [{"name": r.BUG_LABEL}]}
+        fake = FakeGh([bug], [{"content": {"type": "Issue", "number": 12}, "status": None, "area": None}])
+        _, out, _ = run(fake, "tidy")
+        self.assertFalse(fake.made("issue", "edit"))
+        self.assertFalse(fake.made("project", "item-edit"))
+        self.assertNotIn("#12", out)
+
 
 class CheckIssue(unittest.TestCase):
 
@@ -364,6 +373,13 @@ class CheckIssue(unittest.TestCase):
         finally:
             os.remove(f.name)
         return code, fake
+
+    def test_the_flag_goes_to_the_repo_the_issue_was_posted_in(self):
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "someone/PointTally"}):
+            _, fake = self.check("Sync", f"Like the {BRAND} app")
+        (args, _), = fake.made("issue", "comment")
+        self.assertIn("someone/PointTally", args)
+        self.assertNotIn(r.REPO, args)
 
     def test_a_brand_name_is_flagged_once_without_being_quoted(self):
         code, fake = self.check("Sync", f"Like the {BRAND} app")

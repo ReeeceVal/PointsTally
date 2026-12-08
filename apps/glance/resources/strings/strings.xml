@@ -1,5 +1,5 @@
 <strings>
-    <!-- Never name the rewards programme or its provider here; see CLAUDE.md (D-017). -->
+    <!-- Never name the rewards programme or its provider here; see AGENTS.md (D-017). -->
     <string id="AppName">PointTally</string>
 
     <!-- Phone settings (settings.xml). The field has its own copies of the birth date ones. -->

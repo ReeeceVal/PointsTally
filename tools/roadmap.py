@@ -19,7 +19,7 @@ below, where its Status and Area fields live. The issue's body is the item's cur
 the sections of SECTIONS, edited in place: a note never rebuilds it, so edits made on github.com
 survive. Comments hold the dated research log and the user's own remarks, and show prints them
 for every agent. gh posts as the user, so a comment this script posts starts with CLAUDE_MARK.
-CONTRIBUTING.md (Roadmap) has the rules.
+docs/MAINTAINING.md (Roadmap) has the rules.
 
 Stdlib only, like the other tools. It talks to GitHub through gh, which needs the project scope
 (gh auth refresh -s project). Without it, the issue is still written and the card is left for the
@@ -55,6 +55,7 @@ FORM_PLACEHOLDER_ID = "short-id"  # the form's title until it's edited
 CLOSED_STATUS = {"done": "completed", "parked": "not planned"}
 BRAND_LABEL = "needs-fix"
 TITLE_ID_RE = re.compile(r"\s*\[([^\]\s]+)\]\s*$")
+BUG_LABEL = "bug"  # the Bug report form's label (fresh-public-repo)
 CLAUDE_MARK = "\U0001F916 **Claude:**"  # starts every comment this script posts (issue-comments)
 
 
@@ -193,7 +194,7 @@ def title_id(title):
 def issues():
     """Every issue in the repo, open and closed."""
     return gh_json(["issue", "list", "--repo", REPO, "--state", "all", "--limit", "1000",
-                    "--json", "id,number,title,state,url,body"])
+                    "--json", "id,number,title,state,url,body,labels"])
 
 
 def find(item_id, all_issues=None):
@@ -499,6 +500,8 @@ def cmd_tidy(a):
         form_area = next((lines for h, lines in sections if h == FORM_AREA), None)
         if item_id is None and number not in on_board and form_area is None:
             continue  # not a roadmap item
+        if item_id is None and BUG_LABEL in [lbl["name"] for lbl in issue.get("labels") or []]:
+            continue  # a bug report (the Bug report form), even if Auto-add put it on the board
         if issue["state"] == "CLOSED" and number not in on_board:
             continue  # archived from the board (the item list leaves those out): leave it there
         if item_id is None or item_id == FORM_PLACEHOLDER_ID:
@@ -543,12 +546,15 @@ def cmd_check_issue(a):
     problems = brand_problems(title=issue.get("title"), body=issue.get("body"))
     labelled = BRAND_LABEL in [lbl["name"] for lbl in issue.get("labels", [])]
     number = str(issue["number"])
+    # The repo the issue was posted in: on a fork, the number is the fork's own issue, and
+    # REPO (this project's) would flag the wrong one.
+    repo = os.environ.get("GITHUB_REPOSITORY") or REPO
     if problems and not labelled:
-        run_gh(["issue", "comment", number, "--repo", REPO, "--body-file", "-"],
+        run_gh(["issue", "comment", number, "--repo", repo, "--body-file", "-"],
                stdin="This issue needs a fix before it's used:\n\n" + "\n".join(f"- {p}" for p in problems))
-        run_gh(["issue", "edit", number, "--repo", REPO, "--add-label", BRAND_LABEL])
+        run_gh(["issue", "edit", number, "--repo", repo, "--add-label", BRAND_LABEL])
     elif not problems and labelled:
-        run_gh(["issue", "edit", number, "--repo", REPO, "--remove-label", BRAND_LABEL])
+        run_gh(["issue", "edit", number, "--repo", repo, "--remove-label", BRAND_LABEL])
     for p in problems:
         print(p)
     return 1 if problems else 0

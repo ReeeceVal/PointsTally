@@ -144,9 +144,9 @@ class RepoChecksTest(unittest.TestCase):
 
     def test_brand_words_anywhere(self):
         word = r.BRAND_WORDS[0]
-        texts = {"CLAUDE.md": word, "source/A.mc": f"// {word.lower()} points", "README.md": "discoverable"}
+        texts = {"AGENTS.md": word, "source/A.mc": f"// {word.lower()} points", "README.md": "discoverable"}
         problems = r.check_brand(list(texts), texts)
-        self.assertEqual([p.split(":")[0] for p in problems], ["CLAUDE.md", "source/A.mc"])
+        self.assertEqual([p.split(":")[0] for p in problems], ["AGENTS.md", "source/A.mc"])
 
     def test_private_files(self):
         files = ["bin/PointTally.prg", "watch_data/x.txt", "GARMIN/A.FIT", "keys/dev.der", "POINTTALLY.TXT",
@@ -223,7 +223,7 @@ class RepoChecksTest(unittest.TestCase):
 
 class ChangesTest(unittest.TestCase):
     def test_docs_only(self):
-        self.assertTrue(ch.is_docs_only(["docs/ROADMAP.md", "docs/features/029-x.md", "CLAUDE.md"]))
+        self.assertTrue(ch.is_docs_only(["docs/ROADMAP.md", "docs/features/029-x.md", "AGENTS.md"]))
         self.assertTrue(ch.is_docs_only(["docs/img/flow.png", "apps/glance/README.md"]))
         self.assertTrue(ch.is_docs_only(["docs\\DECISIONS.md"]))
 

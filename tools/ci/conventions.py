@@ -60,7 +60,7 @@ SCOPES = {
     "release": "version bumps and store releases",
 }
 
-BRAND_PROBLEM = 'uses a brand name; say "the wellness rewards programme" (CLAUDE.md)'
+BRAND_PROBLEM = 'uses a brand name; say "the wellness rewards programme" (AGENTS.md)'
 BRANCH_SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 MAX_HEADER = 72
 MAX_BODY_LINE = 100
