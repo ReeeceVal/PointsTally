@@ -543,12 +543,15 @@ def cmd_check_issue(a):
     problems = brand_problems(title=issue.get("title"), body=issue.get("body"))
     labelled = BRAND_LABEL in [lbl["name"] for lbl in issue.get("labels", [])]
     number = str(issue["number"])
+    # The repo the issue was posted in, not the planning repo: on the public code repo or a fork
+    # the number means that repo's own issue (fresh-public-repo, D-043).
+    repo = os.environ.get("GITHUB_REPOSITORY") or REPO
     if problems and not labelled:
-        run_gh(["issue", "comment", number, "--repo", REPO, "--body-file", "-"],
+        run_gh(["issue", "comment", number, "--repo", repo, "--body-file", "-"],
                stdin="This issue needs a fix before it's used:\n\n" + "\n".join(f"- {p}" for p in problems))
-        run_gh(["issue", "edit", number, "--repo", REPO, "--add-label", BRAND_LABEL])
+        run_gh(["issue", "edit", number, "--repo", repo, "--add-label", BRAND_LABEL])
     elif not problems and labelled:
-        run_gh(["issue", "edit", number, "--repo", REPO, "--remove-label", BRAND_LABEL])
+        run_gh(["issue", "edit", number, "--repo", repo, "--remove-label", BRAND_LABEL])
     for p in problems:
         print(p)
     return 1 if problems else 0

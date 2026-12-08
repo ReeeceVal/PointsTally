@@ -136,11 +136,45 @@ scoring code, and that code is tested on its own, off the watch.
 ### Make it yours
 
 Clone or fork it and change what you like, by hand or with a coding agent: agents read
-[AGENTS.md](AGENTS.md). Install the tools below, make your own developer key, try it in the
-simulator (`Sim.cmd open -Project glance -Demo`), and put it on your watch with
-`Deploy-Watch.cmd -Project glance`. A change to a screen fails the screenshot check until you
-approve the new pictures (`Approve-Screens.cmd`). To publish your own version on the store, give
-it your own app IDs (the manifests and `tools/store/app_ids.json`), never this one's.
+[AGENTS.md](AGENTS.md), and the maintainer's own process ([MAINTAINING.md](docs/MAINTAINING.md))
+isn't needed. The shortcuts below are Windows `.cmd` files; on Linux or macOS use the Docker
+image instead ([COMMANDS.md](COMMANDS.md), Cloud sessions).
+
+**Set up, once:**
+
+1. Install a JDK (Temurin 21), Python 3, Git and the [GitHub CLI](https://cli.github.com/)
+   (`gh`, signed in: the CI and screenshot shortcuts use it).
+2. Install the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) with Garmin's SDK
+   Manager (it needs a free Garmin account), set SDK 9.2.0 as current, put its `bin` folder on
+   your PATH, and download the device files for the watches you'll build for (at least the
+   vívoactive 5).
+3. Make a developer key and keep it outside the repo, where the scripts look for it:
+
+   ```powershell
+   mkdir $HOME\.garmin
+   openssl genrsa -out $HOME\.garmin\developer_key.pem 4096
+   openssl pkcs8 -topk8 -inform PEM -outform DER -in $HOME\.garmin\developer_key.pem -out $HOME\.garmin\developer_key.der -nocrypt
+   ```
+
+   (`openssl` comes with Git for Windows. VS Code's Monkey C extension can also make a key:
+   *Monkey C: Generate a Developer Key*.)
+4. Turn on the Git hooks and check everything builds: `Check-Repo.cmd -InstallHooks`, then
+   `Check-Repo.cmd`.
+5. On your fork, turn on GitHub Actions (the Actions tab), so `CI-Test.cmd` can run the tests.
+
+**Try a change:** `Sim.cmd open -Project glance -Demo` shows the app in the simulator with a
+demo week; `Deploy-Watch.cmd -Project glance` puts it on a watch plugged in over USB, as Tally Dev.
+
+**A change is done when** `Check-Repo.cmd` passes, `CI-Test.cmd` passes (a change to a screen
+fails its screenshots until you look at the new pictures and approve them with
+`Approve-Screens.cmd`), and the commit messages follow [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
+
+**Publishing your own version on the store:** the app IDs in the repo belong to the published
+PointTally, and its "never change them" notes are about that app. For your own, replace them
+once: the four `apps/*/manifest.xml` files and `tools/store/app_ids.json` (the test in
+`tools/ci/test_ci.py` that names the glance app's ID too). Then follow the release steps in
+CONTRIBUTING.md (Versions and releases, written for the maintainer but the same for a fork): the store build only takes a version tag that is on
+GitHub, and a release needs a beta before it unless you pass `-SkipBeta`.
 
 ### Layout
 

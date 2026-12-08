@@ -365,6 +365,13 @@ class CheckIssue(unittest.TestCase):
             os.remove(f.name)
         return code, fake
 
+    def test_the_flag_goes_to_the_repo_the_issue_was_posted_in(self):
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "someone/PointTally"}):
+            _, fake = self.check("Sync", f"Like the {BRAND} app")
+        (args, _), = fake.made("issue", "comment")
+        self.assertIn("someone/PointTally", args)
+        self.assertNotIn(r.REPO, args)
+
     def test_a_brand_name_is_flagged_once_without_being_quoted(self):
         code, fake = self.check("Sync", f"Like the {BRAND} app")
         self.assertEqual(code, 1)

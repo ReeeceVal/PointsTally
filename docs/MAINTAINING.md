@@ -4,7 +4,9 @@ The maintainer's process: the roadmap board, specs, the PR flow, releases and th
 applies to the maintainer and their agents. Anyone else working on a clone can ignore it:
 `AGENTS.md` and `CONTRIBUTING.md` are all they need.
 
-**Loading it.** On the maintainer's machine, the main checkout holds a `CLAUDE.local.md`
+## Loading it
+
+On the maintainer's machine, the main checkout holds a `CLAUDE.local.md`
 (gitignored, never committed) whose one line is `@docs/MAINTAINING.md`. Agent worktrees sit
 under `.claude/worktrees/` inside that checkout, so they load it from there. If a session doesn't
 show this file in its instructions, it isn't loaded: check `CLAUDE.local.md` before working.

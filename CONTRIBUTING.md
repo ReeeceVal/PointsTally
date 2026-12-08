@@ -163,7 +163,7 @@ new area appears.
 - Dependabot's `dependabot/...` branches and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
   exempt.
 
-## Versions and releases
+## Versions and releases (maintainer)
 
 - One version for all three apps, in `shared/source/Version.mc` and nowhere else by hand
   (ROADMAP #046). The watch shows it in Settings and on the health screen; logs carry it.
@@ -279,7 +279,7 @@ which runs `git config core.hooksPath .githooks`.
 In a real emergency a person can bypass them: `git push --no-verify`, or
 `ALLOW_MAIN_PUSH=1 git push` for `main`. Agents never do.
 
-## GitHub settings
+## GitHub settings (maintainer)
 
 `tools/setup_github.ps1` applies them with `gh`. Run it once, and again after editing
 `.github/rulesets/main.json`:

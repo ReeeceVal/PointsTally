@@ -24,10 +24,11 @@ beta and release builds. To send a change back, see `CONTRIBUTING.md`.
 
 **The maintainer's process** (the roadmap board, specs, the PR flow, releases and the store) is
 in `docs/MAINTAINING.md`. Agents follow it only when it is loaded, which happens on the
-maintainer's machine through a local, uncommitted `CLAUDE.local.md`; elsewhere, ignore it. If
-the user is the maintainer (the GitHub account `ReeeceVal`, as `git config user.name` shows) and
-`docs/MAINTAINING.md` isn't in your instructions, stop and say so before changing anything: its
-loader is missing (`docs/MAINTAINING.md`, Loading it).
+maintainer's machine through a local, uncommitted `CLAUDE.local.md`; elsewhere, ignore it. A
+clone without a `CLAUDE.local.md` is anyone's: work from this file and `CONTRIBUTING.md`. If a
+`CLAUDE.local.md` exists in this folder or one above it but `docs/MAINTAINING.md` isn't in your
+instructions, stop and say so before changing anything: its import is broken
+(`docs/MAINTAINING.md`, Loading it).
 
 ### Hard rules
 
@@ -69,7 +70,7 @@ loader is missing (`docs/MAINTAINING.md`, Loading it).
   `tools/screens/bin/new/contact.png` and the `-diff.png` images, and approve them
   (`-Yes -NoOpen`) only when they match the intent. CONTRIBUTING.md (Checks) has the rest.
 
-## Why it's a data field
+## Why it started as a data field (history)
 
 Connect IQ cannot read completed activities or FIT history. `Toybox.Activity.getActivityInfo()`
 (`timerTime`, `elapsedTime`, `averageHeartRate`, …) is only populated while a recording is live.
@@ -88,10 +89,12 @@ never inside our app (D-030). Both apps live in this repo, sharing rule code (D-
 
 ## Architecture
 
+(`#NN` and `ROADMAP #NN` below name issues in the maintainer's private planning repo: history, not something to open.)
+
 Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), `apps/field/`
 (the data field) and `apps/glance/` (the device app with the glance), each app with its own
 `manifest.xml`, `monkey.jungle`, `source/`, `resources/` and `test/`. `reference/`, `tools/` and
-`docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance`.
+`docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance|widget|api` (default `field`).
 
 - `shared/source/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
   `MaxHr.mc` and `NumberRange.mc` (D-029, D-031), plus `Version.mc`, the one version all three
@@ -257,16 +260,17 @@ Keep config as compiled code, not JSON resources.
 
 Toolchain: Temurin JDK 21, Connect IQ SDK 9.2.0 (in `%APPDATA%\Garmin\ConnectIQ\Sdks\`, set as
 current in `current-sdk.cfg`, `bin\` on the user PATH), and VS Code with `garmin.monkey-c`
-(`monkeyC.developerKeyPath` set). Device definitions need a Garmin login: run
-`~/Downloads/connectiq-sdk-manager-windows/sdkmanager.exe` → Devices → **Vivoactive 5**.
+(`monkeyC.developerKeyPath` set). Device definitions need a Garmin login: open Garmin's SDK
+Manager ([Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)) → Devices → **Vivoactive 5**
+and the other watches you build for. README (Make it yours) has the setup, including the key.
 
 VS Code palette: `Monkey C: Build for Device`, `Monkey C: Run App` (simulator), `Monkey C: Run Tests`.
 The jungles are in `apps/<app>/`, not the root, so point the extension at one in
 `.vscode/settings.json`: `"monkeyC.jungleFiles": "apps/field/monkey.jungle"` (or open `apps/field`
 as the folder).
 
-Simulator shortcut (also from Claude Code's shell mode, `! ./Sim.cmd open -Demo`): `Sim.cmd open`
-builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` copy that fakes a
+Simulator shortcut: `Sim.cmd open` (with no `-Project`, the field; the product is
+`-Project glance`) builds, restarts the simulator and loads the field; `-Demo` loads a `%TEMP%` copy that fakes a
 live session (`-DemoHr`, `-DemoMinutes`) so the in-activity preview shows without a FIT
 playback; `Sim.cmd close`; `Sim.cmd test` runs the unit tests. Add `-Project glance` for the
 glance app (`open`, `build` and `test`); its `-Demo` seeds a demo week into a `%TEMP%` copy
