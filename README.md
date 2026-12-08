@@ -83,7 +83,9 @@ More watches are planned; see the [roadmap](https://github.com/users/ReeeceVal/p
 
 ## Install
 
-PointTally is in the Connect IQ store: install it from the Connect IQ app on your phone.
+PointTally is in the Connect IQ store: install it from the Connect IQ app on your phone, or
+open [its store page](https://apps.garmin.com/en-US/apps/3e48675e-6b61-4ae2-a8ff-506b27229895)
+there.
 
 It can also be copied onto the watch from a PC (sideloading). If you were sent a Tally kit (a
 zip), unzip it and follow *How to install* inside: on Windows an installer does the copying,
