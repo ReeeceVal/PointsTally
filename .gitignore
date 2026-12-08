@@ -37,3 +37,6 @@ dist/
 
 # The maintainer's local instructions (docs/MAINTAINING.md, Loading it)
 CLAUDE.local.md
+
+# The maintainer's own weekly points history, kept off the public repo (fresh-public-repo)
+reference/history/
