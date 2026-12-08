@@ -2,12 +2,18 @@
 
     py tools/store/launcher_icon.py            # says whether the launcher icons match this drawing
     py tools/store/launcher_icon.py --write    # rewrites the launcher icons in apps/glance
+    py tools/store/launcher_icon.py --dev      # rewrites only the dev build's badged copies
 
 The icon is a ring that fills from the top (pink, then purple, then blue) with an arrowhead at
 its end, and four tally bars struck through by a diagonal. The shapes below are measured from
 the 56 px icon the watch shows (design space 56 x 56), since no larger original exists. They
 are drawn here at any size, so the 500 px store icon (tools/store/assets.py) and the watch
 icons come from one drawing.
+
+The dev build's icons (dev-channel, docs/CHANNELS.md) are the watch's launcher icons, as they
+are on disk, with an orange DEV badge in the bottom-right corner, in apps/glance/channel/dev/<size>/.
+The store's icons never carry it: they come from draw() and store_icon(), which know nothing of
+the badge. --dev rewrites only the badged copies.
 
 Edges are anti-aliased from each shape's signed distance, so no image library is needed.
 """
@@ -27,6 +33,8 @@ LAUNCHER_ICONS = {
     54: os.path.join(GLANCE, "icons", "54", "launcher_icon.png"),
     40: os.path.join(GLANCE, "icons", "40", "launcher_icon.png"),
 }
+# The dev build's badged copies, by the same sizes (dev-channel).
+DEV_ICONS = {size: os.path.join(GLANCE, "channel", "dev", str(size), "launcher_icon.png") for size in LAUNCHER_ICONS}
 
 DESIGN = 56.0
 CENTRE = 28.0
@@ -190,15 +198,79 @@ def store_icon(size=500, padding=10, background=(20, 15, 38)):
     return draw(size, background=background, scale=scale, origin=origin)
 
 
+# The badge's letters, 3 x 5 pixels each ("#" is ink), drawn crisp at a whole-pixel scale.
+DEV_LETTERS = [
+    ["##.", "#.#", "#.#", "#.#", "##."],  # D
+    ["###", "#..", "##.", "#..", "###"],  # E
+    ["#.#", "#.#", "#.#", "#.#", ".#."],  # V
+]
+BADGE = (255, 138, 0)
+BADGE_INK = (20, 15, 38)
+
+
+def dev_badge_pixels(size):
+    """{(x, y): (r, g, b)} for the DEV badge on a `size` icon: an orange box with rounded corners
+    holding the letters, flush with the bottom-right corner. Letters are 1 px per dot on the
+    40 px icon and 2 px on the 54 and 56 px ones, so they stay readable on the watch."""
+    k = 1 if size < 48 else 2
+    pad = k + 1
+    text_w, text_h = (3 * 3 + 2) * k, 5 * k
+    w, h = text_w + 2 * pad, text_h + 2 * pad
+    x0, y0 = size - w, size - h
+    pixels = {}
+    for y in range(h):
+        for x in range(w):
+            if x in (0, w - 1) and y in (0, h - 1):
+                continue  # rounded corners
+            pixels[(x0 + x, y0 + y)] = BADGE
+    for i, letter in enumerate(DEV_LETTERS):
+        for row, line in enumerate(letter):
+            for col, dot in enumerate(line):
+                if dot != "#":
+                    continue
+                for dy in range(k):
+                    for dx in range(k):
+                        pixels[(x0 + pad + (i * 4 + col) * k + dx, y0 + pad + row * k + dy)] = BADGE_INK
+    return pixels
+
+
+def draw_dev(size):
+    """The dev build's icon: the watch's launcher icon of that size, as it is on disk, with the
+    DEV badge over its bottom-right corner (RGBA)."""
+    width, height, data = png.read_png(LAUNCHER_ICONS[size], alpha=True)
+    if (width, height) != (size, size):
+        # The badge is placed for this size: on another, it would land in the wrong pixels.
+        raise ValueError(f"{os.path.relpath(LAUNCHER_ICONS[size], REPO)} is {width} x {height} px, "
+                         f"not {size} x {size}; redraw it at its size first")
+    out = bytearray(data)
+    for (x, y), colour in dev_badge_pixels(size).items():
+        i = (y * width + x) * 4
+        out[i:i + 4] = bytes((*colour, 255))
+    return width, height, bytes(out)
+
+
+def icon_files():
+    """(path, the drawing it should hold) for every launcher icon, the dev build's too."""
+    return ([(path, lambda size=size: draw(size)) for size, path in LAUNCHER_ICONS.items()] +
+            [(path, lambda size=size: draw_dev(size)) for size, path in DEV_ICONS.items()])
+
+
 def main(argv):
-    if "--write" not in argv:
-        for size, path in LAUNCHER_ICONS.items():
-            same = png.read_png(path, alpha=True) == draw(size)
-            print(f"{os.path.relpath(path, REPO)}: {'same as' if same else 'differs from'} the drawing")
-        print("pass --write to replace them")
+    if "--dev" in argv:
+        for size, path in DEV_ICONS.items():
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            png.write_png(path, *draw_dev(size), alpha=True)
+            print(f"wrote {os.path.relpath(path, REPO)}")
         return 0
-    for size, path in LAUNCHER_ICONS.items():
-        png.write_png(path, *draw(size), alpha=True)
+    if "--write" not in argv:
+        for path, drawing in icon_files():
+            same = os.path.exists(path) and png.read_png(path, alpha=True) == drawing()
+            print(f"{os.path.relpath(path, REPO)}: {'same as' if same else 'differs from'} the drawing")
+        print("pass --write to replace them all, or --dev for only the dev build's")
+        return 0
+    for path, drawing in icon_files():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        png.write_png(path, *drawing(), alpha=True)
         print(f"wrote {os.path.relpath(path, REPO)}")
     return 0
 

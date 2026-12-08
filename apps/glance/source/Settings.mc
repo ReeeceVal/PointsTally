@@ -286,7 +286,7 @@ class SettingsMenu extends WatchUi.Menu2 {
             addItem(new WatchUi.MenuItem("Write log", "For a pull to the PC", "log", null));
         }
         // Which build is installed (ROADMAP #046). Picking it does nothing.
-        addItem(new WatchUi.MenuItem("Version", Version.VERSION, "version", null));
+        addItem(new WatchUi.MenuItem("Version", Build.shown(), "version", null));
     }
 
     public function refresh() as Void {

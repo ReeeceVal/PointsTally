@@ -13,7 +13,10 @@ Usually run through Check-Watch.cmd in the repo root. By hand:
     powershell -ExecutionPolicy Bypass -File tools\pull_watch.ps1 [-Days 28] [-AllFit]
 
 Output goes to watch_data\ (gitignored): logs\ is replaced on every run, and fit\ only gains the
-activities it doesn't have yet. Exit codes: 0 copied, 1 other error, 2 no watch (or more than
+activities it doesn't have yet. The glance app's logs are saved under names that say which build
+wrote them (dev-channel, docs\CHANNELS.md): the dev build's as TALLYDEV_<its name on the watch>
+(ReconSpike.TXT is TALLYDEV_ReconSpike.TXT), a store install's as TALLYSTORE_<name>. Then
+logs\BUILDS.txt lists every log with the build that wrote it. Exit codes: 0 copied, 1 other error, 2 no watch (or more than
 one) to copy from, 3 copied from a widget watch (into watch_data\widget\), 4 an error on a
 widget watch.
 #>
@@ -131,8 +134,13 @@ try {
     $logsOk = [bool]$logsFolder
     if (-not $logsFolder) { Write-Host "  ! No GARMIN\Apps\LOGS folder on the watch" }
     foreach ($item in $logItems) {
-        $prefix = if ($storeNames -contains [IO.Path]::GetFileNameWithoutExtension($item.Name)) { 'TALLYSTORE_' } else { '' }
-        Write-Host "  $($item.Name)$(if ($prefix) { " (the store's, saved as $prefix$($item.Name))" })"
+        $base = [IO.Path]::GetFileNameWithoutExtension($item.Name)
+        # The dev build (dev-channel): the sideloaded glance app, whose log is ReconSpike.TXT on a
+        # watch that had the spike, else TALLY.TXT.
+        $prefix = if ($storeNames -contains $base) { 'TALLYSTORE_' }
+                  elseif (-not $isWidget -and @('ReconSpike', 'Tally') -contains $base) { 'TALLYDEV_' } else { '' }
+        $whose = if ($prefix -eq 'TALLYSTORE_') { 'the store''s' } else { 'the dev build''s' }
+        Write-Host "  $($item.Name)$(if ($prefix) { " ($whose, saved as $prefix$($item.Name))" })"
         if (-not (Copy-FromWatch $item $newLogs $staging $prefix)) { $logsOk = $false }
     }
     if ($logsOk) {
@@ -140,6 +148,10 @@ try {
         Get-ChildItem -LiteralPath $logsDir -File | Remove-Item -Force
         Get-ChildItem -LiteralPath $newLogs -File | Move-Item -Destination $logsDir -Force
         Remove-Item -LiteralPath $newLogs -Recurse -Force
+        # Which build wrote each log (dev-channel), for whoever reads them next.
+        & py (Join-Path $PSScriptRoot 'quality_report.py') --builds $logsDir | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Host "  Which build wrote each: $(Join-Path $logsDir 'BUILDS.txt')" }
+        else { Write-Host "  ! couldn't write BUILDS.txt (which build wrote each log)" }
     } else {
         Write-Host "  ! kept the previous copy of the logs because they couldn't all be copied"
     }

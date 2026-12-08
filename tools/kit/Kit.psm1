@@ -136,9 +136,10 @@ function Get-KitVersion([string]$Version, [string]$Commit, [string[]]$Tags, [swi
 # Whether a watch's settings file (GARMIN\Apps\SETTINGS\<name>.SET) is a store install of the
 # glance app (store-log-name): it holds the glance app's own keys, which the field's and other
 # apps' don't, under a name none of the repo's sideloaded apps use. Name is the file's name
-# without its extension.
+# without its extension. TallyApi, the API test build, shares the glance app's keys, and was taken
+# for a store install until dev-channel found its log saved as TALLYSTORE_TallyApi.TXT.
 function Test-StoreTallySetting([string]$Name, [byte[]]$Bytes) {
-    if (@('PointTally', 'ReconSpike', 'Tally', 'TallyWidget') -contains $Name) { return $false }
+    if (@('PointTally', 'ReconSpike', 'Tally', 'TallyWidget', 'TallyApi') -contains $Name) { return $false }
     $text = [Text.Encoding]::GetEncoding(28591).GetString($Bytes)
     return $text.Contains('weeklyGoal') -and $text.Contains('stepAlerts')
 }

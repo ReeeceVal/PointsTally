@@ -141,7 +141,7 @@ function health_textReadsPlainly(logger as Logger) as Boolean {
     Test.assertEqual(items[6][1], "50% of 64 KB");
     Test.assertEqual(items[7][1], "Not measured yet");
     Test.assertEqual(items[8][0], "Version");
-    Test.assertEqual(items[8][1], Version.VERSION);
+    Test.assertEqual(items[8][1], Build.shown());
 
     values[Health.H_KILLED] = 0;
     Test.assertEqual(HealthText.items(values, now, 0, 0, 0)[4][1], "1 save failure");
@@ -151,7 +151,8 @@ function health_textReadsPlainly(logger as Logger) as Boolean {
     return true;
 }
 
-//! The version is the HEALTH line's last column (#046), after every counter.
+//! The version is the HEALTH line's last column (#046), after every counter, with the build
+//! (dev-channel).
 (:test)
 function health_lineEndsWithTheVersion(logger as Logger) as Boolean {
     Health._values = null;
@@ -163,7 +164,7 @@ function health_lineEndsWithTheVersion(logger as Logger) as Boolean {
             commas++;
         }
     }
-    var suffix = "," + Version.VERSION;
+    var suffix = "," + Build.logged();
     var at = line.length() - suffix.length();
     Test.assertMessage(at > 0 && suffix.equals(line.substring(at, line.length())), "the line should end with the version");
     // HEALTH, the time, H_SIZE counters, then the version.
@@ -183,5 +184,19 @@ function health_unknownThisWeekCountsOnlyThisWeeksPlusQuestion(logger as Logger)
         [weekStart + 9000, 2400, -1, -1, 1290, 40, 100, 100, 200, Store.HR_REBUILT, 1, 0]  // tentative, known
     ] as Array<Array<Number>>;
     Test.assertEqual(HealthText.unknownThisWeek(rows, weekStart, schema), 1);
+    return true;
+}
+
+//! A repo build is dev (dev-channel): its log and Version row carry the commit, and its alerts
+//! the dev name. The store's builds are made by Build-Store.cmd, never by a test run.
+(:test)
+function build_repoBuildIsMarkedDev(logger as Logger) as Boolean {
+    Test.assertEqual(Build.CHANNEL, "dev");
+    Test.assertEqual(Build.logged(), Version.VERSION + "+dev." + Build.COMMIT);
+    // The Version row: the commit, with a dirty build's "-dirty" shortened to "*".
+    var shown = Version.VERSION + " dev " + (Build.COMMIT.substring(0, 7) as String);
+    Test.assertEqual(Build.shown().substring(0, shown.length()) as String, shown);
+    Test.assertMessage(Build.shown().length() <= shown.length() + 1, "the Version row should stay short");
+    Test.assertEqual(AppTraits.notifyTitle(), "Tally Dev");
     return true;
 }

@@ -210,6 +210,9 @@ Test-That 'store: the kit''s own copy is not, though its keys match' {
     -not (Test-StoreTallySetting 'ReconSpike' (New-SetFileContent $tallyKeys)) -and
         -not (Test-StoreTallySetting 'tally' (New-SetFileContent $tallyKeys))
 }
+Test-That 'store: the API test build is not, though its keys match (dev-channel)' {
+    -not (Test-StoreTallySetting 'TallyApi' (New-SetFileContent $tallyKeys))
+}
 Test-That 'store: an empty file is not' { -not (Test-StoreTallySetting 'GBQA5923' ([byte[]]@())) }
 
 Write-Host "$($script:Count - $script:Failures) of $($script:Count) kit tests passed."

@@ -14,9 +14,23 @@ cut down to the current workout only (#033, merged 23 Oct; its 1–4-field layou
 unchecked). The glance app (#016), manual sessions with HR confirmation (#029), step
 notifications (#043), quality monitoring (#032) and the UI refresh (#040, #047) are merged
 and in use on the watch, and the glance app matched the official tally for all three weeks
-compared (#008). The friends' kit (#042) and the public-repo work (#023) are merged too. In
-flight: PointTally Widget for the vívoactive 4 (#052), merged and waiting on a friend's week of
-wear. The backlog is on the roadmap board (`py tools/roadmap.py`, CONTRIBUTING.md Roadmap).
+compared (#008). The friends' kit (#042, now dormant) and the public-repo work (#023) are
+merged too. The glance app is in the Connect IQ store (#021), as a private beta the user wears
+and a public release. PointTally Widget for the vívoactive 4 (#052) is merged and waiting on a
+friend's week of wear. The backlog is on the roadmap board (`py tools/roadmap.py`,
+CONTRIBUTING.md Roadmap).
+
+### Builds on the watch: dev, beta, release
+
+The glance app is three separate apps on the watch, each with its own ID, data and log:
+**dev** (every repo build, sideloaded; shows as **Tally Dev** with a DEV badge; an archive of the
+user's older weeks), **beta** (the store's private listing: **the user's daily driver**) and
+**release** (the store). `docs/CHANNELS.md` has the table (IDs, log names on the watch and in
+`watch_data\logs\`, what each logs as its version) and the rules. In short: say which build
+every log or finding is from (the quality report's first line and `watch_data\logs\BUILDS.txt`
+tell you); take what the user saw on the watch as the beta's unless shown otherwise; never change
+the manifest's app ID, never wipe the dev build; a store release follows a beta, and
+`Build-Store.cmd -SkipBeta` only on the user's own say-so for that release.
 
 ### Hard rules
 
@@ -288,13 +302,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   `maxHrOverride` keys are read until `Switches.migrate()` moves them, and the watch menus
   still pick by those old keys through `Switches.value` / `set`.
 - `apps/glance/`: **PointTally**, the glance app and the product (D-032, #016), built as
-  `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Same app
-  ID as the #027 spike it grew from, and the watch keeps the file name an app was first
-  installed under, so on the VA5 its log is still `GARMIN\Apps\LOGS\ReconSpike.TXT` and
-  `TALLY.TXT` stays empty (found 11 Oct; `quality_report.py` reads both). A store install gets a
-  generated name (the VA5's beta is `GBQA5923`): `pull_watch.ps1` finds it by its settings file,
-  creates its log and saves it as `TALLYSTORE_<name>.TXT`, and the quality report reads that copy
-  once it has logged (`--source` picks one; `store-log-name`).
+  `Tally.prg` (not `PointTally…`: the field's tools glob `POINTTALLY*` for its log). Every repo
+  build is the dev build (`channel/dev/` and `gen/shared/Build.mc`); its log names, and the store
+  installs', are in `docs/CHANNELS.md`.
   Build and deploy it with `-Project glance`. Spec: `docs/features/016-glance-app-v1.md`.
   - `Rebuild.mc` (background): each wake (activity completed, temporal, app opened, a steps
     event at a new step tier) continues or starts a **job** that rebuilds the newest history entry with no session row, from
@@ -450,8 +460,11 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   `Install-Tally.cmd`) and `How to install.html` (`tools\kit\howto\`). The installer's words and
   model matching are in `Kit.psm1` (tested by `test_kit.ps1`); the USB steps are in `Watch.psm1`,
   which `deploy_watch.ps1` shares. Every failure is a numbered problem screen, never a raw error.
+  The kit is dormant (use it only when the user names it) and is the dev build, so it shows as
+  Tally Dev (`docs/CHANNELS.md`).
 - To sideload, run `Deploy-Watch.cmd` (`tools\deploy_watch.ps1`; `-Project glance` for the
-  glance app). It builds, copies `apps\field\bin\PointTally.prg` to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
+  glance app, which installs as Tally Dev). It builds, copies the app's `.prg` (the field's
+  `apps\field\bin\PointTally.prg`, the glance app's `Tally.prg`) to `GARMIN\Apps` over MTP and checks the copy by hash. A copy that's
   there but not installed yet is moved into `watch_data\replaced\` first. Unplug the watch to
   install. `COMMANDS.md` lists all the shortcuts.
 - Font style names are literal (for example Inter `"Semi Bold"`, not `"SemiBold"`).
@@ -462,9 +475,10 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   letter. From PowerShell, use `Shell.Application` (`NameSpace(17)` → device → folders) with
   `CopyHere`. MTP reports no sizes or dates, and **won't overwrite an existing file**:
   `MoveHere` the old one off first, then copy, then read it back and compare hashes.
-- Paths: app `GARMIN\Apps\PointTally.prg` (it disappears from there once installed on
+- The field's paths: app `GARMIN\Apps\PointTally.prg` (it disappears from there once installed on
   unplug), log `GARMIN\Apps\LOGS\POINTTALLY.TXT` (confirmed; it must exist before logging
   works), settings `GARMIN\Apps\SETTINGS\PointTally.SET`, activities `GARMIN\Activity\*.fit`.
+  The glance app's builds have their own (`docs/CHANNELS.md`).
   `GARMIN\Apps\DATA\PointTally.DAT` is encrypted on the device, so the log file is the only
   readable output. `CIQ_LOG.BAK`/`.YML` in `LOGS` is where on-device crashes go.
 - **Sideloaded apps don't appear in the Garmin Connect phone app, so there are no phone
@@ -487,7 +501,8 @@ monkeydo bin\test\PointTally.prg vivoactive5 /t classifier_2026TableBoundaries
   It's stdlib only, with no dependencies. Sport codes seen: 1 = run, 10 = training, 11 = walk.
 - **Missed-workout check:** plug the watch in and double-click `Check-Watch.cmd`. It runs
   `tools\pull_watch.ps1` (MTP copy of `LOGS\*` and the last 28 days of FIT files into the
-  gitignored `watch_data\`; its one write is a store install's missing log), then `py tools\check_sessions.py`. That
+  gitignored `watch_data\`; its one write is a store install's missing log; it saves the glance
+  app's logs under names that say which build wrote them and lists them in `logs\BUILDS.txt`), then `py tools\check_sessions.py`. That
   script matches each FIT activity to a `SESSION` (start ±2 s), reports MISSING / MISMATCH /
   ORPHAN with a diagnosis from the `EVENT` trail, and prints one table per Saturday-start week
   with the PointTally total. It skips activities from before the first log line unless given

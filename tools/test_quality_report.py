@@ -199,7 +199,7 @@ class ParseGlanceLogTest(unittest.TestCase):
             for name in ("ReconSpike.TXT", "TALLYSTORE_GBQA5923.TXT", "TALLYSTORE_GBQA5923.BAK", "TALLY.TXT"):
                 self.write(tmp, name)
             sources = qr.log_sources([tmp])
-            self.assertEqual([os.path.basename(p) for p in sources["kit"]], ["ReconSpike.TXT", "TALLY.TXT"])
+            self.assertEqual([os.path.basename(p) for p in sources["dev"]], ["ReconSpike.TXT", "TALLY.TXT"])
             self.assertEqual([os.path.basename(p) for p in sources["GBQA5923"]],
                              ["TALLYSTORE_GBQA5923.BAK", "TALLYSTORE_GBQA5923.TXT"])
             self.assertEqual(qr.detect_app([os.path.join(tmp, "TALLYSTORE_GBQA5923.TXT")]), "glance")
@@ -208,11 +208,74 @@ class ParseGlanceLogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.write(tmp, "ReconSpike.TXT", [health_line()])
             self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [""])  # as the pull makes it: one newline
-            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "kit")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "dev")
             self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "store"), "GBQA5923")
             self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [health_line()])
             self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "GBQA5923")
-            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "kit"), "kit")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "dev"), "dev")
+            # The dev build was the kit copy before dev-channel, and --source still takes that.
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "kit"), "dev")
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp]), "Dev"), "dev")
+
+    # dev-channel: pull_watch.ps1 saves the dev build's log as TALLYDEV_<its name on the watch>.
+    def test_the_dev_builds_log_is_found_by_its_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("TALLYDEV_RECONSPIKE.TXT", "TALLYDEV_TALLY.TXT", "TALLYDEV_RECONSPIKE.BAK",
+                         "TALLYSTORE_GBQA5923.TXT", "TALLYWIDGET.TXT", "TALLYAPI.TXT", "POINTTALLY.TXT"):
+                self.write(tmp, name)
+            sources = qr.log_sources([tmp])
+            self.assertEqual([os.path.basename(p) for p in sources["dev"]],
+                             ["TALLYDEV_RECONSPIKE.BAK", "TALLYDEV_RECONSPIKE.TXT", "TALLYDEV_TALLY.TXT"])
+            self.assertEqual(sorted(sources), ["GBQA5923", "dev"])
+
+    def test_builds_txt_names_the_build_of_every_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "TALLYDEV_ReconSpike.TXT", [health_line() + ",1.0.1+dev.3f2a9c1"])
+            self.write(tmp, "TALLYDEV_TALLY.TXT", [health_line()])
+            self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [health_line() + ",1.0.1-b5+beta"])
+            self.write(tmp, "TALLYSTORE_HXYZ1234.TXT", [health_line() + ",1.0.0"])
+            self.write(tmp, "POINTTALLY.TXT", ["SESSION,1"])
+            self.write(tmp, "GC3G3903.TXT", [""])
+            self.write(tmp, "CIQ_LOG.YML", ["x"])
+            text = qr.write_builds(tmp)
+            with open(os.path.join(tmp, "BUILDS.txt"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text)
+        rows = {line.split()[0]: line for line in text.splitlines()[4:] if line.endswith((".TXT", "-")) or "+" in line
+                or line[:1].isupper() and ".TXT" in line}
+        self.assertEqual(sorted(rows), ["GC3G3903.TXT", "POINTTALLY.TXT", "TALLYDEV_ReconSpike.TXT", "TALLYDEV_TALLY.TXT",
+                                        "TALLYSTORE_GBQA5923.TXT", "TALLYSTORE_HXYZ1234.TXT"])
+        self.assertIn("not matched to an app", rows["GC3G3903.TXT"])
+        self.assertEqual(qr.build_of("GC3K1411.TXT", "1.0.0-b7"), "glance app, install not found")
+        self.assertIn("the data field", rows["POINTTALLY.TXT"])
+        self.assertRegex(rows["TALLYDEV_ReconSpike.TXT"], r"ReconSpike\.TXT\s+dev\s.*1\.0\.1\+dev\.3f2a9c1$")
+        self.assertRegex(rows["TALLYDEV_TALLY.TXT"], r"TALLY\.TXT\s+dev\s+2026-\S+ \S+\s+-$")
+        self.assertRegex(rows["TALLYSTORE_GBQA5923.TXT"], r"GBQA5923\.TXT\s+store beta\s")
+        self.assertIn("store (its build not logged yet)", rows["TALLYSTORE_HXYZ1234.TXT"])
+
+    def test_an_old_pulls_api_log_is_not_a_store_install(self):
+        # Pulls before dev-channel saved the API test build's log as if a store install's.
+        self.assertIsNone(qr.store_name("TALLYSTORE_TallyApi.TXT"))
+        self.assertEqual(qr.log_owner("TALLYSTORE_TallyApi.TXT"), "api")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "TALLYSTORE_TallyApi.TXT")
+            self.assertEqual(list(qr.log_sources([tmp], "api")), ["dev"])
+            self.assertEqual(qr.log_sources([tmp]), {})
+        self.assertEqual(qr.store_name("TALLYSTORE_GC460442.TXT"), "GC460442")
+
+    def test_the_build_is_split_off_the_version(self):
+        self.assertEqual(qr.split_version("1.0.1+dev.3f2a9c1"), ("1.0.1", "dev"))
+        self.assertEqual(qr.split_version("1.0.1+dev.3f2a9c1-dirty"), ("1.0.1", "dev"))
+        self.assertEqual(qr.split_version("1.0.1-b5+beta"), ("1.0.1-b5", "beta"))
+        self.assertEqual(qr.split_version("1.0.1+release"), ("1.0.1", "release"))
+        self.assertEqual(qr.split_version("1.0.1"), ("1.0.1", None))
+        self.assertEqual(qr.split_version("12"), ("12", None))
+
+    def test_a_health_line_keeps_its_version_and_names_its_build(self):
+        log = qr.parse_glance_log([health_line() + ",1.0.1+beta"])
+        self.assertEqual((log.versions, log.builds), (["1.0.1"], ["beta"]))
+        self.assertEqual(qr.build_name("GBQA5923", log), "the store install GBQA5923 (beta)")
+        self.assertEqual(qr.build_name("GBQA5923"), "the store install GBQA5923")
+        self.assertEqual(qr.build_name("dev", log), "the dev build")
 
     def test_of_two_store_installs_the_one_written_to_last_is_read(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -370,7 +433,28 @@ class PersonalApiTest(unittest.TestCase):
         rows = self.api_rows([(T0, 143.0), (T0 + DAY, 151.5)])
         ledger = qr.update_ledger({}, rows, BANDS, "2026-11-05")
         self.assertEqual((ledger[T0]["api_avg"], ledger[T0 + DAY]["api_avg"]), ("143", "151.5"))
-        self.assertEqual(qr.LEDGER_FIELDS[-1], "api_avg")   # appended, so old ledgers load
+        self.assertEqual(qr.LEDGER_FIELDS[-2:], ["api_avg", "channel"])   # appended, so old ledgers load
+
+    def test_the_ledger_says_which_build_each_row_came_from(self):
+        rows = self.api_rows([(T0, 143.0)])
+        self.assertEqual(qr.update_ledger({}, rows, BANDS, "2026-12-07", channel="dev")[T0]["channel"], "dev")
+        self.assertEqual(qr.update_ledger({}, rows, BANDS, "2026-12-07")[T0]["channel"], "")
+
+    def test_another_builds_rebuild_never_blends_into_an_entry(self):
+        # The dev build and the store beta both rebuild the same activity, under the same start.
+        beta = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07", channel="beta")
+        kept = dict(beta[T0])
+        qr.update_ledger(beta, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="dev")
+        self.assertEqual(beta[T0], kept)
+        # A store log that names no build yet, and an entry from before dev-channel, still update.
+        store = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07", channel="store")
+        qr.update_ledger(store, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="beta")
+        self.assertEqual((store[T0]["channel"], store[T0]["last_seen"]), ("beta", "2026-12-08"))
+        old = qr.update_ledger({}, self.api_rows([(T0, 143.0)]), BANDS, "2026-12-07")
+        qr.update_ledger(old, self.api_rows([(T0, 139.0)]), BANDS, "2026-12-08", channel="dev")
+        self.assertEqual(old[T0]["channel"], "dev")
+        self.assertFalse(qr.same_build("beta", "release"))
+        self.assertFalse(qr.same_build("store", "dev"))
 
     def test_an_old_ledger_without_the_column_loads_and_is_filled(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -606,7 +690,8 @@ class MainTest(unittest.TestCase):
             with redirect_stdout(out):
                 qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"),
                          "--ledger", os.path.join(tmp, "q", "sessions.csv")])
-            self.assertIn("Log read: the store install GBQA5923's; not read: the kit copy", out.getvalue())
+            self.assertIn("the glance app: the store install GBQA5923\n", out.getvalue().splitlines(True)[0])
+            self.assertIn("Not read: the dev build (--source picks one)", out.getvalue())
             state = qr.read_state(os.path.join(tmp, "q", "state.txt"))
             self.assertEqual(state["journal_last_GBQA5923"], 3)
             self.assertNotIn("journal_last", state)
@@ -615,7 +700,7 @@ class MainTest(unittest.TestCase):
                 code = qr.main(["--log", logs, "--fit", os.path.join(tmp, "none"), "--source", "GBQA5932",
                                 "--ledger", os.path.join(tmp, "q", "sessions.csv")])
             self.assertEqual(code, 1)
-            self.assertIn("Copies with a log: GBQA5923, kit", out.getvalue())
+            self.assertIn("Copies with a log: GBQA5923, dev", out.getvalue())
 
     def test_main_reads_a_widget_pull_with_the_widgets_band(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -660,6 +745,38 @@ class SharedTest(unittest.TestCase):
             text = ss.generated_text(name)
             self.assertIn("GENERATED by tools/gen_shared.py", text)
             self.assertIn(ss.ANNOTATIONS.get(name, "(:background)"), text)
+
+    # dev-channel: Build.mc says which build this is.
+    def test_dev_build_logs_and_shows_the_commit(self):
+        text = ss.build_text("dev", "3f2a9c1")
+        self.assertIn('const CHANNEL = "dev";', text)
+        self.assertIn('return Version.VERSION + "+dev.3f2a9c1";', text)
+        self.assertIn('return Version.VERSION + " dev 3f2a9c1";', text)
+        self.assertIn('const NAME = "Tally Dev";', text)
+        self.assertIn("(:background, :glance)\nmodule Build {", text)
+
+    def test_a_dirty_dev_build_logs_dirty_and_shows_a_star(self):
+        # The Version row stays the length checked on the watch; the log keeps the word.
+        text = ss.build_text("dev", "3f2a9c1-dirty")
+        self.assertIn('return Version.VERSION + "+dev.3f2a9c1-dirty";', text)
+        self.assertIn('return Version.VERSION + " dev 3f2a9c1*";', text)
+
+    def test_store_builds_log_their_channel_and_show_the_plain_version(self):
+        for channel in ("beta", "release"):
+            text = ss.build_text(channel, "3f2a9c1")
+            self.assertIn(f'return Version.VERSION + "+{channel}";', text)
+            self.assertIn('return Version.VERSION + "";', text)
+            self.assertIn('const NAME = "PointTally";', text)
+            self.assertNotIn("Dev", text.split("module Build", 1)[1])
+
+    def test_unknown_channel_is_refused(self):
+        with self.assertRaises(ValueError):
+            ss.build_text("store", "3f2a9c1")
+
+    def test_check_leaves_build_mc_alone(self):
+        # Build.mc follows the commit, so --check must not call it stale after every commit.
+        if os.path.isdir(ss.GEN_DIR):
+            self.assertNotIn(ss.BUILD_FILE, ss.write(check=True))
 
 
 if __name__ == "__main__":

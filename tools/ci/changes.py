@@ -77,7 +77,9 @@ JUNGLES = {
 # icon shows up when one of these changes, so the export runs then, as well as for a release.
 # palette/ and layout/ hold the code only some watches build, and the export is CI's only build
 # of every watch outside a release (compile_check.py builds them before a push, where there's an SDK).
-STORE_INPUTS = ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/",
+# channel/ holds the dev build's name and badged icons (dev-channel): the export builds the repo's
+# own jungle, so a badge drawn at the wrong size fails it there.
+STORE_INPUTS = ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/", "apps/glance/channel/",
                 "apps/glance/resources/drawables/", "apps/glance/palette/", "apps/glance/layout/",
                 "tools/ci/store_export.py")
 POWERSHELL_SUFFIXES = (".ps1", ".psm1", ".psd1")

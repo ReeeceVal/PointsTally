@@ -17,8 +17,12 @@ fenix7x.sourcePath = $(sources);palette/mip;layout/standard
 
 # Its own strings, settings and launcher icon (#037). The icon in resources/ is the VA5's 56 px;
 # these watches take their own size from icons/, so the store export scales nothing.
-base.resourcePath = resources
-fr165.resourcePath = resources;icons/54
-fr165m.resourcePath = resources;icons/54
-vivoactive6.resourcePath = resources;icons/54
-fenix7x.resourcePath = resources;icons/40
+# channel/dev marks every build from here as the dev build (dev-channel, docs/CHANNELS.md):
+# the name Tally Dev and the icon with a DEV badge, each overriding the one before it as the
+# later path wins. Build-Store.cmd strips every channel/dev path from its copy of this file, so
+# the store's builds keep the plain name and icon. Keep them last on each line.
+base.resourcePath = resources;channel/dev/name;channel/dev/56
+fr165.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54
+fr165m.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54
+vivoactive6.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54
+fenix7x.resourcePath = resources;icons/40;channel/dev/name;channel/dev/40

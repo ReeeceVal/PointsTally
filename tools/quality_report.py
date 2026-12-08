@@ -1,7 +1,8 @@
 """Quality report (ROADMAP #032): is the glance app's rebuild of each session right?
 
-Reads the watch's FIT files, the glance app's log (ReconSpike.TXT or TALLY.TXT from the kit, or
-TALLYSTORE_<name>.TXT, as pull_watch.ps1 saves a store install's, store-log-name) or, on a
+Reads the watch's FIT files, the glance app's log (the dev build's, which pull_watch.ps1 saves as
+TALLYDEV_<name on the watch>.TXT, dev-channel; or a store install's, saved as
+TALLYSTORE_<name>.TXT, store-log-name; docs/CHANNELS.md has which is which) or, on a
 vivoactive 4, PointTally Widget's (TALLYWIDGET.TXT, #052, measured against its own wider band),
 and, where it ran, the field's POINTTALLY log. It matches them by start time and keeps a ledger of every rebuilt
 session in watch_data/quality/sessions.csv. The watch's log rotates, so the ledger is what lets
@@ -66,7 +67,7 @@ MAX_HISTORY_WALK = 400
 APPS = {
     "glance": {"files": ("RECONSPIKE", "TALLY"),
                "traits": os.path.join(REPO_ROOT, "apps", "glance", "source", "AppTraits.mc"),
-               "crash_apps": ("Recon Spike",), "title": "the glance app"},
+               "crash_apps": ("Recon Spike", "Tally Dev"), "title": "the glance app"},
     "widget": {"files": ("TALLYWIDGET",),
                "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
                "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
@@ -78,6 +79,14 @@ APPS = {
 }
 # How pull_watch.ps1 saves a store install's log: its generated name after this (store-log-name).
 STORE_PREFIX = "TALLYSTORE_"
+# How it saves the dev build's (dev-channel): its name on the watch (ReconSpike, TALLY) after this.
+DEV_PREFIX = "TALLYDEV_"
+# The sideloaded copy's source name: the dev build (dev-channel), once called the kit copy. "kit"
+# is still taken for --source.
+DEV = "dev"
+# The build a HEALTH line's version names after its "+" (dev-channel): 1.0.1+dev.3f2a9c1,
+# 1.0.1+beta, 1.0.1+release. Lines from before it have none.
+BUILD_SUFFIX_RE = re.compile(r"^(?P<version>[^+]+)\+(?P<build>dev|beta|release)(?:\.(?P<commit>[\w-]+))?$")
 
 
 # ---------------------------------------------------------------- log records
@@ -176,6 +185,7 @@ class GlanceLog:
     weeks: list = field(default_factory=list)          # Week, in log order
     health: list = field(default_factory=list)         # dicts of HEALTH_FIELDS, in log order
     versions: list = field(default_factory=list)       # the HEALTH lines' versions, each once (#046)
+    builds: list = field(default_factory=list)         # the builds they name (dev, beta, release), in order
     journal: list = field(default_factory=list)        # Journal, in log order
     abandoned: list = field(default_factory=list)      # (start, samples read) given up on
     store_failures: list = field(default_factory=list)  # (when, which Storage write threw)
@@ -296,13 +306,18 @@ def parse_glance_log(lines):
         elif kind == "HEALTH" and len(parts) >= 3 and numbers[0] is not None:
             values = {"when": numbers[0]}
             values.update(zip(HEALTH_FIELDS, numbers[1:]))
-            # The version is the last column, after every counter; lines before #046 have none.
-            if app_version.parse(parts[-1]):
-                values["version"] = parts[-1]
-                if parts[-1] not in log.versions:
-                    log.versions.append(parts[-1])
+            # The version is the last column, after every counter; lines before #046 have none,
+            # and lines before dev-channel no build.
+            version, build = split_version(parts[-1])
+            if app_version.parse(version):
+                values["version"] = version
+                if version not in log.versions:
+                    log.versions.append(version)
+                if build:
+                    values["build"] = build
+                    log.builds.append(build)
                 for recon in unversioned:
-                    recon.version = parts[-1]
+                    recon.version = version
                 unversioned = []
             log.health.append(values)
         elif kind == "JOURNAL" and len(parts) >= 5 and None not in numbers[:4]:
@@ -314,6 +329,13 @@ def parse_glance_log(lines):
         elif kind == "KILLED" and len(parts) >= 2:
             log.killed.append(numbers[0])
     return log
+
+
+def split_version(text):
+    """(version, build) from a HEALTH line's last column: ("1.0.1", "dev") from
+    1.0.1+dev.3f2a9c1, ("1.0.1", None) from a line from before dev-channel."""
+    m = BUILD_SUFFIX_RE.match(text.strip())
+    return (m.group("version"), m.group("build")) if m else (text.strip(), None)
 
 
 def parse_crash_log(lines, files=APPS["glance"]["files"], apps=APPS["glance"]["crash_apps"]):
@@ -344,7 +366,12 @@ def store_name(path):
     name = os.path.basename(path).upper()
     if not name.startswith(STORE_PREFIX):
         return None
-    return os.path.splitext(name[len(STORE_PREFIX):])[0] or None
+    rest = os.path.splitext(name[len(STORE_PREFIX):])[0]
+    # Pulls before dev-channel took the API test build for a store install
+    # (TALLYSTORE_TallyApi.TXT): a sideloaded app's own name is never a store install's.
+    if any(rest.startswith(n) for a in APPS.values() for n in a["files"]):
+        return None
+    return rest or None
 
 
 def log_owner(path):
@@ -355,6 +382,8 @@ def log_owner(path):
     if store_name(path):
         return "glance"
     name = os.path.basename(path).upper()
+    if name.startswith(STORE_PREFIX):
+        name = name[len(STORE_PREFIX):]
     owners = [(len(n), app) for app, a in APPS.items() for n in a["files"] if name.startswith(n)]
     return max(owners)[1] if owners else None
 
@@ -365,23 +394,105 @@ def bak_first(paths):
 
 
 def log_sources(logs, app="glance"):
-    """The app's log files per copy of it on the watch: "kit" for the sideloaded copy (in each
+    """The app's log files per copy of it on the watch: "dev" for the sideloaded build (in each
     folder its names in APPS' order, for the glance app RECONSPIKE, its name on a watch that had
-    the spike, before TALLY) and each store install by its name. Within each a .BAK comes before
-    the .TXT. A file given by name is read whatever it is called, as the copy its name says."""
+    the spike, before TALLY, each after TALLYDEV_ in a pull since dev-channel) and each store
+    install by its name. Within each a .BAK comes before the .TXT. A file given by name is read
+    whatever it is called, as the copy its name says."""
     sources = {}
     for p in logs:
         if os.path.isdir(p):
             entries = [e for e in sorted(os.listdir(p)) if log_owner(e) == app]
             for name in APPS[app]["files"]:
-                found = [os.path.join(p, e) for e in entries if not store_name(e) and e.upper().startswith(name)]
-                sources.setdefault("kit", []).extend(bak_first(found))
+                found = [os.path.join(p, e) for e in entries if not store_name(e)
+                         and _unprefixed(e).startswith(name)]
+                sources.setdefault(DEV, []).extend(bak_first(found))
             for e in entries:
                 if store_name(e):
                     sources.setdefault(store_name(e), []).append(os.path.join(p, e))
         elif os.path.exists(p):
-            sources.setdefault(store_name(p) or "kit", []).append(p)
-    return {k: (v if k == "kit" else bak_first(v)) for k, v in sources.items() if v}
+            sources.setdefault(store_name(p) or DEV, []).append(p)
+    return {k: (v if k == DEV else bak_first(v)) for k, v in sources.items() if v}
+
+
+def _unprefixed(name):
+    """A log's name on the watch: TALLYDEV_RECONSPIKE.TXT is RECONSPIKE.TXT, and an old pull's
+    TALLYSTORE_TALLYAPI.TXT (the API build, taken for a store install) is TALLYAPI.TXT."""
+    name = name.upper()
+    if name.startswith(DEV_PREFIX):
+        return name[len(DEV_PREFIX):]
+    if name.startswith(STORE_PREFIX) and not store_name(name):
+        return name[len(STORE_PREFIX):]
+    return name
+
+
+# ---------------------------------------------------------------- which build wrote each log
+
+BUILDS_FILE = "BUILDS.txt"
+
+
+def last_health(path):
+    """(time, version column) of a log's last HEALTH line, or (None, None) when it has none."""
+    found = (None, None)
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            parts = line.strip().split(",")
+            if parts[0] == "HEALTH" and len(parts) >= 3 and maybe_int(parts[1]):
+                # Lines before #046 end with a counter, not a version.
+                version = parts[-1] if app_version.parse(split_version(parts[-1])[0]) else None
+                found = (int(parts[1]), version)
+    return found
+
+
+def build_of(name, version_column):
+    """Which build wrote a log, in words, from its saved name and its last HEALTH line's version."""
+    _, build = split_version(version_column or "")
+    owner = log_owner(name)
+    if name.upper().startswith("POINTTALLY"):
+        return "the data field"
+    if store_name(name):
+        return f"store {build}" if build in ("beta", "release") else "store (its build not logged yet)"
+    if owner == "glance":
+        return "dev"
+    if owner == "widget":
+        return "widget (sideloaded)"
+    if owner == "api":
+        return "API test build (sideloaded)"
+    if version_column:
+        # HEALTH lines are the glance app's alone: a store install whose settings are gone.
+        return "glance app, install not found"
+    return "not matched to an app in this pull"
+
+
+def builds_table(folder):
+    """BUILDS.txt's text: each app log in a pulled logs folder, with the build that wrote it
+    (dev-channel), so nothing read from a log is taken for another build's."""
+    out = ["Which build wrote each app log in this pull (dev-channel; docs/CHANNELS.md says what each is).",
+           "Written by pull_watch.ps1. The store's builds log their build from dev-channel on, the dev build too.",
+           "",
+           f"{'saved as':<30} {'on the watch':<18} {'build':<34} {'last HEALTH':<17} version"]
+    for name in sorted(os.listdir(folder)):
+        if not name.upper().endswith(".TXT") or name == BUILDS_FILE:
+            continue
+        when, version = last_health(os.path.join(folder, name))
+        on_watch = name[len(DEV_PREFIX):] if name.upper().startswith(DEV_PREFIX) else (
+            name[len(STORE_PREFIX):] if name.upper().startswith(STORE_PREFIX) else name)
+        stamp = f"{local(when):%Y-%m-%d %H:%M}" if when else "none"
+        out.append(f"{name:<30} {on_watch:<18} {build_of(name, version):<34} {stamp:<17} {version or '-'}")
+    if len(out) == 4:
+        out.append("No log in this pull.")
+    out += ["",
+            "'Install not found': a glance app log on the watch whose install this pull didn't find (an old",
+            "store install, removed). 'Not matched': another app's log. Never read either as the current build's."]
+    return "\n".join(out) + "\n"
+
+
+def write_builds(folder):
+    """Writes BUILDS.txt into a pulled logs folder and returns its text."""
+    text = builds_table(folder)
+    with open(os.path.join(folder, BUILDS_FILE), "w", encoding="utf-8") as f:
+        f.write(text)
+    return text
 
 
 def last_written(paths):
@@ -399,17 +510,28 @@ def last_written(paths):
 
 
 def choose_source(sources, wanted=None):
-    """Which copy's log the report reads: wanted ("kit", "store" or a store install's name);
-    else a store install's once its log has lines, else the kit copy's. Reading both would count
-    every activity twice, since both rebuild it. With several store installs (the beta and the
-    release), the one written to last."""
-    if wanted == "kit":
-        return "kit"
+    """Which copy's log the report reads: wanted ("dev", or "kit" as it was called, "store" or a
+    store install's name); else a store install's once its log has lines (the store beta is the
+    daily driver, dev-channel), else the dev build's. Reading both would count every activity
+    twice, since both rebuild it. With several store installs (the beta and the release), the one
+    written to last."""
+    wanted = wanted.lower() if wanted else wanted
+    if wanted in (DEV, "kit"):
+        return DEV
     if wanted and wanted != "store":
         return wanted.upper()
-    stores = {k: last_written(v) for k, v in sources.items() if k != "kit"}
+    stores = {k: last_written(v) for k, v in sources.items() if k != DEV}
     pool = {k: t for k, t in stores.items() if t > 0} or (stores if wanted == "store" else {})
-    return max(pool, key=lambda k: (pool[k], k)) if pool else "kit"
+    return max(pool, key=lambda k: (pool[k], k)) if pool else DEV
+
+
+def build_name(source, log=None):
+    """Which build a copy is, in words: "the dev build", or "the store install GBQA5923 (beta)"
+    with the build its HEALTH lines name, where they name one."""
+    if source == DEV:
+        return "the dev build"
+    built = log.builds[-1] if log is not None and log.builds else None
+    return f"the store install {source}" + (f" ({built})" if built in ("beta", "release") else "")
 
 
 def app_log_files(logs, app="glance", source=None):
@@ -577,7 +699,7 @@ def match(activities, log, sessions, want_records=True, api=()):
 LEDGER_FIELDS = ["start", "app", "when", "sport", "minutes", "samples", "rebuilt_avg", "fit_avg",
                  "fit_record_mean", "field_avg", "field_points", "error", "band", "inside_band",
                  "low", "points", "high", "reason", "fit_scores", "answer", "first_seen", "last_seen",
-                 "version", "api_avg"]
+                 "version", "api_avg", "channel"]
 
 
 def ledger_app(entry):
@@ -591,7 +713,7 @@ def app_entries(ledger, app):
     return {k: e for k, e in ledger.items() if ledger_app(e) == app}
 
 
-def ledger_row(row, bands, today, app="glance"):
+def ledger_row(row, bands, today, app="glance", channel=""):
     recon = row.recon
     error = row.error()
     band = band_for(recon.minutes, bands)
@@ -620,6 +742,9 @@ def ledger_row(row, bands, today, app="glance"):
         "last_seen": today,
         "version": recon.version,
         "api_avg": fmt_bpm(row.api_avg),
+        # Which build's log it came from (dev-channel): dev, beta, release, or store when a store
+        # install's log names no build. Rows from before it have none.
+        "channel": channel,
     }
 
 
@@ -637,15 +762,21 @@ def read_ledger(path):
         return {int(r["start"]): r for r in csv.DictReader(f) if maybe_int(r.get("start", ""))}
 
 
-def update_ledger(ledger, rows, bands, today, app="glance"):
+def update_ledger(ledger, rows, bands, today, app="glance", channel=""):
     """Upserts one entry per rebuilt session in this pull, labelled with the app that rebuilt it.
     A pull's newer facts replace older ones, an empty value never overwrites a known one,
-    first_seen is kept, and entries that have rotated out of the log stay. Returns the ledger."""
+    first_seen is kept, and entries that have rotated out of the log stay. Returns the ledger.
+
+    Every build on the watch rebuilds the same activity (dev-channel), under the same start: an
+    entry stays the build's that first wrote it, so another build's rebuild never blends into it
+    (see same_build)."""
     for row in rows:
         if row.recon is None:
             continue
-        new = ledger_row(row, bands, today, app)
+        new = ledger_row(row, bands, today, app, channel)
         old = ledger.get(new["start"])
+        if old is not None and not same_build(old.get("channel", ""), channel):
+            continue
         if old is not None:
             for key, value in old.items():
                 if key in new and new[key] in ("", None) and value not in ("", None):
@@ -655,6 +786,16 @@ def update_ledger(ledger, rows, bands, today, app="glance"):
             new["version"] = old.get("version") or new["version"]
         ledger[new["start"]] = {k: str(v) for k, v in new.items()}
     return ledger
+
+
+def same_build(old, new):
+    """Whether a ledger entry written from channel `old` may take a pull's facts from channel
+    `new`. An empty channel (an entry from before dev-channel, or a caller that names none) and
+    "store" (a store install whose log names no build yet, so it may be beta or release) match
+    any store build; dev never matches a store build, nor beta release."""
+    if not old or not new or old == new:
+        return True
+    return "store" in (old, new) and DEV not in (old, new)
 
 
 def fill_api(ledger, api):
@@ -971,18 +1112,17 @@ def health_report(log, state):
     return out
 
 
-def report(rows, log, ledger, bands, state, app="glance", source="kit", others=()):
+def report(rows, log, ledger, bands, state, app="glance", source=DEV, others=()):
     """others: the copies whose logs were there but not read."""
     rebuilt = [r for r in rows if r.recon is not None]
     own = app_entries(ledger, app)
-    out = [f"Quality report (ROADMAP #032), {APPS[app]['title']}",
+    # The build first, so nothing read from this report can be taken for another build's
+    # (dev-channel, docs/CHANNELS.md).
+    out = [f"Quality report (ROADMAP #032), {APPS[app]['title']}: {build_name(source, log)}",
            f"  {len(rows)} watch activities, {len(rebuilt)} rebuilt in this pull's log, "
            f"{len(own)} in the ledger"]
-    if source != "kit" or others:
-        def copy(s):
-            return "the kit copy" if s == "kit" else f"the store install {s}"
-        out.append(f"  Log read: {copy(source)}'s"
-                   + (f"; not read: {', '.join(copy(s) for s in others)} (--source picks one)" if others else ""))
+    if others:
+        out.append(f"  Not read: {', '.join(build_name(s) for s in others)} (--source picks one)")
     out += section("Sessions in this pull")
     if not rebuilt:
         out.append("  None.")
@@ -1014,18 +1154,19 @@ def read_state(path):
 STATE_KEYS = ("journal_last", "journal_evicted")
 
 
-def state_key(key, source="kit"):
+def state_key(key, source=DEV):
     """A state key for one copy's journal: each copy numbers its own lines, so switching copy
-    mustn't read as lost lines. The kit copy keeps the plain keys earlier pulls wrote."""
-    return key if source == "kit" else f"{key}_{source}"
+    mustn't read as lost lines. The dev build (the kit copy before dev-channel) keeps the plain
+    keys earlier pulls wrote."""
+    return key if source in (DEV, "kit") else f"{key}_{source}"
 
 
-def source_state(state, source="kit"):
+def source_state(state, source=DEV):
     """The state health_report compares one copy's journal against, under the plain keys."""
     return {k: state[state_key(k, source)] for k in STATE_KEYS if state_key(k, source) in state}
 
 
-def next_state(state, log, source="kit"):
+def next_state(state, log, source=DEV):
     """What the next pull compares against: the highest journal line this pull saw, and the
     evicted count, for the copy it read. Taken from this pull alone, so a journal that was reset
     (the app reinstalled with its data cleared) starts again from its new numbers."""
@@ -1055,9 +1196,14 @@ def main(argv=None):
                     help="whose log to read (default: the widget's when only its log is there)")
     ap.add_argument("--api", help="the Personal API summaries personal_api.py fetch stored "
                                   "(default: <data>/personal_api/activities)")
-    ap.add_argument("--source", help="which copy's log to read: kit, store, or a store install's name "
-                                     "(default: a store install's once it has logged, else the kit's)")
+    ap.add_argument("--source", help="which copy's log to read: dev (once called kit), store, or a store "
+                                     "install's name (default: a store install's once it has logged, else dev's)")
+    ap.add_argument("--builds", metavar="LOGS_FOLDER",
+                    help="only write BUILDS.txt (which build wrote each log) into a pulled logs folder, and print it")
     args = ap.parse_args(argv)
+    if args.builds:
+        print(write_builds(args.builds), end="")
+        return 0
 
     logs = args.log or [os.path.join(args.data, "logs")]
     app = args.app or detect_app(logs)
@@ -1077,7 +1223,7 @@ def main(argv=None):
     log = parse_glance_log(glance_lines)
     # A store install's crashes are taken to name its generated file (assumed: no store crash has
     # been seen yet); its app name, PointTally, is the field's too, so it can't be matched by that.
-    crash_files, crash_apps = ((APPS[app]["files"], APPS[app]["crash_apps"]) if source == "kit"
+    crash_files, crash_apps = ((APPS[app]["files"], APPS[app]["crash_apps"]) if source == DEV
                                else ((source,), ()))
     for folder in [p for p in logs if os.path.isdir(p)]:
         for path in sorted(glob.glob(os.path.join(folder, "CIQ_LOG*"))):
@@ -1096,7 +1242,9 @@ def main(argv=None):
     bands = read_bands(percent=band_percent(app))
     api = personal_api.load_api_activities(args.api or os.path.join(args.data, "personal_api", "activities"))
     rows = match(activities, log, sessions, want_records=not args.no_records, api=api)
-    ledger = fill_api(update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app), api)
+    channel = DEV if source == DEV else (log.builds[-1] if log.builds and log.builds[-1] != DEV else "store")
+    ledger = fill_api(update_ledger(read_ledger(ledger_path), rows, bands, date.today().isoformat(), app, channel),
+                      api)
     state = read_state(state_path)
     others = [s for s in sorted(sources) if s != source]
     text = "\n".join(report(rows, log, ledger, bands, state, app, source, others))

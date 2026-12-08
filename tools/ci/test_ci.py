@@ -304,7 +304,8 @@ class ChangesTest(unittest.TestCase):
     def test_store_inputs(self):
         for path in ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/54/x.png",
                      "apps/glance/resources/drawables/launcher_icon.png", "tools/ci/store_export.py",
-                     "apps/glance/palette/mip/Colours.mc", "apps/glance/layout/fr165/Layout.mc"):
+                     "apps/glance/palette/mip/Colours.mc", "apps/glance/layout/fr165/Layout.mc",
+                     "apps/glance/channel/dev/54/launcher_icon.png"):
             self.assertTrue(ch.store_inputs_changed([path]), path)
         self.assertFalse(ch.store_inputs_changed(["apps/glance/source/Week.mc",
                                                   "apps/glance/resources/strings/strings.xml"]))
@@ -1029,8 +1030,12 @@ class BuildStoreTest(unittest.TestCase):
         self.temp = os.path.join(self.folder, "temp")
         self.calls = []
 
+    JUNGLE = ("# channel/dev marks every build from here as the dev build.\n"
+              "base.resourcePath = resources;channel/dev/name;channel/dev/56\n"
+              "fr165.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54\n")
+
     def fake_run_git(self, status="", local=COMMIT, remote=COMMIT, ancestor=True, fetch_ok=True, version="1.0.0",
-                     dev_items="module DevItems { const SHOWN = true; }\n"):
+                     betas=("v1.0.0-b5",), jungle=JUNGLE, dev_items="module DevItems { const SHOWN = true; }\n"):
         def run_git(*args, cwd=None):
             self.calls.append(args)
             command = args[0]
@@ -1038,6 +1043,8 @@ class BuildStoreTest(unittest.TestCase):
                 return 0, status
             if command == "fetch":
                 return (0 if fetch_ok else 1), ""
+            if args[:2] == ("ls-remote", "--tags"):
+                return 0, "".join(f"{self.TAG_OBJECT}\trefs/tags/{tag}\n" for tag in betas)
             if command == "ls-remote":
                 # Annotated, as Release.cmd -Tag makes it: the tag object, then the commit.
                 return 0, (f"{self.TAG_OBJECT}\t{args[2]}\n{remote}\t{args[2]}^{{}}\n" if remote else "")
@@ -1049,7 +1056,7 @@ class BuildStoreTest(unittest.TestCase):
                 source = args[-2]
                 for path, text in ((bs.VERSION_MC, f'module Version {{ const VERSION = "{version}"; }}\n'),
                                    (bs.MANIFEST, self.MANIFEST), (os.path.join("tools", "gen_shared.py"), ""),
-                                   (bs.DEV_ITEMS_MC, dev_items)):
+                                   (bs.DEV_ITEMS_MC, dev_items), (bs.JUNGLE, jungle)):
                     if text is None:
                         continue
                     os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
@@ -1058,7 +1065,7 @@ class BuildStoreTest(unittest.TestCase):
             return 0, ""
         return run_git
 
-    def build(self, beta=False, tag="v1.0.0", export_problems=(), built_id=None, **git):
+    def build(self, beta=False, tag="v1.0.0", export_problems=(), built_id=None, prgs=None, skip_beta=False, **git):
         """Runs build() in the fake. Returns (path or StoreError, what it printed)."""
         def export(_key, out, jungle, local):
             self.assertTrue(local)
@@ -1066,6 +1073,8 @@ class BuildStoreTest(unittest.TestCase):
             path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(jungle))), bs.DEV_ITEMS_MC)
             with open(path, encoding="utf-8") as f:
                 self.exported_dev_items = f.read()
+            with open(jungle, encoding="utf-8") as f:
+                self.exported_jungle = f.read()
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with open(out, "wb") as f:
                 f.write(b"iq")
@@ -1082,9 +1091,11 @@ class BuildStoreTest(unittest.TestCase):
             stack.enter_context(mock.patch.object(bs.tempfile, "mkdtemp", mkdtemp))
             stack.enter_context(mock.patch.object(bs.store_export, "run", export))
             stack.enter_context(mock.patch.object(bs, "read_iq_manifest", return_value=manifest))
+            stack.enter_context(mock.patch.object(bs, "read_iq_prgs",
+                                                  return_value=prgs or [("006-B4426-00/Tally.prg", b"PointTally")]))
             printed = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             try:
-                result = bs.build(beta=beta, tag=tag, key=self.key, out_dir=self.out_dir)
+                result = bs.build(beta=beta, tag=tag, key=self.key, out_dir=self.out_dir, skip_beta=skip_beta)
             except bs.StoreError as error:
                 result = error
         return result, printed.getvalue()
@@ -1175,6 +1186,75 @@ class BuildStoreTest(unittest.TestCase):
     def test_no_connection_is_refused(self):
         result, _ = self.build(fetch_ok=False)
         self.assertRegex(str(result), "couldn't fetch origin/main")
+
+    # --- dev-channel: the store's builds are never marked as dev, and a release follows a beta ---
+
+    def test_the_store_jungle_loses_every_dev_path(self):
+        self.build()
+        self.assertNotIn("channel/dev/", self.exported_jungle.split("\n", 1)[1])
+        self.assertIn("base.resourcePath = resources\n", self.exported_jungle)
+        self.assertIn("fr165.resourcePath = resources;icons/54\n", self.exported_jungle)
+
+    def test_the_real_glance_jungle_strips_clean(self):
+        with open(os.path.join(bs.REPO, bs.JUNGLE), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("channel/dev/name", text, "the repo's own build should be the dev build")
+        lines = [line for line in bs.strip_dev(text).splitlines() if not line.lstrip().startswith("#")]
+        self.assertFalse([line for line in lines if "channel/dev" in line])
+
+    def test_a_dev_path_that_cant_be_stripped_is_refused(self):
+        result, _ = self.build(jungle="base.resourcePath = channel/dev/name;resources\n")
+        self.assertRegex(str(result), "still names channel/dev")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_strip_dev_keeps_comments_and_other_paths(self):
+        text = "# channel/dev is the dev build\nbase.resourcePath = resources;channel/dev/name; channel/dev/56\n"
+        self.assertEqual(bs.strip_dev(text), "# channel/dev is the dev build\nbase.resourcePath = resources\n")
+
+    def test_a_file_holding_the_dev_name_is_deleted(self):
+        result, _ = self.build(prgs=[("a/Tally.prg", b"PointTally"), ("b/Tally.prg", b"..Tally Dev..")])
+        self.assertRegex(str(result), "b/Tally.prg .*dev build's name")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_a_release_without_a_beta_is_refused(self):
+        result, _ = self.build(betas=())
+        self.assertRegex(str(result), r"no store beta.*-SkipBeta")
+        self.assertFalse(os.path.exists(self.out()))
+        self.assert_cleaned_up()
+
+    def test_skip_beta_builds_it_and_says_so(self):
+        result, printed = self.build(betas=(), skip_beta=True)
+        self.assertEqual(result, self.out())
+        self.assertIn("skipped with -SkipBeta", printed)
+
+    def test_a_release_names_the_betas_it_follows(self):
+        _, printed = self.build(betas=("v1.0.0-b2", "v1.0.0-b10", "v1.0.1-b1", "v1.0.0"))
+        self.assertIn("Worn as the store beta first: v1.0.0-b2, v1.0.0-b10", printed)
+
+    def test_a_beta_build_doesnt_ask_for_a_beta(self):
+        result, _ = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5", betas=())
+        self.assertEqual(result, self.out("beta"))
+        self.assertFalse(any(call[:2] == ("ls-remote", "--tags") for call in self.calls))
+
+    def test_skip_beta_is_refused_for_a_beta(self):
+        with mock.patch.object(bs, "build") as build, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(bs.main(["-Beta", "-SkipBeta"]), 1)
+        build.assert_not_called()
+
+    def test_the_prgs_are_read_out_of_a_real_archive(self):
+        import tarfile
+        if not shutil.which(bs.tar()) and not os.path.isfile(bs.tar()):
+            self.skipTest("no tar here")
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "006-B4426-00"))
+            with open(os.path.join(folder, "006-B4426-00", "Tally.prg"), "wb") as f:
+                f.write(b"..Tally Dev..")
+            archive = os.path.join(folder, "Tally.iq")
+            with tarfile.open(archive, "w") as tar:
+                tar.add(os.path.join(folder, "006-B4426-00", "Tally.prg"), arcname="006-B4426-00/Tally.prg")
+            self.assertEqual(bs.dev_marked(bs.read_iq_prgs(archive)), ["006-B4426-00/Tally.prg"])
 
     def test_the_tag_is_checked_against_the_fetched_main(self):
         self.build()

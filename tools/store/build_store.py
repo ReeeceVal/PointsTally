@@ -3,6 +3,7 @@
     Build-Store.cmd                  # dist\\store\\release\\Tally.iq: the tag v<version>, the store's ID
     Build-Store.cmd -Beta            # dist\\store\\beta\\Tally.iq, with the beta's own ID
     Build-Store.cmd -Tag v1.0.0      # another release tag
+    Build-Store.cmd -SkipBeta        # a release with no beta before it: only when the user says so
 
 The store knows the app by its ID, so both IDs were made once and live in app_ids.json next to
 this file: this tool only reads them, and stops on a missing or malformed one rather than make
@@ -20,6 +21,17 @@ developer key (outside the repo), then reads the ID back out of the finished fil
 archive, read with Windows' tar). Last, it prints the version to type into the upload form: the
 manifest has none, Version.mc holds it. A beta's is numbers only (1.0.0-b5 is typed as 1.0.5,
 the user's choice, 15 Nov), and the beta listing keeps that style for good.
+
+The store's builds are never marked as dev (dev-channel, docs/CHANNELS.md). Every repo build is
+the dev build: the glance jungle adds channel/dev (the name Tally Dev and the DEV-badged icon),
+and gen_shared.py writes a Build.mc that says dev. So in the temporary copy this tool strips every
+channel/dev path from the jungle, asks gen_shared.py for a beta or release Build.mc, and after
+the export reads each .prg back out of the file and deletes the file if one still holds the dev
+name. A tag from before dev-channel has neither, and builds as it always did.
+
+A release also needs a beta of its version first (decided 7 Dec): a v<version>-bN tag on GitHub,
+so what reaches everyone has been worn as the store beta. -SkipBeta builds it anyway, and an agent
+passes it only when the user has said, for that release, to skip the beta.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -55,6 +67,11 @@ APP_ID_RE = re.compile(r"[0-9a-f]{32}")
 # The application element's id attribute: the manifest's only 32-hex id.
 MANIFEST_ID_RE = re.compile(r'(<iq:application\b[^>]*?\sid=")([0-9a-fA-F]{32})(")')
 FORMS = ("release", "beta")
+# dev-channel: the dev build's resource folders, and the name they give it.
+DEV_FOLDER = "channel/dev"
+DEV_PATH_RE = re.compile(r";\s*channel/dev/[^;\s]*")
+DEV_NAME = b"Tally Dev"
+BUILD_MC = os.path.join("apps", "glance", "gen", "shared", "Build.mc")
 
 
 class StoreError(Exception):
@@ -135,6 +152,49 @@ def form_version(version):
     return f"{major}.{minor}.{patch * 100 + beta}"
 
 
+def strip_dev(jungle_text):
+    """The jungle's text with every channel/dev resource path taken out, so the build keeps the
+    plain name and icon. Raises StoreError if a channel/dev path is still there after."""
+    stripped = DEV_PATH_RE.sub("", jungle_text)
+    left = [line for line in stripped.splitlines()
+            if DEV_FOLDER in line and not line.lstrip().startswith("#")]
+    if left:
+        raise StoreError(f"the jungle still names {DEV_FOLDER} after stripping it ({left[0].strip()}), so the "
+                         "file would look like the dev build. Keep channel/dev paths last on their line, after a ';'.")
+    return stripped
+
+
+def dev_marked(prgs):
+    """The names of the built .prg files that hold the dev build's name: [] when none do."""
+    return [name for name, data in prgs if DEV_NAME in data]
+
+
+def beta_tags(ls_remote, version):
+    """The beta tags of `version` (v1.0.1-b1, v1.0.1-b2, ...) in `git ls-remote --tags` output."""
+    pattern = re.compile(rf"refs/tags/(v{re.escape(version)}-b\d+)$")
+    found = set()
+    for line in ls_remote.splitlines():
+        _, _, ref = line.strip().partition("\t")
+        m = pattern.match(ref.strip())
+        if m:
+            found.add(m.group(1))
+    return sorted(found, key=lambda tag: versions.sort_key(tag[1:]))
+
+
+def check_beta_first(version, skip_beta):
+    """A release needs a beta of its version on GitHub first, unless skip_beta (the user's own
+    say-so for this release). Returns the beta tags found. Raises StoreError when there's none."""
+    status, listed = run_git("ls-remote", "--tags", "origin", f"refs/tags/v{version}-b*")
+    if status != 0:
+        raise StoreError(f"couldn't ask GitHub for {version}'s beta tags: {listed.strip()}")
+    found = beta_tags(listed, version)
+    if not found and not skip_beta:
+        raise StoreError(f"{version} has had no store beta (no v{version}-bN tag on GitHub), and a release goes "
+                         f"out as a beta first. Release.cmd -Beta, Build-Store.cmd -Beta, upload and wear it, then "
+                         f"release. Only if the user has said to skip the beta for this release: Build-Store.cmd -SkipBeta.")
+    return found
+
+
 def remote_tag_commit(ls_remote, tag):
     """The commit a tag names in `git ls-remote origin refs/tags/<tag> refs/tags/<tag>^{}` output.
 
@@ -204,6 +264,24 @@ def tar():
     return windows if os.path.isfile(windows) else shutil.which("bsdtar") or "tar"
 
 
+def read_iq_prgs(path):
+    """[(name, bytes)] for every .prg inside a built .iq."""
+    try:
+        listed = subprocess.run([tar(), "-tf", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    except OSError as error:
+        raise StoreError(f"couldn't run tar to read the built file back: {error}") from None
+    names = [n for n in listed.stdout.decode("utf-8", errors="replace").splitlines() if n.lower().endswith(".prg")]
+    if listed.returncode != 0 or not names:
+        raise StoreError(f"couldn't list the .prg files in the built file: {listed.stderr.decode(errors='replace').strip()}")
+    prgs = []
+    for name in names:
+        done = subprocess.run([tar(), "-xOf", path, name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        if done.returncode != 0:
+            raise StoreError(f"couldn't read {name} back out of the built file: {done.stderr.decode(errors='replace').strip()}")
+        prgs.append((name, done.stdout))
+    return prgs
+
+
 def read_iq_manifest(path):
     """The manifest.xml inside a built .iq."""
     try:
@@ -224,7 +302,7 @@ def git(*args, cwd=REPO, check=True):
     return output
 
 
-def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
+def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, skip_beta=False):
     """Builds the file and returns its path. Raises StoreError on any refusal or failure."""
     form = "beta" if beta else "release"
     # One file name for both forms, so the .prg inside is Tally.prg as in every other build. An
@@ -259,6 +337,7 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
         problems = version_problems(version, beta)
         if problems:
             raise StoreError(problems[0])
+        betas = [] if beta else check_beta_first(version, skip_beta)
         manifest = os.path.join(source, MANIFEST)
         with open(manifest, encoding="utf-8", newline="") as f:
             text = f.read()
@@ -275,15 +354,33 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
             with open(dev_items, "w", encoding="utf-8", newline="") as f:
                 f.write(hidden)
         products = [el.get("id") for el in ET.parse(manifest).iter() if el.tag.split("}")[-1] == "product"]
-        if subprocess.run([sys.executable, os.path.join(source, "tools", "gen_shared.py")], cwd=source,
+        jungle = os.path.join(source, JUNGLE)
+        with open(jungle, encoding="utf-8", newline="") as f:
+            text = f.read()
+        with open(jungle, "w", encoding="utf-8", newline="") as f:
+            f.write(strip_dev(text))
+        gen_shared = os.path.join(source, "tools", "gen_shared.py")
+        with open(gen_shared, encoding="utf-8") as f:
+            # A tag from before dev-channel has no --channel, and no Build.mc to set.
+            channel_args = ["--channel", form] if "--channel" in f.read() else []
+        if subprocess.run([sys.executable, gen_shared, *channel_args], cwd=source,
                           stdout=subprocess.DEVNULL, check=False).returncode != 0:
             raise StoreError(f"the tag {tag}'s tools/gen_shared.py failed (see above).")
+        build_mc = os.path.join(source, BUILD_MC)
+        if os.path.exists(build_mc):
+            with open(build_mc, encoding="utf-8") as f:
+                if f'const CHANNEL = "{form}";' not in f.read():
+                    raise StoreError(f"the generated Build.mc doesn't say {form}, so the file would log as the dev build.")
         print(f"Building the {form} upload file from {tag} ...", flush=True)
         if store_export.run(key, out, os.path.join(source, JUNGLE), local=True):
             raise StoreError("the export failed (see above); nothing was kept.")
         found_id, parts = iq_contents(read_iq_manifest(out))
         if found_id != app_id:
             raise StoreError(f"the built file carries the ID {found_id}, not the {form} ID {app_id}; it was deleted.")
+        marked = dev_marked(read_iq_prgs(out))
+        if marked:
+            raise StoreError(f"{marked[0]} in the built file holds the dev build's name ({DEV_NAME.decode()}); "
+                             f"it was deleted.")
         checked = True
     finally:
         # Only a file whose ID was read back survives.
@@ -301,6 +398,10 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR):
         print("  Tick 'Beta App' when uploading it.")
     else:
         print(f"  Version to type into the upload form: {form_version(version)}")
+        if betas:
+            print(f"  Worn as the store beta first: {', '.join(betas)}")
+        else:
+            print(f"  No beta of {version} was released first: skipped with -SkipBeta.")
     return out
 
 
@@ -309,9 +410,14 @@ def main(argv=None):
     parser.add_argument("-Beta", "--beta", dest="beta", action="store_true",
                         help="the store beta, with its own app ID, from a beta version (1.0.0-bN)")
     parser.add_argument("-Tag", "--tag", dest="tag", help="the release tag (default: v<Version.mc's version>)")
+    parser.add_argument("-SkipBeta", "--skip-beta", dest="skip_beta", action="store_true",
+                        help="build a release that had no store beta first: only when the user says so for this release")
     args = parser.parse_args(argv)
+    if args.beta and args.skip_beta:
+        print("Build-Store: -SkipBeta is for a release; a beta is never skipped.", file=sys.stderr)
+        return 1
     try:
-        build(beta=args.beta, tag=args.tag)
+        build(beta=args.beta, tag=args.tag, skip_beta=args.skip_beta)
     except StoreError as error:
         print(f"Build-Store: {error}", file=sys.stderr)
         return 1

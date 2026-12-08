@@ -263,14 +263,15 @@ module Health {
     }
 
     //! The counters, then the version (ROADMAP #046) last, so a counter appended later still
-    //! lands at its index and the version stays the last column.
+    //! lands at its index and the version stays the last column. The version carries the build
+    //! (dev-channel): "1.0.1+dev.3f2a9c1", "1.0.1+beta" or "1.0.1+release".
     function line() as String {
         var values = values();
         var text = "HEALTH," + Clock.now().value();
         for (var i = 0; i < values.size(); i++) {
             text += "," + values[i];
         }
-        text += "," + Version.VERSION;
+        text += "," + Build.logged();
         return text;
     }
 }
