@@ -24,7 +24,10 @@ beta and release builds. To send a change back, see `CONTRIBUTING.md`.
 
 **The maintainer's process** (the roadmap board, specs, the PR flow, releases and the store) is
 in `docs/MAINTAINING.md`. Agents follow it only when it is loaded, which happens on the
-maintainer's machine through a local, uncommitted `CLAUDE.local.md`; elsewhere, ignore it.
+maintainer's machine through a local, uncommitted `CLAUDE.local.md`; elsewhere, ignore it. If
+the user is the maintainer (the GitHub account `ReeeceVal`, as `git config user.name` shows) and
+`docs/MAINTAINING.md` isn't in your instructions, stop and say so before changing anything: its
+loader is missing (`docs/MAINTAINING.md`, Loading it).
 
 ### Hard rules
 
@@ -54,7 +57,9 @@ maintainer's machine through a local, uncommitted `CLAUDE.local.md`; elsewhere, 
 
 - Commits follow `<type>(<scope>): <imperative subject>`, with types and scopes from
   `tools/ci/conventions.py`; `./Check-Repo.cmd -InstallHooks` turns on the hooks that check it
-  (once per clone). Agents never bypass them (`--no-verify`).
+  (once per clone). Agents never bypass them (`--no-verify`). `pre-push` also refuses pushes
+  to `main`, because this repo changes only through PRs; on your own fork, push to `main` with
+  `ALLOW_MAIN_PUSH=1 git push` when you mean to (CONTRIBUTING.md, Git hooks).
 - `./Check-Repo.cmd` runs the repo checks and compiles the Monkey C a change touches, with no
   simulator. Run it before pushing.
 - `py tools/ci/ci_test.py` (`CI-Test.cmd`) runs the unit tests and screens in GitHub Actions for
