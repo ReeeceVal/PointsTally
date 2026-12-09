@@ -45,6 +45,9 @@ function settingRange(key as String) as NumberRange {
 //! menu's steps (a goal of 625). Foreground only, as it writes Properties; Lifecycle runs it
 //! on every open and phone change.
 function snapSettings() as Void {
+    if (sizeExpText().size() == 0) {
+        return;
+    }
     for (var i = 0; i < SETTING_KEYS.size(); i++) {
         var key = SETTING_KEYS[i];
         try {

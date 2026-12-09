@@ -1,0 +1,47 @@
+import Toybox.Lang;
+
+// Throwaway (size experiment).
+function sizeExpText() as Array<String> {
+    return [
+        "ujzOdeZHgxKdFncfA epfIAdZJhoNNKdJKzdocIis jHhJtIZQ",
+        "lgKJNmxgISeJdMnEQHAWuCKCxtpXlRWpfJtGEvTBsLehF kVvj",
+        "E cPeVIJXZuvRwLEKYCefrDRPedTRtOJQZBsSyPwbCwkMhEdnW",
+        "siUpzzEfkBzIriZAIrS wQyojfljoPoaEKlqsaj HxMJuiRFMO",
+        "QUdCWQYIzzzzgDNzdmenBkhvLdgaJjHgxMbenMyjNqwLxDhhEC",
+        "DDtfjgUvUqDRkGbnGxjRHbVGtOfRqGxkwWoHHWFvNoMYXVmYpZ",
+        "zUYomGEwTbbXrDqmRLwBYTwxfogoDmvnDMMaDOwYOfPhyXSVmD",
+        "lAXNvfYTzCzUfTkkibjKCYOjMZLDPwjIIibaYTOgGUiAmZnbqn",
+        "sFpVKuqH idUwCPKZG ZFiHjGFbBWlLaWYjljDMThIduQGGIDX",
+        "WgIdpmrcWgFBIbVeBuMFLFmRrBFHYDFpRGqImBi hzBuePpAen",
+        "PtXhWjSOPxjqiCoUgzEkPokSAFzv mwufTxbvICBSbyvGMsFeh",
+        "XogfqrcWlrViZAQZqzjHFJERufrdYRlAerbNfYqfLoeqhCavI ",
+        "rMicGSphkqdlmtNtGVnsBFQlrwYbqcabTFImFDpBgPZOAPEHzF",
+        "tRnovmSTNizwdiaeNUqAkdfPyFPsLpRscClkrBaqxvIupctnwl",
+        "avyfDrFOmpFWafqZfjzKczbttNofKGVjPSXLyVuTEjsTMOjcZS",
+        "FNATRYFiGVFJZYbZQKYSQROofbciNxgyBIdNbNHQpEqaCYeUFH",
+        "fPGeUUDqYeqpTVnoUOCEyeDQsWcMNOmeLjvqOURtMJiaDdErQg",
+        "RnQEsSGsCCCWhImtfDbsCeZFBrynneKfjUGqxiLZNFrhSxoEEz",
+        "bkaEQBztTj wyuhvauVvzhmSaUsqxezyKexAVrdrgdPsNjprAF",
+        "umWxXAbYVNzIInTfdT BMViOsEdIikD vstqUUOqzOptDIPzhk",
+        "OkenFYEIoBvVBAiImpflvIfupxqYJmbU y UGnyrvVdErJxiQF",
+        "GNXnfrpyzOBAtZbicASVYDKEaezZGCBpXgojjGQgZTROVCfIWc",
+        "aXioJcOStiNqGNARVhgetGKmyqoXLaaHtCruOpDGpIpb SOtdb",
+        "mEQO fqoPAxoEcRvS xQzmaYsUFenEmtWZmoCoqVsgMEMloE P",
+        "dLjzdnbLj dSdlzBSuThfkvmlOGUCctPTyxvBkgafrfw hIVny",
+        "wWZtZYAfdSDmxHBmuxUDbN pYNWzcycCeYdqmUeLvxrvMcqUSR",
+        "urtaTVLYNebZogDSCWyXqAZEiElaYUtZRWjLpuuCxXXLfFmzVk",
+        "p eOcDIHukAgeqMfng ESBloi CMQpUHWPVhWssrJrxqUqmBpl",
+        "ppjsKmuezqpFGoOYgOCcgaDZoBxcsohdmLZKmexFlBLqWWPagN",
+        "LSMwncxvjcnqcLTOnZaZu QxlMtencXEIDe gXzPIjNHfOkzRr",
+        " sPt dtUJw  bWYxOmzTznaAkAhZfzJxCWkiadIjOYzfJMxUFk",
+        "jwskGkegyEVYXYmticDudLNyfSMRZkNXoMzMmDlJnczGkywhjp",
+        "TZmcIVQcPuhyLCINWtO tKpAyPxBFBlbaMECpBVMWZClYDzgei",
+        "wAxfYBFFPccNifTuWTFfdVFyOXibeMTRZhmiEsYXkQXToewMVq",
+        "kuMrZCjqFDnKqMFpuxcmlzkNrQuykXXqhWGdNxBIGKRgqHNzUY",
+        "xqyxJjxvVfBolMUdsZGqtNKPuTaUcojsMNA FxdiEoMOcbdaJw",
+        "tgGwHo KtKinxMDkiaYpSjBgeNjPXrzYqadOZIwLOKBLGTEpka",
+        "cdHbzlpkdWgaMIPmj mGLOFOO ZMlFtetNdTXDSHayAUCfUOBl",
+        "ogqoOchvURqSdrNIQAQXGqsOnfFakqpUmkUumyvLpyNRPHDDGR",
+        "abAToJtXnzMKeJkjcbhgMkwjRbbciRONcReUceKVxmZZHPeVSy"
+    ] as Array<String>;
+}
