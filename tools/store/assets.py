@@ -226,10 +226,10 @@ def glance_face(approved_dir, name):
     return bytes(out)
 
 
-def beta_store_icon(size=500):
-    """The beta listing's icon as (size, size, RGB): the store icon with the BETA badge, a
+def beta_store_icon():
+    """The beta listing's 500 px icon as (500, 500, RGB): the store icon with the BETA badge, a
     rounded green box holding the letters, in its bottom-right corner."""
-    size, _, data = launcher_icon.store_icon(size, 10, ICON_BACKGROUND)
+    size, _, data = launcher_icon.store_icon(500, 10, ICON_BACKGROUND)  # the badge is sized for 500 px
     out = bytearray(data)
     k, letters = BETA_BADGE_DOT, launcher_icon.BETA_LETTERS
     pad, r = k + 4, BETA_BADGE_RADIUS
