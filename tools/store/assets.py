@@ -4,7 +4,8 @@
     py tools/store/assets.py --approved <folder>      # take the screens from another folder
     py tools/store/assets.py --upload                 # the banner to upload, naming the programme
 
-It writes the store icon (500 x 500), the two on-watch store icons (128 x 128, on a black disc
+It writes the store icon (500 x 500), the store beta's icon (the same with the green BETA badge
+of the beta's launcher icon, beta-badge, for the beta listing), the two on-watch store icons (128 x 128, on a black disc
 as the glance draws it: 24-bit colour, and the 64-colour palette for MIP screens), the banner
 (1440 x 720: three watches, the owner's wrist (wrist.py), the name and an English tagline) and
 five square screenshots. The screens are one-off captures in
@@ -36,6 +37,12 @@ OUT = os.path.join(HERE, "assets")
 
 # Store icon: 500 px, 10 px padding, a solid colour that isn't black.
 ICON_BACKGROUND = (20, 15, 38)
+# The beta listing's icon (beta-badge): the store icon with the BETA badge in its bottom-right
+# corner, in the launcher icon's letters and colours. Pixels per letter dot, the gap to the
+# icon's edges, and the badge's corner radius.
+BETA_BADGE_DOT = 14
+BETA_BADGE_MARGIN = 22
+BETA_BADGE_RADIUS = 18
 # The five screenshots, in the order the page shows them: (file, watch, screen, shape), each in
 # the simulator's picture of that watch (frames.py), the two watches taking turns. A "glance" is
 # the glance's content on plain black, centred; a "face" is the whole round screen. The glance
@@ -219,6 +226,35 @@ def glance_face(approved_dir, name):
     return bytes(out)
 
 
+def beta_store_icon():
+    """The beta listing's 500 px icon as (500, 500, RGB): the store icon with the BETA badge, a
+    rounded green box holding the letters, in its bottom-right corner."""
+    size, _, data = launcher_icon.store_icon(500, 10, ICON_BACKGROUND)  # the badge is sized for 500 px
+    out = bytearray(data)
+    k, letters = BETA_BADGE_DOT, launcher_icon.BETA_LETTERS
+    pad, r = k + 4, BETA_BADGE_RADIUS
+    w, h = (len(letters) * 4 - 1) * k + 2 * pad, 5 * k + 2 * pad
+    x0, y0 = size - w - BETA_BADGE_MARGIN, size - h - BETA_BADGE_MARGIN
+
+    def put(x, y, colour):
+        i = (y * size + x) * 3
+        out[i:i + 3] = bytes(colour)
+    for y in range(h):
+        for x in range(w):
+            dx, dy = max(r - x, x - (w - 1 - r), 0), max(r - y, y - (h - 1 - r), 0)
+            if dx * dx + dy * dy <= r * r:
+                put(x0 + x, y0 + y, launcher_icon.BETA_BADGE)
+    for i, letter in enumerate(letters):
+        for row, line in enumerate(letter):
+            for col, dot in enumerate(line):
+                if dot != "#":
+                    continue
+                for yy in range(k):
+                    for xx in range(k):
+                        put(x0 + pad + (i * 4 + col) * k + xx, y0 + pad + row * k + yy, launcher_icon.BADGE_INK)
+    return size, size, bytes(out)
+
+
 def _watch_icon_place(size):
     """(scale, origin) of the launcher icon on the on-watch store icon, as the glance draws it."""
     side = size * GLANCE_ICON_BOX[2] / (2 * GLANCE_ICON_REACH)
@@ -338,6 +374,8 @@ def build(out_dir=OUT, approved_dir=APPROVED):
     import frames
     paths = {"icon": os.path.join(out_dir, "icon.png"), "banner": os.path.join(out_dir, "banner.png")}
     _write(paths["icon"], launcher_icon.store_icon(500, 10, ICON_BACKGROUND), filtered=True)
+    paths["icon-beta"] = os.path.join(out_dir, "icon-beta.png")
+    _write(paths["icon-beta"], beta_store_icon(), filtered=True)
     paths["watch-icon-24bit"] = os.path.join(out_dir, "watch-icon-24bit.png")
     _write(paths["watch-icon-24bit"], watch_icon(), alpha=True, filtered=True)
     paths["watch-icon-64color"] = os.path.join(out_dir, "watch-icon-64color.png")
