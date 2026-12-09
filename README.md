@@ -239,7 +239,8 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 
 Every build from the repo is the dev build: on the watch it is a separate app from the store's,
 named Tally Dev with a DEV badge on its icon, and its logs say `dev` and the commit. Only
-`Build-Store.cmd` makes the store's beta and release. [CHANNELS.md](docs/CHANNELS.md) explains
+`Build-Store.cmd` makes the store's beta, whose icon has a BETA badge, and the release.
+[CHANNELS.md](docs/CHANNELS.md) explains
 the three builds and how a change goes from one to the next.
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

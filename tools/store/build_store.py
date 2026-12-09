@@ -29,6 +29,12 @@ channel/dev path from the jungle, asks gen_shared.py for a beta or release Build
 the export reads each .prg back out of the file and deletes the file if one still holds the dev
 name. A tag from before dev-channel has neither, and builds as it always did.
 
+The store beta carries a green BETA badge on its icon (beta-badge), so it's told apart from the
+release on the watch; its name stays PointTally. Before the strip, the beta form turns each
+channel/dev/<size> icon path into channel/beta/<size>, and refuses if a resource path is left
+without one. A tag from before beta-badge has no channel/beta folder, and its beta keeps the
+plain icon. The release never names channel/beta.
+
 A release also needs a beta of its version first (decided 7 Dec): a v<version>-bN tag on GitHub,
 so what reaches everyone has been worn as the store beta. -SkipBeta builds it anyway, and an agent
 passes it only when the user has said, for that release, to skip the beta.
@@ -71,6 +77,9 @@ FORMS = ("release", "beta")
 DEV_FOLDER = "channel/dev"
 DEV_PATH_RE = re.compile(r";\s*channel/dev/[^;\s]*")
 DEV_NAME = b"Tally Dev"
+# beta-badge: the store beta's badged icons, one folder per size as in channel/dev.
+BETA_FOLDER = "channel/beta"
+DEV_ICON_RE = re.compile(r";\s*channel/dev/(\d+)(?=[;\s]|$)")
 BUILD_MC = os.path.join("apps", "glance", "gen", "shared", "Build.mc")
 
 
@@ -162,6 +171,19 @@ def strip_dev(jungle_text):
         raise StoreError(f"the jungle still names {DEV_FOLDER} after stripping it ({left[0].strip()}), so the "
                          "file would look like the dev build. Keep channel/dev paths last on their line, after a ';'.")
     return stripped
+
+
+def beta_icons(jungle_text):
+    """The jungle's text with each channel/dev/<size> icon path turned into channel/beta/<size>,
+    for the store beta's BETA badge; strip_dev then takes out the dev name. Raises StoreError if
+    a resource path line is left without a beta icon, so no watch gets the plain one."""
+    swapped = DEV_ICON_RE.sub(lambda m: f";{BETA_FOLDER}/{m.group(1)}", jungle_text)
+    bare = [line for line in swapped.splitlines() if ".resourcePath" in line
+            and not line.lstrip().startswith("#") and BETA_FOLDER not in line]
+    if bare:
+        raise StoreError(f"the jungle line '{bare[0].strip()}' has no channel/dev/<size> icon to swap for the "
+                         f"beta's badged one, so that watch's beta would show the release's icon.")
+    return swapped
 
 
 def dev_marked(prgs):
@@ -357,6 +379,11 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, skip_beta=False):
         jungle = os.path.join(source, JUNGLE)
         with open(jungle, encoding="utf-8", newline="") as f:
             text = f.read()
+        badged = beta and os.path.isdir(os.path.join(source, "apps", "glance", *BETA_FOLDER.split("/")))
+        if badged:
+            text = beta_icons(text)
+        elif any(BETA_FOLDER in line for line in text.splitlines() if not line.lstrip().startswith("#")):
+            raise StoreError(f"the jungle names {BETA_FOLDER}, so the {form} would carry the beta's badge.")
         with open(jungle, "w", encoding="utf-8", newline="") as f:
             f.write(strip_dev(text))
         gen_shared = os.path.join(source, "tools", "gen_shared.py")
@@ -396,6 +423,8 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, skip_beta=False):
         print(f"  Version to type into the upload form: {form_version(version)} (that is {version})")
         print("  The beta listing keeps this numbers-only style for good, and a beta's number stays under 100.")
         print("  Tick 'Beta App' when uploading it.")
+        if not badged:
+            print(f"  {tag} is from before beta-badge: this beta keeps the plain icon.")
     else:
         print(f"  Version to type into the upload form: {form_version(version)}")
         if betas:
