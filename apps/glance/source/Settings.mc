@@ -274,7 +274,7 @@ class SettingsMenu extends WatchUi.Menu2 {
         Menu2.initialize({:title => "Settings"});
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
-            if (i == 0 && AppTraits.STEP_ALERTS) {
+            if (AppTraits.STEP_ALERTS && SETTING_KEYS[i].equals("weeklyGoal")) {
                 var alerts = Properties.getValue("stepAlerts");
                 // "Alerts" since #020 covers every alert; the property keeps its #043 name, so the
                 // choice carries over.
