@@ -22,6 +22,12 @@ SKIN_RED_MIN = 110
 STRAP_BOX = (560, 770, 1010, 1370)   # left, top, right, bottom
 STRAP_DARK = 330                     # r + g + b below this
 WATCH_REACH = 215                    # everything this close to the ring's centre is watch
+# The arm's underside: the strap ends higher than the skin beside it, a step that shows on the
+# banner's plain backdrop. Around the strap only (STRAP_BOX's columns, fading out over
+# UNDERSIDE_REACH more on each side), the edge is trimmed to a smooth line no lower than its
+# highest point within UNDERSIDE_REACH columns, eased with a blur of UNDERSIDE_SOFTEN columns.
+UNDERSIDE_REACH = 120
+UNDERSIDE_SOFTEN = 40
 
 
 def cut_out(screen):
@@ -41,7 +47,7 @@ def cut_out(screen):
     mask = Image.fromarray((keep * 255).astype(np.uint8))
     mask = mask.filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(7))
     arm = _connected(np.asarray(mask) > 128, (round(cy), round(cx)))
-    alpha = Image.fromarray((_fill_holes(arm) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))
+    alpha = Image.fromarray((_smooth_underside(_fill_holes(arm), (left, right)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))
     # The display: the capture scaled so its ring lands on the photo's.
     radius = RING_RADIUS * (screen.width / 2) / RING_IN_CAPTURE
     side = round(2 * radius)
@@ -71,3 +77,25 @@ def _fill_holes(mask):
     ImageDraw.floodfill(image, (0, 0), 255)
     outside = np.asarray(image)[1:-1, 1:-1] == 255
     return ~outside
+
+
+def _smooth_underside(mask, columns):
+    """`mask` with its lower edge trimmed to a smooth line between `columns` (first, last):
+    each column ends no lower than the highest lower edge within UNDERSIDE_REACH columns, eased
+    by a blur, and the trim fades out over UNDERSIDE_REACH columns past each end, so the rest of
+    the edge keeps its shape. Only ever removes."""
+    import numpy as np
+    height, width = mask.shape
+    rows = np.arange(height)[:, None]
+    # A column with no arm in it has no edge: it mustn't trim its neighbours (the fist's end).
+    lowest = np.where(mask.any(axis=0), np.where(mask, rows, -1).max(axis=0), height).astype(float)
+    reach = UNDERSIDE_REACH
+    padded = np.pad(lowest, reach, mode="edge")
+    trimmed = np.array([padded[x:x + 2 * reach + 1].min() for x in range(width)])
+    soften = UNDERSIDE_SOFTEN
+    eased = np.convolve(np.pad(trimmed, soften, mode="edge"), np.ones(2 * soften + 1) / (2 * soften + 1), "valid")
+    cut = lowest - np.minimum(lowest, np.round(eased, 6))  # a mean of equal rows stays that row
+    first, last = columns
+    outside = np.maximum(first - np.arange(width), np.arange(width) - last).clip(0)
+    edge = lowest - cut * (1 - outside / reach).clip(0, 1)
+    return mask & (rows <= edge[None, :])

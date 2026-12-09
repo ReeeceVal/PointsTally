@@ -200,6 +200,25 @@ class Banner(unittest.TestCase):
         for marker in (b"Exif\x00\x00", b"Photoshop 3.0", b"http://ns.adobe.com/xap", b"ICC_PROFILE"):
             self.assertNotIn(marker, data, marker)
 
+    def test_the_arms_underside_is_smoothed_without_trimming_beside_a_gap(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("needs numpy, like the banner itself")
+        import wrist
+        # An arm whose underside steps up by 30 rows under the strap (columns 300-400), stops at
+        # column 500, and slopes gently far to the left of the strap.
+        mask = np.zeros((200, 900), bool)
+        mask[20:150, 200:300] = True
+        mask[20:120, 300:500] = True
+        for x in range(200):
+            mask[20:110 + x // 5, x] = True
+        out = wrist._smooth_underside(mask, (300, 400))
+        self.assertFalse((out & ~mask).any(), "it only ever removes")
+        self.assertLess(out[:, 290].nonzero()[0].max(), 149, "the step is eased on the low side")
+        self.assertTrue((out[:, :170] == mask[:, :170]).all(), "a slope away from the strap keeps its shape")
+        self.assertEqual(out[:, 499].nonzero()[0].max(), 119, "the arm's end isn't trimmed by the gap")
+
 
 if __name__ == "__main__":
     unittest.main()
