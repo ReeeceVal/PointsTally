@@ -39,6 +39,7 @@
 12. Workout alert while waiting? **Decided (5 Dec):** the range now, 'Points pending phone sync'
 13. Hand answer change on an exact workout? **Decided (5 Dec):** not offered, it's exact
 14. How soon after a workout? **Decided (7 Dec):** every 5–10 minutes in its first hour
+15. How the watch asks? **Decided (8 Dec):** one read per background wake, unsure workouts only; the app reads the rest
 
 ## Not doing
 

@@ -83,7 +83,7 @@ function api_noKeyAsksNothing(logger as Logger) as Boolean {
 function api_anUnfinishedAskCountsAsATry(logger as Logger) as Boolean {
     var row = apiRow(7200, 100, 200);
     apiSetup([row] as Array<Array<Number>>);
-    Store.put(Store.KEY_API_ASKING, 1);
+    Store.put(Store.KEY_API_ASKING, row[Store.S_START]);
     var request = ApiFetch.plan(Time.now().value());
     var asking = Store.get(Store.KEY_API_ASKING);
     var entry = ApiFetch.seenIn(ApiFetch.seen(), row[Store.S_START]);
@@ -95,7 +95,7 @@ function api_anUnfinishedAskCountsAsATry(logger as Logger) as Boolean {
 
 //! The starts due() gives, newest first, joined with spaces, as seconds before `now`.
 function dueAgo(rows as Array<Array<Number>>, all as Array<Array<Number>>, from as Number, now as Number) as String {
-    var due = ApiFetch.due(rows, all, from, now, PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID));
+    var due = ApiFetch.due(rows, all, from, now, PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID), false);
     var text = "";
     for (var i = 0; i < due.size(); i++) {
         text += (i > 0 ? " " : "") + (now - due[i][Store.S_START]);
@@ -157,24 +157,47 @@ function api_firstHourAsksSoonerAndFree(logger as Logger) as Boolean {
     return true;
 }
 
-//! The background wakes every 5 minutes only while a workout in its first hour waits for
-//! Garmin, with a working key.
+//! The background wakes every 5 minutes only while an unsure workout waits for Garmin, never
+//! asked about or in its first hour, with a working key and the phone connected.
 (:test)
 function api_wakesFastOnlyWhileWaiting(logger as Logger) as Boolean {
     var now = Time.now().value();
     var row = apiRow(20 * 60, 100, 200);
+    var firm = apiRow(20 * 60, 100, 100);
     apiSetup([row] as Array<Array<Number>>);
     var rows = [row] as Array<Array<Number>>;
-    var waiting = ApiState.fastPending(rows, now);
-    var later = ApiState.fastPending(rows, now + ApiState.FAST_SEC);
+    var waiting = ApiState.asksSoon(rows, now, true);
+    var noPhone = ApiState.asksSoon(rows, now, false);
+    var firmOnly = ApiState.asksSoon([firm] as Array<Array<Number>>, now, true);
+    // Asked once, not listed, and past its first hour: the hourly wake retries it.
+    ApiFetch.putSeen(ApiFetch.withEntry([] as Array<Array<Number>>, row[Store.S_START], now, ApiFetch.NO_ANSWER, true));
+    var later = ApiState.asksSoon(rows, now + ApiState.FAST_SEC, true);
     apiAnswer(row[Store.S_START], 131);
-    var answered = ApiState.fastPending(rows, now);
+    var answered = ApiState.asksSoon(rows, now, true);
     Store.remove(Store.KEY_API_SEEN);
     Properties.setValue(ApiState.KEY_PROPERTY, "");
-    var noKey = ApiState.fastPending(rows, now);
+    var noKey = ApiState.asksSoon(rows, now, true);
     apiTeardown();
     Test.assertMessage(waiting, "a waiting workout didn't wake it fast");
-    Test.assertMessage(!later && !answered && !noKey, "it woke fast with nothing to ask");
+    Test.assertMessage(!noPhone && !firmOnly && !later && !answered && !noKey, "it woke fast with nothing to ask");
+    return true;
+}
+
+//! The background asks only about unsure workouts; the app asks about all, the unsure first.
+(:test)
+function api_backgroundAsksOnlyUnsure(logger as Logger) as Boolean {
+    var now = Time.now().value();
+    var unsure = apiRow(3 * 3600, 100, 200);
+    var firm = apiRow(2 * 3600, 100, 100);
+    var rows = [unsure, firm] as Array<Array<Number>>;
+    var schema = PointsConfig.getSchema(PointsConfig.DEFAULT_SCHEMA_ID);
+    var none = [] as Array<Array<Number>>;
+    var background = ApiFetch.due(rows, none, now - 5 * 86400, now, schema, true);
+    var app = ApiFetch.due(rows, none, now - 5 * 86400, now, schema, false);
+    Test.assertEqual(background.size(), 1);
+    Test.assertEqual(background[0][Store.S_START], unsure[Store.S_START]);
+    Test.assertEqual(app.size(), 2);
+    Test.assertEqual(app[0][Store.S_START], unsure[Store.S_START]);
     return true;
 }
 
@@ -201,68 +224,48 @@ function api_seenKeepsTheNewest(logger as Logger) as Boolean {
     return true;
 }
 
-//! Looks for `due` in Garmin's `list` (starts, newest first; the average is the index + 100) from
-//! `offset`, and returns the replies it took. The answers are in ApiFetch.seen().
-function searchList(due as Array<Array<Number>>, list as Array<Number>, offset as Number) as Number {
-    var request = new ApiRequest("k", due, offset, Time.now().value());
-    var replies = 0;
-    var more = true;
-    while (more && replies < 20) {
-        replies++;
-        var at = request.offset;
-        more = request.check(at < list.size()
-            ? [list[at], 100 + at, 1] as Array<Number>
-            : [-1, ApiFetch.NO_ANSWER, 0] as Array<Number>, 0);
-    }
-    return replies;
-}
-
 function answerFor(row as Array<Number>) as Number {
     var entry = ApiFetch.seenIn(ApiFetch.seen(), row[Store.S_START]);
     return entry != null ? entry[ApiFetch.F_AVG] : -99;
 }
 
+//! A session is looked up by its local day, after the watch's newer sessions that day; the app
+//! steps one way along the day when Garmin's count differs, the background never does.
 (:test)
-function api_findsEachSessionInTheList(logger as Logger) as Boolean {
-    var a = apiRow(1 * 86400, 100, 200);
-    var b = apiRow(2 * 86400, 100, 200);
-    var c = apiRow(3 * 86400, 100, 200);
-    var due = [a, b, c] as Array<Array<Number>>;
-    var sa = a[Store.S_START];
-    var sb = b[Store.S_START];
-    var sc = c[Store.S_START];
-    var none = [] as Array<Array<Number>>;
+function api_looksUpByDay(logger as Logger) as Boolean {
+    var day = ApiFetch.dayOf(Time.today().value() + 3600);
+    Test.assertEqual(day.length(), 10);
+    Test.assert((day.substring(4, 5) as String).equals("-"));
+    Test.assert((day.substring(7, 8) as String).equals("-"));
+    var morning = Time.today().value() + 8 * 3600;
+    var a = [morning, 1800] as Array<Number>;
+    var b = [morning + 3 * 3600, 1800] as Array<Number>;
+    var c = [morning + 6 * 3600, 1800] as Array<Number>;
+    var rows = [a, b, c] as Array<Array<Number>>;
+    Test.assertEqual(ApiFetch.offsetIn(rows, c[0]), 0);
+    Test.assertEqual(ApiFetch.offsetIn(rows, a[0]), 2);
 
-    // One reply each when the list is as the watch has it.
-    apiSetup(none);
-    var replies = searchList(due, [sa, sb + 1, sc] as Array<Number>, 0);
-    var got = answerFor(a) + " " + answerFor(b) + " " + answerFor(c);
-    Test.assertEqual(got, "100 101 102");
-    Test.assertEqual(replies, 3);
-
-    // The newest hasn't synced: the other two are still found.
-    apiSetup(none);
-    searchList(due, [sb, sc] as Array<Number>, 0);
-    got = answerFor(a) + " " + answerFor(b) + " " + answerFor(c);
-    Test.assertEqual(got, "-1 100 101");
-
-    // One from another device comes first, and the middle one was deleted.
-    apiSetup(none);
-    searchList(due, [sa + 9000, sa, sc] as Array<Number>, 0);
-    got = answerFor(a) + " " + answerFor(b) + " " + answerFor(c);
-    Test.assertEqual(got, "101 -1 102");
-
-    // The guess is past it, even past the list's end: it walks back.
-    apiSetup(none);
-    searchList([b] as Array<Array<Number>>, [sa, sb] as Array<Number>, 4);
-    Test.assertEqual(answerFor(b), 101);
-
-    // Nothing listed at all.
-    apiSetup(none);
-    searchList(due, [] as Array<Number>, 0);
-    got = answerFor(a) + " " + answerFor(b) + " " + answerFor(c);
-    apiTeardown();
-    Test.assertEqual(got, "-1 -1 -1");
+    var app = new Lang.Method(ApiApp, :answered);
+    // Another device's activity comes first: the app steps to older ones, then stops.
+    var call = new ApiCall("k", b, 1, app, 0);
+    Test.assert(call.stepFor(b[0] + 9000));
+    Test.assertEqual(call.offset, 2);
+    Test.assert(!call.stepFor(-1));
+    // The day ends sooner (one of the watch's newer ones isn't on Garmin): it steps back.
+    call = new ApiCall("k", b, 1, app, 0);
+    Test.assert(call.stepFor(-1));
+    Test.assertEqual(call.offset, 0);
+    Test.assert(!call.stepFor(-1));
+    // At most MAX_STEP steps.
+    call = new ApiCall("k", a, 0, app, 0);
+    for (var i = 0; i < ApiFetch.MAX_STEP; i++) {
+        Test.assert(call.stepFor(a[0] + 100));
+    }
+    Test.assert(!call.stepFor(a[0] + 100));
+    // The background keeps to its one read.
+    call = new ApiCall("k", b, 1, null, 0);
+    Test.assert(!call.stepFor(b[0] + 9000));
+    Test.assertEqual(call.offset, 1);
     return true;
 }
 
@@ -270,7 +273,7 @@ function api_findsEachSessionInTheList(logger as Logger) as Boolean {
 function api_readsTextOnly(logger as Logger) as Boolean {
     // The fields as the PC check found them (#107), in either order, with a decimal average.
     var row = apiRow(600, 100, 200);
-    var request = new ApiRequest("k", [row] as Array<Array<Number>>, 0, 0);
+    var request = new ApiCall("k", row, 0, null, 0);
     var start = row[Store.S_START];
     var found = request.read("[{\"activityId\":1,\"averageHR\":131.0,\"beginTimestamp\":" + start
         + "000,\"duration\":2700.0}]");
@@ -299,7 +302,9 @@ function api_averageScoresTheRow(logger as Logger) as Boolean {
     Properties.setValue(ApiState.KEY_PROPERTY, "abc-123");
     var start = walk[Store.S_START];
     apiAnswer(start, 140);
-    ApiFetch.settle([[start, 140]] as Array<Array<Number>>, Time.now().value());
+    Test.assertEqual(ApiFetch.settle(Time.now().value()), 1);
+    // Scored once: the next wake's settle leaves it.
+    Test.assertEqual(ApiFetch.settle(Time.now().value()), 0);
     expectRow(start, 200, 200, Store.HR_API, "Garmin's 140");
     Journal.flush();
     var line = journalHas("APIHR,") && journalHas("," + start + ",140,100,200,200,200,190");

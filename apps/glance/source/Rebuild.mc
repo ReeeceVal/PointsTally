@@ -84,6 +84,8 @@ module Rebuild {
         if (!pending) {
             pending = startNextJob(notBefore);
         }
+        // Garmin's averages saved by the last wake's read, scored before the week (api-heart-rate).
+        AppTraits.settleApi();
         Week.update();
         var opened = trigger == TRIGGER_OPENED;
         StepAlert.checkAfter(opened, Alerts.check(opened));
@@ -94,9 +96,10 @@ module Rebuild {
         }
         Health.save();
         Journal.flush();
-        // A workout waiting for Garmin in its first hour wakes it every 5 minutes too
-        // (api-heart-rate, decided 7 Dec).
-        scheduleNext(pending || ApiState.fastPending(Store.sessions(), Clock.now().value()));
+        // An unsure workout waiting for Garmin wakes it every 5 minutes too (api-heart-rate,
+        // decided 7 and 8 Dec).
+        scheduleNext(pending || ApiState.asksSoon(Store.sessions(), Clock.now().value(),
+            System.getDeviceSettings().phoneConnected));
         setWaking(null);
         return pending;
     }

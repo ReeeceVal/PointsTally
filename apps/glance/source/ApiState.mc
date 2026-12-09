@@ -156,20 +156,20 @@ module ApiState {
         return now - row[Store.S_START] - row[Store.S_DURATION] < FAST_SEC;
     }
 
-    //! Whether a workout in its first hour still waits for Garmin's average, with a working key:
-    //! the background then wakes every 5 minutes (Rebuild.scheduleNext).
-    function fastPending(rows as Array<Array<Number>>, now as Number) as Boolean {
-        if (!working()) {
+    //! Whether an unsure workout waits for Garmin and the background can ask about it soon: with
+    //! a working key and the phone connected, one never asked about, or in its first hour (decided
+    //! 7 and 8 Dec). The background then wakes every 5 minutes (Rebuild.scheduleNext), one read a
+    //! wake, so a backlog drains at the watch's pace; later retries ride the hourly wake.
+    function asksSoon(rows as Array<Array<Number>>, now as Number, phone as Boolean) as Boolean {
+        if (!phone || !working()) {
             return false;
         }
         var all = seen();
         for (var i = rows.size() - 1; i >= 0; i--) {
             var row = rows[i];
-            if (row[Store.S_DURATION] > 0 && fast(row, now)) {
-                var entry = seenIn(all, row[Store.S_START]);
-                if (entry == null || entry[F_AVG] == NO_ANSWER) {
-                    return true;
-                }
+            if (row[Store.S_DURATION] > 0 && unsure(row) && waits(row, all, true, now)
+                    && (seenIn(all, row[Store.S_START]) == null || fast(row, now))) {
+                return true;
             }
         }
         return false;

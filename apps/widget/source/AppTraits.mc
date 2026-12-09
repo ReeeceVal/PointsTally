@@ -31,4 +31,8 @@ module AppTraits {
 
     function askGarmin(done as Method) as Void {
     }
+
+    //! No Personal API in the widget: nothing to score.
+    function settleApi() as Void {
+    }
 }

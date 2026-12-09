@@ -45,6 +45,15 @@ module AppTraits {
     //! screens when it ends. Foreground only.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     function askGarmin(done as Method) as Void {
-        ApiFetch.startForeground(done);
+        ApiApp.start(done);
+    }
+
+    //! Scores Garmin's saved averages onto their rows; the wake's Week.update follows.
+    function settleApi() as Void {
+        try {
+            ApiFetch.settle(Clock.now().value());
+        } catch (e) {
+            Journal.problem("API_FAIL," + Clock.now().value() + ",settle," + e.getErrorMessage());
+        }
     }
 }
