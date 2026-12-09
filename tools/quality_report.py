@@ -71,6 +71,12 @@ APPS = {
     "widget": {"files": ("TALLYWIDGET",),
                "traits": os.path.join(REPO_ROOT, "apps", "widget", "source", "AppTraits.mc"),
                "crash_apps": ("PointTally Widget",), "title": "PointTally Widget"},
+    # PointTally API (api-watch-spike, retired by api-heart-rate): a watch may still hold its
+    # log, so it stays known and is never read as the glance app's. Its source is gone; it was
+    # the glance app plus the API, so it read the glance app's bands.
+    "api": {"files": ("TALLYAPI",),
+            "traits": os.path.join(REPO_ROOT, "apps", "glance", "source", "AppTraits.mc"),
+            "crash_apps": ("PointTally API",), "title": "PointTally API"},
 }
 # How pull_watch.ps1 saves a store install's log: its generated name after this (store-log-name).
 STORE_PREFIX = "TALLYSTORE_"
