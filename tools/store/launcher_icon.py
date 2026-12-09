@@ -290,13 +290,15 @@ def icon_files():
 
 
 def main(argv):
-    for flag, icons, drawing in (("--dev", DEV_ICONS, draw_dev), ("--beta", BETA_ICONS, draw_beta)):
-        if flag in argv:
-            for size, path in icons.items():
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                png.write_png(path, *drawing(size), alpha=True)
-                print(f"wrote {os.path.relpath(path, REPO)}")
-            return 0
+    badged = [(icons, drawing) for flag, icons, drawing in
+              (("--dev", DEV_ICONS, draw_dev), ("--beta", BETA_ICONS, draw_beta)) if flag in argv]
+    for icons, drawing in badged:
+        for size, path in icons.items():
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            png.write_png(path, *drawing(size), alpha=True)
+            print(f"wrote {os.path.relpath(path, REPO)}")
+    if badged:
+        return 0
     if "--write" not in argv:
         for path, drawing in icon_files():
             same = os.path.exists(path) and png.read_png(path, alpha=True) == drawing()

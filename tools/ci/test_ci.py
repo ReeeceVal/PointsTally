@@ -1064,8 +1064,10 @@ class BuildStoreTest(unittest.TestCase):
                     os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
                     with open(os.path.join(source, path), "w", encoding="utf-8") as f:
                         f.write(text)
-                if beta_folder:
-                    os.makedirs(os.path.join(source, "apps", "glance", "channel", "beta", "56"))
+                for size in ((("56", "54") if beta_folder is True else beta_folder) or ()):
+                    folder = os.path.join(source, "apps", "glance", "channel", "beta", size)
+                    os.makedirs(folder)
+                    open(os.path.join(folder, "drawables.xml"), "w").close()
             return 0, ""
         return run_git
 
@@ -1290,6 +1292,12 @@ class BuildStoreTest(unittest.TestCase):
         self.assertEqual(result, self.out("beta"))
         self.assertIn("base.resourcePath = resources\n", self.exported_jungle)
         self.assertIn("from before beta-badge: this beta keeps the plain icon", printed)
+
+    def test_a_beta_missing_a_sizes_badged_icon_is_refused(self):
+        result, _ = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5", beta_folder=("56",))
+        self.assertRegex(str(result), "channel/beta/54 has no badged icon")
+        self.assertFalse(os.path.exists(self.out("beta")))
+        self.assert_cleaned_up()
 
     def test_beta_icons_leaves_comments_and_the_dev_name(self):
         text = "# channel/dev/56 here\nbase.resourcePath = resources;channel/dev/name; channel/dev/56\n"

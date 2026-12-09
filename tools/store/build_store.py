@@ -382,6 +382,10 @@ def build(beta=False, tag=None, key=KEY, out_dir=OUT_DIR, skip_beta=False):
         badged = beta and os.path.isdir(os.path.join(source, "apps", "glance", *BETA_FOLDER.split("/")))
         if badged:
             text = beta_icons(text)
+            for size in sorted(set(re.findall(r"channel/beta/(\d+)", text))):
+                if not os.path.isfile(os.path.join(source, "apps", "glance", "channel", "beta", size, "drawables.xml")):
+                    raise StoreError(f"{BETA_FOLDER}/{size} has no badged icon (py tools/store/launcher_icon.py "
+                                     f"--beta), so that watch's beta would show the release's icon.")
         elif any(BETA_FOLDER in line for line in text.splitlines() if not line.lstrip().startswith("#")):
             raise StoreError(f"the jungle names {BETA_FOLDER}, so the {form} would carry the beta's badge.")
         with open(jungle, "w", encoding="utf-8", newline="") as f:
