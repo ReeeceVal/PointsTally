@@ -9,6 +9,11 @@
         <settingConfig type="numeric" min="50" max="2100" />
     </setting>
 
+    <!-- Right after the goal, as on the watch (settings-order). -->
+    <setting propertyKey="@Properties.stepAlerts" title="@Strings.AlertsTitle">
+        <settingConfig type="boolean" />
+    </setting>
+
     <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
         <setting propertyKey="@Properties.birthYearFromProfile" title="@Strings.BirthYearFromProfileTitle">
             <settingConfig type="boolean" />
@@ -34,8 +39,4 @@
             <settingConfig type="numeric" min="100" max="240" errorMessage="@Strings.MaxHrOverrideError" />
         </setting>
     </group>
-
-    <setting propertyKey="@Properties.stepAlerts" title="@Strings.AlertsTitle">
-        <settingConfig type="boolean" />
-    </setting>
 </settings>
