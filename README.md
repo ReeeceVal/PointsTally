@@ -7,7 +7,7 @@ up a day or two later.
 [![CI](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml/badge.svg)](https://github.com/ReeeceVal/PointsTally/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-only](https://img.shields.io/badge/licence-GPL--3.0--only-blue.svg)](LICENSE)
 
-Current release: `1.0.2-b1`
+Current release: `1.0.2`
 
 ![The glance, the week, a day and a check question on a Vivoactive 5](docs/images/readme-hero.png)
 
@@ -239,7 +239,8 @@ You need a JDK, the Connect IQ SDK with the supported watches' devices, and a de
 
 Every build from the repo is the dev build: on the watch it is a separate app from the store's,
 named Tally Dev with a DEV badge on its icon, and its logs say `dev` and the commit. Only
-`Build-Store.cmd` makes the store's beta and release. [CHANNELS.md](docs/CHANNELS.md) explains
+`Build-Store.cmd` makes the store's beta, whose icon has a BETA badge, and the release.
+[CHANNELS.md](docs/CHANNELS.md) explains
 the three builds and how a change goes from one to the next.
 
 On Linux, and in CI, everything runs in a pinned Docker image with the simulator. See

@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -305,7 +306,7 @@ class ChangesTest(unittest.TestCase):
         for path in ("apps/glance/manifest.xml", "apps/glance/monkey.jungle", "apps/glance/icons/54/x.png",
                      "apps/glance/resources/drawables/launcher_icon.png", "tools/ci/store_export.py",
                      "apps/glance/palette/mip/Colours.mc", "apps/glance/layout/fr165/Layout.mc",
-                     "apps/glance/channel/dev/54/launcher_icon.png"):
+                     "apps/glance/channel/dev/54/launcher_icon.png", "apps/glance/channel/beta/40/launcher_icon.png"):
             self.assertTrue(ch.store_inputs_changed([path]), path)
         self.assertFalse(ch.store_inputs_changed(["apps/glance/source/Week.mc",
                                                   "apps/glance/resources/strings/strings.xml"]))
@@ -1035,7 +1036,8 @@ class BuildStoreTest(unittest.TestCase):
               "fr165.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54\n")
 
     def fake_run_git(self, status="", local=COMMIT, remote=COMMIT, ancestor=True, fetch_ok=True, version="1.0.0",
-                     betas=("v1.0.0-b5",), jungle=JUNGLE, dev_items="module DevItems { const SHOWN = true; }\n"):
+                     betas=("v1.0.0-b5",), jungle=JUNGLE, dev_items="module DevItems { const SHOWN = true; }\n",
+                     beta_folder=True):
         def run_git(*args, cwd=None):
             self.calls.append(args)
             command = args[0]
@@ -1062,6 +1064,10 @@ class BuildStoreTest(unittest.TestCase):
                     os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
                     with open(os.path.join(source, path), "w", encoding="utf-8") as f:
                         f.write(text)
+                for size in ((("56", "54") if beta_folder is True else beta_folder) or ()):
+                    folder = os.path.join(source, "apps", "glance", "channel", "beta", size)
+                    os.makedirs(folder)
+                    open(os.path.join(folder, "drawables.xml"), "w").close()
             return 0, ""
         return run_git
 
@@ -1242,6 +1248,61 @@ class BuildStoreTest(unittest.TestCase):
         with mock.patch.object(bs, "build") as build, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(bs.main(["-Beta", "-SkipBeta"]), 1)
         build.assert_not_called()
+
+    # --- beta-badge: the store beta's icon carries a BETA badge, the release's none ---
+
+    def test_the_beta_jungle_swaps_the_dev_icons_for_the_beta_ones(self):
+        _, printed = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5")
+        self.assertIn("base.resourcePath = resources;channel/beta/56\n", self.exported_jungle)
+        self.assertIn("fr165.resourcePath = resources;icons/54;channel/beta/54\n", self.exported_jungle)
+        self.assertNotIn("channel/dev/", self.exported_jungle.split("\n", 1)[1])
+        self.assertNotIn("plain icon", printed)
+
+    def test_the_release_jungle_names_no_beta_icon(self):
+        self.build()
+        self.assertNotIn("channel/beta", self.exported_jungle)
+
+    def test_the_real_glance_jungle_gives_every_watch_a_beta_icon(self):
+        with open(os.path.join(bs.REPO, bs.JUNGLE), encoding="utf-8") as f:
+            text = f.read()
+        lines = [line for line in bs.strip_dev(bs.beta_icons(text)).splitlines()
+                 if ".resourcePath" in line and not line.lstrip().startswith("#")]
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertNotIn("channel/dev", line)
+            folder = re.search(r"channel/beta/(\d+)", line)
+            self.assertTrue(folder, line)
+            self.assertTrue(os.path.isfile(os.path.join(bs.REPO, "apps", "glance", "channel", "beta",
+                                                        folder.group(1), "launcher_icon.png")), line)
+
+    def test_a_beta_line_without_a_dev_icon_is_refused(self):
+        result, _ = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5",
+                               jungle="base.resourcePath = resources;channel/dev/name\n")
+        self.assertRegex(str(result), "no channel/dev/<size> icon")
+        self.assertFalse(os.path.exists(self.out("beta")))
+        self.assert_cleaned_up()
+
+    def test_a_release_jungle_naming_the_beta_icon_is_refused(self):
+        result, _ = self.build(jungle="base.resourcePath = resources;channel/beta/56\n")
+        self.assertRegex(str(result), "carry the beta's badge")
+        self.assertFalse(os.path.exists(self.out()))
+
+    def test_a_beta_from_before_beta_badge_keeps_the_plain_icon(self):
+        result, printed = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5", beta_folder=False)
+        self.assertEqual(result, self.out("beta"))
+        self.assertIn("base.resourcePath = resources\n", self.exported_jungle)
+        self.assertIn("from before beta-badge: this beta keeps the plain icon", printed)
+
+    def test_a_beta_missing_a_sizes_badged_icon_is_refused(self):
+        result, _ = self.build(beta=True, tag="v1.0.0-b5", version="1.0.0-b5", beta_folder=("56",))
+        self.assertRegex(str(result), "channel/beta/54 has no badged icon")
+        self.assertFalse(os.path.exists(self.out("beta")))
+        self.assert_cleaned_up()
+
+    def test_beta_icons_leaves_comments_and_the_dev_name(self):
+        text = "# channel/dev/56 here\nbase.resourcePath = resources;channel/dev/name; channel/dev/56\n"
+        self.assertEqual(bs.beta_icons(text),
+                         "# channel/dev/56 here\nbase.resourcePath = resources;channel/dev/name;channel/beta/56\n")
 
     def test_the_prgs_are_read_out_of_a_real_archive(self):
         import tarfile

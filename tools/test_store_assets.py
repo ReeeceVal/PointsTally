@@ -104,6 +104,24 @@ class Drawing(unittest.TestCase):
         for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
             self.assertLessEqual(abs(got - want), 2)
 
+    def test_badged_icons_match_the_committed_ones(self):
+        # dev-channel and beta-badge: the dev build's and the store beta's icons.
+        for icons, drawing, flag in ((launcher_icon.DEV_ICONS, launcher_icon.draw_dev, "--dev"),
+                                     (launcher_icon.BETA_ICONS, launcher_icon.draw_beta, "--beta")):
+            for size, file in icons.items():
+                self.assertEqual(png.read_png(file, alpha=True), drawing(size),
+                                 f"run py tools/store/launcher_icon.py {flag} to rewrite {file}")
+
+    def test_the_beta_badge_is_green_and_mip_safe_and_apart_from_dev(self):
+        self.assertNotEqual(launcher_icon.BETA_BADGE, launcher_icon.BADGE)
+        self.assertTrue(all(c % 85 == 0 for c in launcher_icon.BETA_BADGE), "outside the 64-colour palette")
+        r, g, b = launcher_icon.BETA_BADGE
+        self.assertGreater(g, max(r, b))
+        for size in launcher_icon.BETA_ICONS:
+            pixels = launcher_icon.badge_pixels(size, "beta")
+            self.assertTrue(all(0 <= x < size and 0 <= y < size for x, y in pixels), size)
+            self.assertIn(launcher_icon.BADGE_INK, pixels.values())
+
     def test_watch_icon_matches_the_committed_one_and_draws_the_ring(self):
         icon = assets.watch_icon()
         self.assertEqual(icon, png.read_png(path("watch-icon-24bit.png"), alpha=True),
