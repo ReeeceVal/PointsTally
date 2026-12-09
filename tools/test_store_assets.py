@@ -49,6 +49,21 @@ class CommittedImages(unittest.TestCase):
                 for y in range(size) for x in range(size) if min(x, y, size - 1 - x, size - 1 - y) < 10]
         self.assertTrue(all(p == background for p in edge))
 
+    def test_beta_icon_is_the_store_icon_with_a_green_badge(self):
+        # beta-badge: the beta listing's icon.
+        self.assertEqual(dimensions(path("icon-beta.png")), (500, 500))
+        self.assertLessEqual(os.path.getsize(path("icon-beta.png")), 300 * KB)
+        with open(path("icon-beta.png"), "rb") as f:
+            self.assertEqual(f.read(26)[25], 2, "colour type 2 is RGB: no alpha channel")
+        beta = png.read_png(path("icon-beta.png"))
+        self.assertEqual(beta, assets.beta_store_icon(), "run py tools/store/assets.py to rewrite it")
+        size, _, pixels = beta
+        _, _, plain = png.read_png(path("icon.png"))
+        corner = ((size - assets.BETA_BADGE_MARGIN - assets.BETA_BADGE_DOT) * size
+                  + size - assets.BETA_BADGE_MARGIN - assets.BETA_BADGE_DOT // 2) * 3
+        self.assertEqual(pixels[corner:corner + 3], bytes(launcher_icon.BETA_BADGE))
+        self.assertEqual(pixels[:size * 3 * 200], plain[:size * 3 * 200], "the top should be the store icon's")
+
     def test_watch_icon_is_128_square_on_a_black_disc(self):
         self.assertEqual(dimensions(path("watch-icon-24bit.png")), (128, 128))
         size, _, pixels = png.read_png(path("watch-icon-24bit.png"), alpha=True)

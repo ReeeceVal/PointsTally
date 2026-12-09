@@ -56,7 +56,8 @@ that are gone (an older beta): never read those as the current build's.
    only to try it on the watch.
 2. Merge the PR.
 3. `Release.cmd -Beta`, merge, `Release.cmd -Tag`, then `Build-Store.cmd -Beta` and upload
-   `dist\store\beta\Tally.iq` to the beta listing (the version to type is printed).
+   `dist\store\beta\Tally.iq` to the beta listing (the version to type is printed). The beta listing's icon is
+   `tools/store/assets/icon-beta.png` (the release's is `icon.png`).
 4. The user wears the beta for a few days.
 5. `Release.cmd -Final`, merge, `Release.cmd -Tag`, then `Build-Store.cmd` and upload
    `dist\store\release\Tally.iq`.
