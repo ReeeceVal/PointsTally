@@ -266,19 +266,21 @@ class SettingPickerDelegate extends WatchUi.PickerDelegate {
 
 //! The settings, the Step alerts toggle (ROADMAP #043), and outside the store's release build
 //! (DevItems) Health and "Write log", which reprints the whole journal to the log file for a pull.
+//! Weekly goal and Alerts come first, the ones changed most (settings-order); settings.xml keeps
+//! the same order.
 class SettingsMenu extends WatchUi.Menu2 {
 
     public function initialize() {
         Menu2.initialize({:title => "Settings"});
         for (var i = 0; i < SETTING_KEYS.size(); i++) {
             addItem(new WatchUi.MenuItem(SETTING_TITLES[i], settingSublabel(SETTING_KEYS[i]), SETTING_KEYS[i], null));
-        }
-        if (AppTraits.STEP_ALERTS) {
-            var alerts = Properties.getValue("stepAlerts");
-            // "Alerts" since #020 covers every alert; the property keeps its #043 name, so the
-            // choice carries over.
-            addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"},
-                "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
+            if (AppTraits.STEP_ALERTS && SETTING_KEYS[i].equals("weeklyGoal")) {
+                var alerts = Properties.getValue("stepAlerts");
+                // "Alerts" since #020 covers every alert; the property keeps its #043 name, so the
+                // choice carries over.
+                addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"},
+                    "stepAlerts", !(alerts instanceof Boolean) || alerts, null));
+            }
         }
         // Developer items: left out of the store's release build (hide-dev-settings).
         if (DevItems.SHOWN) {
