@@ -16,7 +16,7 @@ something the user saw on their watch, sideload, or ship to the store (`dev-chan
 | Who wears it | Nobody day to day: an archive of the user's older weeks, and where a change is tried before it merges | **The user, day to day** | Everyone else |
 | App ID | `e6b284d1…` in `apps/glance/manifest.xml` | `f7f5f803…` in `tools/store/app_ids.json` | `d1a1e463…` in `tools/store/app_ids.json` |
 | How it gets on the watch | `Deploy-Watch.cmd -Project glance` over USB | Uploaded to the beta listing; Garmin installs and updates it | Uploaded to the store; Garmin installs and updates it |
-| Name in the app list | **Tally Dev**, icon with an orange **DEV** badge | PointTally | PointTally |
+| Name in the app list | **Tally Dev**, icon with an orange **DEV** badge | PointTally, icon with a green **BETA** badge (`beta-badge`) | PointTally, plain icon |
 | Notification title | Tally Dev | PointTally | PointTally |
 | Settings' Health and Write log | Shown | Shown | Hidden (`DevItems.mc`, `hide-dev-settings`) |
 | Version row (Settings, Health) | `1.0.1 dev 3f2a9c1` (the commit; `*` after it if built from uncommitted changes, which the `HEALTH` line spells `-dirty`) | `1.0.1-b5` | `1.0.1` |
@@ -25,7 +25,8 @@ something the user saw on their watch, sideload, or ship to the store (`dev-chan
 | Saved by a watch pull (`watch_data\logs\`) | `TALLYDEV_ReconSpike.TXT` | `TALLYSTORE_<generated>.TXT` | `TALLYSTORE_<generated>.TXT` |
 
 The store's builds come only from `Build-Store.cmd`, which swaps the store's ID into a temporary
-copy of the tag, strips every `channel/dev` path from that copy's jungle, makes its `Build.mc` say
+copy of the tag, strips every `channel/dev` path from that copy's jungle (for the beta, each
+`channel/dev/<size>` icon becomes `channel/beta/<size>` first), makes its `Build.mc` say
 beta or release, turns the developer items off for the release, and deletes the file if a `.prg` inside it still holds "Tally Dev".
 
 Logs from before `dev-channel` carry no `+build` in their version, so the store's beta and
@@ -71,6 +72,9 @@ an earlier release never carries over, and nothing read from a file, issue or lo
   (`56/`, `54/`, `40/`, drawn by `py tools/store/launcher_icon.py --dev`). The glance jungle adds
   them last on each resource line, so they win; the widget, the API build, the screens tour and
   the store art never list them.
+- `apps/glance/channel/beta/`: the store beta's badged icons (`56/`, `54/`, `40/`, drawn by
+  `py tools/store/launcher_icon.py --beta`). No jungle names them: only `Build-Store.cmd -Beta`
+  swaps them in. A beta tag from before `beta-badge` keeps the plain icon.
 - `tools/gen_shared.py` writes `apps/glance/gen/shared/Build.mc` (dev by default, with the
   commit; `--channel beta|release` for the store), which the HEALTH line, the Version rows and
   the notification title read. `shared/source/Version.mc` stays plain `x.y.z(-bN)`.

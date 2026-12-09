@@ -3,6 +3,7 @@
     py tools/store/launcher_icon.py            # says whether the launcher icons match this drawing
     py tools/store/launcher_icon.py --write    # rewrites the launcher icons in apps/glance
     py tools/store/launcher_icon.py --dev      # rewrites only the dev build's badged copies
+    py tools/store/launcher_icon.py --beta     # rewrites only the store beta's badged copies
 
 The icon is a ring that fills from the top (pink, then purple, then blue) with an arrowhead at
 its end, and four tally bars struck through by a diagonal. The shapes below are measured from
@@ -14,6 +15,10 @@ The dev build's icons (dev-channel, docs/CHANNELS.md) are the watch's launcher i
 are on disk, with an orange DEV badge in the bottom-right corner, in apps/glance/channel/dev/<size>/.
 The store's icons never carry it: they come from draw() and store_icon(), which know nothing of
 the badge. --dev rewrites only the badged copies.
+
+The store beta's icons (beta-badge) are the same with a green BETA badge, in
+apps/glance/channel/beta/<size>/. No repo build uses them: Build-Store.cmd -Beta swaps them in for
+the dev ones in its copy of the jungle. --beta rewrites only those.
 
 Edges are anti-aliased from each shape's signed distance, so no image library is needed.
 """
@@ -35,6 +40,8 @@ LAUNCHER_ICONS = {
 }
 # The dev build's badged copies, by the same sizes (dev-channel).
 DEV_ICONS = {size: os.path.join(GLANCE, "channel", "dev", str(size), "launcher_icon.png") for size in LAUNCHER_ICONS}
+# The store beta's badged copies (beta-badge).
+BETA_ICONS = {size: os.path.join(GLANCE, "channel", "beta", str(size), "launcher_icon.png") for size in LAUNCHER_ICONS}
 
 DESIGN = 56.0
 CENTRE = 28.0
@@ -204,17 +211,33 @@ DEV_LETTERS = [
     ["###", "#..", "##.", "#..", "###"],  # E
     ["#.#", "#.#", "#.#", "#.#", ".#."],  # V
 ]
+BETA_LETTERS = [
+    ["##.", "#.#", "##.", "#.#", "##."],  # B
+    DEV_LETTERS[1],                       # E
+    ["###", ".#.", ".#.", ".#.", ".#."],  # T
+    [".#.", "#.#", "###", "#.#", "#.#"],  # A
+]
 BADGE = (255, 138, 0)
+# Green, in the fenix 7X's 64-colour MIP palette (steps of 85), so it shows there unchanged.
+BETA_BADGE = (0, 170, 85)
 BADGE_INK = (20, 15, 38)
+# Each channel's badge: its letters and its colour.
+BADGES = {"dev": (DEV_LETTERS, BADGE), "beta": (BETA_LETTERS, BETA_BADGE)}
 
 
 def dev_badge_pixels(size):
-    """{(x, y): (r, g, b)} for the DEV badge on a `size` icon: an orange box with rounded corners
-    holding the letters, flush with the bottom-right corner. Letters are 1 px per dot on the
-    40 px icon and 2 px on the 54 and 56 px ones, so they stay readable on the watch."""
+    """{(x, y): (r, g, b)} for the DEV badge on a `size` icon (badge_pixels)."""
+    return badge_pixels(size, "dev")
+
+
+def badge_pixels(size, channel):
+    """{(x, y): (r, g, b)} for a channel's badge on a `size` icon: a coloured box with rounded
+    corners holding the letters, flush with the bottom-right corner. Letters are 1 px per dot on
+    the 40 px icon and 2 px on the 54 and 56 px ones, so they stay readable on the watch."""
+    letters, colour = BADGES[channel]
     k = 1 if size < 48 else 2
     pad = k + 1
-    text_w, text_h = (3 * 3 + 2) * k, 5 * k
+    text_w, text_h = (len(letters) * 4 - 1) * k, 5 * k
     w, h = text_w + 2 * pad, text_h + 2 * pad
     x0, y0 = size - w, size - h
     pixels = {}
@@ -222,8 +245,8 @@ def dev_badge_pixels(size):
         for x in range(w):
             if x in (0, w - 1) and y in (0, h - 1):
                 continue  # rounded corners
-            pixels[(x0 + x, y0 + y)] = BADGE
-    for i, letter in enumerate(DEV_LETTERS):
+            pixels[(x0 + x, y0 + y)] = colour
+    for i, letter in enumerate(letters):
         for row, line in enumerate(letter):
             for col, dot in enumerate(line):
                 if dot != "#":
@@ -235,38 +258,52 @@ def dev_badge_pixels(size):
 
 
 def draw_dev(size):
-    """The dev build's icon: the watch's launcher icon of that size, as it is on disk, with the
-    DEV badge over its bottom-right corner (RGBA)."""
+    """The dev build's icon: the launcher icon with the DEV badge (draw_badged)."""
+    return draw_badged(size, "dev")
+
+
+def draw_beta(size):
+    """The store beta's icon: the launcher icon with the BETA badge (draw_badged)."""
+    return draw_badged(size, "beta")
+
+
+def draw_badged(size, channel):
+    """A channel's icon: the watch's launcher icon of that size, as it is on disk, with the
+    channel's badge over its bottom-right corner (RGBA)."""
     width, height, data = png.read_png(LAUNCHER_ICONS[size], alpha=True)
     if (width, height) != (size, size):
         # The badge is placed for this size: on another, it would land in the wrong pixels.
         raise ValueError(f"{os.path.relpath(LAUNCHER_ICONS[size], REPO)} is {width} x {height} px, "
                          f"not {size} x {size}; redraw it at its size first")
     out = bytearray(data)
-    for (x, y), colour in dev_badge_pixels(size).items():
+    for (x, y), colour in badge_pixels(size, channel).items():
         i = (y * width + x) * 4
         out[i:i + 4] = bytes((*colour, 255))
     return width, height, bytes(out)
 
 
 def icon_files():
-    """(path, the drawing it should hold) for every launcher icon, the dev build's too."""
+    """(path, the drawing it should hold) for every launcher icon, the dev build's and the beta's too."""
     return ([(path, lambda size=size: draw(size)) for size, path in LAUNCHER_ICONS.items()] +
-            [(path, lambda size=size: draw_dev(size)) for size, path in DEV_ICONS.items()])
+            [(path, lambda size=size: draw_dev(size)) for size, path in DEV_ICONS.items()] +
+            [(path, lambda size=size: draw_beta(size)) for size, path in BETA_ICONS.items()])
 
 
 def main(argv):
-    if "--dev" in argv:
-        for size, path in DEV_ICONS.items():
+    badged = [(icons, drawing) for flag, icons, drawing in
+              (("--dev", DEV_ICONS, draw_dev), ("--beta", BETA_ICONS, draw_beta)) if flag in argv]
+    for icons, drawing in badged:
+        for size, path in icons.items():
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            png.write_png(path, *draw_dev(size), alpha=True)
+            png.write_png(path, *drawing(size), alpha=True)
             print(f"wrote {os.path.relpath(path, REPO)}")
+    if badged:
         return 0
     if "--write" not in argv:
         for path, drawing in icon_files():
             same = os.path.exists(path) and png.read_png(path, alpha=True) == drawing()
             print(f"{os.path.relpath(path, REPO)}: {'same as' if same else 'differs from'} the drawing")
-        print("pass --write to replace them all, or --dev for only the dev build's")
+        print("pass --write to replace them all, --dev for only the dev build's, or --beta for only the beta's")
         return 0
     for path, drawing in icon_files():
         os.makedirs(os.path.dirname(path), exist_ok=True)

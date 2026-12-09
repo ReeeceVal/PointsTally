@@ -75,7 +75,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 **Builds and the store**
 - [x] `HEALTH` lines end in `<version>+dev.<sha7>[-dirty]` for any repo build, and `<version>+beta` / `<version>+release` for `Build-Store.cmd` builds (unit test on the formatter; CI).
-- [x] `Build-Store.cmd` (and `-Beta`) builds with the release name and plain icon and refuses a file holding the dev name or a dev channel (test in `tools/ci/test_ci.py` with the fake worktree given the new files).
+- [x] `Build-Store.cmd` (and `-Beta`) builds with the release name and plain icon and refuses a file holding the dev name or a dev channel (test in `tools/ci/test_ci.py` with the fake worktree given the new files). The beta has carried a green BETA badge since `beta-badge` (#249, docs/CHANNELS.md).
 - [x] The screens tour, store assets and approved screens are unchanged (CI screens line: no change).
 - [x] The widget and API builds are unchanged (compile check; their resource paths don't list the channel folder).
 - [x] `Build-Store.cmd` (release) refuses a version with no beta tag `v<x.y.z>-bN` on GitHub, naming the flag; `-SkipBeta` builds it anyway and prints that the beta was skipped (tests in `test_ci.py`).

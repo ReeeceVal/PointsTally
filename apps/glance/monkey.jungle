@@ -20,7 +20,8 @@ fenix7x.sourcePath = $(sources);palette/mip;layout/standard
 # channel/dev marks every build from here as the dev build (dev-channel, docs/CHANNELS.md):
 # the name Tally Dev and the icon with a DEV badge, each overriding the one before it as the
 # later path wins. Build-Store.cmd strips every channel/dev path from its copy of this file, so
-# the store's builds keep the plain name and icon. Keep them last on each line.
+# the store's builds keep the plain name and icon. Keep them last on each line. The store beta
+# swaps each channel/dev/<size> for channel/beta/<size>, the icon with a BETA badge (beta-badge).
 base.resourcePath = resources;channel/dev/name;channel/dev/56
 fr165.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54
 fr165m.resourcePath = resources;icons/54;channel/dev/name;channel/dev/54
