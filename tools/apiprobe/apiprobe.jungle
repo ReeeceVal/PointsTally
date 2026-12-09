@@ -4,4 +4,5 @@
 project.manifest = gen/manifest.xml
 
 base.sourcePath = ../../apps/glance/gen/shared;../../apps/glance/source;.;../../apps/glance/palette/amoled;../../apps/glance/layout/standard
-base.resourcePath = ../../apps/glance/resources
+# Marked as the dev build, as the glance app is (docs/CHANNELS.md).
+base.resourcePath = ../../apps/glance/resources;../../apps/glance/channel/dev/name;../../apps/glance/channel/dev/56

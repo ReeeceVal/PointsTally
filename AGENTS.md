@@ -96,7 +96,7 @@ the item. See Project above.)
 Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), `apps/field/`
 (the data field) and `apps/glance/` (the device app with the glance), each app with its own
 `manifest.xml`, `monkey.jungle`, `source/`, `resources/` and `test/`. `reference/`, `tools/` and
-`docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance|widget|api` (default `field`).
+`docs/` are shared. The `.cmd` shortcuts at the root take `-Project field|glance|widget` (default `field`).
 
 - `shared/source/` holds the rule code both apps compile: `PointsConfig.mc`, `Classifier.mc`,
   `MaxHr.mc` and `NumberRange.mc` (D-029, D-031), plus `Version.mc`, the one version all three
@@ -200,6 +200,11 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
     (`Checks.maxHrFor`), writes only those that differ and journals `RESCORE` lines.
     `Manual.mc` (#029): manual entries, 50/100/200/300 points, labels append-only, editable only
     in weeks that haven't frozen. Both journal `CONFIRM` / `MANUAL` lines.
+  - `ApiFetch.mc`, `ApiApp.mc`, `ApiState.mc` (`api-heart-rate`, D-044): with the user's own
+    Personal API key (a phone setting), each session's exact average from Garmin, through the
+    phone. A background wake has room for **one read** (8 Dec probe, `tools/apiprobe`), so it asks
+    only about one unsure session, by day; the app's open (`ApiApp`, not background code) asks
+    about the rest. Answers live in `apiseen` and are scored at the next wake's start.
   - `Week.mc`: the day model (best of steps, sessions and manual entries per end, D-027,
     D-034), the glance's summary, and past weeks, which freeze 5 days after they end.
   - `StepAlert.mc` (#043, background): after each wake's `Week.update()`, one notification

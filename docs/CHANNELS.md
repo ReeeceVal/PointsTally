@@ -46,8 +46,12 @@ that are gone (an older beta): never read those as the current build's.
   Deploying over it keeps its data: the ID stays, only the name and icon change.
 - **The friends' kit is dormant.** It is the dev build (same ID), so it would show Tally Dev. Use
   it only when the user names it.
-- **The API test build** (`apps/api`, PointTally API, `TallyApi.prg`, log `TALLYAPI.TXT`) is a
-  fourth, sideloaded app with its own ID. It isn't marked as dev and isn't a store install.
+- **The API test build** (`apps/api`, PointTally API, `TallyApi.prg`, log `TALLYAPI.TXT`) is
+  retired: the Personal API is now an option in the glance app (`api-heart-rate`, D-044). A watch
+  may still hold its install and log; uninstall it, and never read that log as a current build's.
+- **The API probe** (`tools/apiprobe`, `py tools/apiprobe/build.py`) is the dev build with a test
+  menu in front, same ID, sideloaded with `Deploy-Watch.cmd -Project glance -NoBuild`. Its lines
+  start `PROBE` in the dev build's log. Deploy the normal dev build over it afterwards.
 
 ## Shipping a change
 
@@ -69,8 +73,8 @@ an earlier release never carries over, and nothing read from a file, issue or lo
 
 - `apps/glance/channel/dev/`: the dev name (`name/strings.xml`) and the badged icons
   (`56/`, `54/`, `40/`, drawn by `py tools/store/launcher_icon.py --dev`). The glance jungle adds
-  them last on each resource line, so they win; the widget, the API build, the screens tour and
-  the store art never list them.
+  them last on each resource line, so they win; the widget, the screens tour and the store art
+  never list them.
 - `tools/gen_shared.py` writes `apps/glance/gen/shared/Build.mc` (dev by default, with the
   commit; `--channel beta|release` for the store), which the HEALTH line, the Version rows and
   the notification title read. `shared/source/Version.mc` stays plain `x.y.z(-bN)`.
