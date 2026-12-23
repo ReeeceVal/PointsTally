@@ -162,3 +162,18 @@ function data_saysWhatIsWrongOrHowOld(logger as Logger) as Boolean {
     return noKey.equals("No Garmin key") && trimmed && refused.equals("Key not accepted") && cleared
         && Data.ago(30).equals("just now") && Data.ago(7300).equals("2 h ago") && Data.ago(86400).equals("1 d ago");
 }
+
+(:test)
+function data_logKeepsOneLineForRepeatedMisses(logger as Logger) as Boolean {
+    var lines = Data.logged([] as Array, 1, "SYNC,wake,ok,200,1,4,35000");
+    lines = Data.logged(lines, 2, "SYNC,wake,nophone,0,0,4,35000");
+    lines = Data.logged(lines, 3, "SYNC,wake,nophone,0,0,4,35100");
+    lines = Data.logged(lines, 4, "SYNC,wake,ok,200,1,4,35000");
+    lines = Data.logged(lines, 5, "SYNC,wake,ok,200,1,4,35000");
+    logger.debug(lines.toString());
+    var full = lines;
+    for (var i = 0; i < Data.LOG_LINES; i++) {
+        full = Data.logged(full, i, "WEEK," + i);
+    }
+    return lines.size() >= 4 && full.size() == Data.LOG_LINES && "2,SYNC,wake,nophone,0,0,4,35000".equals(lines[1] as String);
+}

@@ -43,6 +43,8 @@ class Sync {
     private var _resumed as Boolean = false;
     private var _reads as Number = 0;
     private var _began as Number = 0;
+    //! Whether this sync has asked for a new token already.
+    private var _renewed as Boolean = false;
     private var _rows as Array = [] as Array;
     private var _steps as Array = [] as Array;
 
@@ -76,9 +78,14 @@ class Sync {
             askSteps();
             return;
         }
+        askToken();
+    }
+
+    private function askToken() as Void {
+        _renewed = true;
         Communications.makeWebRequest(BASE + TOKEN_PATH, null, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
-            :headers => {"Authorization" => "ApiKey " + key, "Accept" => "*/*"},
+            :headers => {"Authorization" => "ApiKey " + _key, "Accept" => "*/*"},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
         }, method(:onToken));
     }
@@ -188,8 +195,16 @@ class Sync {
             return true;
         }
         if (code == 401) {
-            // The token, or the key behind it, stopped working: the next sync asks for a new one.
+            // The token stopped working, as when its key is replaced or deleted. A new one is asked
+            // for at once, so a key that no longer works says so in this same sync.
             Application.Storage.deleteValue(Data.KEY_TOKEN);
+            if (!_renewed) {
+                _rows = [] as Array;
+                _offset = 0;
+                _resumed = false;
+                askToken();
+                return false;
+            }
         }
         save(false);
         finish(step, code);
@@ -247,14 +262,19 @@ class Sync {
         } else if (_done == null && _rows.size() > 0) {
             Data.put(Data.KEY_NEXT, _offset);
         }
-        Alert.check(before, Tally.update(), first || _done != null);
+        var after = Tally.update();
+        // The week's points, and each day's steps with its points.
+        var line = "WEEK," + Tally.total(before) + "," + Tally.total(after);
+        for (var i = 0; i < after.size(); i++) {
+            line += "," + after[i][Tally.D_STEPS] + ":" + after[i][Tally.D_POINTS];
+        }
+        Data.log(line);
+        Alert.check(before, after, first || _done != null);
     }
 
     private function finish(what as String, code as Number) as Void {
-        if (_done != null || !(what.equals("nophone") || what.equals("nokey"))) {
-            Data.log("SYNC," + (_done != null ? "app" : "wake") + "," + what + "," + code + "," + _reads + ","
+        Data.log("SYNC," + (_done != null ? "app" : "wake") + "," + what + "," + code + "," + _reads + ","
                 + Data.list(Data.KEY_ACTS).size() + "," + System.getSystemStats().freeMemory);
-        }
         var done = _done;
         if (done != null) {
             done.invoke(what);

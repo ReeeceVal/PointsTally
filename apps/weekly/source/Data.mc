@@ -167,12 +167,22 @@ module Data {
         return (seconds / 86400).format("%d") + " d ago";
     }
 
+    //! Keeps the last LOG_LINES lines. A wake that ends as the one before did says nothing new,
+    //! so a day without the phone doesn't push the rest out.
     function log(line as String) as Void {
-        var lines = list(KEY_LOG);
-        lines.add(Time.now().value() + "," + line);
-        if (lines.size() > LOG_LINES) {
-            lines = lines.slice(lines.size() - LOG_LINES, null);
+        put(KEY_LOG, logged(list(KEY_LOG), Time.now().value(), line) as Array<Storage.ValueType>);
+    }
+
+    function logged(lines as Array, now as Number, line as String) as Array {
+        if (lines.size() > 0 && line.find("SYNC,wake,no") == 0) {
+            var last = lines[lines.size() - 1] as String;
+            var comma = last.find(",") as Number;
+            // Up to the outcome: the figures after it differ each time.
+            if ((last.substring(comma + 1, last.length()) as String).find(line.substring(0, 17) as String) == 0) {
+                return lines;
+            }
         }
-        put(KEY_LOG, lines as Array<Storage.ValueType>);
+        lines.add(now + "," + line);
+        return lines.size() > LOG_LINES ? lines.slice(lines.size() - LOG_LINES, null) as Array : lines;
     }
 }

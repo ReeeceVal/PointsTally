@@ -68,14 +68,14 @@ class WeeklyApp extends Application.AppBase {
         WatchUi.requestUpdate();
     }
 
-    //! The background's lines to the log file, which only the app can write.
+    //! The last lines to the log file, which only the app can write. They stay in Storage: the watch
+    //! writes no file until one has been made for the app, and those opens lost their lines.
     private function printLog() as Void {
         var lines = Data.list(Data.KEY_LOG);
         System.println("OPEN," + Time.now().value() + "," + Build.logged());
         for (var i = 0; i < lines.size(); i++) {
             System.println(lines[i] as String);
         }
-        Data.put(Data.KEY_LOG, [] as Array<Storage.ValueType>);
     }
 }
 

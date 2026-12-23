@@ -53,7 +53,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Acceptance criteria
 
 - [x] Reads the activity fields as Garmin sends them (unit tests; same method checked against 40 saved replies).
-- [ ] Steps arrive from the live API (on the watch: the reply's shape is assumed, see below).
+- [x] Steps arrive from the live API (on the watch, 23 Dec: last week's total matched).
 - [ ] A background wake brings in a new workout and alerts once (on the watch).
 - [ ] An expired or wrong key says so, and a new one recovers (on the watch).
 
@@ -88,3 +88,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   glance app) and 18.6 KB in the glance. A simulator background wake had 35 KB free.
 - 23 Dec: week, last week, days and glance looked at in the simulator with seeded data. The
   simulator can't reach Garmin's API, so no real request has run yet.
+- 23 Dec, on the watch (0.2.181): a key pasted in the phone settings works; opening the app read the
+  whole list and the steps in about 4 s; last week's total matched the store app's. Not shown yet:
+  a background wake that updates, and an alert. The log lost its early lines, so it now keeps them,
+  and logs each day's steps and points.
