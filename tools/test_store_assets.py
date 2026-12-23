@@ -49,6 +49,21 @@ class CommittedImages(unittest.TestCase):
                 for y in range(size) for x in range(size) if min(x, y, size - 1 - x, size - 1 - y) < 10]
         self.assertTrue(all(p == background for p in edge))
 
+    def test_beta_icon_is_the_store_icon_with_a_green_badge(self):
+        # beta-badge: the beta listing's icon.
+        self.assertEqual(dimensions(path("icon-beta.png")), (500, 500))
+        self.assertLessEqual(os.path.getsize(path("icon-beta.png")), 300 * KB)
+        with open(path("icon-beta.png"), "rb") as f:
+            self.assertEqual(f.read(26)[25], 2, "colour type 2 is RGB: no alpha channel")
+        beta = png.read_png(path("icon-beta.png"))
+        self.assertEqual(beta, assets.beta_store_icon(), "run py tools/store/assets.py to rewrite it")
+        size, _, pixels = beta
+        _, _, plain = png.read_png(path("icon.png"))
+        corner = ((size - assets.BETA_BADGE_MARGIN - assets.BETA_BADGE_DOT) * size
+                  + size - assets.BETA_BADGE_MARGIN - assets.BETA_BADGE_DOT // 2) * 3
+        self.assertEqual(pixels[corner:corner + 3], bytes(launcher_icon.BETA_BADGE))
+        self.assertEqual(pixels[:size * 3 * 200], plain[:size * 3 * 200], "the top should be the store icon's")
+
     def test_watch_icon_is_128_square_on_a_black_disc(self):
         self.assertEqual(dimensions(path("watch-icon-24bit.png")), (128, 128))
         size, _, pixels = png.read_png(path("watch-icon-24bit.png"), alpha=True)
@@ -103,6 +118,24 @@ class Drawing(unittest.TestCase):
         top = (5 * size + 28) * 4  # the ring's start, at the top
         for got, want in zip(pixels[top:top + 4], (*launcher_icon.PINK, 255)):
             self.assertLessEqual(abs(got - want), 2)
+
+    def test_badged_icons_match_the_committed_ones(self):
+        # dev-channel and beta-badge: the dev build's and the store beta's icons.
+        for icons, drawing, flag in ((launcher_icon.DEV_ICONS, launcher_icon.draw_dev, "--dev"),
+                                     (launcher_icon.BETA_ICONS, launcher_icon.draw_beta, "--beta")):
+            for size, file in icons.items():
+                self.assertEqual(png.read_png(file, alpha=True), drawing(size),
+                                 f"run py tools/store/launcher_icon.py {flag} to rewrite {file}")
+
+    def test_the_beta_badge_is_green_and_mip_safe_and_apart_from_dev(self):
+        self.assertNotEqual(launcher_icon.BETA_BADGE, launcher_icon.BADGE)
+        self.assertTrue(all(c % 85 == 0 for c in launcher_icon.BETA_BADGE), "outside the 64-colour palette")
+        r, g, b = launcher_icon.BETA_BADGE
+        self.assertGreater(g, max(r, b))
+        for size in launcher_icon.BETA_ICONS:
+            pixels = launcher_icon.badge_pixels(size, "beta")
+            self.assertTrue(all(0 <= x < size and 0 <= y < size for x, y in pixels), size)
+            self.assertIn(launcher_icon.BADGE_INK, pixels.values())
 
     def test_watch_icon_matches_the_committed_one_and_draws_the_ring(self):
         icon = assets.watch_icon()
@@ -166,6 +199,25 @@ class Banner(unittest.TestCase):
         self.assertTrue(data.startswith(b"\xff\xd8"), "a JPEG")
         for marker in (b"Exif\x00\x00", b"Photoshop 3.0", b"http://ns.adobe.com/xap", b"ICC_PROFILE"):
             self.assertNotIn(marker, data, marker)
+
+    def test_the_arms_underside_is_smoothed_without_trimming_beside_a_gap(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("needs numpy, like the banner itself")
+        import wrist
+        # An arm whose underside steps up by 30 rows under the strap (columns 300-400), stops at
+        # column 500, and slopes gently far to the left of the strap.
+        mask = np.zeros((200, 900), bool)
+        mask[20:150, 200:300] = True
+        mask[20:120, 300:500] = True
+        for x in range(200):
+            mask[20:110 + x // 5, x] = True
+        out = wrist._smooth_underside(mask, (300, 400))
+        self.assertFalse((out & ~mask).any(), "it only ever removes")
+        self.assertLess(out[:, 290].nonzero()[0].max(), 149, "the step is eased on the low side")
+        self.assertTrue((out[:, :170] == mask[:, :170]).all(), "a slope away from the strap keeps its shape")
+        self.assertEqual(out[:, 499].nonzero()[0].max(), 119, "the arm's end isn't trimmed by the gap")
 
 
 if __name__ == "__main__":

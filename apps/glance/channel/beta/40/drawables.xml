@@ -1,0 +1,6 @@
+<drawables>
+    <!-- The store beta's icon: the launcher icon with a green BETA badge (beta-badge), drawn by
+         tools/store/launcher_icon.py with its beta option. Only Build-Store.cmd's beta form uses
+         this folder, in place of channel/dev; no repo build names it. -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+</drawables>
