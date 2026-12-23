@@ -1,17 +1,19 @@
-"""Build the API beta: a private store listing of its own, from an unmerged branch (api-heart-rate).
+"""Build the private API beta: Weekly Points (apps/weekly), in a store listing of its own (weekly-app).
 
-    Build-Api-Beta.cmd        # dist\\store\\api\\Tally.iq, from the commit checked out here
+    Build-Api-Beta.cmd        # dist\\store\\api\\WeeklyPoints.iq, from the commit checked out here
 
-The API version has to be tried from the store, since only a store install gets phone settings,
-and so a box to paste the Personal API key into. It isn't merged while it's on trial, and
-build_store.py rightly refuses anything that isn't a tagged release on main. So this builds a
-third, separate app: its own ID ("api" in app_ids.json), its own name (PointTally API) and its
-own data, beside the daily beta. It can't build the beta's or the release's file: it reads
-neither ID except to check that its own differs, and it writes to dist/store/api/.
+The app has to be tried from the store, since only a store install gets phone settings, and so a
+box to paste the Personal API key into. It isn't merged while it's on trial, and build_store.py
+rightly refuses anything that isn't a tagged release on main. So this builds a separate app with
+its own ID ("api" in app_ids.json) and its own data, beside the daily beta. It can't build the
+beta's or the release's file: it reads neither ID except to check that its own differs.
 
-Everything else is build_store.py's: the ID swap, the badged icons, the export and the read-back
-of the ID from the finished file. The version to type is 0.1.<commits on the branch>, which rises
-with every commit. Upload it with 'Beta App' ticked, so only the owner's account sees it.
+The name on the watch comes from ~/.garmin/weekly_app_name.txt when that file exists, since the
+owner's own name for it may be one the repo can't hold (D-042); else it's the repo's.
+
+The rest is build_store.py's: the ID swap, the export and the read-back of the ID from the
+finished file. The version to type is 0.2.<commits on the branch>, which rises with every commit.
+Upload it with 'Beta App' ticked, so only the owner's account sees it.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -22,15 +24,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_store as bs  # noqa: E402
 
 FORM = "api"
-OUT = os.path.join(bs.OUT_DIR, FORM, "Tally.iq")
-DEV_NAME_PATH = "channel/dev/name"
-API_NAME_PATH = "channel/api/name"
+OUT = os.path.join(bs.OUT_DIR, FORM, "WeeklyPoints.iq")
+APP = os.path.join("apps", "weekly")
+STRINGS = os.path.join(APP, "resources", "strings", "strings.xml")
+REPO_NAME = ">Weekly Points</string>"
+NAME_FILE = os.path.join(os.path.expanduser("~"), ".garmin", "weekly_app_name.txt")
 
 
 def read_api_id(path=bs.IDS_FILE):
@@ -45,15 +50,19 @@ def read_api_id(path=bs.IDS_FILE):
     return value
 
 
-def api_jungle(text):
-    """The jungle's text with the badged beta icons and this app's name in place of the dev ones."""
-    named = bs.beta_icons(text).replace(DEV_NAME_PATH, API_NAME_PATH)
-    lines = [line for line in named.splitlines()
-             if ".resourcePath" in line and not line.lstrip().startswith("#")]
-    if not lines or any(API_NAME_PATH not in line for line in lines):
-        raise bs.StoreError(f"a jungle resource line has no {DEV_NAME_PATH} to swap for {API_NAME_PATH}, so that "
-                            "watch would show the wrong name.")
-    return bs.strip_dev(named)
+def own_name(path=NAME_FILE):
+    """The owner's name for the app, or None to keep the repo's."""
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8-sig") as f:
+        return f.read().strip() or None
+
+
+def named(text, name):
+    """The strings file's text with the app's name replaced, if there is one to use."""
+    if text.count(REPO_NAME) != 1:
+        raise bs.StoreError(f"{STRINGS} should name the app once ({REPO_NAME}).")
+    return text.replace(REPO_NAME, f">{escape(name)}</string>") if name else text
 
 
 def edit(path, change):
@@ -73,7 +82,7 @@ def build(key=bs.KEY, out=OUT):
         raise bs.StoreError(f"the developer key isn't at {key}.")
     app_id = read_api_id()
     commit = bs.git("rev-parse", "HEAD").strip()
-    version = "0.1." + bs.git("rev-list", "--count", commit).strip()
+    version = "0.2." + bs.git("rev-list", "--count", commit).strip()
     temp = tempfile.mkdtemp(prefix="pointtally_api_")
     source = os.path.join(temp, "src")
     checked = False
@@ -84,9 +93,9 @@ def build(key=bs.KEY, out=OUT):
         if subprocess.run([sys.executable, gen_shared, "--channel", FORM], cwd=source,
                           stdout=subprocess.DEVNULL, check=False).returncode != 0:
             raise bs.StoreError("tools/gen_shared.py failed (see above).")
-        edit(os.path.join(source, bs.MANIFEST), lambda text: bs.swap_id(text, app_id))
-        jungle = os.path.join(source, bs.JUNGLE)
-        edit(jungle, api_jungle)
+        edit(os.path.join(source, APP, "manifest.xml"), lambda text: bs.swap_id(text, app_id))
+        jungle = os.path.join(source, APP, "monkey.jungle")
+        edit(os.path.join(source, STRINGS), lambda text: named(text, own_name()))
         print(f"Building the API beta from {commit[:7]} ...", flush=True)
         if bs.store_export.run(key, out, jungle, local=True):
             raise bs.StoreError("the export failed (see above); nothing was kept.")

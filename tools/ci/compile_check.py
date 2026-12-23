@@ -35,7 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DEVICE = "vivoactive5"
 # Each app's .prg name, and the watch its tests build for when it isn't DEVICE: the widget is
 # only for watches without glances (ROADMAP #052).
-PRG = {"field": "PointTally.prg", "glance": "Tally.prg", "widget": "TallyWidget.prg"}
+PRG = {"field": "PointTally.prg", "glance": "Tally.prg", "widget": "TallyWidget.prg", "weekly": "Weekly.prg"}
 TEST_DEVICE = {"widget": "vivoactive4"}
 KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
 # Paths whose change can break a build. Python tools, docs and images under tools/ can't.
@@ -128,7 +128,7 @@ def build_list(apps, out_dir):
 
 def prepare(apps):
     """The generated sources the glance and widget builds compile, as tools/ci/monkeyc.sh makes them."""
-    if "glance" not in apps and "widget" not in apps:
+    if not {"glance", "widget", "weekly"} & set(apps):
         return
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_shared.py")], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
@@ -195,7 +195,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     if argv[0] == "all":
-        return run(["field", "glance", "widget"])
+        return run(["field", "glance", "widget", "weekly"])
     if argv[0] == "local":
         paths = local_paths(argv[1] if len(argv) > 1 else "origin/main")
     else:

@@ -250,11 +250,15 @@ class ChangesTest(unittest.TestCase):
         pair = ["glance", "widget"]
         self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), pair)
         self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), pair)
-        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair)
+        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair + ["weekly"])
+
+    def test_weekly_follows_only_what_it_takes_from_the_glance_app(self):
+        self.assertEqual(ch.affected_apps(["apps/weekly/source/Sync.mc"]), ["weekly"])
+        self.assertEqual(ch.affected_apps(["apps/glance/source/Marks.mc"]), ["glance", "widget", "weekly"])
 
     def test_affected_every_app(self):
-        every = ["field", "glance", "widget"]
-        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc"]), every)
+        every = ["field", "glance", "widget", "weekly"]
+        self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc", "apps/weekly/c.mc"]), every)
         self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), every)
         self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), every)
         self.assertEqual(ch.affected_apps(["shared/source/Version.mc"]), every)
@@ -315,8 +319,8 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
 
     def test_affected_no_paths_runs_every_app(self):
-        self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget"])
-        self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget"])
+        self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget", "weekly"])
+        self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget", "weekly"])
 
     def test_affected_command_prints_json(self):
         out = io.StringIO()
@@ -334,7 +338,7 @@ class ChangesTest(unittest.TestCase):
 
     def test_ci_runs_everything_without_a_range(self):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
-                         ["docs-only=false", 'apps=["field","glance","widget"]', "powershell=true",
+                         ["docs-only=false", 'apps=["field","glance","widget","weekly"]', "powershell=true",
                           "store=true", "tested="])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
 
@@ -364,7 +368,7 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(out["store"], "true")
 
     def test_ci_a_release_runs_every_app_whatever_it_changed(self):
-        every = '["field","glance","widget"]'
+        every = '["field","glance","widget","weekly"]'
         out, _ = self._outputs("pull_request", ["shared/source/Version.mc", "tools/version.py"])
         self.assertEqual((out["apps"], out["store"]), (every, "true"))
         # The sweep itself, not shared/'s inputs: a release that only touched a tool still runs all.
@@ -379,7 +383,7 @@ class ChangesTest(unittest.TestCase):
         out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=False)
         self.assertEqual((out["apps"], out["powershell"]), ("[]", "true"))
         out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=True)
-        self.assertEqual(out["apps"], '["field","glance","widget"]')
+        self.assertEqual(out["apps"], '["field","glance","widget","weekly"]')
 
     def test_ci_a_tested_merge_runs_nothing_again(self):
         out, _ = self._outputs("push", ["apps/glance/source/Week.mc", "tools/sim.ps1"], tested=215)
@@ -441,7 +445,7 @@ class CompileCheckTest(unittest.TestCase):
         self.assertEqual(cc.builds_needed(["tools/screens/ScreenTour.mc"]), ["glance"])
         self.assertEqual(cc.builds_needed(["tools/glance_demo/GlanceDemo.mc"]), ["glance", "widget"])
         self.assertEqual(cc.builds_needed(["apps/widget/source/WidgetView.mc"]), ["widget"])
-        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance", "widget"])
+        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance", "widget", "weekly"])
         self.assertEqual(cc.builds_needed(["apps\\field\\manifest.xml", "docs/a.md"]), ["field"])
 
     def test_glance_also_gets_the_screens_build(self):
@@ -914,17 +918,14 @@ class BuildStoreTest(unittest.TestCase):
                 with self.assertRaises(bs.StoreError, msg=bad):
                     api_beta.read_api_id(self.ids_file(folder, {**ids, **bad}))
 
-    def test_the_api_beta_shows_its_own_name_and_a_badged_icon_on_every_watch(self):
-        with open(os.path.join(bs.REPO, bs.JUNGLE), encoding="utf-8") as f:
-            jungle = api_beta.api_jungle(f.read())
-        lines = [line for line in jungle.splitlines() if ".resourcePath" in line and not line.startswith("#")]
-        self.assertTrue(lines)
-        for line in lines:
-            self.assertIn("channel/api/name", line)
-            self.assertIn("channel/beta/", line)
-            self.assertNotIn("channel/dev", line)
+    def test_the_api_beta_takes_its_name_from_outside_the_repo(self):
+        with open(os.path.join(bs.REPO, api_beta.STRINGS), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('<string id="AppName" scope="background">A &amp; B</string>', api_beta.named(text, "A & B"))
+        self.assertEqual(api_beta.named(text, None), text)
+        self.assertIsNone(api_beta.own_name(os.path.join(bs.REPO, "no-such-file")))
         with self.assertRaises(bs.StoreError):
-            api_beta.api_jungle("base.resourcePath = resources;channel/dev/56\n")
+            api_beta.named("<strings/>", "A")
 
     def test_the_tool_never_makes_an_id(self):
         with open(bs.__file__, encoding="utf-8") as f:

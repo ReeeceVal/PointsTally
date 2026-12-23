@@ -1,0 +1,265 @@
+import Toybox.Application;
+import Toybox.Background;
+import Toybox.Communications;
+import Toybox.Lang;
+import Toybox.PersistedContent;
+import Toybox.System;
+import Toybox.Time;
+
+//! Garmin's Personal API, through the phone, with the user's own key: a token (kept for a day),
+//! the daily steps of this week and last in one request, then the activities, newest first, one
+//! a request, since one is 2-4 KB of text and Garmin can't trim it.
+//!
+//! The app reads the whole list, which also drops an activity deleted from Garmin Connect. A
+//! background wake stops at the first activity it already has, and after BACKGROUND_READS
+//! leaves the rest for the next wake (Data.KEY_NEXT).
+//!
+//!   SYNC,<app|wake>,<ok|step that failed>,<code>,<activities read>,<rows kept>,<free bytes>
+(:background)
+class Sync {
+
+    const BASE = "https://personal.connectapi.garmin.com";
+    const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
+    const STEPS_PATH = "/usersummary-service/stats/steps/daily/";
+    const LIST_PATH = "/activitylist-service/activities/search/activities";
+    //! The token lasts 24 h; renewed an hour early.
+    const TOKEN_SEC = 23 * 3600;
+    const BACKGROUND_READS = 4;
+    const APP_READS = 60;
+    //! The system ends a background run at 30 s, and with it whatever wasn't saved.
+    const BACKGROUND_MS = 14000;
+    //! What a background read needs free: the largest reply (4.4 KB) and the work around it.
+    const ROOM = 9000;
+    //! A refused key is tried again by the background only this often.
+    const REFUSED_SEC = 12 * 3600;
+
+    //! Called as the sync ends, or null in the background, which exits instead.
+    private var _done as Method?;
+    private var _key as String = "";
+    private var _token as String = "";
+    private var _from as Number = 0;
+    private var _today as Number = 0;
+    private var _offset as Number = 0;
+    private var _resumed as Boolean = false;
+    private var _reads as Number = 0;
+    private var _began as Number = 0;
+    private var _rows as Array = [] as Array;
+    private var _steps as Array = [] as Array;
+
+    public function initialize(done as Method?) {
+        _done = done;
+    }
+
+    public function begin() as Void {
+        var key = Data.key();
+        var phone = System.getDeviceSettings().phoneConnected;
+        if (key == null || !phone) {
+            finish(key == null ? "nokey" : "nophone", 0);
+            return;
+        }
+        if (_done == null && Data.refused()
+                && Time.now().value() - (Data.list(Data.KEY_REFUSED)[1] as Number) < REFUSED_SEC) {
+            finish("refused", 0);
+            return;
+        }
+        _key = key;
+        _began = System.getTimer();
+        _today = Time.today().value();
+        _from = Tally.weekStart(_today, Tally.schema()) - 7 * Tally.DAY;
+        if (_done == null) {
+            _offset = Data.number(Data.KEY_NEXT, 0);
+            _resumed = _offset > 0;
+        }
+        var stored = Data.list(Data.KEY_TOKEN);
+        if (stored.size() == 3 && stored[2] == key.hashCode() && (stored[1] as Number) > Time.now().value()) {
+            _token = stored[0] as String;
+            askSteps();
+            return;
+        }
+        Communications.makeWebRequest(BASE + TOKEN_PATH, null, {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => {"Authorization" => "ApiKey " + key, "Accept" => "*/*"},
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
+        }, method(:onToken));
+    }
+
+    public function onToken(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        if (code == 401 || code == 403) {
+            Data.put(Data.KEY_REFUSED, [_key.hashCode(), Time.now().value()] as Array<Storage.ValueType>);
+        }
+        if (code != 200 || !(data instanceof String) || data.length() == 0) {
+            finish("token", code);
+            return;
+        }
+        var token = data;
+        if ((token.substring(0, 1) as String).equals("\"")) {
+            token = token.substring(1, token.length() - 1) as String;
+        }
+        _token = token;
+        Application.Storage.deleteValue(Data.KEY_REFUSED);
+        Data.put(Data.KEY_TOKEN, [token, Time.now().value() + TOKEN_SEC, _key.hashCode()] as Array<Storage.ValueType>);
+        askSteps();
+    }
+
+    private function get(path as String, params as Dictionary?, callback as Method(code as Number,
+            data as Dictionary or String or PersistedContent.Iterator or Null) as Void) as Void {
+        Communications.makeWebRequest(BASE + path, params as Dictionary<Object, Object>?, {
+            :method => Communications.HTTP_REQUEST_METHOD_GET,
+            :headers => {"Authorization" => "Bearer " + _token, "Accept" => "application/json"},
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
+        }, callback);
+    }
+
+    private function askSteps() as Void {
+        get(STEPS_PATH + Tally.dayKey(_from) + "/" + Tally.dayKey(_today), null, method(:onSteps));
+    }
+
+    public function onSteps(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        // Steps that don't come mustn't cost the workouts, but the screens say so.
+        if (code == 401) {
+            usable(code, data, "steps");
+            return;
+        }
+        try {
+            if (code != 200 || !(data instanceof String)) {
+                throw new Lang.InvalidValueException("" + code);
+            }
+            var days = [] as Array<String>;
+            for (var i = 0; i < 14; i++) {
+                days.add(Tally.dayKey(_from + i * Tally.DAY));
+            }
+            _steps = [_from] as Array;
+            _steps.addAll(Reply.steps(data as String, days) as Array<Object?>);
+        } catch (e) {
+            _steps = [] as Array;
+            var start = data instanceof String ? data.substring(0, data.length() < 80 ? data.length() : 80) : "";
+            Data.log("STEPS," + e.getErrorMessage() + "," + start);
+        }
+        Data.put(Data.KEY_NO_STEPS, _steps.size() > 0 ? 0 : 1);
+        askActivity();
+    }
+
+    private function askActivity() as Void {
+        if (_done == null && _reads > 0 && (System.getSystemStats().freeMemory < ROOM
+                || System.getTimer() - _began > BACKGROUND_MS)) {
+            save(false);
+            finish("later", 0);
+            return;
+        }
+        // From the day before, for a workout that ran past the week's first midnight.
+        get(LIST_PATH, {"startDate" => Tally.dayKey(_from - Tally.DAY), "endDate" => Tally.dayKey(_today),
+            "start" => _offset, "limit" => 1}, method(:onActivity));
+    }
+
+    public function onActivity(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        if (!usable(code, data, "list")) {
+            return;
+        }
+        var row = null as Array?;
+        try {
+            row = Reply.activity(data as String);
+        } catch (e) {
+            save(false);
+            finish("listread", code);
+            return;
+        }
+        data = null;
+        _reads++;
+        var known = row != null && _done == null && !_resumed && holds(Data.list(Data.KEY_ACTS), row[Data.A_START] as Number);
+        if (row != null) {
+            _rows.add(row);
+            _offset++;
+        }
+        if (row == null || known) {
+            save(true);
+            Data.put(Data.KEY_SYNCED, Time.now().value());
+            finish("ok", code);
+        } else if (_reads >= (_done != null ? APP_READS : BACKGROUND_READS)) {
+            save(false);
+            finish("more", code);
+        } else {
+            askActivity();
+        }
+    }
+
+    //! Whether a reply can be read; if not the sync ends, keeping what came before it.
+    private function usable(code as Number, data as Object?, step as String) as Boolean {
+        if (code == 200 && data instanceof String) {
+            return true;
+        }
+        if (code == 401) {
+            // The token, or the key behind it, stopped working: the next sync asks for a new one.
+            Application.Storage.deleteValue(Data.KEY_TOKEN);
+        }
+        save(false);
+        finish(step, code);
+        return false;
+    }
+
+    static function holds(rows as Array, start as Number) as Boolean {
+        for (var i = 0; i < rows.size(); i++) {
+            if ((rows[i] as Array)[Data.A_START] == start) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //! `old` with `fresh` in place of rows with the same start, in start order, none from before
+    //! `from`. With `whole`, `fresh` is Garmin's full list, so a row it lacks was deleted.
+    static function merged(old as Array, fresh as Array, from as Number, whole as Boolean) as Array {
+        var out = [] as Array;
+        for (var pass = 0; pass < 2; pass++) {
+            var rows = pass == 0 ? fresh : old;
+            for (var i = 0; i < rows.size() && !(pass == 1 && whole); i++) {
+                var row = rows[i] as Array;
+                var start = row[Data.A_START] as Number;
+                if (start < from || holds(out, start)) {
+                    continue;
+                }
+                var at = out.size();
+                out.add(row);
+                while (at > 0 && ((out[at - 1] as Array)[Data.A_START] as Number) > start) {
+                    out[at] = out[at - 1];
+                    at--;
+                }
+                out[at] = row;
+            }
+        }
+        return out;
+    }
+
+    //! Stores what came and alerts about points it earned. `complete`: the list was read to its
+    //! end, or to an activity the app already had.
+    private function save(complete as Boolean) as Void {
+        var first = Data.number(Data.KEY_SYNCED, 0) == 0;
+        var before = Tally.week(_from + 7 * Tally.DAY);
+        var whole = complete && _done != null;
+        if (_steps.size() > 0) {
+            Data.put(Data.KEY_STEPS, _steps as Array<Storage.ValueType>);
+        }
+        if (_rows.size() > 0 || whole) {
+            var rows = merged(Data.list(Data.KEY_ACTS), _rows, _from - Tally.DAY, whole);
+            Data.put(Data.KEY_ACTS, rows as Array<Storage.ValueType>);
+        }
+        if (complete) {
+            Data.put(Data.KEY_NEXT, 0);
+        } else if (_done == null && _rows.size() > 0) {
+            Data.put(Data.KEY_NEXT, _offset);
+        }
+        Alert.check(before, Tally.update(), first || _done != null);
+    }
+
+    private function finish(what as String, code as Number) as Void {
+        if (!what.equals("nophone") || _done != null) {
+            Data.log("SYNC," + (_done != null ? "app" : "wake") + "," + what + "," + code + "," + _reads + ","
+                + Data.list(Data.KEY_ACTS).size() + "," + System.getSystemStats().freeMemory);
+        }
+        var done = _done;
+        if (done != null) {
+            done.invoke(what);
+        } else {
+            Background.exit(null);
+        }
+    }
+}

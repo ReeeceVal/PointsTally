@@ -1,0 +1,7 @@
+<strings>
+    <!-- The name in the repo. The store beta's own name is filled in as it is built
+         (tools/store/build_api_beta.py), as D-042 keeps the programme's name out of here. -->
+    <string id="AppName" scope="background">Weekly Points</string>
+    <string id="AlertsTitle">Alerts (points earned, goal reached)</string>
+    <string id="ApiKeyTitle">Garmin Personal API key</string>
+</strings>

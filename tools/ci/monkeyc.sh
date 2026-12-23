@@ -20,7 +20,8 @@ case $APP in
     field) PRG=PointTally.prg ;;
     glance) PRG=Tally.prg ;;
     widget) PRG=TallyWidget.prg ;;
-    *) echo "::error::Unknown app '$APP' (field, glance or widget)"; exit 1 ;;
+    weekly) PRG=Weekly.prg ;;
+    *) echo "::error::Unknown app '$APP' (field, glance, widget or weekly)"; exit 1 ;;
 esac
 DIR=apps/$APP
 LOGS=$(mktemp -d)

@@ -1,0 +1,179 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Time;
+
+//! What the app keeps in Storage (weekly-app). Garmin's facts are stored, never points, so a new
+//! max heart rate or rule scores everything again by itself.
+(:background, :glance)
+module Data {
+
+    //! The activities of this week and last, as A_* rows, oldest first.
+    const KEY_ACTS = "acts";
+    //! [last week's start, then 14 days' steps], -1 where Garmin gave none.
+    const KEY_STEPS = "steps";
+    //! [day start, points] per manual entry, one a day.
+    const KEY_MANUAL = "manual";
+    //! The glance's figures, in G_*: it loads no rule code.
+    const KEY_GLANCE = "glance";
+    //! When both the activities and the steps last came.
+    const KEY_SYNCED = "synced";
+    //! [token, expiry, the key's hash].
+    const KEY_TOKEN = "token";
+    //! [the hash of a key Garmin refused, when].
+    const KEY_REFUSED = "refused";
+    //! Where the next background sync goes on in Garmin's list, when one stopped part way.
+    const KEY_NEXT = "next";
+    //! 1 when the last sync got no steps from Garmin.
+    const KEY_NO_STEPS = "nosteps";
+    //! The week the goal alert went out for.
+    const KEY_GOAL_WEEK = "goalweek";
+    //! The last lines for the log, printed when the app opens.
+    const KEY_LOG = "log";
+    const LOG_LINES = 40;
+
+    //! The Storage layout. Another one, such as the app this listing held before, is cleared;
+    //! settings, the key among them, stay.
+    const KEY_LAYOUT = "layout";
+    const LAYOUT = 1;
+
+    enum {
+        A_START,
+        A_ELAPSED,    // seconds, pauses included
+        A_TIMER,      // seconds the timer ran
+        A_DISTANCE,   // metres
+        A_SPORT,      // Activity.SPORT_* where a speed rule needs it, else -1
+        A_AVG,        // Garmin's average heart rate, or -1
+        A_NAME
+    }
+
+    enum {
+        G_WEEK,
+        G_TOTAL,
+        G_TODAY,      // today's share of the total
+        G_DAY         // the day "today" was
+    }
+
+    const DEFAULT_GOAL = 600;
+
+    //! Whether Storage had to be cleared of another layout.
+    function prepare() as Boolean {
+        if (number(KEY_LAYOUT, 0) == LAYOUT) {
+            return false;
+        }
+        Storage.clearValues();
+        put(KEY_LAYOUT, LAYOUT);
+        return true;
+    }
+
+    //! Never throws: a full Storage must not end a sync or a screen.
+    function put(key as String, value as Storage.ValueType) as Boolean {
+        try {
+            Storage.setValue(key, value);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function number(key as String, missing as Number) as Number {
+        var value = Storage.getValue(key);
+        return value instanceof Number ? value : missing;
+    }
+
+    function list(key as String) as Array {
+        var value = Storage.getValue(key);
+        return value instanceof Array ? value as Array : [] as Array;
+    }
+
+    function goal() as Number {
+        var value = null;
+        try {
+            value = Properties.getValue("weeklyGoal");
+        } catch (e) {
+        }
+        return value instanceof Number && value > 0 ? value : DEFAULT_GOAL;
+    }
+
+    //! The user's key, without spaces or line ends round it, or null. Never logged or shown.
+    function key() as String? {
+        var value = null;
+        try {
+            value = Properties.getValue("apiKey");
+        } catch (e) {
+        }
+        if (!(value instanceof String)) {
+            return null;
+        }
+        var from = 0;
+        var to = value.length();
+        while (from < to && blank(value.substring(from, from + 1) as String)) {
+            from++;
+        }
+        while (to > from && blank(value.substring(to - 1, to) as String)) {
+            to--;
+        }
+        return to > from ? value.substring(from, to) as String : null;
+    }
+
+    function blank(c as String) as Boolean {
+        return c.equals(" ") || c.equals("\n") || c.equals("\r") || c.equals("\t");
+    }
+
+    //! Whether Garmin refused the key set now. A new key starts clean.
+    function refused() as Boolean {
+        var k = key();
+        var value = list(KEY_REFUSED);
+        return k != null && value.size() == 2 && k.hashCode() == (value[0] as Number);
+    }
+
+    //! What the glance and the week screen say under the points: what's wrong and needs the
+    //! user, else how old the figures are.
+    function status() as String {
+        if (key() == null) {
+            return "No Garmin key";
+        }
+        if (refused()) {
+            return "Key expired or wrong";
+        }
+        var synced = number(KEY_SYNCED, 0);
+        var phone = System.getDeviceSettings().phoneConnected;
+        if (synced == 0) {
+            return phone ? "Not updated yet" : "Connect your phone";
+        }
+        if (number(KEY_NO_STEPS, 0) == 1) {
+            return "No steps from Garmin";
+        }
+        var age = Time.now().value() - synced;
+        return (!phone && age >= 3600 ? "No phone, " : "Updated ") + ago(age);
+    }
+
+    //! Whether status() needs something of the user, so it's drawn as a warning.
+    function needsUser() as Boolean {
+        return key() == null || refused() || number(KEY_NO_STEPS, 0) == 1 || Time.now().value() - number(KEY_SYNCED, 0) >= 86400
+            || (!System.getDeviceSettings().phoneConnected && Time.now().value() - number(KEY_SYNCED, 0) >= 3600);
+    }
+
+    function ago(seconds as Number) as String {
+        if (seconds < 60) {
+            return "just now";
+        }
+        if (seconds < 3600) {
+            return (seconds / 60).format("%d") + " min ago";
+        }
+        if (seconds < 86400) {
+            return (seconds / 3600).format("%d") + " h ago";
+        }
+        var days = seconds / 86400;
+        return days.format("%d") + (days == 1 ? " day ago" : " days ago");
+    }
+
+    function log(line as String) as Void {
+        var lines = list(KEY_LOG);
+        lines.add(Time.now().value() + "," + line);
+        if (lines.size() > LOG_LINES) {
+            lines = lines.slice(lines.size() - LOG_LINES, null);
+        }
+        put(KEY_LOG, lines as Array<Storage.ValueType>);
+    }
+}
