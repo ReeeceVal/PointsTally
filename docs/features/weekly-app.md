@@ -1,0 +1,90 @@
+# weekly-app — Weekly Points, an app fed by Garmin's API alone
+
+**Issue:** #256
+**Roadmap:** `weekly-app` · **Area:** platform · **Branch:** `feat-api-heart-rate`
+
+## In short
+
+- A new, simple app that shows the week's points straight from Garmin.
+
+## Where it sits
+
+- Needs first: a personal Garmin key, pasted into the app's phone settings.
+- Affects: nothing in the current app, which stays as it is.
+- Next: the user wears the private beta.
+
+## Changes
+
+- The glance shows points out of the goal, and when it was last updated.
+- It says so when there is no key, the key fails, or the phone is away.
+- Tapping opens this week's bar graph; swiping shows last week.
+- Tapping again lists the days, with Update now at the top.
+- A day opens manual points: 50, 100, 200 or 300.
+- One alert when Garmin reports points earned, or the goal is reached.
+
+## Your call
+
+1. A new app or a rework? **Decided (23 Dec):** a new app.
+2. Heart-rate ranges and confirming? **Decided (23 Dec):** none, ever.
+3. No key or no phone? **Decided (23 Dec):** keep the last points and say so.
+4. Older weeks? **Decided (23 Dec):** only last week.
+5. How often to ask Garmin? **Default:** every 30 minutes, and on opening.
+
+## Not doing
+
+- Workout detection, the live data field, week history, watches beyond the vivoactive 5.
+
+## Risks
+
+- Sessions and scoring: a workout shows only once it has synced to Garmin.
+- Memory: low; the background code is about a third of the current app's.
+- Existing installs: none affected, except the private API beta this replaces.
+
+## Done when
+
+- A synced workout and the day's steps show the right points by themselves.
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### Acceptance criteria
+
+- [x] Reads the activity fields as Garmin sends them (unit tests; same method checked against 40 saved replies).
+- [ ] Steps arrive from the live API (on the watch: the reply's shape is assumed, see below).
+- [ ] A background wake brings in a new workout and alerts once (on the watch).
+- [ ] An expired or wrong key says so, and a new one recovers (on the watch).
+
+### Approach
+
+- `apps/weekly/`, sharing `gen/shared`, `Marks`, `Palette` and the resources of the glance app.
+- Stores Garmin's facts, never points (`Data.mc`); `Tally.mc` scores them on every read.
+- `Sync.mc`: token, steps for 14 days in one request, then one activity a request, newest first.
+  The app reads the whole list, which drops deleted activities. A background wake stops at the
+  first activity it has, or after 4 or 14 s, and goes on from there next time.
+- `Reply.mc` reads fields from the text: a parsed 4 KB reply ran the background out of memory.
+- Steps reply: assumed a list of objects with `calendarDate` and `totalSteps`. Another shape logs
+  `STEPS,…` with its first 80 characters, shows "No steps received" and leaves workouts working.
+- The store name can't be in the repo (D-042): `build_api_beta.py` reads it from
+  `~/.garmin/weekly_app_name.txt`.
+- It takes over the private API listing's ID; `Data.prepare` clears that build's Storage and keeps
+  its settings, so the key survives the update.
+- A day is 24 hours after the last: right where clocks don't change, to fix before a public release.
+
+### Existing paths this mirrors
+
+- Alerts: the glance app's `Notify` (body holds the headline, since the VA5 hides the subtitle).
+- Best of the day and ties: `Week.mc` (D-027, D-034). Phone settings: the same file.
+
+### Rollback
+
+- Upload the earlier build to the private listing, or uninstall. No other app is touched.
+
+### Verification
+
+- 23 Dec: strict compile passes; code and data are 17.6 KB in the background (about 50 KB in the
+  glance app) and 18.6 KB in the glance. A simulator background wake had 35 KB free.
+- 23 Dec: week, last week, days and glance looked at in the simulator with seeded data. The
+  simulator can't reach Garmin's API, so no real request has run yet.

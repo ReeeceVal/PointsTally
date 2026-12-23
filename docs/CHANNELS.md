@@ -33,11 +33,12 @@ Logs from before `dev-channel` carry no `+build` in their version, so the store'
 release can only be told apart by it from then on. A watch can also hold logs of store installs
 that are gone (an older beta): never read those as the current build's.
 
-**The API beta** (`api-heart-rate`, #230) is a fourth, private store listing: PointTally API, ID
-`4f34177c…` (`api` in `app_ids.json`), icon with the BETA badge, version `1.0.3-b1 api 3f2a9c1`,
-`HEALTH` ending `+api.3f2a9c1`. `Build-Api-Beta.cmd` builds it from the commit checked out, merged or
-not, into `dist\store\api\Tally.iq`. The user wears it beside the daily beta to try the Personal
-API, so a watch pull holds both logs: pass `quality_report.py --source <name>` to pick one.
+**The API beta** (`weekly-app`, #256) is a fourth, private store listing, ID `4f34177c…` (`api` in
+`app_ids.json`). It holds Weekly Points (`apps/weekly`), a separate app fed by the Personal API
+alone; its versions 0.1.x were the glance app with a key box (`api-heart-rate`, #230).
+`Build-Api-Beta.cmd` builds it from the commit checked out, merged or not, into
+`dist\store\api\WeeklyPoints.iq`, under the name in `~/.garmin/weekly_app_name.txt` if there is one.
+Its log starts `OPEN,` and names the build (`+api.3f2a9c1`); the quality report doesn't read it.
 
 ## Rules for agents
 

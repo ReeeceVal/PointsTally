@@ -251,7 +251,7 @@ class Sync {
     }
 
     private function finish(what as String, code as Number) as Void {
-        if (!what.equals("nophone") || _done != null) {
+        if (_done != null || !(what.equals("nophone") || what.equals("nokey"))) {
             Data.log("SYNC," + (_done != null ? "app" : "wake") + "," + what + "," + code + "," + _reads + ","
                 + Data.list(Data.KEY_ACTS).size() + "," + System.getSystemStats().freeMemory);
         }

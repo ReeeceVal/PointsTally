@@ -159,6 +159,6 @@ function data_saysWhatIsWrongOrHowOld(logger as Logger) as Boolean {
     if (synced != null) {
         Application.Storage.setValue(Data.KEY_SYNCED, synced);
     }
-    return noKey.equals("No Garmin key") && trimmed && refused.equals("Key expired or wrong") && cleared
-        && Data.ago(30).equals("just now") && Data.ago(7300).equals("2 h ago") && Data.ago(86400).equals("1 day ago");
+    return noKey.equals("No Garmin key") && trimmed && refused.equals("Key not accepted") && cleared
+        && Data.ago(30).equals("just now") && Data.ago(7300).equals("2 h ago") && Data.ago(86400).equals("1 d ago");
 }

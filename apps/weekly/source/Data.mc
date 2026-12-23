@@ -134,7 +134,7 @@ module Data {
             return "No Garmin key";
         }
         if (refused()) {
-            return "Key expired or wrong";
+            return "Key not accepted";
         }
         var synced = number(KEY_SYNCED, 0);
         var phone = System.getDeviceSettings().phoneConnected;
@@ -142,7 +142,7 @@ module Data {
             return phone ? "Not updated yet" : "Connect your phone";
         }
         if (number(KEY_NO_STEPS, 0) == 1) {
-            return "No steps from Garmin";
+            return "No steps received";
         }
         var age = Time.now().value() - synced;
         return (!phone && age >= 3600 ? "No phone, " : "Updated ") + ago(age);
@@ -164,8 +164,7 @@ module Data {
         if (seconds < 86400) {
             return (seconds / 3600).format("%d") + " h ago";
         }
-        var days = seconds / 86400;
-        return days.format("%d") + (days == 1 ? " day ago" : " days ago");
+        return (seconds / 86400).format("%d") + " d ago";
     }
 
     function log(line as String) as Void {

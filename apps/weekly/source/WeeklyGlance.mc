@@ -38,7 +38,7 @@ class WeeklyGlance extends WatchUi.GlanceView {
         dc.drawText(0, y, Graphics.FONT_SMALL, text, left);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getTextWidthInPixels(text, Graphics.FONT_SMALL) + 4, y, Graphics.FONT_XTINY,
-            "/ " + goal.format("%d") + " points", left);
+            "/ " + goal.format("%d") + " pts", left);
 
         var tiles = (goal + BLOCK - 1) / BLOCK;
         var thick = h * 14 / 100;

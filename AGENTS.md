@@ -231,6 +231,10 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   - `Clock.mc`: every "now" and "today" in the app goes through `Clock`, so the screenshots
     build can fix the date. Use `Clock.now()` / `Clock.today()`, never `Time.now()` /
     `Time.today()`, in the glance app.
+- `apps/weekly/`: **Weekly Points** (`weekly-app`), a separate, simple app on private trial: the
+  week from Garmin's Personal API alone, with nothing detected on the watch and nothing to
+  confirm. It takes the rules, colours and settings from the glance app and none of its background
+  code. Spec: `docs/features/weekly-app.md`; build it with `Build-Api-Beta.cmd`.
 - `tools/screens/` (#041): the screenshots. A screens build of the glance app (`screens.jungle`:
   the release sources, a fixed `Clock`, and `ScreenTour.mc` as the entry) seeds five states
   from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,

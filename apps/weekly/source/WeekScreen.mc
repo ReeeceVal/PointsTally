@@ -79,20 +79,21 @@ class WeekScreen extends WatchUi.View {
         dc.setPenWidth(1);
 
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 13 / 100, tiny, age == 0 ? "This week" : "Last week", center);
-        var numberY = h * 27 / 100;
+        dc.drawText(cx, h * 12 / 100, tiny, age == 0 ? "This week" : "Last week", center);
+        var numberY = h * 25 / 100;
         dc.setColor(reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
         var lineY = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(tiny) / 3;
         dc.setColor(reached ? Palette.SECOND_LAP : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, lineY, tiny, (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", center);
 
-        var base = h * 74 / 100;
+        var base = h * 67 / 100;
         columns(dc, cx, base, base - lineY - dc.getFontHeight(tiny) / 2 - 4);
 
         var warn = _sync == null && Data.needsUser();
         dc.setColor(warn ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 88 / 100, tiny, status(), center);
+        // High enough for the longest status to stay inside the ring.
+        dc.drawText(cx, h * 80 / 100, tiny, status(), center);
     }
 
     private function columns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
