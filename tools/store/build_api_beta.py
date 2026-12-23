@@ -1,11 +1,11 @@
 """Build the private API beta: Weekly Points (apps/weekly), in a store listing of its own (weekly-app).
 
-    Build-Api-Beta.cmd        # dist\\store\\api\\WeeklyPoints.iq, from the commit checked out here
+    Build-Api-Beta.cmd        # dist\\store\\weekly\\WeeklyPoints.iq, from the commit checked out here
 
 The app has to be tried from the store, since only a store install gets phone settings, and so a
 box to paste the Personal API key into. It isn't merged while it's on trial, and build_store.py
 rightly refuses anything that isn't a tagged release on main. So this builds a separate app with
-its own ID ("api" in app_ids.json) and its own data, beside the daily beta. It can't build the
+its own ID ("weekly" in app_ids.json) and its own data, beside the daily beta. It can't build the
 beta's or the release's file: it reads neither ID except to check that its own differs.
 
 The name on the watch comes from ~/.garmin/weekly_app_name.txt when that file exists, since the
@@ -30,7 +30,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_store as bs  # noqa: E402
 
-FORM = "api"
+# The build's channel (tools/gen_shared.py), and its listing in app_ids.json.
+CHANNEL = "api"
+FORM = "weekly"
 OUT = os.path.join(bs.OUT_DIR, FORM, "WeeklyPoints.iq")
 APP = os.path.join("apps", "weekly")
 STRINGS = os.path.join(APP, "resources", "strings", "strings.xml")
@@ -40,9 +42,11 @@ NAME_FILE = os.path.join(os.path.expanduser("~"), ".garmin", "weekly_app_name.tx
 
 def read_api_id(path=bs.IDS_FILE):
     """The API beta's own ID. Raises bs.StoreError if it's missing, malformed or another app's."""
-    others = set(bs.read_ids(path).values())
+    bs.read_ids(path)
     with open(path, encoding="utf-8") as f:
-        value = json.load(f).get(FORM)
+        ids = json.load(f)
+    value = ids.get(FORM)
+    others = [other for name, other in ids.items() if name != FORM]
     if not isinstance(value, str) or not bs.APP_ID_RE.fullmatch(value):
         raise bs.StoreError(f"app_ids.json has no valid {FORM} ID (32 lowercase hex digits).")
     if value in others:
@@ -90,7 +94,7 @@ def build(key=bs.KEY, out=OUT):
         bs.git("worktree", "add", "--detach", "--quiet", source, commit)
         gen_shared = os.path.join(source, "tools", "gen_shared.py")
         # Before the edits below, so Build.mc's commit isn't marked dirty.
-        if subprocess.run([sys.executable, gen_shared, "--channel", FORM], cwd=source,
+        if subprocess.run([sys.executable, gen_shared, "--channel", CHANNEL], cwd=source,
                           stdout=subprocess.DEVNULL, check=False).returncode != 0:
             raise bs.StoreError("tools/gen_shared.py failed (see above).")
         edit(os.path.join(source, APP, "manifest.xml"), lambda text: bs.swap_id(text, app_id))

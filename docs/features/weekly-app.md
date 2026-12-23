@@ -38,7 +38,7 @@
 
 - Sessions and scoring: a workout shows only once it has synced to Garmin.
 - Memory: low; the background code is about a third of the current app's.
-- Existing installs: none affected, except the private API beta this replaces.
+- Existing installs: none affected; it has its own private listing.
 
 ## Done when
 
@@ -69,8 +69,8 @@ Everything below is for the agent building this; the user doesn't need to read i
   `STEPS,…` with its first 80 characters, shows "No steps received" and leaves workouts working.
 - The store name can't be in the repo (D-042): `build_api_beta.py` reads it from
   `~/.garmin/weekly_app_name.txt`.
-- It takes over the private API listing's ID; `Data.prepare` clears that build's Storage and keeps
-  its settings, so the key survives the update.
+- Its own private listing and ID (`weekly` in `app_ids.json`), so the glance app's API beta can be
+  worn beside it to compare (agreed 23 Dec). The key has to be pasted into each.
 - A day is 24 hours after the last: right where clocks don't change, to fix before a public release.
 
 ### Existing paths this mirrors
@@ -80,7 +80,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Rollback
 
-- Upload the earlier build to the private listing, or uninstall. No other app is touched.
+- Uninstall it. No other app is touched.
 
 ### Verification
 

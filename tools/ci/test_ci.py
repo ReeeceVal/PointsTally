@@ -911,10 +911,13 @@ class BuildStoreTest(unittest.TestCase):
 
     def test_the_api_beta_is_an_app_of_its_own(self):
         # The listing's ID, like the two above: never update this literal.
-        self.assertEqual(api_beta.read_api_id(), "4f34177c935b4828a81b7cf7b37b4489")
+        self.assertEqual(api_beta.read_api_id(), "ef678461841f4a568d21c01dc2108280")
+        with open(bs.IDS_FILE, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["api"], "4f34177c935b4828a81b7cf7b37b4489")
         ids = {"release": self.RELEASE, "beta": self.BETA}
         with tempfile.TemporaryDirectory() as folder:
-            for bad in ({}, {"api": "nope"}, {"api": self.BETA}, {"api": self.RELEASE}):
+            for bad in ({}, {"weekly": "nope"}, {"weekly": self.BETA}, {"weekly": self.RELEASE},
+                        {"api": "4" * 32, "weekly": "4" * 32}):
                 with self.assertRaises(bs.StoreError, msg=bad):
                     api_beta.read_api_id(self.ids_file(folder, {**ids, **bad}))
 

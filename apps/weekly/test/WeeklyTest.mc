@@ -70,8 +70,8 @@ function reply_readsNestedSteps(logger as Logger) as Boolean {
     return steps[0] == 812 && steps[1] == 900;
 }
 
-//! 45 minutes from 10:00 on `day`, at `avg`.
-(:test)
+//! 45 minutes from 10:00 on `day`, at `avg`. (:debug), as (:test) would run it as a test.
+(:debug)
 function workoutOn(day as Number, avg as Number) as Array {
     return [day + 36000, 2700, 2700, 0, -1, avg, "Strength training"] as Array;
 }

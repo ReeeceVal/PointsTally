@@ -32,7 +32,7 @@ module Data {
     const KEY_LOG = "log";
     const LOG_LINES = 40;
 
-    //! The Storage layout. Another one, such as the app this listing held before, is cleared;
+    //! The Storage layout. Another one, from an older build, is cleared;
     //! settings, the key among them, stay.
     const KEY_LAYOUT = "layout";
     const LAYOUT = 1;
