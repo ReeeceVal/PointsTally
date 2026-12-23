@@ -33,6 +33,12 @@ Logs from before `dev-channel` carry no `+build` in their version, so the store'
 release can only be told apart by it from then on. A watch can also hold logs of store installs
 that are gone (an older beta): never read those as the current build's.
 
+**The API beta** (`api-heart-rate`, #230) is a fourth, private store listing: PointTally API, ID
+`4f34177c…` (`api` in `app_ids.json`), icon with the BETA badge, version `1.0.3-b1 api 3f2a9c1`,
+`HEALTH` ending `+api.3f2a9c1`. `Build-Api-Beta.cmd` builds it from the commit checked out, merged or
+not, into `dist\store\api\Tally.iq`. The user wears it beside the daily beta to try the Personal
+API, so a watch pull holds both logs: pass `quality_report.py --source <name>` to pick one.
+
 ## Rules for agents
 
 - **Say which build** every log line, finding or report you pass on is from. The quality

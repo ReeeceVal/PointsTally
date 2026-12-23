@@ -1,0 +1,6 @@
+<strings>
+    <!-- The API beta's name in the watch's app list (api-heart-rate, docs/CHANNELS.md): a private
+         store listing of its own, worn beside the daily beta. No jungle names this folder: only
+         Build-Api-Beta.cmd swaps it in for channel/dev/name. -->
+    <string id="AppName">PointTally API</string>
+</strings>

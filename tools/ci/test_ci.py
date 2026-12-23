@@ -27,6 +27,7 @@ import screen_sets as ss  # noqa: E402
 import approve  # noqa: E402  (tools/screens)
 import store_export as se  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "store"))
+import build_api_beta as api_beta  # noqa: E402
 import build_store as bs  # noqa: E402
 
 
@@ -903,6 +904,27 @@ class BuildStoreTest(unittest.TestCase):
         # The store knows the app by its ID: a different one would be a new app that no install
         # could update to. If this fails, put app_ids.json back; never update these literals.
         self.assertEqual(bs.read_ids(), {"release": self.RELEASE, "beta": self.BETA})
+
+    def test_the_api_beta_is_an_app_of_its_own(self):
+        # The listing's ID, like the two above: never update this literal.
+        self.assertEqual(api_beta.read_api_id(), "4f34177c935b4828a81b7cf7b37b4489")
+        ids = {"release": self.RELEASE, "beta": self.BETA}
+        with tempfile.TemporaryDirectory() as folder:
+            for bad in ({}, {"api": "nope"}, {"api": self.BETA}, {"api": self.RELEASE}):
+                with self.assertRaises(bs.StoreError, msg=bad):
+                    api_beta.read_api_id(self.ids_file(folder, {**ids, **bad}))
+
+    def test_the_api_beta_shows_its_own_name_and_a_badged_icon_on_every_watch(self):
+        with open(os.path.join(bs.REPO, bs.JUNGLE), encoding="utf-8") as f:
+            jungle = api_beta.api_jungle(f.read())
+        lines = [line for line in jungle.splitlines() if ".resourcePath" in line and not line.startswith("#")]
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertIn("channel/api/name", line)
+            self.assertIn("channel/beta/", line)
+            self.assertNotIn("channel/dev", line)
+        with self.assertRaises(bs.StoreError):
+            api_beta.api_jungle("base.resourcePath = resources;channel/dev/56\n")
 
     def test_the_tool_never_makes_an_id(self):
         with open(bs.__file__, encoding="utf-8") as f:

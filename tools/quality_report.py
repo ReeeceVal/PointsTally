@@ -87,7 +87,7 @@ DEV_PREFIX = "TALLYDEV_"
 DEV = "dev"
 # The build a HEALTH line's version names after its "+" (dev-channel): 1.0.1+dev.3f2a9c1,
 # 1.0.1+beta, 1.0.1+release. Lines from before it have none.
-BUILD_SUFFIX_RE = re.compile(r"^(?P<version>[^+]+)\+(?P<build>dev|beta|release)(?:\.(?P<commit>[\w-]+))?$")
+BUILD_SUFFIX_RE = re.compile(r"^(?P<version>[^+]+)\+(?P<build>dev|beta|release|api)(?:\.(?P<commit>[\w-]+))?$")
 
 
 # ---------------------------------------------------------------- log records
