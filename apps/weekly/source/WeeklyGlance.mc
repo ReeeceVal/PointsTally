@@ -77,15 +77,16 @@ class WeeklyGlance extends WatchUi.GlanceView {
             var slept = sleep(Data.list(Data.KEY_SLEEP), Time.today().value());
             var y = (problem == null ? [18, 38, 64, 84] : [13, 30, 49, 66]) as Array<Number>;
             var r = h * 8 / 100;
-            var end = figure(dc, h * y[0] / 100, Graphics.FONT_TINY, now[0], goal, "", colour);
-            bolt(dc, end + r + 6, h * y[0] / 100, r);
+            var from = r * 2 + 6;
+            bolt(dc, r, h * y[0] / 100, r);
+            figure(dc, from, h * y[0] / 100, Graphics.FONT_TINY, now[0], goal, "", colour);
             tiles(dc, to, h * y[1] / 100, h * THICK / 100, now[0], now[1], goal,
                 reached ? Palette.GOAL_TODAY : Palette.WEEK, reached ? Palette.GOAL_TODAY : Palette.TODAY);
-            end = figure(dc, h * y[2] / 100, Graphics.FONT_TINY, slept, sleepGoal, "", Graphics.COLOR_WHITE);
-            moon(dc, end + r + 6, h * y[2] / 100, r);
+            moon(dc, r, h * y[2] / 100, r);
+            figure(dc, from, h * y[2] / 100, Graphics.FONT_TINY, slept, sleepGoal, "", Graphics.COLOR_WHITE);
             smooth(dc, to, h * y[3] / 100, h * THICK / 100, slept, sleepGoal);
         } else {
-            figure(dc, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, " pts", colour);
+            figure(dc, 0, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, " pts", colour);
             tiles(dc, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now[0], now[1], goal,
                 reached ? Palette.GOAL_MET : Palette.WEEK, reached ? Palette.GOAL_MET : Palette.TODAY);
         }
@@ -110,17 +111,14 @@ class WeeklyGlance extends WatchUi.GlanceView {
         dc.fillCircle(right - DOT, y, DOT);
     }
 
-    //! "450 / 800", the total larger than its goal. Returns where it ends.
-    private function figure(dc as Graphics.Dc, y as Number, font as Graphics.FontDefinition,
-            total as Number, goal as Number, unit as String, colour as Number) as Number {
+    //! "450 / 800", the total larger than its goal.
+    private function figure(dc as Graphics.Dc, x as Number, y as Number, font as Graphics.FontDefinition,
+            total as Number, goal as Number, unit as String, colour as Number) as Void {
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(0, y, font, total.format("%d"), left);
+        dc.drawText(x, y, font, total.format("%d"), left);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        var x = dc.getTextWidthInPixels(total.format("%d"), font) + 4;
-        var of = "/ " + goal + unit;
-        dc.drawText(x, y, Graphics.FONT_XTINY, of, left);
-        return x + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
+        dc.drawText(x + dc.getTextWidthInPixels(total.format("%d"), font) + 4, y, Graphics.FONT_XTINY, "/ " + goal + unit, left);
     }
 
     //! A tile for each BLOCK of the goal, the last one lit as far as the total goes, those of
