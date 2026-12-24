@@ -43,16 +43,19 @@ class WeeklyGlance extends WatchUi.GlanceView {
         return stored.size() < 2 || today - (stored[0] as Number) >= 7 * 86400 - 3600 ? 0 : stored[1] as Number;
     }
 
-    //! The right edge, in per cent of the width, and the middle of the height: the furthest spot
-    //! the round screen shows wherever the glance sits in the list.
+    //! Where the bars end, in per cent of the width.
+    const BAR = 96;
+    //! The dot's right edge and its middle: half way down is the furthest right that the round
+    //! screen shows both at the top and at the bottom of the list.
+    const DOT_Y = 51;
     const RIGHT = 86;
     //! The dot's radius.
     const DOT = 4;
     //! The two rows' bars, in per cent of the height.
     const THICK = 8;
     //! The ends of the sleep bar's gradient, either side of Palette.MANUAL.
-    const DEEP = 0x9050E8;
-    const LIGHT = 0xC48CFF;
+    const DEEP = 0x4A12B8;
+    const LIGHT = 0xC070FF;
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         var now = figures(Data.list(Data.KEY_GLANCE), Time.today().value());
@@ -64,23 +67,26 @@ class WeeklyGlance extends WatchUi.GlanceView {
         var sleepGoal = Data.sleepGoal();
         // Words only for what the user has to fix; they need a line of their own.
         var problem = Data.problem();
-        var to = problem == null ? status(dc) - 8 : dc.getWidth();
+        // The bars run on above and below the dot, and may lose their ends to the round screen.
+        var to = dc.getWidth() * BAR / 100;
+        if (problem == null) {
+            status(dc, h * DOT_Y / 100);
+        }
         if (sleepGoal > 0) {
-            // Two equal rows, each sign beside its bar. Sleep never turns green: its total is an estimate.
+            // Two equal rows. Sleep never turns green: its total is an estimate.
             var slept = sleep(Data.list(Data.KEY_SLEEP), Time.today().value());
             var y = (problem == null ? [18, 38, 64, 84] : [13, 30, 49, 66]) as Array<Number>;
             var r = h * 8 / 100;
-            var from = r * 2 + 6;
-            bolt(dc, r, h * y[1] / 100, r);
-            figure(dc, from, h * y[0] / 100, Graphics.FONT_TINY, now[0], goal, "", colour);
-            tiles(dc, from, to, h * y[1] / 100, h * THICK / 100, now[0], now[1], goal,
+            var end = figure(dc, h * y[0] / 100, Graphics.FONT_TINY, now[0], goal, "", colour);
+            bolt(dc, end + r + 6, h * y[0] / 100, r);
+            tiles(dc, to, h * y[1] / 100, h * THICK / 100, now[0], now[1], goal,
                 reached ? Palette.GOAL_TODAY : Palette.WEEK, reached ? Palette.GOAL_TODAY : Palette.TODAY);
-            moon(dc, r, h * y[3] / 100, r);
-            figure(dc, from, h * y[2] / 100, Graphics.FONT_TINY, slept, sleepGoal, "", Graphics.COLOR_WHITE);
-            smooth(dc, from, to, h * y[3] / 100, h * THICK / 100, slept, sleepGoal);
+            end = figure(dc, h * y[2] / 100, Graphics.FONT_TINY, slept, sleepGoal, "", Graphics.COLOR_WHITE);
+            moon(dc, end + r + 6, h * y[2] / 100, r);
+            smooth(dc, to, h * y[3] / 100, h * THICK / 100, slept, sleepGoal);
         } else {
-            figure(dc, 0, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, " pts", colour);
-            tiles(dc, 0, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now[0], now[1], goal,
+            figure(dc, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, " pts", colour);
+            tiles(dc, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now[0], now[1], goal,
                 reached ? Palette.GOAL_MET : Palette.WEEK, reached ? Palette.GOAL_MET : Palette.TODAY);
         }
         if (problem != null) {
@@ -90,42 +96,41 @@ class WeeklyGlance extends WatchUi.GlanceView {
         }
     }
 
-    //! How fresh the figures are: a small green or orange dot, or the hours in red. Returns its
-    //! left edge.
-    private function status(dc as Graphics.Dc) as Number {
+    //! How fresh the figures are: a small green or orange dot, or the hours in red.
+    private function status(dc as Graphics.Dc, y as Number) as Void {
         var age = Time.now().value() - Data.number(Data.KEY_SYNCED, 0);
         var right = dc.getWidth() * RIGHT / 100;
-        var y = dc.getHeight() / 2;
         var text = Age.late(age);
         if (text != null) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
             dc.drawText(right, y, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-            return right - dc.getTextWidthInPixels(text, Graphics.FONT_XTINY);
+            return;
         }
         dc.setColor(age < Age.ORANGE * 3600 ? Palette.GOAL : Palette.PENDING, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(right - DOT, y, DOT);
-        return right - 2 * DOT;
     }
 
-    //! "450 / 800", the total larger than its goal.
-    private function figure(dc as Graphics.Dc, x as Number, y as Number, font as Graphics.FontDefinition,
-            total as Number, goal as Number, unit as String, colour as Number) as Void {
+    //! "450 / 800", the total larger than its goal. Returns where it ends.
+    private function figure(dc as Graphics.Dc, y as Number, font as Graphics.FontDefinition,
+            total as Number, goal as Number, unit as String, colour as Number) as Number {
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, font, total.format("%d"), left);
+        dc.drawText(0, y, font, total.format("%d"), left);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + dc.getTextWidthInPixels(total.format("%d"), font) + 4, y, Graphics.FONT_XTINY, "/ " + goal + unit, left);
+        var x = dc.getTextWidthInPixels(total.format("%d"), font) + 4;
+        var of = "/ " + goal + unit;
+        dc.drawText(x, y, Graphics.FONT_XTINY, of, left);
+        return x + dc.getTextWidthInPixels(of, Graphics.FONT_XTINY);
     }
 
     //! A tile for each BLOCK of the goal, the last one lit as far as the total goes, those of
     //! the newest `share` in their own colour.
-    private function tiles(dc as Graphics.Dc, from as Number, to as Number, middle as Number, thick as Number,
+    private function tiles(dc as Graphics.Dc, w as Number, middle as Number, thick as Number,
             total as Number, share as Number, goal as Number, colour as Number, newest as Number) as Void {
-        var w = to - from;
         var count = (goal + BLOCK - 1) / BLOCK;
         for (var i = 0; i < count; i++) {
-            var x = from + w * i / count;
-            var width = from + w * (i + 1) / count - x;
+            var x = w * i / count;
+            var width = w * (i + 1) / count - x;
             width -= width >= 6 ? 2 : (width >= 3 ? 1 : 0);
             var lit = total - i * BLOCK;
             if (lit < BLOCK) {
@@ -139,16 +144,16 @@ class WeeklyGlance extends WatchUi.GlanceView {
         }
     }
 
-    //! Sleep's bar, without steps, since any total is possible: a pixel at a time from a deeper to
-    //! a lighter purple.
-    private function smooth(dc as Graphics.Dc, from as Number, to as Number, middle as Number, thick as Number,
+    //! Sleep's bar, without steps, since any total is possible. Its colour runs from dark to
+    //! bright over the lit part, a pixel at a time, as Garmin's own glances do.
+    private function smooth(dc as Graphics.Dc, w as Number, middle as Number, thick as Number,
             total as Number, goal as Number) as Void {
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(from, middle - 2, to - from, 4);
-        var length = (to - from) * (total < goal ? total : goal) / goal;
+        dc.fillRectangle(0, middle - 2, w, 4);
+        var length = w * (total < goal ? total : goal) / goal;
         for (var i = 0; i < length; i++) {
-            dc.setColor(mix(DEEP, LIGHT, i * 256 / (to - from)), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(from + i, middle - thick / 2, 1, thick);
+            dc.setColor(mix(DEEP, LIGHT, i * 256 / length), Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(i, middle - thick / 2, 1, thick);
         }
     }
 
