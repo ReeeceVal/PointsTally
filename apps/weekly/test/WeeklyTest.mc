@@ -128,9 +128,12 @@ function alert_namesWhatEarnedThePoints(logger as Logger) as Boolean {
 
 (:test)
 function manual_oneEntryADay(logger as Logger) as Boolean {
-    var entries = ManualInput.with([[100, 50], [200, 100]] as Array, 200, 300, 0);
-    return entries.size() == 2 && Tally.manualOn(entries, 200) == 300
-        && ManualInput.with(entries, 200, 0, 0).size() == 1 && ManualInput.with(entries, 300, 50, 150).size() == 2;
+    var a = 100 * 86400;
+    var b = 101 * 86400;
+    var entries = ManualInput.with([[a, 50], [b, 100]] as Array, b, 300, 0);
+    // The last drops the entry from before `b`.
+    return entries.size() == 2 && Tally.manualOn(entries, b) == 300
+        && ManualInput.with(entries, b, 0, 0).size() == 1 && ManualInput.with(entries, b + 86400, 50, b).size() == 2;
 }
 
 (:test)
