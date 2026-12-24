@@ -5,7 +5,7 @@ import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 //! The week: a ring towards the goal, the total, a column a day, and when it was last updated.
-//! Swipe for last week, tap for the days.
+//! Swipe down for last week, up for sleep once it has a goal, tap for the days.
 class WeekScreen extends WatchUi.View {
 
     const BLOCK = 50;
@@ -17,7 +17,11 @@ class WeekScreen extends WatchUi.View {
     var age as Number = 0;
     var start as Number = 0;
     var days as Array<Array<Number> > = [] as Array<Array<Number> >;
+    //! Goes up with each load, so the sleep screen on top knows its figures are old.
+    var loads as Number = 0;
     private var _sync as Sync? = null;
+    //! Whether something changed while Garmin was being asked, so it's asked once more after.
+    private var _again as Boolean = false;
 
     public function initialize() {
         View.initialize();
@@ -31,12 +35,18 @@ class WeekScreen extends WatchUi.View {
     function load() as Void {
         start = Tally.weekStart(Time.today().value(), Tally.schema()) - age * 7 * Tally.DAY;
         days = Tally.week(start);
+        loads++;
         WatchUi.requestUpdate();
     }
 
-    //! Asks Garmin now, unless it's being asked already.
+    function syncing() as Boolean {
+        return _sync != null;
+    }
+
+    //! Asks Garmin now, or again once the sync that's running ends.
     function sync() as Void {
         if (_sync != null) {
+            _again = true;
             return;
         }
         var sync = new Sync(method(:synced));
@@ -52,7 +62,27 @@ class WeekScreen extends WatchUi.View {
 
     function synced(what as String) as Void {
         _sync = null;
+        if (Nights.goal() > 0) {
+            logNights();
+        }
         load();
+        if (_again) {
+            _again = false;
+            sync();
+        }
+    }
+
+    //! NIGHTS,<bedtime target>,<this week's estimates>, to compare with the programme's.
+    private function logNights() as Void {
+        var rows = Data.list(Nights.KEY_ROWS);
+        var week = Nights.week(Nights.today());
+        var target = SleepScore.target(rows, week);
+        var scores = SleepScore.scores(rows, week, target);
+        var line = "NIGHTS," + target;
+        for (var i = 0; i < scores.size(); i++) {
+            line += "," + scores[i];
+        }
+        Data.log(line);
     }
 
     function status() as String {
@@ -159,7 +189,13 @@ class WeekInput extends WatchUi.BehaviorDelegate {
         return show(1);
     }
 
+    //! Swipe up: back to this week, then sleep.
     public function onNextPage() as Boolean {
+        if (_screen.age == 0 && Nights.goal() > 0) {
+            var sleep = new SleepScreen(_screen);
+            WatchUi.pushView(sleep, new SleepInput(sleep), WatchUi.SLIDE_UP);
+            return true;
+        }
         return show(0);
     }
 

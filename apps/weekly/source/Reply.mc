@@ -99,6 +99,58 @@ module Reply {
         return out;
     }
 
+    //! The nights in a sleep reply as Nights.N_* rows, those without sleep left out. Each night
+    //! names its day before its sleepTimeSeconds, which comes once, and the other figures after
+    //! it. Throws on a reply that isn't a list of nights.
+    function nights(text as String) as Array {
+        var out = [] as Array;
+        var rest = text;
+        var at = rest.find("\"sleepTimeSeconds\":");
+        if (at == null && (text.length() > 8 || text.find("[") == null)) {
+            throw new Lang.InvalidValueException("no nights in reply");
+        }
+        while (at != null) {
+            var day = Nights.fromKey(lastString(rest.substring(0, at) as String, "calendarDate"));
+            rest = rest.substring(at, rest.length()) as String;
+            var own = rest.substring(0, rest.length() < NIGHT_CHARS ? rest.length() : NIGHT_CHARS) as String;
+            var slept = numberAfter(own, "sleepTimeSeconds", 0);
+            var bed = numberAfter(own, "sleepStartTimestampLocal", 0);
+            if (day != null && slept != null && slept > 0 && bed != null) {
+                var evening = ((bed / 1000).toLong() % 86400).toNumber();
+                out.add([
+                    day,
+                    evening < 43200 ? evening + 86400 : evening,
+                    slept.toNumber() + whole(numberAfter(own, "unmeasurableSleepSeconds", 0)),
+                    whole(numberAfter(own, "remSleepSeconds", 0)),
+                    whole(numberAfter(own, "deepSleepSeconds", 0))
+                ] as Array<Number>);
+            }
+            rest = rest.substring(10, rest.length()) as String;
+            at = rest.find("\"sleepTimeSeconds\":");
+        }
+        return out;
+    }
+
+    //! Past a night's last figure, short of the next night's first (112 saved nights, 24 Dec).
+    const NIGHT_CHARS = 700;
+
+    function whole(value as Double?) as Number {
+        return value != null ? value.toNumber() : 0;
+    }
+
+    //! The string in the last `"field":` of `text`, or null when that one is missing or null.
+    function lastString(text as String, field as String) as String? {
+        var value = null as String?;
+        var at = text.find("\"" + field + "\":");
+        while (at != null) {
+            text = text.substring(at, text.length()) as String;
+            value = stringAfter(text, field, 0);
+            text = text.substring(1, text.length()) as String;
+            at = text.find("\"" + field + "\":");
+        }
+        return value;
+    }
+
     function orEmpty(text as String?) as String {
         return text != null ? text : "";
     }

@@ -130,19 +130,23 @@ module Data {
     //! What the glance and the week screen say under the points: what's wrong and needs the
     //! user, else how old the figures are.
     function status() as String {
+        if (key() != null && !refused() && number(KEY_SYNCED, 0) != 0 && number(KEY_NO_STEPS, 0) == 1) {
+            return "No steps received";
+        }
+        return statusOf(number(KEY_SYNCED, 0));
+    }
+
+    //! status() for figures that last came at `synced`, 0 for never.
+    function statusOf(synced as Number) as String {
         if (key() == null) {
             return "No Garmin key";
         }
         if (refused()) {
             return "Key not accepted";
         }
-        var synced = number(KEY_SYNCED, 0);
         var phone = System.getDeviceSettings().phoneConnected;
         if (synced == 0) {
             return phone ? "Not updated yet" : "Connect your phone";
-        }
-        if (number(KEY_NO_STEPS, 0) == 1) {
-            return "No steps received";
         }
         var age = Time.now().value() - synced;
         return (!phone && age >= 3600 ? "No phone, " : "Updated ") + ago(age);
@@ -150,8 +154,13 @@ module Data {
 
     //! Whether status() needs something of the user, so it's drawn as a warning.
     function needsUser() as Boolean {
-        return key() == null || refused() || number(KEY_NO_STEPS, 0) == 1 || Time.now().value() - number(KEY_SYNCED, 0) >= 86400
-            || (!System.getDeviceSettings().phoneConnected && Time.now().value() - number(KEY_SYNCED, 0) >= 3600);
+        return number(KEY_NO_STEPS, 0) == 1 || needsKeyOrPhone(number(KEY_SYNCED, 0));
+    }
+
+    //! needsUser() for figures that last came at `synced`.
+    function needsKeyOrPhone(synced as Number) as Boolean {
+        var age = Time.now().value() - synced;
+        return key() == null || refused() || age >= 86400 || (!System.getDeviceSettings().phoneConnected && age >= 3600);
     }
 
     function ago(seconds as Number) as String {

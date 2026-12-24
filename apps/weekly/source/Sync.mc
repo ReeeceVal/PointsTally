@@ -14,6 +14,10 @@ import Toybox.Time;
 //! background wake stops at the first activity it already has, and after BACKGROUND_READS
 //! leaves the rest for the next wake (Data.KEY_NEXT).
 //!
+//! Last, and only with a sleep goal set, the nights (Nights): the open app asks for a week at a
+//! time, a background wake for one missing night at a time. They never hold up the points.
+//!
+//!   SLEEP,<app|wake>,<code>,<first day>,<last day>,<nights read>,<free bytes>
 //!   SYNC,<app|wake>,<ok|step that failed>,<code>,<activities read>,<rows kept>,<free bytes>
 (:background)
 class Sync {
@@ -22,6 +26,8 @@ class Sync {
     const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
     const STEPS_PATH = "/usersummary-service/stats/steps/daily/";
     const LIST_PATH = "/activitylist-service/activities/search/activities";
+    const SLEEP_PATH = "/sleep-service/sleep/dailySleepSummariesByDate";
+    const BACKGROUND_NIGHTS = 3;
     //! The token lasts 24 h; renewed an hour early.
     const TOKEN_SEC = 23 * 3600;
     const BACKGROUND_READS = 4;
@@ -47,6 +53,13 @@ class Sync {
     private var _renewed as Boolean = false;
     private var _rows as Array = [] as Array;
     private var _steps as Array = [] as Array;
+    //! The nights: today, the next day to ask for, the days in the request that's out, how many
+    //! days a request holds, and how many requests came back.
+    private var _tonight as Number = 0;
+    private var _night as Number = 0;
+    private var _asked as Array<Number> = [0, 0] as Array<Number>;
+    private var _span as Number = 7;
+    private var _nightReads as Number = 0;
 
     public function initialize(done as Method?) {
         _done = done;
@@ -186,7 +199,9 @@ class Sync {
         if (row == null || known) {
             save(true);
             Data.put(Data.KEY_SYNCED, Time.now().value());
-            finish("ok", code);
+            _rows = [] as Array;
+            _steps = [] as Array;
+            beginNights();
         } else if (_reads >= (_done != null ? APP_READS : BACKGROUND_READS)) {
             save(false);
             finish("more", code);
@@ -200,21 +215,95 @@ class Sync {
         if (code == 200 && data instanceof String) {
             return true;
         }
-        if (code == 401) {
-            // The token stopped working, as when its key is replaced or deleted. A new one is asked
-            // for at once, so a key that no longer works says so in this same sync.
-            Application.Storage.deleteValue(Data.KEY_TOKEN);
-            if (!_renewed) {
-                _rows = [] as Array;
-                _offset = 0;
-                _resumed = false;
-                askToken();
-                return false;
-            }
+        if (renews(code)) {
+            return false;
         }
         save(false);
         finish(step, code);
         return false;
+    }
+
+    //! Whether the sync starts over with a new token. The old one stopped working, as when its key
+    //! is replaced or deleted; asking at once, a key that no longer works says so in this same sync.
+    private function renews(code as Number) as Boolean {
+        if (code != 401) {
+            return false;
+        }
+        Application.Storage.deleteValue(Data.KEY_TOKEN);
+        if (_renewed) {
+            return false;
+        }
+        _rows = [] as Array;
+        _offset = 0;
+        _resumed = false;
+        askToken();
+        return true;
+    }
+
+    private function beginNights() as Void {
+        if (Nights.goal() == 0) {
+            finish("ok", 200);
+            return;
+        }
+        _tonight = Nights.today();
+        Nights.keepGoals(_tonight);
+        _night = _done != null ? Nights.askFrom(Data.list(Nights.KEY_COVER), _tonight) : 0;
+        askNights();
+    }
+
+    private function askNights() as Void {
+        var first = null as Number?;
+        if (_done != null) {
+            first = _night <= _tonight ? _night : null;
+        } else {
+            first = Nights.nextMissing(Data.list(Nights.KEY_ROWS), Data.list(Nights.KEY_COVER), _night, _tonight);
+        }
+        if (first == null) {
+            if (Data.list(Nights.KEY_COVER).size() == 2) {
+                Data.put(Nights.KEY_ASKED, Time.now().value());
+            }
+            finish("ok", 200);
+            return;
+        }
+        if (_done == null && (_nightReads >= BACKGROUND_NIGHTS || System.getSystemStats().freeMemory < ROOM
+                || System.getTimer() - _began > BACKGROUND_MS)) {
+            finish("ok", 200);
+            return;
+        }
+        var last = _done != null ? first + _span - 1 : first;
+        _asked = [first, last < _tonight ? last : _tonight] as Array<Number>;
+        get(SLEEP_PATH, {"startDate" => Nights.key(_asked[0]), "endDate" => Nights.key(_asked[1])}, method(:onNights));
+    }
+
+    public function onNights(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        if (renews(code)) {
+            return;
+        }
+        if ((code == Communications.NETWORK_RESPONSE_TOO_LARGE || code == Communications.NETWORK_RESPONSE_OUT_OF_MEMORY)
+                && _asked[1] > _asked[0]) {
+            _span = _span > 2 ? 2 : 1;
+            askNights();
+            return;
+        }
+        var nights = null as Array?;
+        try {
+            nights = code == 200 && data instanceof String ? Reply.nights(data) : null;
+        } catch (e) {
+            Data.log("SLEEPREAD," + (data as String).length() + "," + e.getErrorMessage());
+        }
+        data = null;
+        if (nights == null) {
+            finish("sleep", code);
+            return;
+        }
+        Nights.save(nights, _asked[0], _asked[1], _tonight);
+        if (_done != null || nights.size() > 0) {
+            Data.log("SLEEP," + (_done != null ? "app" : "wake") + "," + code + "," + Nights.key(_asked[0]) + ","
+                + Nights.key(_asked[1]) + "," + nights.size() + "," + System.getSystemStats().freeMemory);
+        }
+        _nightReads++;
+        _night = _asked[1] + 1;
+        askNights();
     }
 
     static function holds(rows as Array, start as Number) as Boolean {

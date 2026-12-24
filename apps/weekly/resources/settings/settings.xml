@@ -1,0 +1,5 @@
+<settings>
+    <setting propertyKey="@Properties.sleepGoal" title="@Strings.SleepGoalTitle">
+        <settingConfig type="numeric" min="0" max="700" />
+    </setting>
+</settings>

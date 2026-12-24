@@ -1,0 +1,4 @@
+<properties>
+    <!-- The sleep programme's weekly goal; 0 leaves sleep out of the app (weekly-app). -->
+    <property id="sleepGoal" type="number">0</property>
+</properties>

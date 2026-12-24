@@ -183,3 +183,155 @@ function sync_anyRefusalBlamesTheKeyButNotABusyServer(logger as Logger) as Boole
     return Sync.refuses(401) && Sync.refuses(403) && Sync.refuses(404)
         && !Sync.refuses(200) && !Sync.refuses(429) && !Sync.refuses(500) && !Sync.refuses(-104);
 }
+
+// Sleep. Every figure here is made up.
+
+//! A night as Garmin sends one, cut to the fields around the ones read.
+(:debug)
+function nightReply(day as String, start as String, sleep as String, rem as String) as String {
+    return "{\"id\":1,\"userProfilePK\":2,\"calendarDate\":" + day + ",\"sleepTimeSeconds\":" + sleep
+        + ",\"napTimeSeconds\":900,\"sleepStartTimestampGMT\":1,\"sleepStartTimestampLocal\":" + start
+        + ",\"unmeasurableSleepSeconds\":60,\"deepSleepSeconds\":3600,\"lightSleepSeconds\":9,\"remSleepSeconds\":" + rem
+        + ",\"sleepNeed\":{\"calendarDate\":\"2020-01-01\"}}";
+}
+
+(:test)
+function reply_readsNightsAndSkipsEmptyOnes(logger as Logger) as Boolean {
+    // Starts of 22:30 on the 19th and 00:30 on the 21st, as UTC.
+    var rows = Reply.nights("[" + nightReply("\"2026-12-20\"", "1797719400000", "27000", "5400") + ","
+        + nightReply("null", "null", "null", "null") + "," + nightReply("\"2026-12-21\"", "1797813000000", "21600", "null") + "]");
+    logger.debug(rows.toString());
+    var a = rows[0] as Array<Number>;
+    var b = rows[1] as Array<Number>;
+    return rows.size() == 2 && Nights.key(a[Nights.N_DAY]).equals("2026-12-20") && a[Nights.N_BED] == 81000
+        && a[Nights.N_SLEEP] == 27060 && a[Nights.N_REM] == 5400 && a[Nights.N_DEEP] == 3600
+        && Nights.key(b[Nights.N_DAY]).equals("2026-12-21") && b[Nights.N_BED] == 88200 && b[Nights.N_REM] == 0
+        && Reply.nights("[]").size() == 0;
+}
+
+(:test)
+function reply_nightsInAnotherShapeThrow(logger as Logger) as Boolean {
+    try {
+        Reply.nights("{\"message\":\"Forbidden\"}");
+    } catch (e) {
+        return true;
+    }
+    return false;
+}
+
+(:test)
+function nights_weeksStartOnSaturday(logger as Logger) as Boolean {
+    var sat = Nights.number(2026, 12, 19);
+    return Nights.week(sat) == sat && Nights.week(sat + 6) == sat && Nights.week(sat - 1) == sat - 7
+        && Nights.fromKey("2026-12-19") == sat && Nights.fromKey(null) == null;
+}
+
+(:test)
+function nights_appAsksForEverythingOnceThenTheLastWeek(logger as Logger) as Boolean {
+    var today = Nights.number(2026, 12, 24);
+    var need = Nights.needFrom(today);
+    return need == today - 5 - 42
+        && Nights.askFrom([] as Array, today) == need
+        && Nights.askFrom([need, today - 1] as Array, today) == today - 6
+        && Nights.askFrom([need, today - 20] as Array, today) == today - 21
+        && Nights.askFrom([need + 1, today] as Array, today) == need;
+}
+
+(:test)
+function nights_backgroundAsksOnlyForMissingNights(logger as Logger) as Boolean {
+    var today = 1000;
+    var rows = [[995, 0, 1, 1, 1], [998, 0, 1, 1, 1]] as Array;
+    var cover = [900, 999] as Array;
+    return Nights.nextMissing(rows, [] as Array, 0, today) == null
+        // 996 was asked for and had none; 999 may still sync.
+        && Nights.nextMissing(rows, cover, 0, today) == 999
+        && Nights.nextMissing(rows, cover, 1000, today) == 1000
+        && Nights.nextMissing(rows, cover, 1001, today) == null
+        && Nights.nextMissing(rows, [900, 995] as Array, 0, today) == 996;
+}
+
+(:test)
+function nights_coverNeverSpansAGap(logger as Logger) as Boolean {
+    var next = Nights.covered([900, 995] as Array, 996, 996, 900);
+    var gap = Nights.covered([900, 995] as Array, 999, 999, 900);
+    var first = Nights.covered([] as Array, 900, 906, 900);
+    var old = Nights.covered([950, 995] as Array, 900, 906, 900);
+    return next[1] == 996 && gap[1] == 995 && first[0] == 900 && first[1] == 906 && old[0] == 900 && old[1] == 906;
+}
+
+(:test)
+function nights_freshDaysReplaceAndOldOnesGo(logger as Logger) as Boolean {
+    var rows = Nights.merged([[10, 1, 1, 1, 1], [20, 1, 1, 1, 1], [21, 1, 1, 1, 1], [22, 1, 1, 1, 1]] as Array,
+        [[22, 2, 1, 1, 1], [20, 2, 1, 1, 1]] as Array, 20, 22, 15);
+    logger.debug(rows.toString());
+    // 21 is gone from Garmin, 10 is too old.
+    return rows.size() == 2 && (rows[0] as Array<Number>)[0] == 20 && (rows[0] as Array<Number>)[1] == 2 && (rows[1] as Array<Number>)[0] == 22;
+}
+
+(:test)
+function nights_newGoalLeavesLastWeeks(logger as Logger) as Boolean {
+    var changed = Nights.goals([100, 440, 420] as Array, 100, 450);
+    var next = Nights.goals(changed as Array, 107, 460);
+    var first = Nights.goals([] as Array, 100, 440);
+    return changed[1] == 450 && changed[2] == 420 && next[1] == 460 && next[2] == 450 && first[2] == 440;
+}
+
+//! A night `off` minutes after a 23:00 target, `minutes` long, with these per cents of REM and deep.
+(:debug)
+function night(off as Number, minutes as Number, rem as Number, deep as Number) as Array<Number> {
+    return [100, (1380 + off) * 60, minutes * 60, minutes * 60 * rem / 100, minutes * 60 * deep / 100] as Array<Number>;
+}
+
+(:test)
+function sleep_ratingsAtTheirEdges(logger as Logger) as Boolean {
+    var a = SleepScore.ratings(night(29, 420, 16, 15), 1380);
+    var b = SleepScore.ratings(night(-30, 419, 11, 10), 1380);
+    var c = SleepScore.ratings(night(60, 541, 0, 20), 1380);
+    var d = SleepScore.ratings(night(0, 360, 20, 20), 1380);
+    logger.debug(a + " " + b + " " + c + " " + d);
+    return a[0] == 2 && a[1] == 2 && a[2] == 2 && a[3] == 1
+        && b[0] == 1 && b[1] == 1 && b[2] == 1 && b[3] == 0
+        && c[0] == 0 && c[1] == 0 && c[2] == -1 && c[3] == -1 && d[1] == 1;
+}
+
+(:test)
+function sleep_estimates(logger as Logger) as Boolean {
+    var best = SleepScore.estimate(night(0, 450, 13, 13), 1380);
+    var late = SleepScore.estimate(night(200, 450, 13, 13), 1380);
+    var more = SleepScore.estimate(night(30, 380, 20, 18), 1380);
+    logger.debug(best + " " + late + " " + more);
+    // 75; 75 - 14; 75 - 3.5 - 10 + 7 + 5 = 73.5.
+    return best == 75 && late == 61 && more == 74
+        && SleepScore.estimate(night(200, 290, 0, 10), 1380) == 45 && SleepScore.estimate(night(60, 367, 0, 10), 1380) == 54;
+}
+
+(:test)
+function sleep_neverUnderThePublishedMinimum(logger as Logger) as Boolean {
+    // 59 minutes late and 6 h long comes to 54, but Good, Good and Good is at least 60.
+    return SleepScore.estimate(night(59, 361, 16, 16), 1380) == 60
+        && SleepScore.minimum([2, 2, 2, 1] as Array<Number>) == 60 && SleepScore.minimum([0, 2, 2, 2] as Array<Number>) == 0;
+}
+
+(:test)
+function sleep_targetIsTheMedianToTheQuarterHour(logger as Logger) as Boolean {
+    var rows = [] as Array;
+    var beds = [1390, 1395, 1300, 1500, 1391] as Array<Number>;
+    for (var i = 0; i < 4; i++) {
+        rows.add([60 + i, beds[i] * 60, 1, 1, 1] as Array<Number>);
+    }
+    var few = SleepScore.target(rows, 70);
+    rows.add([64, beds[4] * 60, 1, 1, 1] as Array<Number>);
+    rows.add([70, 0, 1, 1, 1] as Array<Number>);
+    return few == -1 && SleepScore.target(rows, 70) == 1395 && SleepScore.target(rows, 98) == -1;
+}
+
+(:test)
+function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolean {
+    var rows = [[100, 0, 1, 1, 1]] as Array;
+    return SleepScore.settled(rows, 99, 0) && !SleepScore.settled(rows, 101, 102 * 86400) && SleepScore.settled(rows, 101, 103 * 86400);
+}
+
+(:test)
+function sleep_goalListOpensAtTheGoal(logger as Logger) as Boolean {
+    return SleepGoals.indexOf(300) == 1 && SleepGoals.indexOf(440) == 15 && SleepGoals.indexOf(0) == 16 && SleepGoals.indexOf(900) == 41;
+}

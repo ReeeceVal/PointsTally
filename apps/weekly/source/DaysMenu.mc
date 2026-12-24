@@ -19,11 +19,16 @@ class DaysMenu extends WatchUi.Menu2 {
                 addItem(new WatchUi.MenuItem(title(i), detail(i), i, null));
             }
         }
+        addItem(new WatchUi.MenuItem("Sleep goal", sleepGoal(), :sleep, null));
         addItem(new WatchUi.MenuItem("Version", Build.shown(), :version, null));
     }
 
     //! Back from a manual entry: the days as they are now.
     public function onShow() as Void {
+        var sleep = getItem(findItemById(:sleep));
+        if (sleep != null) {
+            sleep.setSubLabel(sleepGoal());
+        }
         for (var i = 0; i < 7; i++) {
             var at = findItemById(i);
             var item = at >= 0 ? getItem(at) : null;
@@ -32,6 +37,11 @@ class DaysMenu extends WatchUi.Menu2 {
                 item.setSubLabel(detail(i));
             }
         }
+    }
+
+    private function sleepGoal() as String {
+        var goal = Nights.goal();
+        return goal > 0 ? goal + " points" : "Off";
     }
 
     private function title(i as Number) as String {
@@ -73,6 +83,8 @@ class DaysInput extends WatchUi.Menu2InputDelegate {
             _screen.load();
             _screen.sync();
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        } else if (id == :sleep) {
+            WatchUi.pushView(new SleepGoalMenu(), new SleepGoalInput(_screen), WatchUi.SLIDE_LEFT);
         } else if (id instanceof Number) {
             var day = _screen.start + id * Tally.DAY;
             WatchUi.pushView(new ManualMenu(day), new ManualInput(_screen, day), WatchUi.SLIDE_LEFT);
