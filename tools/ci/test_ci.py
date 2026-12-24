@@ -937,6 +937,9 @@ class BuildStoreTest(unittest.TestCase):
         with self.assertRaises(bs.StoreError):
             api_beta.named("<strings/>", "A")
 
+    def test_the_api_betas_version_rises_with_time(self):
+        self.assertEqual(api_beta.beta_version(1796083200 + 6000), "0.3.10")
+
     def test_the_tool_never_makes_an_id(self):
         with open(bs.__file__, encoding="utf-8") as f:
             source = f.read()

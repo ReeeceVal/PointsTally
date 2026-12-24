@@ -26,6 +26,10 @@ module Nights {
         N_DEEP
     }
 
+    //! The hour until which the background keeps asking for last night: a sync in the small hours
+    //! can bring half of it.
+    const REVISED_UNTIL = 12;
+
     //! How many days before a week its bedtime target is worked out from.
     const TARGET_DAYS = 35;
 
@@ -77,14 +81,14 @@ module Nights {
     }
 
     //! The next day from `from` on that the background asks for: one never asked for, or last
-    //! night or the one before while Garmin has no sleep for it. Null when there's none, or before
+    //! night or the one before while Garmin has no sleep for it, and with `revise` last night again. Null when there's none, or before
     //! the open app has fetched the first weeks.
-    function nextMissing(rows as Array, cover as Array, from as Number, today as Number) as Number? {
+    function nextMissing(rows as Array, cover as Array, from as Number, today as Number, revise as Boolean) as Number? {
         if (cover.size() < 2) {
             return null;
         }
         for (var day = from > today - 6 ? from : today - 6; day <= today; day++) {
-            if (on(rows, day) == null && (day > (cover[1] as Number) || day >= today - 1)) {
+            if ((day == today && revise) || (on(rows, day) == null && (day > (cover[1] as Number) || day >= today - 1))) {
                 return day;
             }
         }
@@ -134,13 +138,16 @@ module Nights {
         return out;
     }
 
-    //! Stores what Garmin gave for the days `a` to `b`.
-    function save(fresh as Array, a as Number, b as Number, today as Number) as Void {
+    //! Stores what Garmin gave for the days `a` to `b`. Returns whether that changed anything.
+    function save(fresh as Array, a as Number, b as Number, today as Number) as Boolean {
         var need = needFrom(today);
-        var rows = merged(Data.list(KEY_ROWS), fresh, a, b, need);
+        var old = Data.list(KEY_ROWS);
+        var before = old.toString();
+        var rows = merged(old, fresh, a, b, need);
         if (Data.put(KEY_ROWS, rows as Array<Application.Storage.ValueType>)) {
             Data.put(KEY_COVER, covered(Data.list(KEY_COVER), a, b, need) as Array<Application.Storage.ValueType>);
         }
+        return !before.equals(rows.toString());
     }
 
     function goals(stored as Array, week as Number, goal as Number) as Array<Number> {

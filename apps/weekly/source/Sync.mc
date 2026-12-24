@@ -31,7 +31,9 @@ class Sync {
     //! The token lasts 24 h; renewed an hour early.
     const TOKEN_SEC = 23 * 3600;
     const BACKGROUND_READS = 4;
-    const APP_READS = 60;
+    const APP_READS = 100;
+    //! Activities one sync steps over because their replies can't be read.
+    const MOST_SKIPPED = 3;
     //! The system ends a background run at 30 s, and with it whatever wasn't saved.
     const BACKGROUND_MS = 14000;
     //! What a background read needs free: the largest reply (4.4 KB) and the work around it.
@@ -48,6 +50,9 @@ class Sync {
     private var _offset as Number = 0;
     private var _resumed as Boolean = false;
     private var _reads as Number = 0;
+    private var _skipped as Number = 0;
+    //! Whether Garmin answered the steps request without steps, not just a lost connection.
+    private var _noSteps as Boolean = false;
     private var _began as Number = 0;
     //! Whether this sync has asked for a new token already.
     private var _renewed as Boolean = false;
@@ -81,10 +86,7 @@ class Sync {
         _began = System.getTimer();
         _today = Time.today().value();
         _from = Tally.weekStart(_today, Tally.schema()) - 7 * Tally.DAY;
-        if (_done == null) {
-            _offset = Data.number(Data.KEY_NEXT, 0);
-            _resumed = _offset > 0;
-        }
+        resume();
         var stored = Data.list(Data.KEY_TOKEN);
         if (stored.size() == 3 && stored[2] == key.hashCode() && (stored[1] as Number) > Time.now().value()) {
             _token = stored[0] as String;
@@ -92,6 +94,13 @@ class Sync {
             return;
         }
         askToken();
+    }
+
+    //! A background sync goes on where the last one stopped; the app reads the whole list.
+    private function resume() as Void {
+        _offset = _done == null ? Data.number(Data.KEY_NEXT, 0) : 0;
+        _resumed = _offset > 0;
+        _skipped = 0;
     }
 
     private function askToken() as Void {
@@ -158,10 +167,13 @@ class Sync {
             _steps.addAll(Reply.steps(data as String, days) as Array<Object?>);
         } catch (e) {
             _steps = [] as Array;
+            _noSteps = code == 200 || refuses(code);
             var start = data instanceof String ? data.substring(0, data.length() < 80 ? data.length() : 80) : "";
             Data.log("STEPS," + e.getErrorMessage() + "," + start);
         }
-        Data.put(Data.KEY_NO_STEPS, _steps.size() > 0 ? 0 : 1);
+        if (_steps.size() > 0 || _noSteps) {
+            Data.put(Data.KEY_NO_STEPS, _noSteps ? 1 : 0);
+        }
         askActivity();
     }
 
@@ -178,6 +190,10 @@ class Sync {
     }
 
     public function onActivity(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        if (_skipped < MOST_SKIPPED && tooLarge(code)) {
+            skip("" + code);
+            return;
+        }
         if (!usable(code, data, "list")) {
             return;
         }
@@ -185,6 +201,10 @@ class Sync {
         try {
             row = Reply.activity(data as String);
         } catch (e) {
+            if (_skipped < MOST_SKIPPED) {
+                skip(e.getErrorMessage());
+                return;
+            }
             save(false);
             finish("listread", code);
             return;
@@ -198,16 +218,41 @@ class Sync {
         }
         if (row == null || known) {
             save(true);
-            Data.put(Data.KEY_SYNCED, Time.now().value());
-            _rows = [] as Array;
-            _steps = [] as Array;
-            beginNights();
-        } else if (_reads >= (_done != null ? APP_READS : BACKGROUND_READS)) {
+            pointsDone();
+        } else if (_done != null && _reads >= APP_READS) {
+            // More than two weeks should hold: up to date as far as it goes.
+            save(false);
+            pointsDone();
+        } else if (_done == null && _reads >= BACKGROUND_READS) {
             save(false);
             finish("more", code);
         } else {
             askActivity();
         }
+    }
+
+    static function tooLarge(code as Number) as Boolean {
+        return code == Communications.NETWORK_RESPONSE_TOO_LARGE || code == Communications.NETWORK_RESPONSE_OUT_OF_MEMORY;
+    }
+
+    //! Steps over one activity that can't be read, so it doesn't hold back those behind it.
+    private function skip(why as String?) as Void {
+        Data.log("SKIP," + _offset + "," + why);
+        _skipped++;
+        _offset++;
+        askActivity();
+    }
+
+    //! The points are stored and up to date; now the nights.
+    private function pointsDone() as Void {
+        Data.put(Data.KEY_SYNCED, Time.now().value());
+        _rows = [] as Array;
+        _steps = [] as Array;
+        var done = _done;
+        if (done != null) {
+            done.invoke("points");
+        }
+        beginNights();
     }
 
     //! Whether a reply can be read; if not the sync ends, keeping what came before it.
@@ -234,8 +279,8 @@ class Sync {
             return false;
         }
         _rows = [] as Array;
-        _offset = 0;
-        _resumed = false;
+        _noSteps = false;
+        resume();
         askToken();
         return true;
     }
@@ -257,7 +302,8 @@ class Sync {
         if (_done != null) {
             first = _night <= _tonight ? _night : null;
         } else {
-            first = Nights.nextMissing(Data.list(Nights.KEY_ROWS), Data.list(Nights.KEY_COVER), _night, _tonight);
+            first = Nights.nextMissing(Data.list(Nights.KEY_ROWS), Data.list(Nights.KEY_COVER), _night, _tonight,
+                System.getClockTime().hour < Nights.REVISED_UNTIL);
         }
         if (first == null) {
             if (Data.list(Nights.KEY_COVER).size() == 2) {
@@ -280,8 +326,7 @@ class Sync {
         if (renews(code)) {
             return;
         }
-        if ((code == Communications.NETWORK_RESPONSE_TOO_LARGE || code == Communications.NETWORK_RESPONSE_OUT_OF_MEMORY)
-                && _asked[1] > _asked[0]) {
+        if (tooLarge(code) && _asked[1] > _asked[0]) {
             _span = _span > 2 ? 2 : 1;
             askNights();
             return;
@@ -297,8 +342,8 @@ class Sync {
             finish("sleep", code);
             return;
         }
-        Nights.save(nights, _asked[0], _asked[1], _tonight);
-        if (_done != null || nights.size() > 0) {
+        var changed = Nights.save(nights, _asked[0], _asked[1], _tonight);
+        if (_done != null || changed) {
             Data.log("SLEEP," + (_done != null ? "app" : "wake") + "," + code + "," + Nights.key(_asked[0]) + ","
                 + Nights.key(_asked[1]) + "," + nights.size() + "," + System.getSystemStats().freeMemory);
         }
@@ -345,7 +390,7 @@ class Sync {
     private function save(complete as Boolean) as Void {
         var first = Data.number(Data.KEY_SYNCED, 0) == 0;
         var before = Tally.week(_from + 7 * Tally.DAY);
-        var whole = complete && _done != null;
+        var whole = complete && _done != null && _skipped == 0;
         if (_steps.size() > 0) {
             Data.put(Data.KEY_STEPS, _steps as Array<Storage.ValueType>);
         }

@@ -75,7 +75,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - Stores Garmin's facts, never points (`Data.mc`); `Tally.mc` scores them on every read.
 - `Sync.mc`: token, steps for 14 days in one request, then one activity a request, newest first.
   The app reads the whole list, which drops deleted activities. A background wake stops at the
-  first activity it has, or after 4 or 14 s, and goes on from there next time.
+  first activity it has, or after 4 or 14 s, and goes on from there next time. An activity that can't be read
+  is stepped over, three a sync at most.
 - `Reply.mc` reads fields from the text: a parsed 4 KB reply ran the background out of memory.
 - Steps reply: assumed a list of objects with `calendarDate` and `totalSteps`. Another shape logs
   `STEPS,…` with its first 80 characters, shows "No steps received" and leaves workouts working.
@@ -88,7 +89,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - **Sleep.** `Nights.mc` (background) keeps seven weeks of nights as five numbers each, from
   `dailySleepSummariesByDate`: about 2.7 KB a night, up to 20 KB a week. The open app asks a week
   at a time, first for all seven, then for the last seven days, which Garmin can still change. A
-  background wake asks for one missing night at a time, 3 at most, after the points are saved.
+  background wake asks for one missing night at a time, 3 at most, after the points are saved. Until
+  noon it asks for last night again, since an early sync can bring half of it.
 - `SleepScore.mc` holds the ratings and the estimate, every value a constant. Bedtime
   target: the median of the five weeks before the week, to the quarter hour. No REM scores 45, or
   54 with 6 to 9 h of sleep. The programme's published examples are a floor.

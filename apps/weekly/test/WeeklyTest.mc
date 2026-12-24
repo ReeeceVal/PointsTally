@@ -242,12 +242,12 @@ function nights_backgroundAsksOnlyForMissingNights(logger as Logger) as Boolean 
     var today = 1000;
     var rows = [[995, 0, 1, 1, 1], [998, 0, 1, 1, 1]] as Array;
     var cover = [900, 999] as Array;
-    return Nights.nextMissing(rows, [] as Array, 0, today) == null
+    return Nights.nextMissing(rows, [] as Array, 0, today, false) == null
         // 996 was asked for and had none; 999 may still sync.
-        && Nights.nextMissing(rows, cover, 0, today) == 999
-        && Nights.nextMissing(rows, cover, 1000, today) == 1000
-        && Nights.nextMissing(rows, cover, 1001, today) == null
-        && Nights.nextMissing(rows, [900, 995] as Array, 0, today) == 996;
+        && Nights.nextMissing(rows, cover, 0, today, false) == 999
+        && Nights.nextMissing(rows, cover, 1000, today, false) == 1000
+        && Nights.nextMissing(rows, cover, 1001, today, false) == null
+        && Nights.nextMissing(rows, [900, 995] as Array, 0, today, false) == 996;
 }
 
 (:test)
@@ -342,4 +342,21 @@ function glance_sleepEndsWithItsWeek(logger as Logger) as Boolean {
     var stored = [week, 289] as Array;
     return WeeklyGlance.sleep(stored, week + 6 * 86400) == 289 && WeeklyGlance.sleep(stored, week + 7 * 86400) == 0
         && WeeklyGlance.sleep([] as Array, week) == 0;
+}
+
+(:test)
+function nights_morningAsksForLastNightAgain(logger as Logger) as Boolean {
+    var rows = [[999, 0, 1, 1, 1], [1000, 0, 1, 1, 1]] as Array;
+    var cover = [900, 1000] as Array;
+    return Nights.nextMissing(rows, cover, 0, 1000, true) == 1000 && Nights.nextMissing(rows, cover, 1001, 1000, true) == null
+        && Nights.nextMissing(rows, cover, 0, 1000, false) == null;
+}
+
+(:test)
+function manual_entrySurvivesAnotherTimeZone(logger as Logger) as Boolean {
+    var day = 1000 * 86400;
+    var entries = [[day, 100]] as Array;
+    var moved = day + 7200;
+    return Tally.manualOn(entries, moved) == 100 && Tally.manualOn(entries, moved + 86400) == 0
+        && ManualInput.with(entries, moved, 0, 0).size() == 0;
 }

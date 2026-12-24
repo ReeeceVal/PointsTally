@@ -19,6 +19,8 @@ class WeekScreen extends WatchUi.View {
     var days as Array<Array<Number> > = [] as Array<Array<Number> >;
     //! Goes up with each load, so the sleep screen on top knows its figures are old.
     var loads as Number = 0;
+    //! The activities the days' rows point into, as they were when the days were scored.
+    var acts as Array = [] as Array;
     private var _sync as Sync? = null;
     //! Whether something changed while Garmin was being asked, so it's asked once more after.
     private var _again as Boolean = false;
@@ -34,6 +36,7 @@ class WeekScreen extends WatchUi.View {
 
     function load() as Void {
         start = Tally.weekStart(Time.today().value(), Tally.schema()) - age * 7 * Tally.DAY;
+        acts = Data.list(Data.KEY_ACTS);
         days = Tally.week(start);
         SleepScore.update();
         loads++;
@@ -61,7 +64,12 @@ class WeekScreen extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    //! "points" comes part way, once they're saved and before the nights are asked for.
     function synced(what as String) as Void {
+        if (what.equals("points")) {
+            load();
+            return;
+        }
         _sync = null;
         if (Data.sleepGoal() > 0) {
             logNights();

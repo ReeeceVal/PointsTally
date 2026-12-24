@@ -204,6 +204,12 @@ class ParseGlanceLogTest(unittest.TestCase):
                              ["TALLYSTORE_GBQA5923.BAK", "TALLYSTORE_GBQA5923.TXT"])
             self.assertEqual(qr.detect_app([os.path.join(tmp, "TALLYSTORE_GBQA5923.TXT")]), "glance")
 
+    def test_weekly_points_log_is_never_picked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write(tmp, "TALLYSTORE_GBQA5923.TXT", [health_line()])
+            self.write(tmp, "TALLYSTORE_GCN75625.TXT", ["OPEN,2000000000,1.0.3+api.3f2a9c1", "2000000000,SYNC,app,ok,200,1,4,1"])
+            self.assertEqual(qr.choose_source(qr.log_sources([tmp])), "GBQA5923")
+
     def test_the_store_installs_log_is_read_once_it_has_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.write(tmp, "ReconSpike.TXT", [health_line()])

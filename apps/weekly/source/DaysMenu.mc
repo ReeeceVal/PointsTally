@@ -49,7 +49,7 @@ class DaysMenu extends WatchUi.Menu2 {
     }
 
     private function detail(i as Number) as String {
-        return describe(_screen.days[i], Data.list(Data.KEY_ACTS));
+        return describe(_screen.days[i], _screen.acts);
     }
 
     //! "Running, 45 min, 149 bpm", "7204 steps", "Added by hand" or "No data yet".
@@ -123,7 +123,7 @@ class ManualInput extends WatchUi.Menu2InputDelegate {
         var out = [] as Array;
         for (var i = 0; i < entries.size(); i++) {
             var at = (entries[i] as Array<Number>)[0];
-            if (at != day && at >= from) {
+            if (!Tally.sameDay(at, day) && at >= from - Tally.DAY / 2) {
                 out.add(entries[i] as Array);
             }
         }

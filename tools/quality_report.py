@@ -509,18 +509,28 @@ def last_written(paths):
     return newest
 
 
+def weekly_app_log(paths):
+    """Whether these are Weekly Points' logs (weekly-app): it shares the glance app's settings, so a
+    pull takes it for a store install, but it logs OPEN lines and no sessions to report on."""
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            if any(re.match(r"OPEN,\d+,", line) for line in f):
+                return True
+    return False
+
+
 def choose_source(sources, wanted=None):
     """Which copy's log the report reads: wanted ("dev", or "kit" as it was called, "store" or a
     store install's name); else a store install's once its log has lines (the store beta is the
     daily driver, dev-channel), else the dev build's. Reading both would count every activity
     twice, since both rebuild it. With several store installs (the beta and the release), the one
-    written to last."""
+    written to last. Weekly Points' log is never picked."""
     wanted = wanted.lower() if wanted else wanted
     if wanted in (DEV, "kit"):
         return DEV
     if wanted and wanted != "store":
         return wanted.upper()
-    stores = {k: last_written(v) for k, v in sources.items() if k != DEV}
+    stores = {k: last_written(v) for k, v in sources.items() if k != DEV and not weekly_app_log(v)}
     pool = {k: t for k, t in stores.items() if t > 0} or (stores if wanted == "store" else {})
     return max(pool, key=lambda k: (pool[k], k)) if pool else DEV
 

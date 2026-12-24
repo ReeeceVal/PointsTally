@@ -12,7 +12,7 @@ The name on the watch comes from ~/.garmin/weekly_app_name.txt when that file ex
 owner's own name for it may be one the repo can't hold (D-042); else it's the repo's.
 
 The rest is build_store.py's: the ID swap, the export and the read-back of the ID from the
-finished file. The version to type is 0.3.<commits on the branch>, which rises with every commit.
+finished file. The version to type is 0.3.<when the commit was made> (beta_version).
 Upload it with 'Beta App' ticked, so only the owner's account sees it.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
@@ -69,6 +69,12 @@ def named(text, name):
     return text.replace(REPO_NAME, f">{escape(name)}</string>") if name else text
 
 
+def beta_version(committed):
+    """0.3.<ten-minute steps from 1 December 2026 to the commit>. Counting commits would go back
+    down when a branch is squash-merged."""
+    return f"0.3.{(committed - 1796083200) // 600}"
+
+
 def edit(path, change):
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
@@ -86,7 +92,7 @@ def build(key=bs.KEY, out=OUT):
         raise bs.StoreError(f"the developer key isn't at {key}.")
     app_id = read_api_id()
     commit = bs.git("rev-parse", "HEAD").strip()
-    version = "0.3." + bs.git("rev-list", "--count", commit).strip()
+    version = beta_version(int(bs.git("show", "-s", "--format=%ct", commit)))
     temp = tempfile.mkdtemp(prefix="pointtally_api_")
     source = os.path.join(temp, "src")
     checked = False

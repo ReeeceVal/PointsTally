@@ -73,10 +73,15 @@ module Tally {
         return index >= 0 && index + 1 < steps.size() ? steps[index + 1] as Number : -1;
     }
 
+    //! Whether two midnights name one day, also when the watch has since changed time zone.
+    function sameDay(a as Number, b as Number) as Boolean {
+        return (a - b).abs() < DAY / 2;
+    }
+
     function manualOn(manual as Array, day as Number) as Number {
         for (var i = 0; i < manual.size(); i++) {
             var entry = manual[i] as Array<Number>;
-            if (entry[0] == day) {
+            if (sameDay(entry[0], day)) {
                 return entry[1];
             }
         }

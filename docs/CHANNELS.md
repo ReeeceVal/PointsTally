@@ -40,7 +40,7 @@ separate app fed by the Personal API alone. `Build-Api-Beta.cmd` builds it from 
 out, merged or not, into `dist\store\weekly\WeeklyPoints.iq`, under the name in
 `~/.garmin/weekly_app_name.txt` if there is one. Its versions are 0.3.x (0.2.x before it had a
 branch of its own). Its log starts `OPEN,` and names the build (`+api.3f2a9c1`); the quality report
-doesn't read it.
+never picks it.
 
 ## Rules for agents
 

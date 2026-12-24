@@ -13,9 +13,13 @@ module Alert {
             var goal = Data.goal();
             var total = Tally.total(after);
             var week = (Data.list(Data.KEY_GLANCE)[Data.G_WEEK]) as Number;
-            var reached = total >= goal && Data.number(Data.KEY_GOAL_WEEK, 0) != week;
+            var told = Tally.sameDay(Data.number(Data.KEY_GOAL_WEEK, 0), week);
+            var reached = total >= goal && !told;
             if (reached) {
                 Data.put(Data.KEY_GOAL_WEEK, week);
+            } else if (told && total < goal) {
+                // An entry taken back or a higher goal: reaching it later is news again.
+                Data.put(Data.KEY_GOAL_WEEK, 0);
             }
             if (silent || !on()) {
                 return;
