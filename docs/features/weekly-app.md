@@ -96,7 +96,8 @@ Everything below is for the agent building this; the user doesn't need to read i
   target: the median of the five weeks before the week, to the quarter hour. No REM scores 45, or
   54 with 6 to 9 h of sleep. The programme's published examples are a floor.
 - The glance's dot sits right, half way down: the furthest spot the round screen shows wherever the
-  glance is in the list. The bars run past it, and the round screen may cut their ends. Past 24 h it's the hours (`26h`), past 99 h the days. What the user must fix
+  glance is in the list. The bars run past it, and the round screen may cut their ends. Each row's sign
+  comes before its numbers (the user's call). Past 24 h it's the hours (`26h`), past 99 h the days. What the user must fix
   stays in words. Sleep's total has no "about" there (the user's call), but does in the app.
 - The glance draws a stored total (`Data.KEY_SLEEP`), which the background brings up to date after
   each wake, so the glance loads no sleep rules.
