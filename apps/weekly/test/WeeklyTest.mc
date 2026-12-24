@@ -363,3 +363,15 @@ function manual_entrySurvivesAnotherTimeZone(logger as Logger) as Boolean {
     return Tally.manualOn(entries, moved) == 100 && Tally.manualOn(entries, moved + 86400) == 0
         && ManualInput.with(entries, moved, 0, 0).size() == 0;
 }
+
+(:test)
+function glance_lateIsShort(logger as Logger) as Boolean {
+    return Age.late(24 * 3600 - 1) == null && "24h".equals(Age.late(24 * 3600))
+        && "99h".equals(Age.late(100 * 3600 - 1)) && "5d".equals(Age.late(120 * 3600));
+}
+
+(:test)
+function glance_mixGoesFromOneColourToTheOther(logger as Logger) as Boolean {
+    return WeeklyGlance.mix(0x9050E8, 0xC48CFF, 0) == 0x9050E8 && WeeklyGlance.mix(0x000000, 0x804020, 128) == 0x402010
+        && WeeklyGlance.mix(0x804020, 0x000000, 128) == 0x402010;
+}

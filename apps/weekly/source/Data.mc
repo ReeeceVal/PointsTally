@@ -148,6 +148,11 @@ module Data {
         return statusOf(number(KEY_SYNCED, 0));
     }
 
+    //! What the user has to fix before the figures can be right, in words, or null.
+    function problem() as String? {
+        return key() == null || refused() || number(KEY_SYNCED, 0) == 0 || number(KEY_NO_STEPS, 0) == 1 ? status() : null;
+    }
+
     //! status() for figures that last came at `synced`, 0 for never.
     function statusOf(synced as Number) as String {
         if (key() == null) {

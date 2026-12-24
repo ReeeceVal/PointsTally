@@ -15,14 +15,14 @@
 
 ## Changes
 
-- The glance shows points out of the goal, and when it was last updated.
+- The glance shows points out of the goal, and a dot for how fresh they are.
 - It says so when there is no key, the key fails, or the phone is away.
 - Tapping opens this week's bar graph; swiping shows last week.
 - Tapping again lists the days, with Update now at the top.
 - A day opens manual points: 50, 100, 200 or 300.
 - One alert when Garmin reports points earned, or the goal is reached.
 - With a sleep goal set, swiping up shows the week's sleep estimate.
-- The glance then shows a slimmer sleep bar under the points.
+- The glance then shows activity and sleep as two equal rows.
 - Tapping that lists two weeks of nights, each with its ratings.
 
 ## Your call
@@ -35,6 +35,7 @@
 6. Sleep in this app or its own? **Decided (24 Dec):** this one, kept apart from the points.
 7. Where is the sleep goal set? **Decided (24 Dec):** watch or phone; last week keeps its own.
 8. A morning sleep alert? **Decided (24 Dec):** no.
+9. The dot? **Decided (24 Dec):** green under 2 hours, orange to 24, then red hours.
 
 ## Not doing
 
@@ -94,6 +95,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 - `SleepScore.mc` holds the ratings and the estimate, every value a constant. Bedtime
   target: the median of the five weeks before the week, to the quarter hour. No REM scores 45, or
   54 with 6 to 9 h of sleep. The programme's published examples are a floor.
+- The glance's dot sits right, half way down: the furthest spot the round screen shows wherever the
+  glance is in the list. Past 24 h it's the hours (`26h`), past 99 h the days. What the user must fix
+  stays in words. Sleep's total has no "about" there (the user's call), but does in the app.
 - The glance draws a stored total (`Data.KEY_SLEEP`), which the background brings up to date after
   each wake, so the glance loads no sleep rules.
 - A day without a night waits until a later night comes or two days pass, then has "No sleep recorded".
