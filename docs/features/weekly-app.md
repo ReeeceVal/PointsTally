@@ -101,6 +101,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 - The glance draws a stored total (`Data.KEY_SLEEP`), which the background brings up to date after
   each wake, so the glance loads no sleep rules.
 - A day without a night waits until a later night comes or two days pass, then has "No sleep recorded".
+- The sleep graph runs to 100, marked with a thin line, with a dashed one at 75 (the user's ask).
 - The estimate never says the goal is reached, and is never added to the points.
 
 ### Existing paths this mirrors

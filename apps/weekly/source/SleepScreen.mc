@@ -12,6 +12,9 @@ class SleepScreen extends WatchUi.View {
 
     const COLUMN_W = 22;
     const COLUMN_GAP = 12;
+    //! The score the dashed line marks, and the grey of the line at 100.
+    const PAR = 75;
+    const LINE = 0x555555;
 
     var week as WeekScreen;
     var today as Number = 0;
@@ -122,6 +125,18 @@ class SleepScreen extends WatchUi.View {
                 dc.fillRectangle(x, base - 3, COLUMN_W, 3);
             }
             x += COLUMN_W + COLUMN_GAP;
+        }
+        scale(dc, cx, base, full);
+    }
+
+    //! A thin line at the most a night can score, and a dashed one over the bars at a good one.
+    private function scale(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
+        var half = (7 * COLUMN_W + 6 * COLUMN_GAP) / 2 + 4;
+        dc.setColor(LINE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(cx - half, base - full, 2 * half, 1);
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        for (var x = cx - half; x < cx + half; x += 9) {
+            dc.fillRectangle(x, base - full * PAR / 100, 5, 1);
         }
     }
 }

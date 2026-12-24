@@ -210,6 +210,7 @@ it unless you have a reason not to.
 | `apps/glance/` | The watch app and its glance: the product |
 | `apps/widget/` | PointTally Widget for watches without glances; it compiles `apps/glance/`'s code and adds its own front screen |
 | `apps/api/` | PointTally API, a test build that asks Garmin's Personal API for each workout's exact heart rate; it compiles `apps/glance/`'s code (`-Project api`; `tools/api_key.py` puts your key in its settings file) |
+| `apps/weekly/` | Weekly Points, a separate, simple app on private trial, fed only by Garmin's Personal API (`Build-Api-Beta.cmd` builds its store file) |
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
