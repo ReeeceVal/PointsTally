@@ -90,8 +90,14 @@ class Sync {
         }, method(:onToken));
     }
 
+    //! Whether the token request's answer blames the key. A replaced key got 404 on the watch
+    //! (24 Dec), not 401. 408 and 429 pass by themselves.
+    static function refuses(code as Number) as Boolean {
+        return code >= 400 && code < 500 && code != 408 && code != 429;
+    }
+
     public function onToken(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
-        if (code == 401 || code == 403) {
+        if (refuses(code)) {
             Data.put(Data.KEY_REFUSED, [_key.hashCode(), Time.now().value()] as Array<Storage.ValueType>);
         }
         if (code != 200 || !(data instanceof String) || data.length() == 0) {
@@ -263,13 +269,24 @@ class Sync {
             Data.put(Data.KEY_NEXT, _offset);
         }
         var after = Tally.update();
-        // The week's points, and each day's steps with its points.
-        var line = "WEEK," + Tally.total(before) + "," + Tally.total(after);
-        for (var i = 0; i < after.size(); i++) {
-            line += "," + after[i][Tally.D_STEPS] + ":" + after[i][Tally.D_POINTS];
-        }
-        Data.log(line);
+        logWeek(before, after);
         Alert.check(before, after, first || _done != null);
+    }
+
+    //! The week's points, then each day's steps, points and what earned them (Tally.C_*), when
+    //! any of it changed: every wake's would push out the lines that say something.
+    private function logWeek(before as Array<Array<Number> >, after as Array<Array<Number> >) as Void {
+        var changed = false;
+        var line = "WEEK," + Tally.total(after);
+        for (var i = 0; i < after.size(); i++) {
+            var day = after[i];
+            changed = changed || day[Tally.D_STEPS] != before[i][Tally.D_STEPS]
+                || day[Tally.D_POINTS] != before[i][Tally.D_POINTS] || day[Tally.D_WHAT] != before[i][Tally.D_WHAT];
+            line += "," + day[Tally.D_STEPS] + ":" + day[Tally.D_POINTS] + ":" + day[Tally.D_WHAT];
+        }
+        if (changed || _done != null) {
+            Data.log(line);
+        }
     }
 
     private function finish(what as String, code as Number) as Void {

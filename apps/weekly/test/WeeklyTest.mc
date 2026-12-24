@@ -177,3 +177,9 @@ function data_logKeepsOneLineForRepeatedMisses(logger as Logger) as Boolean {
     }
     return lines.size() >= 4 && full.size() == Data.LOG_LINES && "2,SYNC,wake,nophone,0,0,4,35000".equals(lines[1] as String);
 }
+
+(:test)
+function sync_anyRefusalBlamesTheKeyButNotABusyServer(logger as Logger) as Boolean {
+    return Sync.refuses(401) && Sync.refuses(403) && Sync.refuses(404)
+        && !Sync.refuses(200) && !Sync.refuses(429) && !Sync.refuses(500) && !Sync.refuses(-104);
+}

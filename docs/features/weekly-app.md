@@ -54,7 +54,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 - [x] Reads the activity fields as Garmin sends them (unit tests; same method checked against 40 saved replies).
 - [x] Steps arrive from the live API (on the watch, 23 Dec: last week's total matched).
-- [ ] A background wake brings in a new workout and alerts once (on the watch).
+- [ ] A background wake alerts once when points rise (on the watch; wakes that update are proven).
 - [ ] An expired or wrong key says so, and a new one recovers (on the watch).
 
 ### Approach
@@ -92,3 +92,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   whole list and the steps in about 4 s; last week's total matched the store app's. Not shown yet:
   a background wake that updates, and an alert. The log lost its early lines, so it now keeps them,
   and logs each day's steps and points.
+- 24 Dec, on the watch (0.2.182): overnight, 23 of 23 logged wakes updated with the app closed,
+  about 30 minutes apart (two were skipped), with 32 KB free. A replaced key gets 404 from the token
+  request, not 401, so any 4xx but 408 and 429 now blames the key. The log says what earned each
+  day's points and when an alert goes out. Steps are as fresh as the phone's last sync.

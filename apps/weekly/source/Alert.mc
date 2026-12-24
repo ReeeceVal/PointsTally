@@ -21,11 +21,13 @@ module Alert {
                 return;
             }
             if (reached) {
+                Data.log("ALERT,goal," + total);
                 show("Goal reached!\n" + total + " / " + goal + " points", Rez.Drawables.AlertGoal);
                 return;
             }
             var body = earned(before, after, Data.list(Data.KEY_ACTS));
             if (body != null) {
+                Data.log("ALERT,points," + total);
                 show(body, body.find("steps") != null ? Rez.Drawables.AlertSteps : Rez.Drawables.AlertWorkout);
             }
         } catch (e) {

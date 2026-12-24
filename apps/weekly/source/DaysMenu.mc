@@ -125,6 +125,7 @@ class ManualInput extends WatchUi.Menu2InputDelegate {
         var from = Tally.weekStart(Time.today().value(), Tally.schema()) - 7 * Tally.DAY;
         var entries = with(Data.list(Data.KEY_MANUAL), _day, item.getId() as Number, from);
         Data.put(Data.KEY_MANUAL, entries as Array<Storage.ValueType>);
+        Data.log("MANUAL," + _day + "," + item.getId());
         // A goal this reaches is known already, so no alert for it later.
         Alert.check(_screen.days, Tally.update(), true);
         _screen.load();
