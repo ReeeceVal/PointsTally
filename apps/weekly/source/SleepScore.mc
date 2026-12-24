@@ -1,9 +1,12 @@
+import Toybox.Application;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.Time;
 
 //! The sleep programme's ratings, which Garmin's figures give as the programme shows them, and an
 //! estimate of its score out of 100, whose formula it doesn't publish (weekly-app). Every value
 //! that may need changing is a constant here.
+(:background)
 module SleepScore {
 
     enum {
@@ -150,6 +153,17 @@ module SleepScore {
             sum += scores[i] > 0 ? scores[i] : 0;
         }
         return sum;
+    }
+
+    //! Brings the glance's sleep figures up to date.
+    function update() as Void {
+        if (Data.sleepGoal() == 0) {
+            return;
+        }
+        var rows = Data.list(Nights.KEY_ROWS);
+        var week = Nights.week(Nights.today());
+        Data.put(Data.KEY_SLEEP, [Tally.weekStart(Time.today().value(), Tally.schema()),
+            total(scores(rows, week, target(rows, week)))] as Array<Application.Storage.ValueType>);
     }
 
     //! Whether a day with no sleep stored is settled: a later night has come, or Garmin still

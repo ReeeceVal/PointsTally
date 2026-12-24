@@ -22,6 +22,7 @@
 - A day opens manual points: 50, 100, 200 or 300.
 - One alert when Garmin reports points earned, or the goal is reached.
 - With a sleep goal set, swiping up shows the week's sleep estimate.
+- The glance then shows a slimmer sleep bar under the points.
 - Tapping that lists two weeks of nights, each with its ratings.
 
 ## Your call
@@ -64,7 +65,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [ ] A background wake alerts once when points rise (on the watch; wakes that update are proven).
 - [ ] An expired or wrong key says so, and a new one recovers (on the watch).
 
-- [ ] The first seven weeks of nights arrive when a sleep goal is set (on the watch).
+- [x] The first seven weeks of nights arrive when a sleep goal is set (on the watch, 24 Dec).
 - [ ] A background wake brings in last night (on the watch).
 - [ ] New nights score within about 5 of the programme's (on the watch, over a week).
 
@@ -88,9 +89,11 @@ Everything below is for the agent building this; the user doesn't need to read i
   `dailySleepSummariesByDate`: about 2.7 KB a night, up to 20 KB a week. The open app asks a week
   at a time, first for all seven, then for the last seven days, which Garmin can still change. A
   background wake asks for one missing night at a time, 3 at most, after the points are saved.
-- `SleepScore.mc` (app only) holds the ratings and the estimate, every value a constant. Bedtime
+- `SleepScore.mc` holds the ratings and the estimate, every value a constant. Bedtime
   target: the median of the five weeks before the week, to the quarter hour. No REM scores 45, or
   54 with 6 to 9 h of sleep. The programme's published examples are a floor.
+- The glance draws a stored total (`Data.KEY_SLEEP`), which the background brings up to date after
+  each wake, so the glance loads no sleep rules.
 - A day without a night waits until a later night comes or two days pass, then has "No sleep recorded".
 - The estimate never says the goal is reached, and is never added to the points.
 
@@ -119,5 +122,5 @@ Everything below is for the agent building this; the user doesn't need to read i
   day's points and when an alert goes out. Steps are as fresh as the phone's last sync.
 - 24 Dec, sleep: compared with the tested formula on 100 real nights kept outside the repo, 98 the
   same; one is capped at 100 and one raised to a published minimum, both meant. Ratings and targets
-  matched on all 100. Screens looked at in the simulator with made-up nights. No sleep request has
-  run on a watch yet.
+  matched on all 100. Screens looked at in the simulator with made-up nights. On the watch
+  (0.2.184) this week and last loaded, and the four scores with a known value were within 2.

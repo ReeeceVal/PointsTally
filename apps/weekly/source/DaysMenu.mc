@@ -40,7 +40,7 @@ class DaysMenu extends WatchUi.Menu2 {
     }
 
     private function sleepGoal() as String {
-        var goal = Nights.goal();
+        var goal = Data.sleepGoal();
         return goal > 0 ? goal + " points" : "Off";
     }
 

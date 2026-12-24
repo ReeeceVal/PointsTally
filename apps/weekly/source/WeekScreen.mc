@@ -35,6 +35,7 @@ class WeekScreen extends WatchUi.View {
     function load() as Void {
         start = Tally.weekStart(Time.today().value(), Tally.schema()) - age * 7 * Tally.DAY;
         days = Tally.week(start);
+        SleepScore.update();
         loads++;
         WatchUi.requestUpdate();
     }
@@ -62,7 +63,7 @@ class WeekScreen extends WatchUi.View {
 
     function synced(what as String) as Void {
         _sync = null;
-        if (Nights.goal() > 0) {
+        if (Data.sleepGoal() > 0) {
             logNights();
         }
         load();
@@ -191,7 +192,7 @@ class WeekInput extends WatchUi.BehaviorDelegate {
 
     //! Swipe up: back to this week, then sleep.
     public function onNextPage() as Boolean {
-        if (_screen.age == 0 && Nights.goal() > 0) {
+        if (_screen.age == 0 && Data.sleepGoal() > 0) {
             var sleep = new SleepScreen(_screen);
             WatchUi.pushView(sleep, new SleepInput(sleep), WatchUi.SLIDE_UP);
             return true;

@@ -16,6 +16,8 @@ module Data {
     const KEY_MANUAL = "manual";
     //! The glance's figures, in G_*: it loads no rule code.
     const KEY_GLANCE = "glance";
+    //! The glance's sleep figures: [the week's start as in G_WEEK, its estimated total].
+    const KEY_SLEEP = "sleep";
     //! When both the activities and the steps last came.
     const KEY_SYNCED = "synced";
     //! [token, expiry, the key's hash].
@@ -93,6 +95,16 @@ module Data {
         } catch (e) {
         }
         return value instanceof Number && value > 0 ? value : DEFAULT_GOAL;
+    }
+
+    //! The weekly sleep goal, 0 when sleep isn't used.
+    function sleepGoal() as Number {
+        var value = null;
+        try {
+            value = Properties.getValue("sleepGoal");
+        } catch (e) {
+        }
+        return value instanceof Number && value > 0 ? value : 0;
     }
 
     //! The user's key, without spaces or line ends round it, or null. Never logged or shown.

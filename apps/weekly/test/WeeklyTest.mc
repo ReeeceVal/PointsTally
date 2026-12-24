@@ -335,3 +335,11 @@ function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolea
 function sleep_goalListOpensAtTheGoal(logger as Logger) as Boolean {
     return SleepGoals.indexOf(300) == 1 && SleepGoals.indexOf(440) == 15 && SleepGoals.indexOf(0) == 16 && SleepGoals.indexOf(900) == 41;
 }
+
+(:test)
+function glance_sleepEndsWithItsWeek(logger as Logger) as Boolean {
+    var week = 1000 * 86400;
+    var stored = [week, 289] as Array;
+    return WeeklyGlance.sleep(stored, week + 6 * 86400) == 289 && WeeklyGlance.sleep(stored, week + 7 * 86400) == 0
+        && WeeklyGlance.sleep([] as Array, week) == 0;
+}

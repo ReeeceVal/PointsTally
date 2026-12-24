@@ -241,7 +241,7 @@ class Sync {
     }
 
     private function beginNights() as Void {
-        if (Nights.goal() == 0) {
+        if (Data.sleepGoal() == 0) {
             finish("ok", 200);
             return;
         }
@@ -252,6 +252,7 @@ class Sync {
     }
 
     private function askNights() as Void {
+        SleepScore.update();
         var first = null as Number?;
         if (_done != null) {
             first = _night <= _tonight ? _night : null;

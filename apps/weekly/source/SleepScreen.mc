@@ -292,7 +292,7 @@ class SleepGoalMenu extends WatchUi.Menu2 {
         for (var goal = SleepGoals.FIRST; goal <= SleepGoals.LAST; goal += SleepGoals.STEP) {
             addItem(new WatchUi.MenuItem(goal + " points", null, goal, null));
         }
-        setFocus(SleepGoals.indexOf(Nights.goal()));
+        setFocus(SleepGoals.indexOf(Data.sleepGoal()));
     }
 }
 

@@ -29,16 +29,6 @@ module Nights {
     //! How many days before a week its bedtime target is worked out from.
     const TARGET_DAYS = 35;
 
-    //! 0 when sleep isn't used.
-    function goal() as Number {
-        var value = null;
-        try {
-            value = Application.Properties.getValue("sleepGoal");
-        } catch (e) {
-        }
-        return value instanceof Number && value > 0 ? value : 0;
-    }
-
     function today() as Number {
         var info = Gregorian.info(new Time.Moment(Time.today().value() + 43200), Time.FORMAT_SHORT);
         return number(info.year as Number, info.month as Number, info.day as Number);
@@ -169,7 +159,7 @@ module Nights {
     //! a goal changed on a Saturday still leaves the week before its own.
     function keepGoals(today as Number) as Array<Number> {
         var stored = Data.list(KEY_GOALS);
-        var now = goals(stored, week(today), goal());
+        var now = goals(stored, week(today), Data.sleepGoal());
         if (stored.size() != 3 || stored[0] != now[0] || stored[1] != now[1]) {
             Data.put(KEY_GOALS, now as Array<Application.Storage.ValueType>);
         }
