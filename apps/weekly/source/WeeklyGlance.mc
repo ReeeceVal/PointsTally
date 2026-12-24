@@ -48,6 +48,8 @@ class WeeklyGlance extends WatchUi.GlanceView {
     const RIGHT = 86;
     //! The dot's radius.
     const DOT = 4;
+    //! The two rows' bars, in per cent of the height.
+    const THICK = 8;
     //! The ends of the sleep bar's gradient, either side of Palette.MANUAL.
     const DEEP = 0x9050E8;
     const LIGHT = 0xC48CFF;
@@ -71,11 +73,11 @@ class WeeklyGlance extends WatchUi.GlanceView {
             var from = r * 2 + 6;
             bolt(dc, r, h * y[1] / 100, r);
             figure(dc, from, h * y[0] / 100, Graphics.FONT_TINY, now[0], goal, "", colour);
-            tiles(dc, from, to, h * y[1] / 100, h * 10 / 100, now[0], now[1], goal,
+            tiles(dc, from, to, h * y[1] / 100, h * THICK / 100, now[0], now[1], goal,
                 reached ? Palette.GOAL_TODAY : Palette.WEEK, reached ? Palette.GOAL_TODAY : Palette.TODAY);
             moon(dc, r, h * y[3] / 100, r);
             figure(dc, from, h * y[2] / 100, Graphics.FONT_TINY, slept, sleepGoal, "", Graphics.COLOR_WHITE);
-            smooth(dc, from, to, h * y[3] / 100, h * 10 / 100, slept, sleepGoal);
+            smooth(dc, from, to, h * y[3] / 100, h * THICK / 100, slept, sleepGoal);
         } else {
             figure(dc, 0, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, " pts", colour);
             tiles(dc, 0, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now[0], now[1], goal,
@@ -138,21 +140,15 @@ class WeeklyGlance extends WatchUi.GlanceView {
     }
 
     //! Sleep's bar, without steps, since any total is possible: a pixel at a time from a deeper to
-    //! a lighter purple, with round ends.
+    //! a lighter purple.
     private function smooth(dc as Graphics.Dc, from as Number, to as Number, middle as Number, thick as Number,
             total as Number, goal as Number) as Void {
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(from, middle - 2, to - from, 4);
         var length = (to - from) * (total < goal ? total : goal) / goal;
-        var round = thick / 2 < length / 2 ? thick / 2 : length / 2;
         for (var i = 0; i < length; i++) {
-            var end = i < length - 1 - i ? i : length - 1 - i;
-            // How much the round end takes off at this column.
-            var cut = end < round ? round - Math.sqrt((round * round - (round - end) * (round - end)).toFloat()) : 0;
-            var half = (thick / 2 - cut).toNumber();
-            var part = i * 256 / (to - from);
-            dc.setColor(mix(DEEP, LIGHT, part), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(from + i, middle - half, 1, half * 2 > 0 ? half * 2 : 1);
+            dc.setColor(mix(DEEP, LIGHT, i * 256 / (to - from)), Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(from + i, middle - thick / 2, 1, thick);
         }
     }
 
