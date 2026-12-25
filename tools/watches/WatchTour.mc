@@ -84,11 +84,12 @@ module States {
 
 module Tour {
 
-    //! [state, screen] in the order they're shown.
+    //! [state, screen] in the order they're shown, the menus last (check.py, NO_MENUS).
     const SCREENS = [
-        [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"], [States.USUAL, "days"],
-        [States.USUAL, "nights"], [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
-        [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"]
+        [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
+        [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
+        [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
+        [States.USUAL, "days"], [States.USUAL, "nights"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;

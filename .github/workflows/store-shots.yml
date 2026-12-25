@@ -40,6 +40,7 @@ jobs:
           APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py shots 2>&1 | tee -a shots/log.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sed -i "s/\r$//" shots/screens.csv shots/log.txt
           git add -f shots
           git commit -qm "chore: take the simple app's store pictures [weekly-app]"
           git push
