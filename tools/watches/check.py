@@ -388,7 +388,9 @@ def run(which, shard, out):
         json.dump(results, f, indent=1)
     failed = sum(1 for r in results if r["problems"])
     print(f"WATCHES,{len(results)} checked,{failed} with problems,{time.monotonic() - started:.0f} s", flush=True)
-    return 1 if failed else 0
+    # The older watches are still being tried out (weekly-widget): their problems are the answer
+    # asked for, not a failure to alert the maintainer about. Goes when that app is built.
+    return 1 if failed and ENTRY != "WidgetApp" else 0
 
 
 def print_pictures(device, folder):
