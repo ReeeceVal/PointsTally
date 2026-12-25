@@ -1,5 +1,5 @@
 BUILD SUCCESSFUL
-capture: 9 screens in 13.5 s
+capture: 9 screens in 13.7 s
 watch-add.png: (697, 870), screen centre (339.0, 440.0)
 watch-days.png: (697, 870), screen centre (339.0, 440.0)
 watch-glance.png: (697, 870), screen centre (339.0, 440.0)
