@@ -24,11 +24,13 @@ module KeyCode {
 
     //! The white card's share of the screen, in per cent: the most that leaves room for a line of
     //! words above and below on a round one.
-    const CARD = 62;
+    const CARD = 64;
+    //! The least white round the code, in squares, on the black screen. Four is the standard's.
+    const MARGIN = 2;
 
-    //! A square's side on a screen `side` wide, with white at least a square wide round the code.
+    //! A square's side on a screen `side` wide, with at least MARGIN of white round the code.
     function square(side as Number) as Number {
-        return side * CARD / 100 / (SIZE + 2);
+        return side * CARD / 100 / (SIZE + 2 * MARGIN);
     }
 
     function dark(row as Number, column as Number) as Boolean {
@@ -87,7 +89,8 @@ class KeyScreen extends WatchUi.View {
         Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, "No Garmin key", center);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, "Scan to set up", center);
-        Page.startMark(dc);
+        // Further out than on the pages, which have a ring there: it must stay clear of the card.
+        Page.startMark(dc, 14);
     }
 
     //! On to the week, once: the settings can change after the user has gone there.

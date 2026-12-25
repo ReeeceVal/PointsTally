@@ -592,6 +592,6 @@ function keyCode_hasItsThreeCorners(logger as Logger) as Boolean {
 
 (:test)
 function keyCode_squaresFillTheCard(logger as Logger) as Boolean {
-    // The vivoactive 5, the smallest round screen and the largest.
-    return KeyCode.square(390) == 7 && KeyCode.square(218) == 4 && KeyCode.square(480) == 9;
+    // The vivoactive 5, the smallest round screen, and one whose squares had to shrink for the margin.
+    return KeyCode.square(390) == 7 && KeyCode.square(218) == 4 && KeyCode.square(454) == 8;
 }

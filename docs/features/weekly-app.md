@@ -111,7 +111,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - **No key** (#261, `KeyScreen.mc`): the app opens on a code for the key guide, only with no key at all:
   a refused one keeps its words (the user's call, 25 Dec). Back or a swipe goes to the week, and so
   does a key arriving. Tapping, or Start, also sends the guide to the phone. The address is fixed in
-  the code, so the page must stay where it is.
+  the code, so the page must stay where it is. On the Instinct Crossover AMOLED the watch's own
+  hands may cover the code; Start still sends the guide.
 
 ### Existing paths this mirrors
 
