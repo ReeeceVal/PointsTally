@@ -41,7 +41,6 @@ jobs:
           cat shots/log.txt
           sudo chown -R "$USER" shots
           python3 -m pip install -q pillow numpy
-          ls -la "$RUNNER_TEMP"/ciq/Garmin/ConnectIQ/Devices/*/ | tee -a shots/log.txt
           for device in venux1 venu445mm instinct3amoled50mm; do
             APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py "shots/$device" "$device" 2>&1 | tee -a shots/log.txt
           done
