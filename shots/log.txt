@@ -1,27 +1,5 @@
 BUILD SUCCESSFUL
-capture: 9 screens in 13.6 s
-BUILD SUCCESSFUL
-capture: 9 screens in 13.7 s
-BUILD SUCCESSFUL
-capture: 9 screens in 13.6 s
-watch-add.png: (639, 666), screen centre (320.0, 333.0)
-watch-days.png: (639, 666), screen centre (320.0, 333.0)
-watch-glance.png: (639, 666), screen centre (320.0, 333.0)
-watch-last.png: (639, 666), screen centre (320.0, 333.0)
-watch-middle.png: (639, 666), screen centre (320.0, 333.0)
-watch-night.png: (639, 666), screen centre (320.0, 333.0)
-watch-nights.png: (639, 666), screen centre (320.0, 333.0)
-watch-sleep.png: (639, 666), screen centre (320.0, 333.0)
-watch-week.png: (639, 666), screen centre (320.0, 333.0)
-watch-add.png: (650, 902), screen centre (325.0, 450.0)
-watch-days.png: (650, 902), screen centre (325.0, 450.0)
-watch-glance.png: (650, 902), screen centre (325.0, 450.0)
-watch-last.png: (650, 902), screen centre (325.0, 450.0)
-watch-middle.png: (650, 902), screen centre (325.0, 450.0)
-watch-night.png: (650, 902), screen centre (325.0, 450.0)
-watch-nights.png: (650, 902), screen centre (325.0, 450.0)
-watch-sleep.png: (650, 902), screen centre (325.0, 450.0)
-watch-week.png: (650, 902), screen centre (325.0, 450.0)
+capture: 9 screens in 13.5 s
 watch-add.png: (697, 870), screen centre (339.0, 440.0)
 watch-days.png: (697, 870), screen centre (339.0, 440.0)
 watch-glance.png: (697, 870), screen centre (339.0, 440.0)
