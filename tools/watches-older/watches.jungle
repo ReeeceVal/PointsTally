@@ -4,9 +4,8 @@
 project.manifest = gen/manifest.xml
 
 full = ../../apps/glance/gen/shared;../../apps/glance/source/Marks.mc;../../apps/glance/source/Palette.mc;../../apps/weekly/source/Data.mc;../../apps/weekly/source/DaysMenu.mc;../../apps/weekly/source/Goals.mc;../../apps/weekly/source/Nights.mc;../../apps/weekly/source/Page.mc;../../apps/weekly/source/Reply.mc;../../apps/weekly/source/Short.mc;../../apps/weekly/source/SleepScore.mc;../../apps/weekly/source/SleepScreen.mc;../../apps/weekly/source/Sync.mc;../../apps/weekly/source/Tally.mc;../../apps/weekly/source/WeekScreen.mc;../watches/Draw.mc;../../apps/weekly-widget/source;../../apps/weekly-widget/front;../../apps/weekly-widget/full;../../apps/weekly-widget/carousel;../../apps/weekly-widget/wake;../watches/WatchTour.mc;app;tour-full
-wakeGlance = ../../apps/weekly-widget/gen/wake;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/light/LightGlance.mc;../../apps/weekly-widget/wake;../../apps/weekly-widget/wake-glance;gen/wake;app;glance;tour-wake-glance
-openGlance = ../../apps/weekly-widget/gen/open;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/light/LightGlance.mc;../../apps/weekly-widget/open-glance;gen/open;app;glance;tour-open-glance
-openCarousel = ../../apps/weekly-widget/gen/open;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/open-carousel;gen/open;app;tour-open-carousel
+openGlance = ../../apps/weekly-widget/gen;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/light/LightGlance.mc;../../apps/weekly-widget/open-glance;gen/tour;app;glance;tour-open-glance
+openCarousel = ../../apps/weekly-widget/gen;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/open-carousel;gen/tour;app;tour-open-carousel
 amoled = ../../apps/glance/palette/amoled;../../apps/weekly/screen/amoled
 mip = ../../apps/glance/palette/mip;../../apps/weekly/screen/mip
 base.sourcePath = $(full);$(mip)
@@ -26,10 +25,10 @@ venud.sourcePath = $(full);$(amoled)
 vivoactive3m.sourcePath = $(full);$(mip)
 vivoactive3mlte.sourcePath = $(full);$(mip)
 approachs62.sourcePath = $(full);$(mip)
-fr945lte.sourcePath = $(wakeGlance)
-fr245m.sourcePath = $(wakeGlance)
-fr745.sourcePath = $(wakeGlance)
-fr945.sourcePath = $(wakeGlance)
+fr945lte.sourcePath = $(openGlance)
+fr245m.sourcePath = $(openGlance)
+fr745.sourcePath = $(openGlance)
+fr945.sourcePath = $(openGlance)
 descentg1.sourcePath = $(openGlance)
 descentmk2.sourcePath = $(openGlance)
 descentmk2s.sourcePath = $(openGlance)

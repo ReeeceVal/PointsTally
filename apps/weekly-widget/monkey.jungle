@@ -1,17 +1,15 @@
 project.manifest = manifest.xml
 
 # Weekly Points for older watches (weekly-widget): Weekly Points' own sources, not a copy, listed
-# one by one to leave out what Connect IQ 3 doesn't have (its app class, glance and alerts). Four
+# one by one to leave out what Connect IQ 3 doesn't have (its app class, glance and alerts). Three
 # kinds of watch, by whether they have a glance list and whether the background has 64 KB:
 #   full           a list of full-screen widgets, updated in the background
-#   wakeGlance     a 32 KB glance, updated in the background
 #   openGlance     a 32 KB glance, updated when the app opens
 #   openCarousel   full-screen widgets, updated when the app opens
-# The last three compile tools/gen_weekly_light.py's copies, which says why.
+# The last two compile tools/gen_weekly_light.py's copies, which says why.
 full = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../weekly/source/Data.mc;../weekly/source/DaysMenu.mc;../weekly/source/Goals.mc;../weekly/source/Nights.mc;../weekly/source/Page.mc;../weekly/source/Reply.mc;../weekly/source/Short.mc;../weekly/source/SleepScore.mc;../weekly/source/SleepScreen.mc;../weekly/source/Sync.mc;../weekly/source/Tally.mc;../weekly/source/WeekScreen.mc;../weekly/source/Draw.mc;source;front;full;carousel;wake
-wakeGlance = gen/wake;light/Opening.mc;front;../weekly/source/Draw.mc;light/LightGlance.mc;wake;wake-glance
-openGlance = gen/open;light/Opening.mc;front;../weekly/source/Draw.mc;light/LightGlance.mc;open-glance
-openCarousel = gen/open;light/Opening.mc;front;../weekly/source/Draw.mc;open-carousel
+openGlance = gen;light/Opening.mc;front;../weekly/source/Draw.mc;light/LightGlance.mc;open-glance
+openCarousel = gen;light/Opening.mc;front;../weekly/source/Draw.mc;open-carousel
 amoled = ../glance/palette/amoled;../weekly/screen/amoled
 mip = ../glance/palette/mip;../weekly/screen/mip
 base.sourcePath = $(full);$(mip)
@@ -30,10 +28,10 @@ venud.sourcePath = $(full);$(amoled)
 vivoactive3m.sourcePath = $(full);$(mip)
 vivoactive3mlte.sourcePath = $(full);$(mip)
 approachs62.sourcePath = $(full);$(mip)
-fr945lte.sourcePath = $(wakeGlance)
-fr245m.sourcePath = $(wakeGlance)
-fr745.sourcePath = $(wakeGlance)
-fr945.sourcePath = $(wakeGlance)
+fr945lte.sourcePath = $(openGlance)
+fr245m.sourcePath = $(openGlance)
+fr745.sourcePath = $(openGlance)
+fr945.sourcePath = $(openGlance)
 descentg1.sourcePath = $(openGlance)
 descentmk2.sourcePath = $(openGlance)
 descentmk2s.sourcePath = $(openGlance)
