@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks Weekly Points on many watches (many-watches): tools/watches/check.py says what. ci.yml's
+# Checks Weekly Points on many watches (#022): tools/watches/check.py says what. ci.yml's
 # "Many watches (weekly)" job runs this inside the same image as monkeyc.sh, and only when asked.
 # The signing key is a throwaway made by the workflow; the real one never leaves the dev PC.
 set -uo pipefail

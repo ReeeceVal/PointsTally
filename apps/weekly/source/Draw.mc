@@ -1,7 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 
-//! The one way the app draws text (many-watches). The watch checks build swaps this module for
+//! The one way the app draws text (#022). The watch checks build swaps this module for
 //! one that also prints where each text went (tools/watches/Draw.mc), so a text that runs off a
 //! screen or into another is found on every watch without looking at each one.
 (:glance, :plainText)

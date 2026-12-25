@@ -1,0 +1,74 @@
+# 022 — Weekly Points on many watches
+
+**Issue:** #94
+**Roadmap:** `022` · **Area:** platform · **Branch:** `br/project-thread-uzv8km`
+
+## In short
+
+- Weekly Points runs on every recent Garmin watch, not only the vivoactive 5.
+
+## Where it sits
+
+- Needs first: Weekly Points (#256), which is merged.
+- Affects: the vivoactive 5 keeps its look; its lists gain two rows.
+- Next: a private beta on these watches. Older watches are #258.
+
+## Changes
+
+- The app works on the newer watches: Forerunner, fenix, epix, Venu, vivoactive, Instinct.
+- Every screen sizes itself to the watch and its fonts.
+- On a small glance the gradient goes first, then the signs, then the bars.
+- Both rows, their numbers and their goals always stay.
+- Up and Down move between last week, this week and sleep.
+- Start opens the page's list, with Update now at the top.
+- Back returns to this week, then closes the app.
+- Both weekly goals can be set on the watch.
+- Watches with Up and Down buttons show page dots and a mark by Start.
+
+## Your call
+
+1. Which watches? **Decided (25 Dec):** the newer ones, about 70.
+2. What gives way when it's tight? **Decided (25 Dec):** gradient, signs, then bars.
+3. Buttons? **Decided (25 Dec):** a sensible structure, thought through for button users.
+4. When do the checks run? **Decided (24 Dec):** only by hand, on GitHub.
+
+## Not doing
+
+- Older watches without glances or with half the memory (#258).
+- A tuned design for each model.
+
+## Risks
+
+- Real watches: only the vivoactive 5 has been worn; the rest are simulator checks.
+- Existing installs: none affected; settings and data stay as they are.
+
+## Done when
+
+- Every listed watch builds, starts and shows every screen with nothing cut off.
+- One page of pictures shows each kind of watch.
+
+---
+
+## For the builder
+
+Everything below is for the agent building this; the user doesn't need to read it.
+
+### Navigation
+
+One column of pages, the same for buttons and touch. This week is home.
+
+| Where | Up / swipe down | Down / swipe up | Start / tap | Back / swipe right |
+|---|---|---|---|---|
+| Last week | stays | this week | last week's list | this week |
+| This week | last week | sleep, with a sleep goal | this week's list | closes the app |
+| Sleep | this week | stays | the nights' list | this week |
+| A list | up a row | down a row | opens the row | the page |
+| A night | - | - | - | the nights' list |
+
+- This week's list: Update now, the days (each opens its manual points), Points goal, Sleep goal,
+  Version. The nights' list: Update now, this week's nights, last week's total and nights.
+- So each thing is Start plus rows of one list: no hidden long press. Holding Up (the menu
+  action) opens the same list as Start, since some users try that first.
+- Before this, Back closed the app from last week but not from sleep.
+- Page dots and the Start mark show only on watches with an Up button (`BUTTON_INPUT_UP`), as
+  Garmin's own apps do there. Many of those also have touch, so touch isn't the test.

@@ -317,7 +317,7 @@ jobs:
           path: tools/screens/bin/result.txt
           retention-days: 14
 
-  # Weekly Points on many watches (many-watches): builds, launches, texts that don't fit, memory,
+  # Weekly Points on many watches (#022): builds, launches, texts that don't fit, memory,
   # and a page of pictures. Never on a push or a PR, only by hand:
   #   gh workflow run ci.yml --ref <branch> -f weekly-watches=types
   weekly-watches:
@@ -360,6 +360,37 @@ jobs:
             tools/watches/bin/pictures/
             tools/watches/bin/results-*.json
           if-no-files-found: ignore
+          retention-days: 14
+
+  # One page of every checked watch's screens, a row a watch, to look at.
+  weekly-watches-page:
+    name: Many watches page
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.weekly-watches != ''
+    needs: weekly-watches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Put the pictures on one page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+        run: |
+          mkdir all
+          for n in 1 2 3 4 5 6; do
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "weekly-watches-$n" -D "part$n" && cp -r "part$n"/. all/
+          done
+          python3 tools/watches/check.py --sheet all
+      - name: Upload the page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-watches-page
+          path: all/contact*.png
           retention-days: 14
 
   # Its own check, so a screens-only red reads as "look and approve", not "broken" (ROADMAP

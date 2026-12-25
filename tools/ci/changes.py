@@ -64,7 +64,7 @@ APP_INPUTS = {
     "widget": ("apps/widget/",) + _GLANCE_SOURCE,
     "api": ("apps/api/",) + _GLANCE_SOURCE,
     # Weekly Points (weekly-app) takes the rules, two source files and the resources of the glance app.
-    "weekly": ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/amoled/",
+    "weekly": ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/",
                "apps/glance/resources/", "apps/glance/channel/beta/", "apps/glance/gen/", "shared/", "tools/gen_shared.py"),
 }
 # The simulator jobs' own machinery, which every app runs through.
@@ -281,7 +281,7 @@ def ci_outputs(event_name, event, app=None):
             tested = tested_as_pr(commits[1])
             if tested:
                 apps, powershell, store = [], False, False
-    # A run asked for the many-watches check of Weekly Points does only that (many-watches).
+    # A run asked for the #022 check of Weekly Points does only that (#022).
     if event_name == "workflow_dispatch" and (event.get("inputs") or {}).get("weekly-watches"):
         apps, powershell, store = [], False, False
     # The release sweep: a release runs every app and the store export whatever it changed, so

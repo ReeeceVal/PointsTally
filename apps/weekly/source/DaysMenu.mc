@@ -3,8 +3,8 @@ import Toybox.Lang;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-//! Update now, then the week's days, newest first, each with what earned its points. A day
-//! opens its manual entry.
+//! Update now, then the week's days, newest first, each with what earned its points, then the
+//! goals. A day opens its manual entry.
 class DaysMenu extends WatchUi.Menu2 {
 
     private var _screen as WeekScreen;
@@ -19,12 +19,17 @@ class DaysMenu extends WatchUi.Menu2 {
                 addItem(new WatchUi.MenuItem(title(i), detail(i), i, null));
             }
         }
+        addItem(new WatchUi.MenuItem("Points goal", Data.goal() + " points", :points, null));
         addItem(new WatchUi.MenuItem("Sleep goal", sleepGoal(), :sleep, null));
         addItem(new WatchUi.MenuItem("Version", Build.shown(), :version, null));
     }
 
-    //! Back from a manual entry: the days as they are now.
+    //! Back from a manual entry or a goal: the rows as they are now.
     public function onShow() as Void {
+        var points = getItem(findItemById(:points));
+        if (points != null) {
+            points.setSubLabel(Data.goal() + " points");
+        }
         var sleep = getItem(findItemById(:sleep));
         if (sleep != null) {
             sleep.setSubLabel(sleepGoal());
@@ -84,7 +89,9 @@ class DaysInput extends WatchUi.Menu2InputDelegate {
             _screen.sync();
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         } else if (id == :sleep) {
-            WatchUi.pushView(new SleepGoalMenu(), new SleepGoalInput(_screen), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP), WatchUi.SLIDE_LEFT);
+        } else if (id == :points) {
+            WatchUi.pushView(new GoalMenu(Goals.POINTS, Data.goal()), new GoalInput(_screen, Goals.POINTS), WatchUi.SLIDE_LEFT);
         } else if (id instanceof Number) {
             var day = _screen.start + id * Tally.DAY;
             WatchUi.pushView(new ManualMenu(day), new ManualInput(_screen, day), WatchUi.SLIDE_LEFT);

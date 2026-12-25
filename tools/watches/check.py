@@ -1,4 +1,4 @@
-"""Check Weekly Points on many watches at once, without looking at each (many-watches).
+"""Check Weekly Points on many watches at once, without looking at each (#022).
 
     python3 tools/watches/check.py [types | all | <id>,<id>,...] [--shard 1/4] [--out <dir>]
     python3 tools/watches/check.py --sheet <dir>        # one page from every shard's results
@@ -156,6 +156,18 @@ def launch(prg, device, glance):
     return "didn't start" if status == simrun.NOT_STARTED else None
 
 
+def find_face(fb):
+    """cap.find_face, waiting while the simulator still draws the watch, or None."""
+    deadline = time.monotonic() + 1.2
+    while time.monotonic() < deadline:
+        time.sleep(cap.SETTLE_S)
+        try:
+            return cap.find_face(fb)
+        except RuntimeError:
+            continue
+    return None
+
+
 class Tour:
     """One watch's two tours: its pictures, texts, memory and problems."""
 
@@ -186,8 +198,7 @@ class Tour:
         elif kind == "AREA":
             self.area = tuple(int(n) for n in rest.split(","))
         elif kind == "CALIBRATE":
-            time.sleep(cap.SETTLE_S)
-            self.face = cap.find_face(self.fb)
+            self.face = find_face(self.fb)
         elif kind == "TEXT":
             x, y, w, h, words = rest.split(",", 4)
             self.texts.append((int(x), int(y), int(w), int(h), words))
@@ -258,6 +269,7 @@ def report(result):
     used, total = result.get("used", {}), result.get("total", {})
     memory = [f"{k} {used[k] / 1024:.1f} of {total[k] / 1024:.1f} KB" for k in used if total.get(k)]
     print("WATCH," + ",".join([result["device"], "FAILED" if result["problems"] else "ok", *memory]), flush=True)
+    print("INFO," + json.dumps({k: v for k, v in result.items() if k not in ("problems", "used", "total")}), flush=True)
     for problem in result["problems"]:
         print(f"PROBLEM,{result['device']},{problem}", flush=True)
 

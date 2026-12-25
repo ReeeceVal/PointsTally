@@ -335,8 +335,12 @@ function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolea
 }
 
 (:test)
-function sleep_goalListOpensAtTheGoal(logger as Logger) as Boolean {
-    return SleepGoals.indexOf(300) == 1 && SleepGoals.indexOf(440) == 15 && SleepGoals.indexOf(0) == 16 && SleepGoals.indexOf(900) == 41;
+function goals_listsOpenAtTheGoal(logger as Logger) as Boolean {
+    var sleep = Goals.SLEEP;
+    var points = Goals.POINTS;
+    return Goals.indexOf(sleep, 300) == 1 && Goals.indexOf(sleep, 440) == 15 && Goals.indexOf(sleep, 0) == 16
+        && Goals.indexOf(sleep, 900) == 41 && Goals.indexOf(points, 50) == 0 && Goals.indexOf(points, 600) == 11
+        && Goals.indexOf(points, 9000) == 41;
 }
 
 (:test)
@@ -374,4 +378,13 @@ function glance_lateIsShort(logger as Logger) as Boolean {
 function glance_mixGoesFromOneColourToTheOther(logger as Logger) as Boolean {
     return WeeklyGlance.mix(0x9050E8, 0xC48CFF, 0) == 0x9050E8 && WeeklyGlance.mix(0x000000, 0x804020, 128) == 0x402010
         && WeeklyGlance.mix(0x804020, 0x000000, 128) == 0x402010;
+}
+
+// The glance's room on real watches: [height, the FONT_TINY height, the FONT_XTINY height].
+
+(:test)
+function glance_rowsFitTheirHeight(logger as Logger) as Boolean {
+    // Large letters with bars, small ones with bars, then small ones alone.
+    return GlanceRows.fits(141, 43, 11, 20) && !GlanceRows.fits(63, 30, 5, 17) && GlanceRows.fits(63, 19, 5, 17)
+        && !GlanceRows.fits(50, 30, 4, 17);
 }

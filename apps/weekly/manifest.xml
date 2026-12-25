@@ -1,7 +1,8 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
     <!-- Weekly Points (weekly-app): the week's points from Garmin's Personal API alone. Its own
-         app ID, so its own data. The vivoactive 5 only while it's the owner's beta. -->
+         app ID, so its own data. Every watch on Connect IQ 5.0 or later whose glance and background get 64 KB
+         (#022, docs/DEVICE_SUPPORT.md); tools/watches/check.py checks them. -->
     <iq:application id="c2a7d90e51f84b6da3907be4186f2c5b" type="watch-app" name="@Strings.AppName" entry="WeeklyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
         <iq:products>
             <iq:product id="approachs50"/>
@@ -58,10 +59,7 @@
             <iq:product id="fr970"/>
             <iq:product id="instinct3amoled45mm"/>
             <iq:product id="instinct3amoled50mm"/>
-            <iq:product id="instinct3solar45mm"/>
             <iq:product id="instinctcrossoveramoled"/>
-            <iq:product id="instincte40mm"/>
-            <iq:product id="instincte45mm"/>
             <iq:product id="marq2"/>
             <iq:product id="marq2aviator"/>
             <iq:product id="venu2"/>

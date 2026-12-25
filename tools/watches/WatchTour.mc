@@ -6,7 +6,7 @@ import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-//! The watch checks build's tour (many-watches). tools/watches/check.py launches it twice on each
+//! The watch checks build's tour (#022). tools/watches/check.py launches it twice on each
 //! watch, as an app and as a glance, since the simulator wipes Storage when it changes between
 //! them. Each screen is drawn from made-up figures, the longest that can turn up, and prints
 //! SCREEN,<state>,<screen>,<used>,<total bytes> once it's drawn. check.py takes its picture
@@ -94,7 +94,7 @@ module Tour {
     var timer as Timer.Timer? = null;
     var index as Number = -1;
     var seeded as Number = -1;
-    //! 0 to show the next screen, 1 to print it, 2 to hold it for the picture.
+    //! 0 to show the next screen, 1 to print it, 2 or more to hold it for the picture.
     var phase as Number = 1;
 
     function start() as Void {
@@ -120,11 +120,12 @@ module Tour {
             } else {
                 States.print(SCREENS[index][0], SCREENS[index][1]);
             }
-            phase = 2;
+            // The face is looked for once, so it stays a while.
+            phase = index < 0 ? 8 : 2;
             return;
         }
-        if (phase == 2) {
-            phase = 0;
+        if (phase > 0) {
+            phase = phase > 2 ? phase - 1 : 0;
             return;
         }
         index++;

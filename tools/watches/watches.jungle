@@ -1,4 +1,4 @@
-# The watch checks build of Weekly Points (many-watches): the app's sources with the tour here as
+# The watch checks build of Weekly Points (#022): the app's sources with the tour here as
 # its entry and the Draw here in place of the app's (:plainText) one. Built by
 # tools/watches/check.py for one watch at a time, never shipped. gen/manifest.xml is the app's
 # manifest with WatchTourApp as its entry (check.py writes it). The palettes follow
@@ -6,6 +6,10 @@
 project.manifest = gen/manifest.xml
 
 sources = ../../apps/glance/gen/shared;../../apps/glance/source/Marks.mc;../../apps/glance/source/Palette.mc;../../apps/weekly/source;.
-base.sourcePath = $(sources);../../apps/glance/palette/amoled
+base.sourcePath = $(sources);../../apps/glance/palette/amoled;../../apps/weekly/screen/amoled
+round-218x218.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/weekly/screen/mip
+round-240x240.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/weekly/screen/mip
+round-260x260.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/weekly/screen/mip
+round-280x280.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/weekly/screen/mip
 base.resourcePath = ../../apps/glance/resources;../../apps/weekly/resources
 base.excludeAnnotations = plainText

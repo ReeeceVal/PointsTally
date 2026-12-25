@@ -4,5 +4,11 @@ project.manifest = manifest.xml
 # copies) and the glance app's colours and marks, and nothing else of the glance app's code: no
 # rebuild, no heart-rate questions, no journal. Its phone settings and icons are the glance
 # app's, with its own words on top (the later resource path wins).
-base.sourcePath = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../glance/palette/amoled;source;test;../../shared/test
+sources = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;source;test;../../shared/test
+base.sourcePath = $(sources);../glance/palette/amoled;screen/amoled
+# The screens with 64 colours (MIP), by size, which no full-colour watch has (#022).
+round-218x218.sourcePath = $(sources);../glance/palette/mip;screen/mip
+round-240x240.sourcePath = $(sources);../glance/palette/mip;screen/mip
+round-260x260.sourcePath = $(sources);../glance/palette/mip;screen/mip
+round-280x280.sourcePath = $(sources);../glance/palette/mip;screen/mip
 base.resourcePath = ../glance/resources;../glance/channel/beta/56;resources
