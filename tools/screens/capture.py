@@ -47,6 +47,8 @@ else:
 _window = None
 # The calibration screen's colour (ScreenTour.mc), which nothing else on the window uses.
 CALIBRATION = (0xFF, 0x00, 0xFF)
+# Some watches' pictures lie over the screen like glass and turn that into fd01fd.
+NEARLY = bytes(0 if v < 6 else 255 if v > 249 else v for v in range(256))
 # How long a screen must stay the same before it's taken, and the longest to wait for that. A
 # screen still changing after that is reported, not saved: a frame caught mid-draw would only
 # be a puzzling CHANGED, or worse, an approved image of half a screen (ROADMAP #045).
@@ -125,7 +127,7 @@ class CurrentWindow:
 def find_face(fb):
     """The watch face's box and mask, from the calibration screen: (x, y, size, mask)."""
     width, height = min(fb.width, 1600), min(fb.height, 1600)
-    pixels = fb.read(0, 0, width, height)
+    pixels = fb.read(0, 0, width, height).translate(NEARLY)
     target = bytes(CALIBRATION)
     xs, ys = [], []
     for y in range(height):
@@ -144,7 +146,7 @@ def find_face(fb):
         raise RuntimeError("no calibration screen in the framebuffer")
     x, y = min(xs), min(ys)
     size = max(max(xs) - x, max(ys) - y) + 1
-    face = fb.read(x, y, size, size)
+    face = fb.read(x, y, size, size).translate(NEARLY)
     mask = bytes(1 if face[i:i + 3] == target else 0 for i in range(0, len(face), 3))
     return x, y, size, mask
 
