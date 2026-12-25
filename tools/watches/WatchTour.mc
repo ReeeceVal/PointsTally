@@ -159,7 +159,9 @@ module Tour {
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
-            view = new DaysMenu(week);
+            var plain = new WatchUi.Menu2({:title => "Plain"});
+            plain.addItem(new WatchUi.MenuItem("One", null, 1, null));
+            view = plain;
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
