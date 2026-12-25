@@ -153,6 +153,10 @@ module Tour {
         } else if (!name.equals("week")) {
             view = Extra.view(name, week);
         }
+        if (view instanceof WatchUi.Menu2 && Extra.PUSH_MENUS) {
+            WatchUi.pushView(view, input, WatchUi.SLIDE_IMMEDIATE);
+            return;
+        }
         WatchUi.switchToView(view, input, WatchUi.SLIDE_IMMEDIATE);
     }
 

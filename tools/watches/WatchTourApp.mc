@@ -29,6 +29,7 @@ class WatchTourApp extends WeeklyApp {
 //! No screens of its own: every one of Weekly Points' is in Tour.SCREENS.
 module Extra {
 
+    const PUSH_MENUS = false;
     const SCREENS = [] as Array<[Number, String]>;
 
     function view(name as String, week as WeekScreen) as WatchUi.Views {

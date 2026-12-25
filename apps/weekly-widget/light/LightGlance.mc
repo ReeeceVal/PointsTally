@@ -42,7 +42,8 @@ class LightGlance extends WatchUi.GlanceView {
         if (synced == 0) {
             return "Open to update";
         }
-        return Application.Storage.getValue("nosteps") == 1 ? "No steps" : null;
+        var none = Application.Storage.getValue("nosteps");
+        return none instanceof Number && none == 1 ? "No steps" : null;
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
