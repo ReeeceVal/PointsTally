@@ -179,6 +179,7 @@ def launch(prg, device, glance):
             break
     crash = crash_in(lines)
     if crash:
+        print(f"CRASHED,{device},launch," + " | ".join(lines[-12:]).replace("\n", " / "), flush=True)
         return f"crashed at launch: {crash}"
     return "didn't start" if status == simrun.NOT_STARTED else None
 
