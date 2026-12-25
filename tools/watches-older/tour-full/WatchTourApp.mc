@@ -5,17 +5,15 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-//! The tour's entry for Weekly Points on older watches (tools/watches/WatchTour.mc says what the
-//! tour is), less the glance (tour-glance/, tour-carousel/). It also runs one background wake,
-//! since half of these watches have only 32 KB for it.
+//! The tour's entry (tools/watches/WatchTour.mc). It registers no wake of the app's own, which would
+//! rewrite the tour's figures.
 (:background, :glance)
-class TourBase extends WidgetApp {
+class WatchTourApp extends WidgetApp {
 
     public function initialize() {
         WidgetApp.initialize();
     }
 
-    //! Not the app's own registration: its wake would rewrite the tour's figures.
     public function onStart(state as Dictionary?) as Void {
     }
 
@@ -67,16 +65,5 @@ class TourService extends System.ServiceDelegate {
         SleepScore.update();
         say("sleep");
         Background.exit(null);
-    }
-}
-
-//! The front screen of a watch without glances, in every state.
-module Extra {
-
-    const SCREENS = [[States.USUAL, "front"], [States.MOST, "front"], [States.PROBLEM, "front"], [States.ACTIVITY, "front"],
-        [States.NO_KEY, "front"]] as Array<[Number, String]>;
-
-    function view(name as String, week as WeekScreen) as WatchUi.Views {
-        return new FrontView();
     }
 }

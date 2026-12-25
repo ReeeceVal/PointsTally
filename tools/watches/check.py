@@ -74,11 +74,13 @@ GLANCES = {"glance", "asks"}
 
 def use_older():
     """Checks Weekly Points for older watches (weekly-widget) instead: "older:<watches>"."""
-    global MANIFEST, RELEASE, TOUR, ENTRY, TYPES
+    global MANIFEST, RELEASE, TOUR, ENTRY, TYPES, SPARE
     MANIFEST = os.path.join(REPO, "apps", "weekly-widget", "manifest.xml")
     RELEASE, TOUR = "apps/weekly-widget/monkey.jungle", "tools/watches-older/watches.jungle"
     ENTRY, TYPES = "WidgetApp", OLDER_TYPES
     SCREENS["app"] += 5
+    SCREENS["glance"] -= 1  # no "asks"
+    SPARE //= 4  # of 32 KB
 
 
 def glances(device):
@@ -302,6 +304,8 @@ class Tour:
                 break
         crash = crash_in(self.lines)
         if crash:
+            context = [line for line in self.lines if not line.startswith("TEXT,")][-12:]
+            print(f"CRASHED,{self.device},{name}," + " | ".join(context).replace("\n", " / "), flush=True)
             self.problems.append(f"the {name} crashed: {crash}")
         elif self.shown[name] != wanted:
             last = [line for line in self.lines if not line.startswith("TEXT,")][-6:]

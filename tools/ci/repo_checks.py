@@ -69,7 +69,7 @@ LF_FILES = ("*.sh", ".githooks/*")
 DEVICE = "vivoactive5"
 # The widget is for watches without glances, so its manifest targets the vivoactive 4 instead
 # (ROADMAP #052).
-MANIFEST_DEVICE = {"apps/widget/manifest.xml": "vivoactive4"}
+MANIFEST_DEVICE = {"apps/widget/manifest.xml": "vivoactive4", "apps/weekly-widget/manifest.xml": "vivoactive4"}
 # Written by tools/sim.ps1 -Demo into a %TEMP% copy only: the field's and the glance app's.
 DEMO_MARKERS = ("DEMO: fake live session", "DEMO: seeded week")
 
