@@ -106,8 +106,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Verification
 
 Simulator, made-up figures, 25 Dec 2026. All 24 pass `older:all`, and Weekly Points passes `types`
-after the changes. The table is the first try, on 58 watches (runs 51838759195 and 51839716628). Not yet tried on a real watch: Garmin's server, a
-background wake, and the background's memory, since the simulator can do none of them here.
+after the changes. Not yet tried on a real watch: Garmin's server, a background wake, and the
+background's memory, since the simulator can do none of them here. The table is the first try, on
+58 watches (runs 51838759195 and 51839716628).
 
 | Result | Watches |
 |---|---|
