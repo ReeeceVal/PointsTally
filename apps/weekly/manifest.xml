@@ -82,6 +82,8 @@
             <!-- The birth year for max heart rate, when none is set. -->
             <iq:uses-permission id="UserProfile"/>
             <iq:uses-permission id="Notifications"/>
+            <!-- The heart rate of a workout that Garmin hasn't got yet (weekly-alerts). -->
+            <iq:uses-permission id="SensorHistory"/>
         </iq:permissions>
         <iq:languages>
             <iq:language>eng</iq:language>

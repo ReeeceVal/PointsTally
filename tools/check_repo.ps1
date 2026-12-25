@@ -51,6 +51,7 @@ Invoke-Check 'Repo checks' { py tools/ci/repo_checks.py }
 Invoke-Check 'Python tests: missed-workout check' { py tools/test_check_sessions.py }
 Invoke-Check 'Python tests: quality report' { py tools/test_quality_report.py }
 Invoke-Check 'Python tests: Personal API' { py tools/test_personal_api.py }
+Invoke-Check 'Python tests: alert report' { py tools/test_alert_report.py }
 Invoke-Check 'Python tests: spec viewer' { py tools/test_spec.py }
 Invoke-Check 'Python tests: settings preview' { py tools/test_settings_preview.py }
 Invoke-Check 'Python tests: version' { py tools/test_version.py }
