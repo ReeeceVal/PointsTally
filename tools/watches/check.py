@@ -278,6 +278,8 @@ class Tour:
         if crash:
             self.problems.append(f"the {name} crashed: {crash}")
         elif self.shown[name] != SCREENS[name]:
+            last = [line for line in self.lines if not line.startswith("TEXT,")][-6:]
+            print(f"STOPPED,{self.device},{status} after {' | '.join(last)}", flush=True)
             self.problems.append(f"the {name} showed {self.shown[name]} of {SCREENS[name]} screens")
 
 
