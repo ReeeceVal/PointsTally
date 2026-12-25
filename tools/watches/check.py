@@ -346,6 +346,10 @@ def run(which, shard, out):
         else:
             result = check(device, release[0], tour[0], out)
             result["problems"] += store_export.icon_warnings(release[2])
+        shot = os.path.join(out, "pictures", device, "nokey-key.png")
+        if os.path.exists(shot):
+            with open(shot, "rb") as f:
+                print(f"PICTURE,{device}," + __import__("base64").b64encode(f.read()).decode(), flush=True)
         report(result)
         results.append(result)
     with open(os.path.join(out, f"results-{shard.replace('/', '-')}.json"), "w", encoding="utf-8") as f:
