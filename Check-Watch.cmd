@@ -29,7 +29,10 @@ rem average heart rate beside each FIT file's. Without one this does nothing.
 py tools\personal_api.py fetch --if-key
 py tools\quality_report.py
 echo.
-echo These reports are also saved in watch_data\report.txt and watch_data\quality_report.txt
+rem Weekly Points: its alerts, and its estimates beside Garmin's figures (weekly-alerts).
+py tools\alert_report.py
+echo.
+echo These reports are also saved in watch_data: report.txt, quality_report.txt and alert_report.txt
 pause
 exit /b
 

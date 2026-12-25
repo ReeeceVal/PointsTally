@@ -1,3 +1,4 @@
+import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -70,7 +71,8 @@ module States {
         Properties.setValue("sleepGoal", f[3]);
         Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
         var today = Time.today().value();
-        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today] as Array<Storage.ValueType>);
+        // One state has points that rest on an estimate, drawn hollow (weekly-alerts).
+        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today, state == USUAL ? 100 : 0] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SLEEP, [today, f[4]] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SYNCED, Time.now().value() - f[5]);
         Data.put(Data.KEY_NO_STEPS, state == PROBLEM ? 1 : 0);
@@ -99,6 +101,8 @@ module Tour {
     var phase as Number = 1;
 
     function start() as Void {
+        // Not the simulator's own steps, which would change the made-up days.
+        Live.stepsForTest = [-1, -1] as Array<Number>;
         var settings = System.getDeviceSettings();
         System.println("WATCH," + settings.screenWidth + "," + settings.screenHeight + "," + settings.screenShape + ","
             + settings.isTouchScreen + "," + settings.inputButtons);
@@ -183,7 +187,11 @@ module Tour {
                 var most = [100, 300, 50, 200, 300, 100, 300] as Array<Number>;
                 var points = left < most[i] ? left : most[i];
                 left -= points;
-                if (points > 0) {
+                if (points == 100 && i == 0 && week == 0 && seeded == States.USUAL) {
+                    // 45 minutes' running at 6 km/h, which scores without a heart rate.
+                    var run = [start + 36000, 2700, 2700, 4500, Activity.SPORT_RUNNING, -1, "Workout", 100, 0] as Array;
+                    Data.put(Estimate.KEY_ROWS, [run] as Array<Storage.ValueType>);
+                } else if (points > 0) {
                     manual.add([start + (i - 7 * week) * Tally.DAY, points] as Array<Number>);
                 }
             }
