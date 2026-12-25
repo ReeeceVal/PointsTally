@@ -66,14 +66,15 @@ module KeyCode {
     }
 }
 
-//! What the app opens on without a Garmin key: the code to scan. The week is behind it, and takes
-//! its place once there's a key.
+//! The code to scan. The app opens on it without a Garmin key, with the week behind it, which takes
+//! its place once there's a key. The days' list opens it at any time.
 class KeyScreen extends WatchUi.View {
 
-    private var _week as WeekScreen;
+    //! The week to go on to, or null when the days' list opened this.
+    private var _week as WeekScreen?;
     private var _left as Boolean = false;
 
-    public function initialize(week as WeekScreen) {
+    public function initialize(week as WeekScreen?) {
         View.initialize();
         _week = week;
     }
@@ -85,19 +86,26 @@ class KeyScreen extends WatchUi.View {
         // Close to the card, where a round screen is widest.
         var off = card / 2 + Page.scaled(dc, 16) + dc.getFontHeight(Graphics.FONT_XTINY) * Page.LETTERS / 200;
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, "No Garmin key", center);
+        var none = Data.key() == null;
+        dc.setColor(none ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, none ? "No Garmin key" : "Key guide", center);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, "Scan to set up", center);
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, none ? "Scan to set up" : "Scan to open", center);
         // Further out than on the pages, which have a ring there: it must stay clear of the card.
         Page.startMark(dc, 14);
     }
 
-    //! On to the week, once: the settings can change after the user has gone there.
+    //! On to the week, or back to the list, once: the settings can change after the user has left.
     function leave() as Void {
-        if (!_left) {
-            _left = true;
-            WatchUi.switchToView(_week, new WeekInput(_week), WatchUi.SLIDE_IMMEDIATE);
+        if (_left) {
+            return;
+        }
+        _left = true;
+        var week = _week;
+        if (week != null) {
+            WatchUi.switchToView(week, new WeekInput(week), WatchUi.SLIDE_IMMEDIATE);
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
         }
     }
 

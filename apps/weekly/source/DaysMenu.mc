@@ -4,7 +4,7 @@ import Toybox.Time;
 import Toybox.WatchUi;
 
 //! Update now, then the week's days, newest first, each with what earned its points, then the
-//! goals. A day opens its manual entry.
+//! goals and the key guide's code. A day opens its manual entry.
 class DaysMenu extends WatchUi.Menu2 {
 
     private var _screen as WeekScreen;
@@ -21,6 +21,7 @@ class DaysMenu extends WatchUi.Menu2 {
         }
         addItem(new WatchUi.MenuItem("Points goal", Data.goal() + " points", :points, null));
         addItem(new WatchUi.MenuItem("Sleep goal", sleepGoal(), :sleep, null));
+        addItem(new WatchUi.MenuItem("Key guide", "Show the QR code", :guide, null));
         addItem(new WatchUi.MenuItem("Version", Build.shown(), :version, null));
     }
 
@@ -95,6 +96,9 @@ class DaysInput extends WatchUi.Menu2InputDelegate {
             WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP), WatchUi.SLIDE_LEFT);
         } else if (id == :points) {
             WatchUi.pushView(new GoalMenu(Goals.POINTS, Data.goal()), new GoalInput(_screen, Goals.POINTS), WatchUi.SLIDE_LEFT);
+        } else if (id == :guide) {
+            var code = new KeyScreen(null);
+            WatchUi.pushView(code, new KeyInput(code), WatchUi.SLIDE_LEFT);
         } else if (id instanceof Number) {
             var day = _screen.start + id * Tally.DAY;
             WatchUi.pushView(new ManualMenu(day), new ManualInput(_screen, day), WatchUi.SLIDE_LEFT);

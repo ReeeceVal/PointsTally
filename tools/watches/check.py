@@ -51,7 +51,7 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
-SCREENS = {"app": 12, "glance": 6}
+SCREENS = {"app": 13, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -346,10 +346,9 @@ def run(which, shard, out):
         else:
             result = check(device, release[0], tour[0], out)
             result["problems"] += store_export.icon_warnings(release[2])
-        shot = os.path.join(out, "pictures", device, "nokey-key.png")
-        if os.path.exists(shot):
+        for shot in glob.glob(os.path.join(out, "pictures", device, "*-key.png")) + glob.glob(os.path.join(out, "pictures", device, "usual-days.png")):
             with open(shot, "rb") as f:
-                print(f"PICTURE,{device}," + __import__("base64").b64encode(f.read()).decode(), flush=True)
+                print(f"PICTURE,{device}_{os.path.basename(shot)[:-4].replace('-', '_')}," + __import__("base64").b64encode(f.read()).decode(), flush=True)
         report(result)
         results.append(result)
     with open(os.path.join(out, f"results-{shard.replace('/', '-')}.json"), "w", encoding="utf-8") as f:
@@ -366,7 +365,7 @@ def sheet(folder):
         with open(path, encoding="utf-8") as f:
             results += json.load(f)
     names = ["usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
-             "most-last", "activity-week", "nokey-key", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights",
+             "most-last", "activity-week", "nokey-key", "usual-key", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights",
              "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:

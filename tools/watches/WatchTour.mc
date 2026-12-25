@@ -91,7 +91,7 @@ module Tour {
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
-        [States.NO_KEY, "key"],
+        [States.NO_KEY, "key"], [States.USUAL, "key"],
         [States.USUAL, "days"], [States.USUAL, "nights"]
     ] as Array<[Number, String]>;
 
