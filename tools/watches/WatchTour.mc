@@ -189,7 +189,7 @@ module Tour {
                 left -= points;
                 if (points == 100 && i == 0 && week == 0 && seeded == States.USUAL) {
                     // 45 minutes' running at 6 km/h, which scores without a heart rate.
-                    var run = [start + 36000, 2700, 2700, 4500, Activity.SPORT_RUNNING, -1, "Workout", 100] as Array;
+                    var run = [start + 36000, 2700, 2700, 4500, Activity.SPORT_RUNNING, -1, "Workout", 100, 0] as Array;
                     Data.put(Estimate.KEY_ROWS, [run] as Array<Storage.ValueType>);
                 } else if (points > 0) {
                     manual.add([start + (i - 7 * week) * Tally.DAY, points] as Array<Number>);

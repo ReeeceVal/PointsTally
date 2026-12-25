@@ -181,8 +181,8 @@ function live_watchStepsLeadUntilGarminHasThem(logger as Logger) as Boolean {
     var index = (today - start + Tally.DAY / 2) / Tally.DAY;
     Live.stepsForTest = [5009, 10010] as Array<Number>;
     var none = Tally.week(start)[index][Tally.D_STEPS];
-    var older = Live.stepsOn(today - 2 * Tally.DAY, today);
-    var yesterday = Live.stepsOn(today - Tally.DAY, today);
+    var older = Live.on(Live.days(today), today - 2 * Tally.DAY);
+    var yesterday = Live.on(Live.days(today), today - Tally.DAY);
     var steps = [today] as Array;
     for (var i = 0; i < 14; i++) {
         steps.add(5200);
@@ -265,14 +265,32 @@ function estimate_oldOrDeletedWorkoutsGo(logger as Logger) as Boolean {
     var old = Estimate.add(now);
     Estimate.entryForTest = runAt(now - 3000);
     Estimate.add(now);
-    Estimate.settle([] as Array, true, now + 3600);
+    // The first complete list without it comes 9 hours later, as the phone returns.
+    Estimate.settle([] as Array, true, now + 9 * 3600);
     var kept = Data.list(Estimate.KEY_ROWS).size();
-    Estimate.settle([] as Array, false, now + 8 * 3600);
+    Estimate.settle([] as Array, false, now + 16 * 3600);
     var part = Data.list(Estimate.KEY_ROWS).size();
-    Estimate.settle([] as Array, true, now + 8 * 3600);
+    Estimate.settle([] as Array, true, now + 16 * 3600);
     var gone = Data.list(Estimate.KEY_ROWS).size();
     clearAlerts();
     return old == null && kept == 1 && part == 1 && gone == 0;
+}
+
+(:test)
+function estimate_aWeekWithoutThePhoneKeepsThemAll(logger as Logger) as Boolean {
+    clearAlerts();
+    var now = Time.today().value() + 36000;
+    for (var i = 9; i >= 0; i--) {
+        Estimate.entryForTest = runAt(now - i * Tally.DAY - 3000);
+        Estimate.add(now - i * Tally.DAY);
+    }
+    var kept = Data.list(Estimate.KEY_ROWS).size();
+    Estimate.entryForTest = runAt(now + 10 * Tally.DAY - 3000);
+    Estimate.add(now + 10 * Tally.DAY);
+    var later = Data.list(Estimate.KEY_ROWS).size();
+    clearAlerts();
+    logger.debug(kept + " " + later);
+    return kept == 10 && later == 6;
 }
 
 (:test)

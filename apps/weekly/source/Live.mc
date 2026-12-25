@@ -1,36 +1,51 @@
 import Toybox.ActivityMonitor;
 import Toybox.Lang;
 
-//! The watch's own step counts, which are ahead of Garmin's until the phone syncs (weekly-alerts).
-//! Only today's and yesterday's are used: by then Garmin has the rest.
+//! The watch's own step counts, which are ahead of Garmin's until the phone syncs (weekly-alerts):
+//! today's, and those of the days its history holds, about a week.
 (:background)
 module Live {
 
-    //! Tests and the tour only: [today's steps, yesterday's] instead of the watch's.
+    //! Tests and the tour only: today's steps, yesterday's and so on, instead of the watch's.
     var stepsForTest as Array<Number>? = null;
 
-    //! The steps the watch counted on `day`, or -1 when it isn't today or yesterday, or the
-    //! watch doesn't say.
-    function stepsOn(day as Number, today as Number) as Number {
-        var isToday = Tally.sameDay(day, today);
-        if (!isToday && !Tally.sameDay(day, today - Tally.DAY)) {
-            return -1;
-        }
+    //! [day, steps] per day the watch has, today first.
+    function days(today as Number) as Array<Array<Number> > {
+        var out = [] as Array<Array<Number> >;
         var fake = stepsForTest;
         if (fake != null) {
-            return fake[isToday ? 0 : 1];
+            for (var i = 0; i < fake.size(); i++) {
+                out.add([today - i * Tally.DAY, fake[i]] as Array<Number>);
+            }
+            return out;
         }
-        if (isToday) {
-            var now = ActivityMonitor.getInfo().steps;
-            return now != null ? now : -1;
-        }
-        // Newest first, so yesterday's is the first or, just after midnight, not there yet.
-        var history = ActivityMonitor.getHistory();
-        for (var i = 0; i < history.size() && i < 2; i++) {
+        out.add([today, now()] as Array<Number>);
+        var history = ActivityMonitor.getHistory() as Array<ActivityMonitor.History>?;
+        for (var i = 0; history != null && i < history.size(); i++) {
             var start = history[i].startOfDay;
             var steps = history[i].steps;
-            if (start != null && steps != null && Tally.sameDay(start.value(), day)) {
-                return steps;
+            if (start != null && steps != null) {
+                out.add([start.value(), steps] as Array<Number>);
+            }
+        }
+        return out;
+    }
+
+    //! Today's steps so far, or -1.
+    function now() as Number {
+        var fake = stepsForTest;
+        if (fake != null) {
+            return fake[0];
+        }
+        var steps = ActivityMonitor.getInfo().steps;
+        return steps != null ? steps : -1;
+    }
+
+    //! The steps `days` has for `day`, or -1.
+    function on(days as Array<Array<Number> >, day as Number) as Number {
+        for (var i = 0; i < days.size(); i++) {
+            if (Tally.sameDay(days[i][0], day)) {
+                return days[i][1];
             }
         }
         return -1;

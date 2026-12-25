@@ -112,7 +112,7 @@ class WeeklyService extends System.ServiceDelegate {
     //! Every 1,000 steps. Most of these pass no new step tier and stop at once.
     public function onSteps() as Void {
         try {
-            if (Alert.newTier(Live.stepsOn(Time.today().value(), Time.today().value()))) {
+            if (Alert.newTier(Live.now())) {
                 var days = Tally.update();
                 Alert.check(days, days, false);
             }

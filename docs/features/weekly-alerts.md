@@ -90,18 +90,18 @@ Everything below is for the agent building this; the user doesn't need to read i
 - `WeeklyApp.onStart` registers the steps and activity-completed events beside the temporal one,
   each behind a `has` check and its own registered check.
 - `WeeklyService.onSteps` stops at once unless today's steps pass a tier not yet told.
-- `Live.mc`: `Tally.week` takes the higher of the watch's and Garmin's steps for **today and
-  yesterday**. Yesterday too, or the day would drop after midnight until the phone syncs. Older
-  days are Garmin's alone.
+- `Live.mc`: `Tally.week` takes the higher of the watch's and Garmin's steps for today and the days
+  in the watch's history (about 7), or a day would drop after midnight until the phone syncs.
 - `Estimate.mc`, from `onActivityCompleted`: the newest entry of the watch's history, if it ended
   within 3 hours; the plain mean of its `SensorHistory` samples, at most 500, plus `ADD_BPM`. Under
   `REBUILT_MIN_COVERAGE_PCT` samples, heart rate is unknown and only its speed can score. The
-  history has timer time only, so a paused workout is estimated low.
+  history has timer time only, so a paused workout's length is taken low, and it's averaged to the
+  moment it was saved.
 - An estimate is a row like Garmin's under its own Storage key. `Tally.activities` puts those
   Garmin hasn't answered (no start within 60 s) after Garmin's own, so every screen and alert scores
   them the same way. `D_FACTS` is the day without them, and the goal reads only that.
 - `Estimate.settle`, after each sync: drops an answered estimate, and one a complete list still
-  lacks 6 hours after the workout (deleted). With no phone, an estimate stands.
+  lacks 6 hours after a complete list first did (deleted). With no phone, an estimate stands.
 - `Alert.check`: every wake that scores ends there. Order: goal, a workout, a step tier, a day
   Garmin brought down. A tier is marked in `told` whichever wake saw it first.
 - `Wakes`: 5 minutes is the system's minimum. Each sooner wake is counted before its work, so

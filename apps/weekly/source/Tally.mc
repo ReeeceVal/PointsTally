@@ -139,19 +139,19 @@ module Tally {
         return [best, what, count, row, facts < 0 ? best : facts] as Array<Number>;
     }
 
-    //! The seven days from `start`, from what's stored. Today's and yesterday's steps are the
-    //! higher of the watch's and Garmin's, which lag until the phone syncs.
+    //! The seven days from `start`, from what's stored. A day's steps are the higher of Garmin's and
+    //! the watch's, since Garmin's lag until the phone syncs.
     function week(start as Number) as Array<Array<Number> > {
         var rules = schema();
         var acts = activities();
-        var today = Time.today().value();
+        var watch = Live.days(Time.today().value());
         var steps = Data.list(Data.KEY_STEPS);
         var manual = Data.list(Data.KEY_MANUAL);
         var days = [] as Array<Array<Number> >;
         for (var i = 0; i < 7; i++) {
             var at = start + i * DAY;
             var count = stepsOn(steps, at);
-            var live = Live.stepsOn(at, today);
+            var live = Live.on(watch, at);
             days.add(scored(at, acts, live > count ? live : count, manual, rules));
         }
         return days;

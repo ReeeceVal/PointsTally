@@ -13,9 +13,11 @@ import Toybox.UserProfile;
 (:background)
 module Estimate {
 
-    //! The estimates Garmin hasn't answered: A_* rows, then the points each was worth (E_POINTS).
+    //! The estimates Garmin hasn't answered: A_* rows, then the points each was worth, and when a
+    //! complete list first lacked it (0 for not yet).
     const KEY_ROWS = "estimates";
     const E_POINTS = Data.A_NAME + 1;
+    const E_MISSED = Data.A_NAME + 2;
 
     //! The minute samples read low: by 0.4 to 4.4 bpm, 1.8 on average, over 14 workouts of one
     //! person (the quality ledger, 27 Sep to 21 Oct 2026). Added back; the ALERT lines measure it.
@@ -29,9 +31,14 @@ module Estimate {
     const FRESH_SEC = 3 * 3600;
     //! How far Garmin's start may be from the watch's for the same workout.
     const SAME_SEC = 60;
-    //! An estimate a complete list still lacks this long after the workout was deleted.
+    //! A workout that complete lists have lacked for this long was deleted. Counted from the first
+    //! such list, not the workout: the phone may be back before the watch has uploaded it.
     const GONE_SEC = 6 * 3600;
-    const MOST_ROWS = 6;
+    //! Rows are kept while a screen shows their week, and more than this never.
+    const KEEP_SEC = 15 * 86400;
+    const MOST_ROWS = 24;
+    //! A workout saved this much later than its timer ran was paused, or saved late.
+    const PAUSED_SEC = 120;
 
     //! Tests only: [start, seconds, metres, sport], the workout just finished.
     var entryForTest as Array<Number>? = null;
@@ -72,12 +79,19 @@ module Estimate {
             Data.alert("workout,known," + entry[0]);
             return null;
         }
-        var read = average(entry[0], entry[0] + entry[1], now);
+        // The history doesn't say where the pauses were, so a paused workout is averaged to now, or the
+        // pause would push its end, often the easy part, out of the average.
+        var end = entry[0] + entry[1];
+        var read = average(entry[0], now - end > PAUSED_SEC ? now : end, now);
         var row = rowOf(entry, read[0], read[1]);
-        rows.add(row);
-        if (rows.size() > MOST_ROWS) {
-            rows = rows.slice(rows.size() - MOST_ROWS, null) as Array;
+        var kept = [] as Array;
+        for (var i = 0; i < rows.size(); i++) {
+            if (((rows[i] as Array)[Data.A_START] as Number) > now - KEEP_SEC && rows.size() - i < MOST_ROWS) {
+                kept.add(rows[i] as Array);
+            }
         }
+        kept.add(row);
+        rows = kept;
         Data.put(KEY_ROWS, rows as Array<Storage.ValueType>);
         Data.alert("workout," + entry[0] + "," + entry[1] + "," + entry[2] + "," + entry[3] + "," + read[0] + ","
             + read[1] + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
@@ -85,13 +99,14 @@ module Estimate {
     }
 
     //! The row for a history entry, with `samples` samples that add up to `sum`. The history has
-    //! only the timer's time, so a paused workout is estimated low, never high.
+    //! only the timer's time, so a paused workout's length is taken low.
     function rowOf(entry as Array<Number>, samples as Number, sum as Number) as Array {
         // Too few samples to stand for the workout: no heart rate, so only its speed can score.
         var known = samples > 0 && samples * 60 * 100 >= PointsConfig.REBUILT_MIN_COVERAGE_PCT * entry[1];
         var avg = known ? (sum + samples / 2) / samples + ADD_BPM : -1;
         var row = [entry[0], entry[1], entry[1], entry[2] > 0 ? entry[2] : 0, entry[3], avg, "Workout"] as Array;
         row.add(Tally.points(row, Tally.schema()));
+        row.add(0);
         return row;
     }
 
@@ -129,7 +144,10 @@ module Estimate {
             return none;
         }
         var samples = SensorHistory.getHeartRateHistory({:period => new Time.Duration(now - from + 1),
-            :order => SensorHistory.ORDER_OLDEST_FIRST});
+            :order => SensorHistory.ORDER_OLDEST_FIRST}) as SensorHistory.SensorHistoryIterator?;
+        if (samples == null) {
+            return none;
+        }
         var count = 0;
         var sum = 0;
         var sample = samples.next();
@@ -152,13 +170,14 @@ module Estimate {
     }
 
     //! After Garmin's rows are stored: drops the estimates they answer, logging how each did, and
-    //! those of workouts that were deleted. `complete`: Garmin's list was read to its end, or
-    //! to an activity the app had.
+    //! those of workouts that were deleted. `complete`: Garmin's list was read from its top to its
+    //! end, or to an activity the app had.
     function settle(acts as Array, complete as Boolean, now as Number) as Void {
         var rows = Data.list(KEY_ROWS);
         if (rows.size() == 0) {
             return;
         }
+        var changed = false;
         var left = [] as Array;
         for (var i = 0; i < rows.size(); i++) {
             var row = rows[i] as Array;
@@ -168,13 +187,24 @@ module Estimate {
                 var real = acts[at] as Array;
                 Data.alert("garmin," + start + "," + (real[Data.A_AVG] as Number) + "," + (real[Data.A_ELAPSED] as Number) + ","
                     + Tally.points(real, Tally.schema()) + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
-            } else if (complete && now - start - (row[Data.A_ELAPSED] as Number) > GONE_SEC) {
-                Data.alert("gone," + start);
-            } else {
-                left.add(row);
+                changed = true;
+                continue;
             }
+            if (complete) {
+                var missed = row[E_MISSED] as Number;
+                if (missed > 0 && now - missed > GONE_SEC) {
+                    Data.alert("gone," + start);
+                    changed = true;
+                    continue;
+                }
+                if (missed == 0) {
+                    row[E_MISSED] = now;
+                    changed = true;
+                }
+            }
+            left.add(row);
         }
-        if (left.size() != rows.size()) {
+        if (changed) {
             Data.put(KEY_ROWS, left as Array<Storage.ValueType>);
         }
     }
