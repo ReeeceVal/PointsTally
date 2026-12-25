@@ -45,11 +45,12 @@ $branch = py tools/ci/conventions.py remote-branch $local
 $head = git rev-parse HEAD
 
 if ($Run -eq 0) {
-    $runs = gh run list --branch $branch --workflow ci.yml --limit 20 --json 'databaseId,headSha,status,conclusion' | ConvertFrom-Json
+    $runs = gh run list --branch $branch --workflow ci.yml --limit 20 --json 'databaseId,headSha,status,conclusion,displayTitle' | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) {
         Stop-WithError 'gh could not list the CI runs. Is gh logged in (gh auth status)?'
     }
-    $mine = @($runs | Where-Object { $_.headSha -eq $head })
+    # A many-watches run (ci.yml's run-name) checks only Weekly Points, never these screens.
+    $mine = @($runs | Where-Object { $_.headSha -eq $head -and $_.displayTitle -notlike 'Many watches*' })
     if (-not $mine) {
         Stop-WithError "No CI run for HEAD ($($head.Substring(0, 7))) on $branch. Push it and let CI finish, or pass -Run."
     }

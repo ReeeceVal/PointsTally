@@ -344,9 +344,10 @@ function goals_listsOpenAtTheGoal(logger as Logger) as Boolean {
 }
 
 (:test)
-function page_statusShortens(logger as Logger) as Boolean {
-    return Page.shorter("Updated 59 min ago").equals("59 min ago") && Page.shorter("No phone, 23 h ago").equals("No phone, 23 h")
-        && Page.shorter("Connect your phone").equals("No phone yet") && Page.shorter("Updating...").equals("Updating...");
+function short_longLinesTakeFewerWords(logger as Logger) as Boolean {
+    return Short.of("Updated 59 min ago").equals("59 min ago") && Short.of("No phone, 23 h ago").equals("No phone, 23 h")
+        && Short.of("Connect your phone").equals("No phone yet") && Short.of("Updating...").equals("Updating...")
+        && Short.of("goal reached, 1200 points").equals("reached 1200");
 }
 
 (:test)

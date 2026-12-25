@@ -460,7 +460,8 @@ jobs:
   # The check name from before the split (CONTRIBUTING.md lists it): it fails if any app's
   # job failed. "CI passed" checks the app jobs itself, so it doesn't wait for this one.
   monkeyc:
-    name: Build and unit tests (vivoactive5)
+    # A many-watches run tests only Weekly Points, so neither roll-up may pass for the commit's.
+    name: ${{ inputs.weekly-watches && 'Many watches (unit tests)' || 'Build and unit tests (vivoactive5)' }}
     if: always()
     needs: simulator
     runs-on: ubuntu-latest
@@ -474,9 +475,10 @@ jobs:
           [ "$SIMULATOR" = success ]
 
   ci-passed:
-    name: CI passed
+    # The ruleset requires "CI passed", and changes.py trusts it: a many-watches run mustn't post it.
+    name: ${{ inputs.weekly-watches && 'Many watches passed' || 'CI passed' }}
     if: always()
-    needs: [changes, repo, powershell, simulator, watches, screen-sets, screens]
+    needs: [changes, repo, powershell, simulator, watches, screen-sets, screens, weekly-watches]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -493,10 +495,13 @@ jobs:
           SETS: ${{ needs.screen-sets.result }}
           SCREENS: ${{ needs.screens.result }}
           SKIPPABLE: ${{ needs.powershell.result }}
+          MANY: ${{ needs.weekly-watches.result }}
+          ASKED: ${{ inputs.weekly-watches }}
         run: |
           echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR watches=$WATCHES screen-sets=$SETS screens=$SCREENS powershell=$SKIPPABLE needed=$POWERSHELL"
           [ "$CHANGES" = success ] && [ "$REPO" = success ] && [ "$SIMULATOR" = success ] || exit 1
           [ "$WATCHES" = success ] && [ "$SETS" = success ] && [ "$SCREENS" = success ] || exit 1
+          [ -z "$ASKED" ] || [ "$MANY" = success ] || exit 1
           for result in $SKIPPABLE; do
             if [ "$result" = skipped ] && [ "$POWERSHELL" != true ]; then continue; fi
             [ "$result" = success ] || exit 1

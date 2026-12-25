@@ -58,7 +58,7 @@ module States {
         [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
         [1200, 1150, 300, 700, 656, 60],
-        [800, 850, 100, 0, 0, 5 * 3600],
+        [1200, 1250, 100, 0, 0, 5 * 3600],
         [800, 450, 0, 0, 0, 60]
     ] as Array<Array<Number> >;
 
@@ -263,7 +263,17 @@ class TourGlance extends WeeklyGlance {
             return;
         }
         System.println("AREA," + dc.getWidth() + "," + dc.getHeight());
-        WeeklyGlance.onUpdate(dc);
+        if (_index < States.NAMES.size()) {
+            WeeklyGlance.onUpdate(dc);
+        } else {
+            // Everything the glance can ask of the user, one over the other, as Words does.
+            var all = ["No Garmin key", "Key not accepted", "Not updated yet", "Connect your phone", "No steps received"] as Array<String>;
+            for (var i = 0; i < all.size(); i++) {
+                dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+                dc.clear();
+                say(dc, dc.getHeight() * 81 / 100, all[i]);
+            }
+        }
         _pending = false;
     }
 
@@ -272,7 +282,11 @@ class TourGlance extends WeeklyGlance {
             return;
         }
         if (_phase == 1) {
-            States.print(_index, "glance");
+            if (_index < States.NAMES.size()) {
+                States.print(_index, "glance");
+            } else {
+                States.print(States.NO_KEY, "asks");
+            }
             _phase = 2;
             return;
         }
@@ -281,12 +295,14 @@ class TourGlance extends WeeklyGlance {
             return;
         }
         _index++;
-        if (_index >= States.NAMES.size()) {
+        if (_index > States.NAMES.size()) {
             (_timer as Timer.Timer).stop();
             System.println("TOUR,glance,done");
             return;
         }
-        States.seed(_index);
+        if (_index < States.NAMES.size()) {
+            States.seed(_index);
+        }
         _pending = true;
         _phase = 1;
         WatchUi.requestUpdate();

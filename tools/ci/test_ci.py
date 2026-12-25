@@ -1488,6 +1488,16 @@ class CiTestRunChoiceTest(unittest.TestCase):
         with open(os.path.join(ch.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             self.assertIn(f"format('{ct.MANY_WATCHES}", f.read())
 
+    def test_manyWatchesRunNeverPassesForTheCommit(self):
+        # The ruleset requires "CI passed", and approve_screens.ps1 takes the newest run.
+        with open(os.path.join(ch.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        for name in ct.ROLLUP_JOBS:
+            self.assertIn(f"|| '{name}' }}}}", workflow)
+            self.assertNotIn(f"    name: {name}\n", workflow)
+        with open(os.path.join(ch.ROOT, "tools", "approve_screens.ps1"), encoding="utf-8-sig") as f:
+            self.assertIn(f"-notlike '{ct.MANY_WATCHES}*'", f.read())
+
     def test_cancelledRunNotReused(self):
         run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "cancelled")]}, appear=self.fake_run(8))
         self.assertEqual(run["databaseId"], 8)
