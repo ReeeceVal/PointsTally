@@ -29,7 +29,7 @@ jobs:
           set +e
           rm -f shots/log.txt
           status=0
-          for device in venux1 venu445mm instinct3amoled50mm; do
+          for device in instinct3amoled50mm; do
             mkdir -p "shots/$device"
             docker run --rm -e DEVICE="$device" -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -v "$RUNNER_TEMP/ciq:/ciq" -w /app \
               --entrypoint bash "$TESTER_IMAGE" -c '
@@ -41,7 +41,7 @@ jobs:
           cat shots/log.txt
           sudo chown -R "$USER" shots
           python3 -m pip install -q pillow numpy
-          for device in venux1 venu445mm instinct3amoled50mm; do
+          for device in instinct3amoled50mm; do
             APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py "shots/$device" "$device" 2>&1 | tee -a shots/log.txt
           done
           git config user.name "github-actions[bot]"

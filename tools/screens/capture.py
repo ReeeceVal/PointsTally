@@ -149,6 +149,24 @@ def find_face(fb):
     return x, y, size, mask
 
 
+def settled_face(fb):
+    """find_face once it has stopped changing: a slow watch is still painting the first screen
+    when it says it's there, and half of it gave a tiny face (the Instinct 3's, 25 Dec)."""
+    deadline = time.monotonic() + SETTLE_MAX_S
+    face = None
+    while True:
+        try:
+            found = find_face(fb)
+        except RuntimeError:
+            if time.monotonic() > deadline:
+                raise
+            found = None
+        if found is not None and (found == face or time.monotonic() > deadline):
+            return found
+        face = found
+        time.sleep(SETTLE_S * 2)
+
+
 def grab(fb, face, settle_max_s=SETTLE_MAX_S):
     """The face once it has stopped changing, with everything outside the screen black, or
     None if it was still changing after settle_max_s."""
@@ -179,7 +197,7 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None,
         nonlocal face
         if text == "CALIBRATE":
             time.sleep(WINDOWS_WAIT_S if WINDOWS else SETTLE_S)
-            face = find_face(fb)
+            face = settled_face(fb)
         elif text.startswith("SCREEN,"):
             _, state, screen, used = text.split(",")
             if face is None:
