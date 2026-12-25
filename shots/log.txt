@@ -62,3 +62,38 @@ watch-night.png: (631, 874), screen centre (322.0, 439.0)
 watch-nights.png: (631, 874), screen centre (322.0, 439.0)
 watch-sleep.png: (631, 874), screen centre (322.0, 439.0)
 watch-week.png: (631, 874), screen centre (322.0, 439.0)
+BUILD SUCCESSFUL
+simrun: the app hadn't started after 3 s
+capture: 9 screens in 16.9 s
+BUILD SUCCESSFUL
+capture: 9 screens in 13.7 s
+BUILD SUCCESSFUL
+simrun: the app hadn't started after 3 s
+capture: 9 screens in 16.9 s
+watch-add.png: (588, 897), screen centre (293.0, 433.0)
+watch-days.png: (588, 897), screen centre (293.0, 433.0)
+watch-glance.png: (588, 897), screen centre (293.0, 433.0)
+watch-last.png: (588, 897), screen centre (293.0, 433.0)
+watch-middle.png: (588, 897), screen centre (293.0, 433.0)
+watch-night.png: (588, 897), screen centre (293.0, 433.0)
+watch-nights.png: (588, 897), screen centre (293.0, 433.0)
+watch-sleep.png: (588, 897), screen centre (293.0, 433.0)
+watch-week.png: (588, 897), screen centre (293.0, 433.0)
+watch-add.png: (713, 921), screen centre (361.0, 448.0)
+watch-days.png: (713, 921), screen centre (361.0, 448.0)
+watch-glance.png: (713, 921), screen centre (361.0, 448.0)
+watch-last.png: (713, 921), screen centre (361.0, 448.0)
+watch-middle.png: (713, 921), screen centre (361.0, 448.0)
+watch-night.png: (713, 921), screen centre (361.0, 448.0)
+watch-nights.png: (713, 921), screen centre (361.0, 448.0)
+watch-sleep.png: (713, 921), screen centre (361.0, 448.0)
+watch-week.png: (713, 921), screen centre (361.0, 448.0)
+watch-add.png: (631, 874), screen centre (322.0, 439.0)
+watch-days.png: (631, 874), screen centre (322.0, 439.0)
+watch-glance.png: (631, 874), screen centre (322.0, 439.0)
+watch-last.png: (631, 874), screen centre (322.0, 439.0)
+watch-middle.png: (631, 874), screen centre (322.0, 439.0)
+watch-night.png: (631, 874), screen centre (322.0, 439.0)
+watch-nights.png: (631, 874), screen centre (322.0, 439.0)
+watch-sleep.png: (631, 874), screen centre (322.0, 439.0)
+watch-week.png: (631, 874), screen centre (322.0, 439.0)
