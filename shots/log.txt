@@ -1,8 +1,0 @@
-watch-add.png: (588, 897), screen centre (293.0, 433.0)
-watch-days.png: (588, 897), screen centre (293.0, 433.0)
-watch-glance.png: (588, 897), screen centre (293.0, 433.0)
-watch-last.png: (588, 897), screen centre (293.0, 433.0)
-watch-night.png: (588, 897), screen centre (293.0, 433.0)
-watch-nights.png: (588, 897), screen centre (293.0, 433.0)
-watch-sleep.png: (588, 897), screen centre (293.0, 433.0)
-watch-week.png: (588, 897), screen centre (293.0, 433.0)

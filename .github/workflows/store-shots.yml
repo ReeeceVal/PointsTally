@@ -27,20 +27,25 @@ jobs:
           python3 tools/gen_shared.py
           mkdir -p shots "$RUNNER_TEMP/ciq/Garmin/ConnectIQ/Devices"
           set +e
-          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -v "$RUNNER_TEMP/ciq:/ciq" -w /app \
-            --entrypoint bash "$TESTER_IMAGE" -c '
-              bash tools/screens/weekly/build.sh shots; status=$?
-              dir=$(dirname "$(find / -path /proc -prune -o -name vivoactive5 -type d -print 2>/dev/null | grep Devices | head -1)")
-              cp -r "$dir/vivoactive5" /ciq/Garmin/ConnectIQ/Devices/ && chmod -R a+rX /ciq
-              exit $status' >shots/log.txt 2>&1
-          status=$?
+          status=0
+          for device in vivoactive5 fenix847mm; do
+            mkdir -p "shots/$device"
+            docker run --rm -e DEVICE="$device" -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -v "$RUNNER_TEMP/ciq:/ciq" -w /app \
+              --entrypoint bash "$TESTER_IMAGE" -c '
+                bash tools/screens/weekly/build.sh "shots/$DEVICE"; status=$?
+                dir=$(dirname "$(find / -path /proc -prune -o -name "$DEVICE" -type d -print 2>/dev/null | grep Devices | head -1)")
+                cp -r "$dir/$DEVICE" /ciq/Garmin/ConnectIQ/Devices/ && chmod -R a+rX /ciq
+                exit $status' >>shots/log.txt 2>&1 || status=1
+          done
           cat shots/log.txt
           sudo chown -R "$USER" shots
           python3 -m pip install -q pillow numpy
-          APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py shots 2>&1 | tee -a shots/log.txt
+          for device in vivoactive5 fenix847mm; do
+            APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py "shots/$device" "$device" 2>&1 | tee -a shots/log.txt
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          sed -i "s/\r$//" shots/screens.csv shots/log.txt
+          sed -i "s/\r$//" shots/*/screens.csv shots/log.txt
           git add -f shots
           git commit -qm "chore: take the simple app's store pictures [weekly-app]"
           git push
