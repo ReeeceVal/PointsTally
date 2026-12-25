@@ -168,7 +168,7 @@ module Page {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(pen);
         for (var i = 0; i < pages; i++) {
-            var off = (2 * i - pages + 1) * (2 * dot + pen) / 2;
+            var off = (2 * i - pages + 1) * (dot + 1);
             var x = cx - (round() ? Math.sqrt(r * r - off * off).toNumber() : r);
             if (i == page) {
                 dc.fillCircle(x, cy + off, dot);
