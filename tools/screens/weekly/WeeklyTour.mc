@@ -44,6 +44,12 @@ module ShotData {
     const TODAY = 100;
     const SLEEP_TOTAL = 471;
 
+    //! The glance's own size, which only the glance run can ask the watch for (it checks this).
+    function glanceSize() as Array<Number> {
+        var width = System.getDeviceSettings().screenWidth;
+        return (width == 416 ? [276, 149] : [259, 140]) as Array<Number>;
+    }
+
     function common() as Void {
         Properties.setValue("weeklyGoal", GOAL);
         Properties.setValue("sleepGoal", SLEEP_GOAL);
@@ -58,7 +64,7 @@ module ShotData {
 
 module ShotTour {
 
-    const SCREENS = ["week", "days", "add", "last", "sleep", "nights", "night"] as Array<String>;
+    const SCREENS = ["week", "days", "add", "last", "sleep", "nights", "night", "middle"] as Array<String>;
 
     var timer as Timer.Timer? = null;
     var index as Number = -1;
@@ -153,6 +159,8 @@ module ShotTour {
             week.load();
         } else if (name.equals("sleep")) {
             view = sleep;
+        } else if (name.equals("middle")) {
+            view = new ShotMiddle();
         } else if (name.equals("night")) {
             view = new NightView(sleep.rows[sleep.rows.size() - 1] as Array<Number>, sleep.targets[0]);
         } else if (!name.equals("week")) {
@@ -188,6 +196,27 @@ class ShotCalibration extends WatchUi.View {
     }
 }
 
+//! The app's own glance half way down the screen, on black: the simulator shows a glance only at the
+//! top, where the round screen cuts it off. The watch's own panel and icon aren't here.
+class ShotMiddle extends WatchUi.View {
+
+    public function initialize() {
+        View.initialize();
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        var size = ShotData.glanceSize();
+        var bitmap = Graphics.createBufferedBitmap({:width => size[0], :height => size[1]}).get() as Graphics.BufferedBitmap;
+        var own = bitmap.getDc();
+        own.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        own.clear();
+        new WeeklyGlance().onUpdate(own);
+        dc.drawBitmap((dc.getWidth() - size[0]) / 2, (dc.getHeight() - size[1]) / 2, bitmap);
+    }
+}
+
 //! The app's own glance over the figures above, printed once it's drawn.
 (:glance)
 class ShotGlance extends WeeklyGlance {
@@ -197,6 +226,14 @@ class ShotGlance extends WeeklyGlance {
 
     public function initialize() {
         WeeklyGlance.initialize();
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        var size = ShotData.glanceSize();
+        if (_ticks == 0 && (dc.getWidth() != size[0] || dc.getHeight() != size[1])) {
+            System.println("MISMATCH,GLANCE " + dc.getWidth() + "x" + dc.getHeight());
+        }
+        WeeklyGlance.onUpdate(dc);
     }
 
     public function onShow() as Void {

@@ -51,7 +51,7 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
-SCREENS = {"app": 11, "glance": 5}
+SCREENS = {"app": 11, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -62,8 +62,9 @@ RINGED = {"week", "last", "sleep", "words"}
 MENUS = {"days", "nights"}
 #: Watches whose simulator stops at any system menu, a plain one too (25 Dec): the tour ends there.
 NO_MENUS = {"d2mach2"}
-#: Its texts are drawn one over the other on purpose (Words, WatchTour.mc).
-STACKED = {"words"}
+#: Their texts are drawn one over the other on purpose (Words and TourGlance, WatchTour.mc).
+STACKED = {"words", "asks"}
+GLANCES = {"glance", "asks"}
 
 
 def listed(manifest=MANIFEST):
@@ -244,7 +245,7 @@ class Tour:
         return kind == "TOUR"
 
     def screen(self, state, screen, used, total):
-        run = "glance" if screen == "glance" else "app"
+        run = "glance" if screen in GLANCES else "app"
         self.shown[run] += 1
         self.used[run] = max(self.used[run], int(used))
         self.total[run] = int(total)

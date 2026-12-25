@@ -94,10 +94,15 @@ class WeeklyGlance extends WatchUi.GlanceView {
                 reached ? Palette.GOAL_MET : Palette.WEEK, reached ? Palette.GOAL_MET : Palette.TODAY);
         }
         if (problem != null) {
-            dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-            Draw.text(dc, 0, h * (sleepGoal > 0 ? 87 : 81) / 100, Graphics.FONT_XTINY, problem,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            say(dc, h * (sleepGoal > 0 ? 87 : 81) / 100, problem);
         }
+    }
+
+    //! What the user has to fix, in fewer words where they don't fit.
+    protected function say(dc as Graphics.Dc, y as Number, problem as String) as Void {
+        dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
+        Draw.text(dc, 0, y, Graphics.FONT_XTINY, Short.fit(dc, problem, dc.getWidth()),
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     //! The points' row over sleep's. Where there's no room for it all, smaller letters come first,

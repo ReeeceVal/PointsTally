@@ -115,7 +115,7 @@ module Page {
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
         Draw.text(dc, cx, numberY, font, total.format("%d"), center);
         dc.setColor(underColour, Graphics.COLOR_TRANSPARENT);
-        Draw.text(dc, cx, lineY, Graphics.FONT_XTINY, under, center);
+        Draw.text(dc, cx, lineY, Graphics.FONT_XTINY, Short.fit(dc, under, room(dc, lineY * 100 / dc.getHeight())), center);
         return full;
     }
 
@@ -148,36 +148,10 @@ module Page {
         dc.fillRectangle(columnX(dc, i), base - 3, columnWidth(dc), 3);
     }
 
-    //! Data's longer states and what they shorten to where they don't fit inside the ring.
-    const SHORTER = [
-        ["Connect your phone", "No phone yet"],
-        ["No steps received", "No steps"],
-        ["Key not accepted", "Key refused"],
-        ["Not updated yet", "No data yet"]
-    ] as Array<Array<String> >;
-
     //! How old the figures are, or what's wrong, in fewer words where they don't fit.
     function status(dc as Graphics.Dc, words as String, warn as Boolean) as Void {
-        if (dc.getTextWidthInPixels(words, Graphics.FONT_XTINY) > room(dc, STATUS)) {
-            words = shorter(words);
-        }
+        words = Short.fit(dc, words, room(dc, STATUS));
         line(dc, STATUS, [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, words, warn ? Palette.PENDING : Palette.DIM);
-    }
-
-    //! "Updated 5 h ago" as "5 h ago", and "No phone, 5 h ago" as "No phone, 5 h".
-    function shorter(words as String) as String {
-        if (words.find("Updated ") == 0) {
-            return words.substring(8, words.length()) as String;
-        }
-        if (words.find("No phone, ") == 0) {
-            return words.substring(0, words.length() - 4) as String;
-        }
-        for (var i = 0; i < SHORTER.size(); i++) {
-            if (SHORTER[i][0].equals(words)) {
-                return SHORTER[i][1];
-            }
-        }
-        return words;
     }
 
     //! On a watch with Up and Down buttons, where in the column of pages this one is, and that
