@@ -148,12 +148,36 @@ module Page {
         dc.fillRectangle(columnX(dc, i), base - 3, columnWidth(dc), 3);
     }
 
-    //! How old the figures are, without "Updated" where that doesn't fit inside the ring.
+    //! Data's longer states and what they shorten to where they don't fit inside the ring.
+    const SHORTER = [
+        ["Connect your phone", "No phone yet"],
+        ["No steps received", "No steps"],
+        ["Key not accepted", "Key refused"],
+        ["Not updated yet", "No data yet"]
+    ] as Array<Array<String> >;
+
+    //! How old the figures are, or what's wrong, in fewer words where they don't fit.
     function status(dc as Graphics.Dc, words as String, warn as Boolean) as Void {
-        if (words.find("Updated ") == 0 && dc.getTextWidthInPixels(words, Graphics.FONT_XTINY) > room(dc, STATUS)) {
-            words = words.substring(8, words.length()) as String;
+        if (dc.getTextWidthInPixels(words, Graphics.FONT_XTINY) > room(dc, STATUS)) {
+            words = shorter(words);
         }
         line(dc, STATUS, [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, words, warn ? Palette.PENDING : Palette.DIM);
+    }
+
+    //! "Updated 5 h ago" as "5 h ago", and "No phone, 5 h ago" as "No phone, 5 h".
+    function shorter(words as String) as String {
+        if (words.find("Updated ") == 0) {
+            return words.substring(8, words.length()) as String;
+        }
+        if (words.find("No phone, ") == 0) {
+            return words.substring(0, words.length() - 4) as String;
+        }
+        for (var i = 0; i < SHORTER.size(); i++) {
+            if (SHORTER[i][0].equals(words)) {
+                return SHORTER[i][1];
+            }
+        }
+        return words;
     }
 
     //! On a watch with Up and Down buttons, where in the column of pages this one is, and that

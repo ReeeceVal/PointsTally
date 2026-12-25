@@ -1479,6 +1479,15 @@ class CiTestRunChoiceTest(unittest.TestCase):
         self.assertEqual(run["databaseId"], 4)
         self.assertFalse(self.started(calls))
 
+    def test_manyWatchesRunNotReused(self):
+        # It tests only Weekly Points (#022).
+        watches = {**self.fake_run(4), "displayTitle": "Many watches (types)"}
+        run, calls = self.run_choice({"workflow_dispatch": [watches]}, appear=self.fake_run(8))
+        self.assertEqual(run["databaseId"], 8)
+        self.assertTrue(self.started(calls))
+        with open(os.path.join(ch.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            self.assertIn(f"format('{ct.MANY_WATCHES}", f.read())
+
     def test_cancelledRunNotReused(self):
         run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "cancelled")]}, appear=self.fake_run(8))
         self.assertEqual(run["databaseId"], 8)

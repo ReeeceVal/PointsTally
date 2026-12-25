@@ -88,7 +88,7 @@ module Tour {
     const SCREENS = [
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"], [States.USUAL, "days"],
         [States.USUAL, "nights"], [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
-        [States.PROBLEM, "week"], [States.ACTIVITY, "week"]
+        [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;
@@ -154,6 +154,8 @@ module Tour {
         var input = null as WatchUi.InputDelegates?;
         if (name.equals("last")) {
             week.age = 1;
+        } else if (name.equals("words")) {
+            view = new Words();
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
@@ -212,6 +214,25 @@ class Calibration extends WatchUi.View {
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(0xFF00FF, 0xFF00FF);
         dc.clear();
+    }
+}
+
+//! Every state the pages' status can say, one over the other: only whether each fits counts,
+//! since the simulator can't be made to lose the phone.
+class Words extends WatchUi.View {
+
+    public function initialize() {
+        View.initialize();
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        var all = ["No Garmin key", "Key not accepted", "Not updated yet", "Connect your phone", "No steps received",
+            "Updating...", "Updated 59 min ago", "Updated just now", "No phone, 23 h ago", "No phone, 30 d ago"] as Array<String>;
+        for (var i = 0; i < all.size(); i++) {
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
+            Page.status(dc, all[i], true);
+        }
     }
 }
 

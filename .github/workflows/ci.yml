@@ -6,6 +6,8 @@
 # or a packaging change. A push to main that is a PR's squash merge, with the tree CI passed on,
 # runs neither again (ci-path-filter). The repo checks always run.
 name: CI
+# A many-watches run says so, and ci_test.py never takes it for a test of the commit.
+run-name: ${{ inputs.weekly-watches && format('Many watches ({0})', inputs.weekly-watches) || '' }}
 
 on:
   pull_request:
@@ -29,7 +31,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  # A many-watches run has a group of its own, so it and the commit's tests don't cancel each other.
+  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ inputs.weekly-watches }}
   cancel-in-progress: true
 
 env:

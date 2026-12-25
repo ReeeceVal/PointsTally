@@ -51,15 +51,17 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
-SCREENS = {"app": 10, "glance": 5}
+SCREENS = {"app": 11, "glance": 5}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
 EMPTY = 0.2
 #: The ring's inner edge, as a share of a round screen's half width (Page.mc).
 RING = 0.905
-RINGED = {"week", "last", "sleep"}
+RINGED = {"week", "last", "sleep", "words"}
 MENUS = {"days", "nights"}
+#: Its texts are drawn one over the other on purpose (Words, WatchTour.mc).
+STACKED = {"words"}
 
 
 def listed(manifest=MANIFEST):
@@ -105,7 +107,7 @@ def text_problems(screen, texts, width, height, shape):
     for text in texts:
         if not inside(text[:4], width, height, shape, share):
             out.append(f"{screen}: \"{text[4]}\" is cut off")
-    for i, a in enumerate(texts):
+    for i, a in enumerate(texts if screen not in STACKED else []):
         for b in texts[i + 1:]:
             if overlap(a, b):
                 out.append(f"{screen}: \"{a[4]}\" runs into \"{b[4]}\"")

@@ -60,7 +60,9 @@ class GoalInput extends WatchUi.Menu2InputDelegate {
     //! As a goal from the phone (WeeklyApp.onSettingsChanged): score, show it and ask Garmin.
     public function onSelect(item as WatchUi.MenuItem) as Void {
         Application.Properties.setValue(_key, item.getId() as Number);
-        Tally.update();
+        // A goal this reaches is known already, so no alert for it later (ManualInput).
+        var days = Tally.update();
+        Alert.check(days, days, true);
         _screen.load();
         _screen.sync();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);

@@ -34,6 +34,8 @@ from conventions import remote_branch_for
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORKFLOW = "ci.yml"
+#: How a many-watches run's title starts (ci.yml's run-name).
+MANY_WATCHES = "Many watches"
 LOG_DIR = os.path.join(ROOT, "bin", "ci")
 # A manual run takes a few seconds to show in the run list.
 FIND_TIMEOUT_S = 90
@@ -170,10 +172,12 @@ def summary(run_id, url, jobs, parsed, log_path):
 
 
 def runs_for(branch, head, event):
-    """This commit's CI runs on this branch for one event, newest first, as gh lists them."""
+    """This commit's CI runs on this branch for one event, newest first, as gh lists them. A
+    many-watches run tests only Weekly Points, so it's left out."""
     args = ["run", "list", "--workflow", WORKFLOW, "--branch", branch, "--event", event, "--limit", "20",
-            "--json", "databaseId,headSha,status,conclusion,event"]
-    return [r for r in json.loads(gh(*args)) if r["headSha"] == head]
+            "--json", "databaseId,headSha,status,conclusion,event,displayTitle"]
+    return [r for r in json.loads(gh(*args))
+            if r["headSha"] == head and not r.get("displayTitle", "").startswith(MANY_WATCHES)]
 
 
 def usable(run):

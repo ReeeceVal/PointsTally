@@ -344,6 +344,12 @@ function goals_listsOpenAtTheGoal(logger as Logger) as Boolean {
 }
 
 (:test)
+function page_statusShortens(logger as Logger) as Boolean {
+    return Page.shorter("Updated 59 min ago").equals("59 min ago") && Page.shorter("No phone, 23 h ago").equals("No phone, 23 h")
+        && Page.shorter("Connect your phone").equals("No phone yet") && Page.shorter("Updating...").equals("Updating...");
+}
+
+(:test)
 function glance_sleepEndsWithItsWeek(logger as Logger) as Boolean {
     var week = 1000 * 86400;
     var stored = [week, 289] as Array;
