@@ -118,13 +118,13 @@ class WeekScreen extends WatchUi.View {
         dc.setPenWidth(1);
 
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 12 / 100, tiny, age == 0 ? "This week" : "Last week", center);
+        Draw.text(dc, cx, h * 12 / 100, tiny, age == 0 ? "This week" : "Last week", center);
         var numberY = h * 25 / 100;
         dc.setColor(reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
+        Draw.text(dc, cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
         var lineY = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(tiny) / 3;
         dc.setColor(reached ? Palette.SECOND_LAP : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, lineY, tiny, (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", center);
+        Draw.text(dc, cx, lineY, tiny, (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", center);
 
         var base = h * 67 / 100;
         columns(dc, cx, base, base - lineY - dc.getFontHeight(tiny) / 2 - 4);
@@ -132,7 +132,7 @@ class WeekScreen extends WatchUi.View {
         var warn = _sync == null && Data.needsUser();
         dc.setColor(warn ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         // High enough for the longest status to stay inside the ring.
-        dc.drawText(cx, h * 80 / 100, tiny, status(), center);
+        Draw.text(dc, cx, h * 80 / 100, tiny, status(), center);
     }
 
     private function columns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
@@ -143,7 +143,7 @@ class WeekScreen extends WatchUi.View {
             var day = start + i * Tally.DAY;
             var isToday = day == today;
             dc.setColor(isToday ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, dayName(day).substring(0, 1) as String,
+            Draw.text(dc, x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, dayName(day).substring(0, 1) as String,
                 Graphics.TEXT_JUSTIFY_CENTER);
             if (isToday) {
                 dc.fillRectangle(x + 4, base + 2 + dc.getFontHeight(Graphics.FONT_XTINY), COLUMN_W - 8, 2);

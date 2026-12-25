@@ -1,0 +1,266 @@
+import Toybox.Application;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+//! The watch checks build's tour (many-watches). tools/watches/check.py launches it twice on each
+//! watch, as an app and as a glance, since the simulator wipes Storage when it changes between
+//! them. Each screen is drawn from made-up figures, the longest that can turn up, and prints
+//! SCREEN,<state>,<screen>,<used>,<total bytes> once it's drawn. check.py takes its picture
+//! there and measures the TEXT lines (Draw.mc) printed before it.
+//!
+//! The first app screen is magenta (CALIBRATE), so check.py finds the watch face wherever the
+//! simulator draws it.
+(:background, :glance)
+class WatchTourApp extends WeeklyApp {
+
+    public function initialize() {
+        WeeklyApp.initialize();
+    }
+
+    //! No background registration: a wake mid-tour would rewrite the figures.
+    public function onStart(state as Dictionary?) as Void {
+    }
+
+    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
+    public function getInitialView() as [Views] or [Views, InputDelegates] {
+        Tour.start();
+        return [new Calibration()];
+    }
+
+    (:typecheck(disableBackgroundCheck))
+    public function getGlanceView() as [WatchUi.GlanceView] or [WatchUi.GlanceView, WatchUi.GlanceViewDelegate] or Null {
+        return [new TourGlance()];
+    }
+}
+
+//! What the app's and the glance's tours share.
+(:glance)
+module States {
+
+    const TICK_MS = 250;
+
+    enum {
+        USUAL,
+        MOST,       // the widest figures, a day old
+        PROBLEM,    // words on the glance, with sleep on
+        ACTIVITY,   // no sleep goal, the points goal reached
+        NO_KEY
+    }
+
+    const NAMES = ["usual", "most", "problem", "activity", "nokey"] as Array<String>;
+
+    //! [points goal, points, today's share, sleep goal, sleep, seconds since the update].
+    const FIGURES = [
+        [800, 450, 100, 440, 289, 3540],
+        [1200, 1150, 300, 700, 656, 26 * 3600],
+        [1200, 1150, 300, 700, 656, 60],
+        [800, 850, 100, 0, 0, 5 * 3600],
+        [800, 450, 0, 0, 0, 60]
+    ] as Array<Array<Number> >;
+
+    function seed(state as Number) as Void {
+        var f = FIGURES[state];
+        Storage.clearValues();
+        Data.prepare();
+        Properties.setValue("weeklyGoal", f[0]);
+        Properties.setValue("sleepGoal", f[3]);
+        Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
+        var today = Time.today().value();
+        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today] as Array<Storage.ValueType>);
+        Data.put(Data.KEY_SLEEP, [today, f[4]] as Array<Storage.ValueType>);
+        Data.put(Data.KEY_SYNCED, Time.now().value() - f[5]);
+        Data.put(Data.KEY_NO_STEPS, state == PROBLEM ? 1 : 0);
+    }
+
+    function print(state as Number, screen as String) as Void {
+        var stats = System.getSystemStats();
+        System.println("SCREEN," + NAMES[state] + "," + screen + "," + stats.usedMemory + "," + stats.totalMemory);
+    }
+}
+
+module Tour {
+
+    //! [state, screen] in the order they're shown.
+    const SCREENS = [
+        [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"], [States.USUAL, "days"],
+        [States.USUAL, "nights"], [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
+        [States.PROBLEM, "week"], [States.ACTIVITY, "week"]
+    ] as Array<[Number, String]>;
+
+    var timer as Timer.Timer? = null;
+    var index as Number = -1;
+    var seeded as Number = -1;
+    //! 0 to show the next screen, 1 to print it, 2 to hold it for the picture.
+    var phase as Number = 1;
+
+    function start() as Void {
+        var settings = System.getDeviceSettings();
+        System.println("WATCH," + settings.screenWidth + "," + settings.screenHeight + "," + settings.screenShape + ","
+            + settings.isTouchScreen + "," + settings.inputButtons);
+        var fonts = [Graphics.FONT_XTINY, Graphics.FONT_TINY, Graphics.FONT_SMALL, Graphics.FONT_MEDIUM, Graphics.FONT_LARGE,
+            Graphics.FONT_NUMBER_MILD, Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>;
+        var line = "FONTS";
+        for (var i = 0; i < fonts.size(); i++) {
+            line += "," + Graphics.getFontHeight(fonts[i]) + "/" + Graphics.getFontAscent(fonts[i]);
+        }
+        System.println(line);
+        var t = new Timer.Timer();
+        t.start(new Lang.Method(Tour, :tick), States.TICK_MS, true);
+        timer = t;
+    }
+
+    function tick() as Void {
+        if (phase == 1) {
+            if (index < 0) {
+                System.println("CALIBRATE");
+            } else {
+                States.print(SCREENS[index][0], SCREENS[index][1]);
+            }
+            phase = 2;
+            return;
+        }
+        if (phase == 2) {
+            phase = 0;
+            return;
+        }
+        index++;
+        if (index >= SCREENS.size()) {
+            (timer as Timer.Timer).stop();
+            System.println("TOUR,app,done");
+            System.exit();
+        }
+        if (SCREENS[index][0] != seeded) {
+            seeded = SCREENS[index][0];
+            States.seed(seeded);
+            seedWeeks(States.FIGURES[seeded]);
+        }
+        show(SCREENS[index][1]);
+        phase = 1;
+    }
+
+    function show(name as String) as Void {
+        var week = new WeekScreen();
+        var view = week as WatchUi.Views;
+        var input = null as WatchUi.InputDelegates?;
+        if (name.equals("last")) {
+            week.age = 1;
+        } else if (name.equals("sleep")) {
+            view = new SleepScreen(week);
+        } else if (name.equals("days")) {
+            view = new DaysMenu(week);
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("nights")) {
+            view = new NightsMenu(new SleepScreen(week));
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("night")) {
+            var sleep = new SleepScreen(week);
+            view = new NightView(Nights.on(sleep.rows, sleep.starts[0] - 1) as Array<Number>, sleep.targets[1]);
+        }
+        WatchUi.switchToView(view, input, WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    //! Two weeks of days that add up to the state's points, all seven filled whatever today is,
+    //! and seven weeks of nights.
+    function seedWeeks(f as Array<Number>) as Void {
+        var start = Tally.weekStart(Time.today().value(), Tally.schema());
+        var manual = [] as Array<Array<Number> >;
+        for (var week = 0; week < 2; week++) {
+            var left = f[1];
+            for (var i = 0; i < 7; i++) {
+                var most = [100, 300, 50, 200, 300, 100, 300] as Array<Number>;
+                var points = left < most[i] ? left : most[i];
+                left -= points;
+                if (points > 0) {
+                    manual.add([start + (i - 7 * week) * Tally.DAY, points] as Array<Number>);
+                }
+            }
+        }
+        Data.put(Data.KEY_MANUAL, manual as Array<Storage.ValueType>);
+        var steps = [start - 7 * Tally.DAY] as Array<Number>;
+        for (var i = 0; i < 14; i++) {
+            steps.add(3204 + 977 * (i % 5));
+        }
+        Data.put(Data.KEY_STEPS, steps as Array<Storage.ValueType>);
+        var rows = [] as Array<Array<Number> >;
+        var first = Nights.week(Nights.today()) - 42;
+        for (var i = 0; i < 49; i++) {
+            var slept = 21600 + 1500 * (i % 5);
+            rows.add([first + i, 82800 + 900 * (i % 3), slept, slept * (12 + i % 9) / 100, slept * (11 + i % 8) / 100] as Array<Number>);
+        }
+        Data.put(Nights.KEY_ROWS, rows as Array<Storage.ValueType>);
+        Data.put(Nights.KEY_ASKED, Time.now().value() - f[5]);
+    }
+}
+
+//! A magenta screen, which no other screen is.
+class Calibration extends WatchUi.View {
+
+    public function initialize() {
+        View.initialize();
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        dc.setColor(0xFF00FF, 0xFF00FF);
+        dc.clear();
+    }
+}
+
+//! The real glance, drawn from each state in turn.
+(:glance)
+class TourGlance extends WeeklyGlance {
+
+    private var _timer as Timer.Timer?;
+    private var _index as Number = -1;
+    //! As the app's tour. The SCREEN line waits a tick after the draw, because the simulator can
+    //! still show the frame before while onUpdate runs.
+    private var _phase as Number = 0;
+    private var _pending as Boolean = false;
+
+    public function initialize() {
+        WeeklyGlance.initialize();
+    }
+
+    public function onShow() as Void {
+        var t = new Timer.Timer();
+        t.start(method(:tick), States.TICK_MS, true);
+        _timer = t;
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        if (_index < 0) {
+            return;
+        }
+        System.println("AREA," + dc.getWidth() + "," + dc.getHeight());
+        WeeklyGlance.onUpdate(dc);
+        _pending = false;
+    }
+
+    function tick() as Void {
+        if (_pending) {
+            return;
+        }
+        if (_phase == 1) {
+            States.print(_index, "glance");
+            _phase = 2;
+            return;
+        }
+        if (_phase == 2) {
+            _phase = 0;
+            return;
+        }
+        _index++;
+        if (_index >= States.NAMES.size()) {
+            (_timer as Timer.Timer).stop();
+            System.println("TOUR,glance,done");
+            return;
+        }
+        States.seed(_index);
+        _pending = true;
+        _phase = 1;
+        WatchUi.requestUpdate();
+    }
+}

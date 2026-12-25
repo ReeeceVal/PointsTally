@@ -82,19 +82,19 @@ class SleepScreen extends WatchUi.View {
         dc.setPenWidth(1);
 
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 12 / 100, tiny, "Sleep, about", center);
+        Draw.text(dc, cx, h * 12 / 100, tiny, "Sleep, about", center);
         var numberY = h * 25 / 100;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
+        Draw.text(dc, cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
         var lineY = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(tiny) / 3;
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, lineY, tiny, "of " + goals[0].format("%d") + " points", center);
+        Draw.text(dc, cx, lineY, tiny, "of " + goals[0].format("%d") + " points", center);
 
         var base = h * 67 / 100;
         columns(dc, cx, base, base - lineY - dc.getFontHeight(tiny) / 2 - 4);
 
         dc.setColor(!week.syncing() && Data.needsKeyOrPhone(asked()) ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 80 / 100, tiny, status(), center);
+        Draw.text(dc, cx, h * 80 / 100, tiny, status(), center);
     }
 
     private function asked() as Number {
@@ -111,7 +111,7 @@ class SleepScreen extends WatchUi.View {
             var day = starts[0] + i;
             var isToday = day == today;
             dc.setColor(isToday ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, nightName(day).substring(0, 1) as String,
+            Draw.text(dc, x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, nightName(day).substring(0, 1) as String,
                 Graphics.TEXT_JUSTIFY_CENTER);
             if (isToday) {
                 dc.fillRectangle(x + 4, base + 2 + dc.getFontHeight(Graphics.FONT_XTINY), COLUMN_W - 8, 2);
@@ -260,7 +260,7 @@ class NightView extends WatchUi.View {
         var middle = Graphics.TEXT_JUSTIFY_VCENTER;
         var tiny = Graphics.FONT_XTINY;
         var rated = SleepScore.ratings(_row, _target);
-        dc.drawText(w / 2, h * 15 / 100, Graphics.FONT_SMALL,
+        Draw.text(dc, w / 2, h * 15 / 100, Graphics.FONT_SMALL,
             nightName(_row[Nights.N_DAY]) + ", about " + SleepScore.estimate(_row, _target), Graphics.TEXT_JUSTIFY_CENTER | middle);
 
         var noRem = rated[SleepScore.R_REM] < 0;
@@ -270,16 +270,16 @@ class NightView extends WatchUi.View {
         for (var i = 0; i < (noRem ? 2 : 4); i++) {
             var y = h * (31 + i * 13) / 100;
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 13 / 100, y, tiny, figures[i], Graphics.TEXT_JUSTIFY_LEFT | middle);
+            Draw.text(dc, w * 13 / 100, y, tiny, figures[i], Graphics.TEXT_JUSTIFY_LEFT | middle);
             dc.setColor(rated[i] == SleepScore.EXCELLENT ? Palette.GOAL_TODAY
                 : (rated[i] == SleepScore.GOOD ? Palette.TODAY : Palette.PENDING), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 87 / 100, y, tiny, word(i, rated[i]), Graphics.TEXT_JUSTIFY_RIGHT | middle);
+            Draw.text(dc, w * 87 / 100, y, tiny, word(i, rated[i]), Graphics.TEXT_JUSTIFY_RIGHT | middle);
         }
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         if (noRem) {
-            dc.drawText(w / 2, h * 62 / 100, tiny, "No REM recorded,\nso a rougher estimate", Graphics.TEXT_JUSTIFY_CENTER | middle);
+            Draw.text(dc, w / 2, h * 62 / 100, tiny, "No REM recorded,\nso a rougher estimate", Graphics.TEXT_JUSTIFY_CENTER | middle);
         }
-        dc.drawText(w / 2, h * 84 / 100, tiny, "Bed target " + NightsMenu.clock(_target), Graphics.TEXT_JUSTIFY_CENTER | middle);
+        Draw.text(dc, w / 2, h * 84 / 100, tiny, "Bed target " + NightsMenu.clock(_target), Graphics.TEXT_JUSTIFY_CENTER | middle);
     }
 }
 

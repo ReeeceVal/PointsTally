@@ -92,7 +92,7 @@ class WeeklyGlance extends WatchUi.GlanceView {
         }
         if (problem != null) {
             dc.setColor(Palette.PENDING, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(0, h * (sleepGoal > 0 ? 87 : 81) / 100, Graphics.FONT_XTINY, problem,
+            Draw.text(dc, 0, h * (sleepGoal > 0 ? 87 : 81) / 100, Graphics.FONT_XTINY, problem,
                 Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
@@ -104,7 +104,7 @@ class WeeklyGlance extends WatchUi.GlanceView {
         var text = Age.late(age);
         if (text != null) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(right, y, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            Draw.text(dc, right, y, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(age < Age.ORANGE * 3600 ? Palette.GOAL : Palette.PENDING, Graphics.COLOR_TRANSPARENT);
@@ -116,9 +116,9 @@ class WeeklyGlance extends WatchUi.GlanceView {
             total as Number, goal as Number, unit as String, colour as Number) as Void {
         var left = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, font, total.format("%d"), left);
+        Draw.text(dc, x, y, font, total.format("%d"), left);
         dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + dc.getTextWidthInPixels(total.format("%d"), font) + 4, y, Graphics.FONT_XTINY, "/ " + goal + unit, left);
+        Draw.text(dc, x + dc.getTextWidthInPixels(total.format("%d"), font) + 4, y, Graphics.FONT_XTINY, "/ " + goal + unit, left);
     }
 
     //! A tile for each BLOCK of the goal, the last one lit as far as the total goes, those of

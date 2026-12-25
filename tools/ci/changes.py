@@ -281,6 +281,9 @@ def ci_outputs(event_name, event, app=None):
             tested = tested_as_pr(commits[1])
             if tested:
                 apps, powershell, store = [], False, False
+    # A run asked for the many-watches check of Weekly Points does only that (many-watches).
+    if event_name == "workflow_dispatch" and (event.get("inputs") or {}).get("weekly-watches"):
+        apps, powershell, store = [], False, False
     # The release sweep: a release runs every app and the store export whatever it changed, so
     # a gap in APP_INPUTS is caught before anything ships.
     if watch_checks_needed(event_name, event, paths):
