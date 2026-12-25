@@ -5,7 +5,7 @@ name: Store pictures
 on:
   push:
     branches: [chore/weekly-store-page]
-    paths: [tools/screens/weekly/**, .github/workflows/store-shots.yml]
+    paths: [tools/screens/weekly/**, tools/screens/capture.py, tools/store/weekly_watch.py, .github/workflows/store-shots.yml]
 
 permissions:
   contents: write
