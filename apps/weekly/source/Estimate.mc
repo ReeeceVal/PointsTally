@@ -42,7 +42,7 @@ module Estimate {
         var out = [] as Array;
         for (var i = 0; i < rows.size(); i++) {
             if (match(acts, (rows[i] as Array)[Data.A_START] as Number) < 0) {
-                out.add(rows[i]);
+                out.add(rows[i] as Array);
             }
         }
         return out;
@@ -80,7 +80,7 @@ module Estimate {
         }
         Data.put(KEY_ROWS, rows as Array<Storage.ValueType>);
         Data.alert("workout," + entry[0] + "," + entry[1] + "," + entry[2] + "," + entry[3] + "," + read[0] + ","
-            + read[1] + "," + row[Data.A_AVG] + "," + row[E_POINTS]);
+            + read[1] + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
         return row;
     }
 
@@ -166,8 +166,8 @@ module Estimate {
             var at = match(acts, start);
             if (at >= 0) {
                 var real = acts[at] as Array;
-                Data.alert("garmin," + start + "," + real[Data.A_AVG] + "," + real[Data.A_ELAPSED] + ","
-                    + Tally.points(real, Tally.schema()) + "," + row[Data.A_AVG] + "," + row[E_POINTS]);
+                Data.alert("garmin," + start + "," + (real[Data.A_AVG] as Number) + "," + (real[Data.A_ELAPSED] as Number) + ","
+                    + Tally.points(real, Tally.schema()) + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
             } else if (complete && now - start - (row[Data.A_ELAPSED] as Number) > GONE_SEC) {
                 Data.alert("gone," + start);
             } else {

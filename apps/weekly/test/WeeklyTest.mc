@@ -215,13 +215,17 @@ function estimate_countsUntilGarminAnswers(logger as Logger) as Boolean {
     var settled = Tally.week(start);
     var less = Alert.lost(after, settled);
     var left = Data.list(Estimate.KEY_ROWS).size();
-    var log = Data.list(Data.KEY_ALERT_LOG);
-    logger.debug(after[index].toString() + " " + said + " " + less + " " + log);
+    var lines = Data.list(Data.KEY_ALERT_LOG).size();
+    var day = after[index];
+    logger.debug(day.toString() + " " + said + " " + less + " " + glance.toString());
     clearAlerts();
-    return row != null && twice == null && after[index][Tally.D_POINTS] == 100 && after[index][Tally.D_FACTS] == 0
-        && after[index][Tally.D_WHAT] == Tally.C_ESTIMATE && "About +100 points\n45 min workout".equals(said)
-        && (glance[Data.G_TOTAL] as Number) == 100 && (glance[Data.G_GUESS] as Number) == 100
-        && settled[index][Tally.D_POINTS] == 0 && "-100 points\nWorkout updated".equals(less) && left == 0 && log.size() == 3;
+    // One thing at a time: one long condition ran the compiler out of memory.
+    var stored = row != null && twice == null;
+    var counted = day[Tally.D_POINTS] == 100 && day[Tally.D_FACTS] == 0 && day[Tally.D_WHAT] == Tally.C_ESTIMATE;
+    var drawn = glance[Data.G_TOTAL] == 100 && glance[Data.G_GUESS] == 100;
+    var told = "About +100 points\n45 min workout".equals(said) && "-100 points\nWorkout updated".equals(less);
+    var answered = settled[index][Tally.D_POINTS] == 0 && left == 0 && lines == 3;
+    return stored && counted && drawn && told && answered;
 }
 
 (:test)
