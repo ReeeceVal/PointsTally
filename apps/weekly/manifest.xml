@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <!-- Weekly Points (weekly-app): the week's points from Garmin's Personal API alone. Its own
+         app ID, so its own data. The vivoactive 5 only while it's the owner's beta. -->
+    <iq:application id="c2a7d90e51f84b6da3907be4186f2c5b" type="watch-app" name="@Strings.AppName" entry="WeeklyApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.1.0">
+        <iq:products>
+            <iq:product id="vivoactive5"/>
+        </iq:products>
+        <iq:permissions>
+            <!-- A periodic wake that asks Garmin, through the phone. -->
+            <iq:uses-permission id="Background"/>
+            <iq:uses-permission id="Communications"/>
+            <!-- The birth year for max heart rate, when none is set. -->
+            <iq:uses-permission id="UserProfile"/>
+            <iq:uses-permission id="Notifications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

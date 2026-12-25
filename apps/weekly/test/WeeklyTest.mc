@@ -1,0 +1,377 @@
+import Toybox.Activity;
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.Test;
+import Toybox.Time;
+
+// Tests for Weekly Points' own code (weekly-app); the rules' tests are in shared/test.
+
+//! An activity-list reply cut to the fields around the ones read, in Garmin's order.
+(:test)
+const RUN_REPLY = "[{\"activityId\":1,\"activityName\":\"A \\\"duration\\\" run\",\"activityType\":{\"typeId\":18,"
+    + "\"typeKey\":\"treadmill_running\",\"parentTypeId\":1},\"eventType\":{\"typeId\":9,\"typeKey\":\"uncategorized\"},"
+    + "\"distance\":5012.34,\"duration\":1805.5,\"elapsedDuration\":2100.2,\"averageHR\":149.0,"
+    + "\"beginTimestamp\":1798000000000,\"minElevation\":null}]";
+
+(:test)
+function reply_readsAnActivity(logger as Logger) as Boolean {
+    var row = Reply.activity(RUN_REPLY) as Array;
+    logger.debug(row.toString());
+    return (row[Data.A_START] as Number) == 1798000000 && (row[Data.A_ELAPSED] as Number) == 2100 && (row[Data.A_TIMER] as Number) == 1805
+        && (row[Data.A_DISTANCE] as Number) == 5012 && (row[Data.A_SPORT] as Number) == Activity.SPORT_RUNNING
+        && (row[Data.A_AVG] as Number) == 149 && (row[Data.A_NAME] as String).equals("Treadmill running");
+}
+
+(:test)
+function reply_missingFieldsAreUnknown(logger as Logger) as Boolean {
+    var row = Reply.activity("[{\"beginTimestamp\":1798000000000,\"duration\":60.0,\"averageHR\":null}]") as Array;
+    return (row[Data.A_AVG] as Number) == -1 && (row[Data.A_ELAPSED] as Number) == 60 && (row[Data.A_SPORT] as Number) == -1
+        && (row[Data.A_NAME] as String).equals("Workout");
+}
+
+(:test)
+function reply_emptyListIsTheEndButAnErrorIsNot(logger as Logger) as Boolean {
+    if (Reply.activity("[]") != null) {
+        return false;
+    }
+    try {
+        Reply.activity("{\"message\":\"Too many requests\"}");
+    } catch (e) {
+        return true;
+    }
+    return false;
+}
+
+(:test)
+function reply_readsStepsByDate(logger as Logger) as Boolean {
+    var days = ["2026-12-19", "2026-12-20", "2026-12-21"] as Array<String>;
+    var steps = Reply.steps("[{\"calendarDate\":\"2026-12-21\",\"totalSteps\":7204,\"stepGoal\":8000},"
+        + "{\"totalSteps\":null,\"calendarDate\":\"2026-12-20\"},{\"calendarDate\":\"2026-12-19\",\"totalSteps\": 12001}]", days);
+    logger.debug(steps.toString());
+    return steps[0] == 12001 && steps[1] == -1 && steps[2] == 7204;
+}
+
+(:test)
+function reply_stepsInAnotherShapeThrow(logger as Logger) as Boolean {
+    try {
+        Reply.steps("[{\"date\":\"2026-12-19\",\"steps\":100}]", ["2026-12-19"] as Array<String>);
+    } catch (e) {
+        return true;
+    }
+    return false;
+}
+
+//! Some of Garmin's stats put the figures in an object of their own.
+(:test)
+function reply_readsNestedSteps(logger as Logger) as Boolean {
+    var days = ["2026-12-19", "2026-12-20"] as Array<String>;
+    var steps = Reply.steps("[{\"calendarDate\":\"2026-12-19\",\"values\":{\"totalSteps\":812,\"stepGoal\":9000}},"
+        + "{\"calendarDate\":\"2026-12-20\",\"values\":{\"totalSteps\":900}}]", days);
+    return steps[0] == 812 && steps[1] == 900;
+}
+
+//! 45 minutes from 10:00 on `day`, at `avg`. (:debug), as (:test) would run it as a test.
+(:debug)
+function workoutOn(day as Number, avg as Number) as Array {
+    return [day + 36000, 2700, 2700, 0, -1, avg, "Strength training"] as Array;
+}
+
+(:test)
+function tally_bestOfTheDayCounts(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var start = Tally.weekStart(Time.today().value(), schema);
+    var none = [] as Array;
+    var workout = Tally.points(workoutOn(start, 180), schema);
+    var steps = [start - 7 * Tally.DAY, -1, -1, -1, -1, -1, -1, -1, 10500] as Array;
+    var stepPoints = Classifier.stepPoints(10500, schema);
+    var stepsOnly = Tally.day(start, none, steps, none, schema);
+    var both = Tally.day(start, [workoutOn(start, 180)] as Array, steps, none, schema);
+    var manual = Tally.day(start, [workoutOn(start, 180)] as Array, steps, [[start, 300]] as Array, schema);
+    logger.debug("workout " + workout + ", steps " + stepPoints + ", both " + both);
+    return stepPoints > 0 && workout > stepPoints
+        && stepsOnly[Tally.D_POINTS] == stepPoints && stepsOnly[Tally.D_WHAT] == Tally.C_STEPS && stepsOnly[Tally.D_STEPS] == 10500
+        && both[Tally.D_POINTS] == workout && both[Tally.D_WHAT] == Tally.C_WORKOUT && both[Tally.D_ROW] == 0
+        && manual[Tally.D_POINTS] == 300 && manual[Tally.D_WHAT] == (workout == 300 ? Tally.C_WORKOUT : Tally.C_MANUAL);
+}
+
+(:test)
+function tally_aWorkoutPastMidnightCountsOnTheNextDay(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var day = Tally.weekStart(Time.today().value(), schema);
+    var acts = [[day + Tally.DAY - 600, 2700, 2700, 0, -1, 180, "Walking"]] as Array;
+    var none = [] as Array;
+    return Tally.day(day, acts, none, none, schema)[Tally.D_POINTS] == 0
+        && Tally.day(day + Tally.DAY, acts, none, none, schema)[Tally.D_POINTS] > 0;
+}
+
+(:test)
+function sync_wholeListDropsDeletedWorkouts(logger as Logger) as Boolean {
+    var old = [workoutOn(1000000, 100), workoutOn(2000000, 100)] as Array;
+    var fresh = [workoutOn(3000000, 120), workoutOn(2000000, 130)] as Array;
+    var part = Sync.merged(old, fresh, 0, false);
+    var whole = Sync.merged(old, fresh, 0, true);
+    return part.size() == 3 && ((part[0] as Array)[Data.A_START] as Number) == 1036000 && ((part[1] as Array)[Data.A_AVG] as Number) == 130
+        && whole.size() == 2 && ((whole[0] as Array)[Data.A_START] as Number) == 2036000
+        && Sync.merged(old, fresh, 2500000, false).size() == 1;
+}
+
+(:test)
+function alert_namesWhatEarnedThePoints(logger as Logger) as Boolean {
+    var before = [[0, 0, -1, -1], [50, Tally.C_STEPS, 5100, -1]] as Array<Array<Number> >;
+    var workout = [[0, 0, -1, -1], [200, Tally.C_WORKOUT, 5100, 0]] as Array<Array<Number> >;
+    var steps = [[0, 0, -1, -1], [100, Tally.C_STEPS, 10020, -1]] as Array<Array<Number> >;
+    var acts = [workoutOn(0, 150)] as Array;
+    return "+150 points\nStrength training, 45 min".equals(Alert.earned(before, workout, acts))
+        && "+50 points\n10020 steps".equals(Alert.earned(before, steps, acts))
+        && Alert.earned(before, before, acts) == null;
+}
+
+(:test)
+function manual_oneEntryADay(logger as Logger) as Boolean {
+    var a = 100 * 86400;
+    var b = 101 * 86400;
+    var entries = ManualInput.with([[a, 50], [b, 100]] as Array, b, 300, 0);
+    // The last drops the entry from before `b`.
+    return entries.size() == 2 && Tally.manualOn(entries, b) == 300
+        && ManualInput.with(entries, b, 0, 0).size() == 1 && ManualInput.with(entries, b + 86400, 50, b).size() == 2;
+}
+
+(:test)
+function glance_aNewWeekStartsAtZero(logger as Logger) as Boolean {
+    var stored = [0, 450, 100, 5 * 86400] as Array;
+    var today = WeeklyGlance.figures(stored, 5 * 86400);
+    var tomorrow = WeeklyGlance.figures(stored, 6 * 86400);
+    return today[0] == 450 && today[1] == 100 && tomorrow[0] == 450 && tomorrow[1] == 0
+        && WeeklyGlance.figures(stored, 7 * 86400)[0] == 0 && WeeklyGlance.figures([] as Array, 0)[0] == 0;
+}
+
+(:test)
+function data_saysWhatIsWrongOrHowOld(logger as Logger) as Boolean {
+    var was = Properties.getValue("apiKey");
+    var synced = Application.Storage.getValue(Data.KEY_SYNCED);
+    Properties.setValue("apiKey", " \n");
+    var noKey = Data.status();
+    Properties.setValue("apiKey", " abc\n");
+    var trimmed = "abc".equals(Data.key());
+    Data.put(Data.KEY_REFUSED, ["abc".hashCode(), 0] as Array<Application.Storage.ValueType>);
+    var refused = Data.status();
+    Properties.setValue("apiKey", "new");
+    var cleared = !Data.refused();
+    Application.Storage.deleteValue(Data.KEY_REFUSED);
+    Properties.setValue("apiKey", was as String);
+    if (synced != null) {
+        Application.Storage.setValue(Data.KEY_SYNCED, synced);
+    }
+    return noKey.equals("No Garmin key") && trimmed && refused.equals("Key not accepted") && cleared
+        && Data.ago(30).equals("just now") && Data.ago(7300).equals("2 h ago") && Data.ago(86400).equals("1 d ago");
+}
+
+(:test)
+function data_logKeepsOneLineForRepeatedMisses(logger as Logger) as Boolean {
+    var lines = Data.logged([] as Array, 1, "SYNC,wake,ok,200,1,4,35000");
+    lines = Data.logged(lines, 2, "SYNC,wake,nophone,0,0,4,35000");
+    lines = Data.logged(lines, 3, "SYNC,wake,nophone,0,0,4,35100");
+    lines = Data.logged(lines, 4, "SYNC,wake,ok,200,1,4,35000");
+    lines = Data.logged(lines, 5, "SYNC,wake,ok,200,1,4,35000");
+    logger.debug(lines.toString());
+    var full = lines;
+    for (var i = 0; i < Data.LOG_LINES; i++) {
+        full = Data.logged(full, i, "WEEK," + i);
+    }
+    return lines.size() >= 4 && full.size() == Data.LOG_LINES && "2,SYNC,wake,nophone,0,0,4,35000".equals(lines[1] as String);
+}
+
+(:test)
+function sync_anyRefusalBlamesTheKeyButNotABusyServer(logger as Logger) as Boolean {
+    return Sync.refuses(401) && Sync.refuses(403) && Sync.refuses(404)
+        && !Sync.refuses(200) && !Sync.refuses(429) && !Sync.refuses(500) && !Sync.refuses(-104);
+}
+
+// Sleep. Every figure here is made up.
+
+//! A night as Garmin sends one, cut to the fields around the ones read.
+(:debug)
+function nightReply(day as String, start as String, sleep as String, rem as String) as String {
+    return "{\"id\":1,\"userProfilePK\":2,\"calendarDate\":" + day + ",\"sleepTimeSeconds\":" + sleep
+        + ",\"napTimeSeconds\":900,\"sleepStartTimestampGMT\":1,\"sleepStartTimestampLocal\":" + start
+        + ",\"unmeasurableSleepSeconds\":60,\"deepSleepSeconds\":3600,\"lightSleepSeconds\":9,\"remSleepSeconds\":" + rem
+        + ",\"sleepNeed\":{\"calendarDate\":\"2020-01-01\"}}";
+}
+
+(:test)
+function reply_readsNightsAndSkipsEmptyOnes(logger as Logger) as Boolean {
+    // Starts of 22:30 on the 19th and 00:30 on the 21st, as UTC.
+    var rows = Reply.nights("[" + nightReply("\"2026-12-20\"", "1797719400000", "27000", "5400") + ","
+        + nightReply("null", "null", "null", "null") + "," + nightReply("\"2026-12-21\"", "1797813000000", "21600", "null") + "]");
+    logger.debug(rows.toString());
+    var a = rows[0] as Array<Number>;
+    var b = rows[1] as Array<Number>;
+    return rows.size() == 2 && Nights.key(a[Nights.N_DAY]).equals("2026-12-20") && a[Nights.N_BED] == 81000
+        && a[Nights.N_SLEEP] == 27060 && a[Nights.N_REM] == 5400 && a[Nights.N_DEEP] == 3600
+        && Nights.key(b[Nights.N_DAY]).equals("2026-12-21") && b[Nights.N_BED] == 88200 && b[Nights.N_REM] == 0
+        && Reply.nights("[]").size() == 0;
+}
+
+(:test)
+function reply_nightsInAnotherShapeThrow(logger as Logger) as Boolean {
+    try {
+        Reply.nights("{\"message\":\"Forbidden\"}");
+    } catch (e) {
+        return true;
+    }
+    return false;
+}
+
+(:test)
+function nights_weeksStartOnSaturday(logger as Logger) as Boolean {
+    var sat = Nights.number(2026, 12, 19);
+    return Nights.week(sat) == sat && Nights.week(sat + 6) == sat && Nights.week(sat - 1) == sat - 7
+        && Nights.fromKey("2026-12-19") == sat && Nights.fromKey(null) == null;
+}
+
+(:test)
+function nights_appAsksForEverythingOnceThenTheLastWeek(logger as Logger) as Boolean {
+    var today = Nights.number(2026, 12, 24);
+    var need = Nights.needFrom(today);
+    return need == today - 5 - 42
+        && Nights.askFrom([] as Array, today) == need
+        && Nights.askFrom([need, today - 1] as Array, today) == today - 6
+        && Nights.askFrom([need, today - 20] as Array, today) == today - 21
+        && Nights.askFrom([need + 1, today] as Array, today) == need;
+}
+
+(:test)
+function nights_backgroundAsksOnlyForMissingNights(logger as Logger) as Boolean {
+    var today = 1000;
+    var rows = [[995, 0, 1, 1, 1], [998, 0, 1, 1, 1]] as Array;
+    var cover = [900, 999] as Array;
+    return Nights.nextMissing(rows, [] as Array, 0, today, false) == null
+        // 996 was asked for and had none; 999 may still sync.
+        && Nights.nextMissing(rows, cover, 0, today, false) == 999
+        && Nights.nextMissing(rows, cover, 1000, today, false) == 1000
+        && Nights.nextMissing(rows, cover, 1001, today, false) == null
+        && Nights.nextMissing(rows, [900, 995] as Array, 0, today, false) == 996;
+}
+
+(:test)
+function nights_coverNeverSpansAGap(logger as Logger) as Boolean {
+    var next = Nights.covered([900, 995] as Array, 996, 996, 900);
+    var gap = Nights.covered([900, 995] as Array, 999, 999, 900);
+    var first = Nights.covered([] as Array, 900, 906, 900);
+    var old = Nights.covered([950, 995] as Array, 900, 906, 900);
+    return next[1] == 996 && gap[1] == 995 && first[0] == 900 && first[1] == 906 && old[0] == 900 && old[1] == 906;
+}
+
+(:test)
+function nights_freshDaysReplaceAndOldOnesGo(logger as Logger) as Boolean {
+    var rows = Nights.merged([[10, 1, 1, 1, 1], [20, 1, 1, 1, 1], [21, 1, 1, 1, 1], [22, 1, 1, 1, 1]] as Array,
+        [[22, 2, 1, 1, 1], [20, 2, 1, 1, 1]] as Array, 20, 22, 15);
+    logger.debug(rows.toString());
+    // 21 is gone from Garmin, 10 is too old.
+    return rows.size() == 2 && (rows[0] as Array<Number>)[0] == 20 && (rows[0] as Array<Number>)[1] == 2 && (rows[1] as Array<Number>)[0] == 22;
+}
+
+(:test)
+function nights_newGoalLeavesLastWeeks(logger as Logger) as Boolean {
+    var changed = Nights.goals([100, 440, 420] as Array, 100, 450);
+    var next = Nights.goals(changed as Array, 107, 460);
+    var first = Nights.goals([] as Array, 100, 440);
+    return changed[1] == 450 && changed[2] == 420 && next[1] == 460 && next[2] == 450 && first[2] == 440;
+}
+
+//! A night `off` minutes after a 23:00 target, `minutes` long, with these per cents of REM and deep.
+(:debug)
+function night(off as Number, minutes as Number, rem as Number, deep as Number) as Array<Number> {
+    return [100, (1380 + off) * 60, minutes * 60, minutes * 60 * rem / 100, minutes * 60 * deep / 100] as Array<Number>;
+}
+
+(:test)
+function sleep_ratingsAtTheirEdges(logger as Logger) as Boolean {
+    var a = SleepScore.ratings(night(29, 420, 16, 15), 1380);
+    var b = SleepScore.ratings(night(-30, 419, 11, 10), 1380);
+    var c = SleepScore.ratings(night(60, 541, 0, 20), 1380);
+    var d = SleepScore.ratings(night(0, 360, 20, 20), 1380);
+    logger.debug(a + " " + b + " " + c + " " + d);
+    return a[0] == 2 && a[1] == 2 && a[2] == 2 && a[3] == 1
+        && b[0] == 1 && b[1] == 1 && b[2] == 1 && b[3] == 0
+        && c[0] == 0 && c[1] == 0 && c[2] == -1 && c[3] == -1 && d[1] == 1;
+}
+
+(:test)
+function sleep_estimates(logger as Logger) as Boolean {
+    var best = SleepScore.estimate(night(0, 450, 13, 13), 1380);
+    var late = SleepScore.estimate(night(200, 450, 13, 13), 1380);
+    var more = SleepScore.estimate(night(30, 380, 20, 18), 1380);
+    logger.debug(best + " " + late + " " + more);
+    // 75; 75 - 14; 75 - 3.5 - 10 + 7 + 5 = 73.5.
+    return best == 75 && late == 61 && more == 74
+        && SleepScore.estimate(night(200, 290, 0, 10), 1380) == 45 && SleepScore.estimate(night(60, 367, 0, 10), 1380) == 54;
+}
+
+(:test)
+function sleep_neverUnderThePublishedMinimum(logger as Logger) as Boolean {
+    // 59 minutes late and 6 h long comes to 54, but Good, Good and Good is at least 60.
+    return SleepScore.estimate(night(59, 361, 16, 16), 1380) == 60
+        && SleepScore.minimum([2, 2, 2, 1] as Array<Number>) == 60 && SleepScore.minimum([0, 2, 2, 2] as Array<Number>) == 0;
+}
+
+(:test)
+function sleep_targetIsTheMedianToTheQuarterHour(logger as Logger) as Boolean {
+    var rows = [] as Array;
+    var beds = [1390, 1395, 1300, 1500, 1391] as Array<Number>;
+    for (var i = 0; i < 4; i++) {
+        rows.add([60 + i, beds[i] * 60, 1, 1, 1] as Array<Number>);
+    }
+    var few = SleepScore.target(rows, 70);
+    rows.add([64, beds[4] * 60, 1, 1, 1] as Array<Number>);
+    rows.add([70, 0, 1, 1, 1] as Array<Number>);
+    return few == -1 && SleepScore.target(rows, 70) == 1395 && SleepScore.target(rows, 98) == -1;
+}
+
+(:test)
+function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolean {
+    var rows = [[100, 0, 1, 1, 1]] as Array;
+    return SleepScore.settled(rows, 99, 0) && !SleepScore.settled(rows, 101, 102 * 86400) && SleepScore.settled(rows, 101, 103 * 86400);
+}
+
+(:test)
+function sleep_goalListOpensAtTheGoal(logger as Logger) as Boolean {
+    return SleepGoals.indexOf(300) == 1 && SleepGoals.indexOf(440) == 15 && SleepGoals.indexOf(0) == 16 && SleepGoals.indexOf(900) == 41;
+}
+
+(:test)
+function glance_sleepEndsWithItsWeek(logger as Logger) as Boolean {
+    var week = 1000 * 86400;
+    var stored = [week, 289] as Array;
+    return WeeklyGlance.sleep(stored, week + 6 * 86400) == 289 && WeeklyGlance.sleep(stored, week + 7 * 86400) == 0
+        && WeeklyGlance.sleep([] as Array, week) == 0;
+}
+
+(:test)
+function nights_morningAsksForLastNightAgain(logger as Logger) as Boolean {
+    var rows = [[999, 0, 1, 1, 1], [1000, 0, 1, 1, 1]] as Array;
+    var cover = [900, 1000] as Array;
+    return Nights.nextMissing(rows, cover, 0, 1000, true) == 1000 && Nights.nextMissing(rows, cover, 1001, 1000, true) == null
+        && Nights.nextMissing(rows, cover, 0, 1000, false) == null;
+}
+
+(:test)
+function manual_entrySurvivesAnotherTimeZone(logger as Logger) as Boolean {
+    var day = 1000 * 86400;
+    var entries = [[day, 100]] as Array;
+    var moved = day + 7200;
+    return Tally.manualOn(entries, moved) == 100 && Tally.manualOn(entries, moved + 86400) == 0
+        && ManualInput.with(entries, moved, 0, 0).size() == 0;
+}
+
+(:test)
+function glance_lateIsShort(logger as Logger) as Boolean {
+    return Age.late(24 * 3600 - 1) == null && "24h".equals(Age.late(24 * 3600))
+        && "99h".equals(Age.late(100 * 3600 - 1)) && "5d".equals(Age.late(120 * 3600));
+}
+
+(:test)
+function glance_mixGoesFromOneColourToTheOther(logger as Logger) as Boolean {
+    return WeeklyGlance.mix(0x9050E8, 0xC48CFF, 0) == 0x9050E8 && WeeklyGlance.mix(0x000000, 0x804020, 128) == 0x402010
+        && WeeklyGlance.mix(0x804020, 0x000000, 128) == 0x402010;
+}

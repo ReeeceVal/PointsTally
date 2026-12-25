@@ -1,0 +1,9 @@
+<settings>
+    <!-- A password box: the phone masks it and can't show it back. -->
+    <setting propertyKey="@Properties.apiKey" title="@Strings.ApiKeyTitle">
+        <settingConfig type="password" maxLength="200"/>
+    </setting>
+    <setting propertyKey="@Properties.sleepGoal" title="@Strings.SleepGoalTitle">
+        <settingConfig type="numeric" min="0" max="700" />
+    </setting>
+</settings>

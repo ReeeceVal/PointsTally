@@ -1,0 +1,8 @@
+project.manifest = manifest.xml
+
+# Weekly Points (weekly-app) shares the rules (gen/shared, tools/gen_shared.py's annotated
+# copies) and the glance app's colours and marks, and nothing else of the glance app's code: no
+# rebuild, no heart-rate questions, no journal. Its phone settings and icons are the glance
+# app's, with its own words on top (the later resource path wins).
+base.sourcePath = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../glance/palette/amoled;source;test;../../shared/test
+base.resourcePath = ../glance/resources;../glance/channel/beta/56;resources
