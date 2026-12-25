@@ -47,7 +47,7 @@ module ShotData {
     //! The glance's own size, which only the glance run can ask the watch for (it checks this).
     function glanceSize() as Array<Number> {
         var width = System.getDeviceSettings().screenWidth;
-        return (width == 416 ? [276, 149] : [259, 140]) as Array<Number>;
+        return (width == 416 ? [275, 120] : width == 454 ? [349, 130] : [260, 141]) as Array<Number>;
     }
 
     function common() as Void {
