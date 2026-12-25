@@ -12,8 +12,11 @@ class FrontView extends WatchUi.View {
 
     const BLOCK = 50;
 
-    public function initialize() {
+    private var _week as WeekScreen;
+
+    public function initialize(week as WeekScreen) {
         View.initialize();
+        _week = week;
     }
 
     //! The stored figure, 0 once a new week has begun since the last update.
@@ -41,7 +44,7 @@ class FrontView extends WatchUi.View {
             row(dc, 38, total, goal, colour, true);
             tiles(dc, 54, total, share, goal, reached);
         }
-        Page.status(dc, Data.status(), Data.needsUser());
+        Page.status(dc, _week.status(), !_week.syncing() && Data.needsUser());
     }
 
     //! The sign, the total and its goal, centred together `per` cent down.
@@ -64,9 +67,9 @@ class FrontView extends WatchUi.View {
         }
         var x = (dc.getWidth() - width) / 2;
         if (points) {
-            bolt(dc, x + r, y, r);
+            Signs.bolt(dc, x + r, y, r);
         } else {
-            moon(dc, x + r, y, r);
+            Signs.moon(dc, x + r, y, r);
         }
         x += 2 * r + gap;
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
@@ -112,20 +115,6 @@ class FrontView extends WatchUi.View {
         dc.fillRectangle(left, top + (thick(dc) - track) / 2, w, track);
         dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(left, top, w * (total < goal ? total : goal) / goal, thick(dc));
-    }
-
-    private function bolt(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
-        dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([[x + r / 3, y - r], [x - r * 2 / 3, y + r / 5], [x - r / 10, y + r / 5],
-            [x - r / 3, y + r], [x + r * 2 / 3, y - r / 5], [x + r / 10, y - r / 5]] as Array<Graphics.Point2D>);
-    }
-
-    //! A crescent: a disc with another cut out of it, since the screen behind it is black.
-    private function moon(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
-        dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, r);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x + r * 2 / 3, y - r * 2 / 3, r);
     }
 }
 

@@ -54,8 +54,8 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
 #: The same for older watches.
-OLDER_TYPES = ["vivoactive4", "vivoactive4s", "venu", "venusq", "vivoactive3", "fenix5plus", "fenix6", "fenix6pro",
-               "fenix6xpro", "fr245", "fr945", "fr55"]
+OLDER_TYPES = ["vivoactive4", "vivoactive4s", "venu", "venusqm", "vivoactive3m", "fenix5plus", "fenix6spro", "fenix6pro",
+               "fenix6xpro", "fr945"]
 SCREENS = {"app": 11, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
@@ -388,9 +388,7 @@ def run(which, shard, out):
         json.dump(results, f, indent=1)
     failed = sum(1 for r in results if r["problems"])
     print(f"WATCHES,{len(results)} checked,{failed} with problems,{time.monotonic() - started:.0f} s", flush=True)
-    # The older watches are still being tried out (weekly-widget): their problems are the answer
-    # asked for, not a failure to alert the maintainer about. Goes when that app is built.
-    return 1 if failed and ENTRY != "WidgetApp" else 0
+    return 1 if failed else 0
 
 
 def print_pictures(device, folder):

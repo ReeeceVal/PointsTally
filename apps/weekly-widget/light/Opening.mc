@@ -21,7 +21,19 @@ module Opening {
             week.sync();
             return [week, new WeekInput(week)];
         }
-        return [new FrontView(), new FrontInput(week)];
+        ask(week);
+        return [new FrontView(week), new FrontInput(week)];
+    }
+
+    //! The watch starts the widget each time it's swiped to, so Garmin is asked then only every
+    //! half hour, and not without a phone or a key, which would use the half hour up.
+    function ask(week as WeekScreen) as Void {
+        var now = Time.now().value();
+        if (Data.key() != null && System.getDeviceSettings().phoneConnected
+                && Asking.due(Data.number(Asking.KEY, 0), Data.number(Data.KEY_SYNCED, 0), now)) {
+            Data.put(Asking.KEY, now);
+            week.sync();
+        }
     }
 
     function changed() as Void {

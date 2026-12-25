@@ -251,14 +251,15 @@ class ChangesTest(unittest.TestCase):
         pair = ["glance", "widget", "api"]
         self.assertEqual(ch.affected_apps(["apps/glance/source/WeekView.mc", "docs/ROADMAP.md"]), pair)
         self.assertEqual(ch.affected_apps(["tools/glance_demo/GlanceDemo.mc"]), pair)
-        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair + ["weekly"])
+        self.assertEqual(ch.affected_apps(["tools/gen_shared.py"]), pair + ["weekly", "weekly-widget"])
 
     def test_weekly_follows_only_what_it_takes_from_the_glance_app(self):
-        self.assertEqual(ch.affected_apps(["apps/weekly/source/Sync.mc"]), ["weekly"])
-        self.assertEqual(ch.affected_apps(["apps/glance/source/Marks.mc"]), ["glance", "widget", "api", "weekly"])
+        self.assertEqual(ch.affected_apps(["apps/weekly/source/Sync.mc"]), ["weekly", "weekly-widget"])
+        self.assertEqual(ch.affected_apps(["apps/weekly-widget/front/FrontView.mc"]), ["weekly-widget"])
+        self.assertEqual(ch.affected_apps(["apps/glance/source/Marks.mc"]), ["glance", "widget", "api", "weekly", "weekly-widget"])
 
     def test_affected_every_app(self):
-        every = ["field", "glance", "widget", "api", "weekly"]
+        every = ["field", "glance", "widget", "api", "weekly", "weekly-widget"]
         self.assertEqual(ch.affected_apps(["apps/field/a.mc", "apps/glance/b.mc", "apps/weekly/c.mc"]), every)
         self.assertEqual(ch.affected_apps(["shared/source/Classifier.mc"]), every)
         self.assertEqual(ch.affected_apps(["shared/test/ClassifierTest.mc"]), every)
@@ -320,8 +321,8 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(ch.affected_apps(["docs/ROADMAP.md", "apps/glance/README.md"]), [])
 
     def test_affected_no_paths_runs_every_app(self):
-        self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget", "api", "weekly"])
-        self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget", "api", "weekly"])
+        self.assertEqual(ch.affected_apps([]), ["field", "glance", "widget", "api", "weekly", "weekly-widget"])
+        self.assertEqual(ch.affected_apps([""]), ["field", "glance", "widget", "api", "weekly", "weekly-widget"])
 
     def test_affected_command_prints_json(self):
         out = io.StringIO()
@@ -339,7 +340,7 @@ class ChangesTest(unittest.TestCase):
 
     def test_ci_runs_everything_without_a_range(self):
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}),
-                         ["docs-only=false", 'apps=["field","glance","widget","api","weekly"]', "powershell=true",
+                         ["docs-only=false", 'apps=["field","glance","widget","api","weekly","weekly-widget"]', "powershell=true",
                           "store=true", "tested="])
         self.assertEqual(ch.ci_outputs("workflow_dispatch", {}, "glance")[-1], "run=true")
 
@@ -369,7 +370,7 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(out["store"], "true")
 
     def test_ci_a_release_runs_every_app_whatever_it_changed(self):
-        every = '["field","glance","widget","api","weekly"]'
+        every = '["field","glance","widget","api","weekly","weekly-widget"]'
         out, _ = self._outputs("pull_request", ["shared/source/Version.mc", "tools/version.py"])
         self.assertEqual((out["apps"], out["store"]), (every, "true"))
         # The sweep itself, not shared/'s inputs: a release that only touched a tool still runs all.
@@ -382,13 +383,15 @@ class ChangesTest(unittest.TestCase):
 
     def test_ci_a_many_watches_run_does_only_the_weekly_app(self):
         lines = ch.ci_outputs("workflow_dispatch", {"inputs": {"weekly-watches": "types", "watches": "false"}}, "glance")
+        older = ch.ci_outputs("workflow_dispatch", {"inputs": {"weekly-watches": "older:types"}})
+        self.assertIn('apps=["weekly-widget"]', older)
         self.assertEqual(lines, ["docs-only=false", 'apps=["weekly"]', "powershell=false", "store=false", "tested=", "run=false"])
 
     def test_ci_a_workflow_change_outside_the_simulator_job_runs_no_app(self):
         out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=False)
         self.assertEqual((out["apps"], out["powershell"]), ("[]", "true"))
         out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=True)
-        self.assertEqual(out["apps"], '["field","glance","widget","api","weekly"]')
+        self.assertEqual(out["apps"], '["field","glance","widget","api","weekly","weekly-widget"]')
 
     def test_ci_a_tested_merge_runs_nothing_again(self):
         out, _ = self._outputs("push", ["apps/glance/source/Week.mc", "tools/sim.ps1"], tested=215)
@@ -450,7 +453,7 @@ class CompileCheckTest(unittest.TestCase):
         self.assertEqual(cc.builds_needed(["tools/screens/ScreenTour.mc"]), ["glance"])
         self.assertEqual(cc.builds_needed(["tools/glance_demo/GlanceDemo.mc"]), ["glance", "widget", "api"])
         self.assertEqual(cc.builds_needed(["apps/widget/source/WidgetView.mc"]), ["widget"])
-        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance", "widget", "api", "weekly"])
+        self.assertEqual(cc.builds_needed(["shared/source/Classifier.mc"]), ["field", "glance", "widget", "api", "weekly", "weekly-widget"])
         self.assertEqual(cc.builds_needed(["apps\\field\\manifest.xml", "docs/a.md"]), ["field"])
 
     def test_glance_also_gets_the_screens_build(self):
@@ -482,6 +485,11 @@ class CompileCheckTest(unittest.TestCase):
         self.assertEqual((builds[0][0], builds[0][4]), ("api tests", cc.DEVICE))
         self.assertEqual({build[4] for build in builds}, set(cc.products("api")))
         self.assertEqual(cc.products("api"), cc.products("glance"))
+
+    def test_weekly_widget_builds_a_watch_of_each_kind(self):
+        builds = cc.build_list(["weekly-widget"], "out")
+        self.assertEqual([build[4] for build in builds], ["vivoactive4", "fr945", "fenix5plus"])
+        self.assertLessEqual({build[4] for build in builds}, set(cc.products("weekly-widget")))
 
 
 class SimrunTest(unittest.TestCase):
@@ -923,6 +931,7 @@ class BuildStoreTest(unittest.TestCase):
     def test_the_api_beta_is_an_app_of_its_own(self):
         # The listing's ID, like the two above: never update this literal.
         self.assertEqual(api_beta.read_api_id(), "ef678461841f4a568d21c01dc2108280")
+        self.assertEqual(api_beta.read_api_id(form=api_beta.WIDGET), "761ad970ac10467c9a8119927550fcb9")
         with open(bs.IDS_FILE, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["api"], "4f34177c935b4828a81b7cf7b37b4489")
         ids = {"release": self.RELEASE, "beta": self.BETA}

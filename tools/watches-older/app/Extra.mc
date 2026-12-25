@@ -10,6 +10,6 @@ module Extra {
         [States.NO_KEY, "front"]] as Array<[Number, String]>;
 
     function view(name as String, week as WeekScreen) as WatchUi.Views {
-        return new FrontView();
+        return new FrontView(week);
     }
 }

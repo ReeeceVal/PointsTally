@@ -46,7 +46,7 @@ class WidgetBase extends Application.AppBase {
             screen.sync();
             return [screen, new WeekInput(screen)];
         }
-        return [new FrontView(), new FrontInput(screen)];
+        return [new FrontView(screen), new FrontInput(screen)];
     }
 
     (:typecheck(disableGlanceCheck))

@@ -45,8 +45,12 @@ module Page {
         if (!round()) {
             return dc.getWidth() - scaled(dc, 16);
         }
+        return chord(dc, side(dc) * (per - 50) / 100);
+    }
+
+    //! The ring's inside, `off` pixels above or below its middle.
+    function chord(dc as Graphics.Dc, off as Number) as Number {
         var r = side(dc) / 2 - scaled(dc, 18);
-        var off = side(dc) * (per - 50) / 100;
         return 2 * Math.sqrt(r * r - off * off).toNumber();
     }
 
@@ -150,7 +154,12 @@ module Page {
 
     //! How old the figures are, or what's wrong, in fewer words where they don't fit.
     function status(dc as Graphics.Dc, words as String, warn as Boolean) as Void {
-        words = Short.fit(dc, words, room(dc, STATUS));
+        var most = room(dc, STATUS);
+        if (round()) {
+            // The ring closes in towards the letters' feet.
+            most = chord(dc, y(dc, STATUS) + dc.getFontHeight(Graphics.FONT_XTINY) * 3 / 10 - dc.getHeight() / 2);
+        }
+        words = Short.fit(dc, words, most);
         line(dc, STATUS, [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, words, warn ? Palette.PENDING : Palette.DIM);
     }
 

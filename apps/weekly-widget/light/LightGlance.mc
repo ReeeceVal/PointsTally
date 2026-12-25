@@ -64,10 +64,8 @@ class LightGlance extends WatchUi.GlanceView {
         }
         var r = h * 8 / 100;
         var thick = h / 12;
-        dc.setColor(0x55AAFF, Graphics.COLOR_TRANSPARENT);
         var by = h * y[0] / 100;
-        dc.fillPolygon([[r + r / 3, by - r], [r / 3, by + r / 5], [r - r / 10, by + r / 5], [r - r / 3, by + r],
-            [r + r * 2 / 3, by - r / 5], [r + r / 10, by - r / 5]] as Array<Graphics.Point2D>);
+        Signs.bolt(dc, r, by, r);
         figure(dc, r * 2 + 4, by, font, total, goalPoints, reached ? 0x55FFAA : Graphics.COLOR_WHITE);
         var count = (goalPoints + 49) / 50;
         for (var i = 0; i < count; i++) {
@@ -80,12 +78,9 @@ class LightGlance extends WatchUi.GlanceView {
         if (sleepGoal > 0) {
             var slept = kept("sleep", 1);
             var my = h * y[2] / 100;
-            dc.setColor(0xAA55FF, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(r, my, r);
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(r + r * 2 / 3, my - r * 2 / 3, r);
+            Signs.moon(dc, r, my, r);
             figure(dc, r * 2 + 4, my, font, slept, sleepGoal, Graphics.COLOR_WHITE);
-            bar(dc, 0, h * y[3] / 100, w, w * (slept < sleepGoal ? slept : sleepGoal) / sleepGoal, thick, 0xAA55FF);
+            bar(dc, 0, h * y[3] / 100, w, w * (slept < sleepGoal ? slept : sleepGoal) / sleepGoal, thick, Signs.MOON);
         }
         if (words != null) {
             dc.setColor(WARN, Graphics.COLOR_TRANSPARENT);
