@@ -110,7 +110,8 @@ module Page {
         for (var i = 0; i < fonts.size(); i++) {
             font = fonts[i];
             var height = dc.getFontHeight(font);
-            lineY = numberY + height / 2 + tiny / 3;
+            // Some older watches' digits fill their font's box, so the line needs a gap of its own.
+            lineY = numberY + height / 2 + (Graphics.getFontAscent(font) >= height ? tiny / 2 : tiny / 3);
             full = base - lineY - tiny / 2 - 4;
             if (full >= dc.getHeight() * LEAST / 100 && (height + tiny) * LETTERS / 200 <= numberY - y(dc, 12)) {
                 break;

@@ -14,6 +14,8 @@ class LightGlance extends WatchUi.GlanceView {
     const DIM = 0xAAAAAA;
     const TRACK = 0x555555;
     const WARN = 0xFFAA00;
+    //! The dot's or hours' right edge, in per cent: the round screen cuts off more at the list's top.
+    const RIGHT = 80;
 
     public function initialize() {
         GlanceView.initialize();
@@ -93,12 +95,12 @@ class LightGlance extends WatchUi.GlanceView {
         var hours = (Time.now().value() - synced) / 3600;
         if (hours >= 24) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            Draw.text(dc, w - 2, h * 51 / 100, Graphics.FONT_XTINY, hours < 100 ? hours + "h" : hours / 24 + "d",
+            Draw.text(dc, w * RIGHT / 100, h * 51 / 100, Graphics.FONT_XTINY, hours < 100 ? hours + "h" : hours / 24 + "d",
                 Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(hours < 2 ? 0x00AA55 : WARN, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w - 6, h * 51 / 100, 3);
+        dc.fillCircle(w * RIGHT / 100 - 3, h * 51 / 100, 3);
     }
 
     private function figure(dc as Graphics.Dc, x as Number, y as Number, font as Graphics.FontDefinition, total as Number,
