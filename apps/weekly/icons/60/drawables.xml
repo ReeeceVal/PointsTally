@@ -1,0 +1,5 @@
+<drawables>
+    <!-- The 60 px launcher icon with the green BETA badge, drawn by tools/store/launcher_icon.py
+         with its beta option; monkey.jungle says which watches take it (#022). -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+</drawables>

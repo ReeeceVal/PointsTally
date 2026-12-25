@@ -39,7 +39,8 @@
 
 ## Not doing
 
-- Workout detection, the live data field, week history, watches beyond the vivoactive 5.
+- Workout detection, the live data field, week history.
+- Watches without glances (#258). The rest came with `022-many-watches`, which also has the buttons.
 
 ## Risks
 

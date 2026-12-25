@@ -167,15 +167,10 @@ module Page {
         var cy = dc.getHeight() / 2;
         var r = s / 2 - scaled(dc, 34);
         var pages = Data.sleepGoal() > 0 ? 3 : 2;
-        var dot = scaled(dc, 4) < 2 ? 2 : scaled(dc, 4);
+        var dot = scaled(dc, 5) < 3 ? 3 : scaled(dc, 5);
         for (var i = 0; i < pages; i++) {
             dc.setColor(i == page ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            var at = cy + (2 * i - pages + 1) * dot * 2;
-            if (i == page) {
-                dc.fillCircle(cx - r, at, dot);
-            } else {
-                dc.drawCircle(cx - r, at, dot - 1);
-            }
+            dc.fillCircle(cx - r, cy + (2 * i - pages + 1) * dot * 3 / 2, i == page ? dot : dot - 1);
         }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(scaled(dc, 6));

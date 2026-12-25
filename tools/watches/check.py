@@ -168,6 +168,19 @@ def find_face(fb):
     return None
 
 
+def seen(fb):
+    """The display's commonest colours with the box each fills, to say why the face wasn't found."""
+    width, height = fb.width, fb.height
+    pixels, boxes = fb.read(0, 0, width, height), {}
+    for y in range(0, height, 8):
+        for x in range(0, width, 8):
+            at = (y * width + x) * 3
+            box = boxes.setdefault(pixels[at:at + 3].hex(), [0, x, y, x, y])
+            box[:] = [box[0] + 1, min(box[1], x), min(box[2], y), max(box[3], x), max(box[4], y)]
+    top = sorted(boxes.items(), key=lambda item: -item[1][0])[:8]
+    return f"{width}x{height} " + " ".join(f"{colour}:{count}@{x0},{y0}-{x1},{y1}" for colour, (count, x0, y0, x1, y1) in top)
+
+
 class Tour:
     """One watch's two tours: its pictures, texts, memory and problems."""
 
@@ -178,6 +191,7 @@ class Tour:
         self.watch = ("", 0, 0, "", "", "")
         self.area = (0, 0)
         self.fonts = ""
+        self.alerts = None
         self.texts, self.problems, self.lines = [], [], []
         self.shown = {"app": 0, "glance": 0}
         self.used = {"app": 0, "glance": 0}
@@ -193,12 +207,18 @@ class Tour:
         kind, _, rest = text.partition(",")
         if kind == "WATCH":
             self.watch = tuple(text.split(","))
+        elif kind == "ALERTS":
+            self.alerts = rest == "true"
         elif kind == "FONTS":
             self.fonts = rest
         elif kind == "AREA":
             self.area = tuple(int(n) for n in rest.split(","))
         elif kind == "CALIBRATE":
             self.face = find_face(self.fb)
+            if self.face is None:
+                print(f"NOFACE,{self.device},{seen(self.fb)}", flush=True)
+                png.write_png(os.path.join(self.out, "no-face.png"), self.fb.width, self.fb.height,
+                              self.fb.read(0, 0, self.fb.width, self.fb.height))
         elif kind == "TEXT":
             x, y, w, h, words = rest.split(",", 4)
             self.texts.append((int(x), int(y), int(w), int(h), words))
@@ -230,12 +250,14 @@ class Tour:
 
     def run(self, prg, glance):
         name = "glance" if glance else "app"
+        before = self.problems
         for _ in range(ATTEMPTS):
             cap.start_simulator(glance)
-            self.lines, self.texts, self.shown[name] = [], [], 0
+            self.lines, self.texts, self.shown[name], self.problems = [], [], 0, list(before)
             status = simrun.run(prg, self.device, simrun.app_id(MANIFEST), timeout=TOUR_S, on_text=self.on_text,
                                 start_timeout=3)
-            if status != simrun.NOT_STARTED:
+            # A busy server can cut a tour short, with nothing wrong: that one runs again.
+            if status != simrun.NOT_STARTED and (crash_in(self.lines) or self.shown[name] == SCREENS[name]):
                 break
         crash = crash_in(self.lines)
         if crash:
@@ -261,7 +283,8 @@ def check(device, release, tour_prg, out):
     if tour.shown["glance"] and spare < SPARE:
         problems.append(f"the glance leaves {spare // 1024} KB free, less than {SPARE // 1024}")
     return {"device": device, "problems": problems, "screen": tour.watch[1:4], "touch": tour.watch[4:5],
-            "buttons": tour.watch[5:6], "area": tour.area, "fonts": tour.fonts, "used": tour.used, "total": tour.total,
+            "buttons": tour.watch[5:6], "area": tour.area, "alerts": tour.alerts, "fonts": tour.fonts,
+            "used": tour.used, "total": tour.total,
             **device_info(device)}
 
 
@@ -318,7 +341,7 @@ def sheet(folder):
         with open(path, encoding="utf-8") as f:
             results += json.load(f)
     names = ["usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
-             "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights"]
+             "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:
         row = []

@@ -72,3 +72,32 @@ One column of pages, the same for buttons and touch. This week is home.
 - Before this, Back closed the app from last week but not from sleep.
 - Page dots and the Start mark show only on watches with an Up button (`BUTTON_INPUT_UP`), as
   Garmin's own apps do there. Many of those also have touch, so touch isn't the test.
+
+### Approach
+
+- `apps/weekly/manifest.xml` lists the 69 watches on Connect IQ 5 or later with 64 KB for the
+  glance and the background. The three with 32 KB stop with a system error at launch.
+- `Page.mc` holds the layout of the week, last week and sleep: rows take their height from the
+  watch's fonts, and what lies on a round screen is kept inside the ring. On a rectangle a straight
+  bar at the top stands in for the ring, which would cut through the corners' text.
+- `WeeklyGlance.mc` measures its rows against the glance's height, then drops the signs, then the
+  bars. The gradient is off on 64-colour screens, chosen when it's built (`screen/mip`).
+- `Draw.mc` is the only place that draws words, so the check can swap in one that reports them.
+- Alerts are left out where the watch has no notifications (`Alert.on`).
+- Each watch gets the launcher icon in its own size (`monkey.jungle`, `icons/`).
+
+### Checking many watches
+
+- `tools/watches/check.py` builds the release app and a tour of made-up weeks for each watch, runs
+  both, and fails on a crash, a missing screen, words cut off or touching, a scaled icon, or under
+  12 KB free in the glance. It runs only by hand on GitHub (`weekly-watches` in `ci.yml`).
+- It can't judge looks: the page of pictures is for that.
+
+### Existing paths this mirrors
+
+- The points goal on the watch does what the sleep goal's row did: saves the setting, updates the
+  glance's stored figures and redraws (`Goals.mc`).
+
+### Rollback
+
+- Take the watches back out of the manifest; the vivoactive 5 needs nothing undone.

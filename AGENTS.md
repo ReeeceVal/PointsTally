@@ -231,6 +231,9 @@ Layout: `shared/` (rule code in `shared/source/`, its tests in `shared/test/`), 
   confirm. It takes the rules, colours and settings from the glance app and none of its background
   code. With a sleep goal set it also estimates the sleep programme's week (`SleepScore.mc`), never
   added to the points. Spec: `docs/features/weekly-app.md`; build it with `Build-Api-Beta.cmd`.
+  It runs on every recent watch (`docs/features/022-many-watches.md`): lay out with `Page.mc` and
+  the font's own height, never fixed pixels, and draw words only through `Draw.text`, which the
+  many-watches check (`tools/watches/check.py`, run by hand in CI) reads.
 - `tools/screens/` (#041): the screenshots. A screens build of the glance app (`screens.jungle`:
   the release sources, a fixed `Clock`, and `ScreenTour.mc` as the entry) seeds five states
   from `GlanceDemo` and shows each screen; `capture.py` crops the simulator's framebuffer,
