@@ -48,5 +48,20 @@ class ChoiceTest(unittest.TestCase):
             check.chosen("fenix5", "1/1")
 
 
+class Face(unittest.TestCase):
+
+    def test_a_face_tinted_by_the_watch_picture_is_found(self):
+        class Display:
+            width = height = 60
+
+            def read(self, x, y, width, height):
+                return b"".join(b"\xfd\x01\xfd" if (i - 30) ** 2 + (j - 30) ** 2 <= 400 else b"\xf6\xf5\xf4"
+                                for j in range(y, y + height) for i in range(x, x + width))
+
+        x, y, size, mask = check.find_face(Display())
+        self.assertEqual((x, y, size), (10, 10, 41))
+        self.assertEqual((mask[0], mask[20 * 41 + 20]), (0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

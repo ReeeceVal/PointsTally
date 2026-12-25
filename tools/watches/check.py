@@ -158,13 +158,26 @@ def launch(prg, device, glance):
     return "didn't start" if status == simrun.NOT_STARTED else None
 
 
+class Snapped:
+    """A framebuffer with its almost full and almost empty channels made exact: some watches'
+    pictures lie over the screen like glass, and turn the magenta ff00ff into fd01fd."""
+
+    TABLE = bytes(0 if v < 6 else 255 if v > 249 else v for v in range(256))
+
+    def __init__(self, fb):
+        self.fb, self.width, self.height = fb, fb.width, fb.height
+
+    def read(self, x, y, width, height):
+        return self.fb.read(x, y, width, height).translate(self.TABLE)
+
+
 def find_face(fb):
     """cap.find_face, waiting while the simulator still draws the watch, or None."""
     deadline = time.monotonic() + 1.2
     while time.monotonic() < deadline:
         time.sleep(cap.SETTLE_S)
         try:
-            return cap.find_face(fb)
+            return cap.find_face(Snapped(fb))
         except RuntimeError:
             continue
     return None
