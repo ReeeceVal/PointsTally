@@ -93,11 +93,27 @@ One column of pages, the same for buttons and touch. This week is home.
   12 KB free in the glance. It runs only by hand on GitHub (`weekly-watches` in `ci.yml`).
 - It can't judge looks: the page of pictures is for that.
 
+### Acceptance criteria
+
+- [x] All 69 watches build, start and show every screen, with no text cut off or touching (simulator).
+- [x] The glance keeps over 12 KB free on each (simulator: about 22 KB).
+- [x] Each has a launcher icon in its own size (compiler).
+- [x] The vivoactive 5 looks as before, but for the new list rows (simulator).
+- [ ] The buttons feel right on a watch with Up and Down (on a watch; none has been tried).
+
 ### Existing paths this mirrors
 
 - The points goal on the watch does what the sleep goal's row did: saves the setting, updates the
-  glance's stored figures and redraws (`Goals.mc`).
+  glance's stored figures and redraws (`Goals.mc`). As a manual entry does, a points goal marks a
+  week it already reaches as told, so no alert follows it.
 
 ### Rollback
 
 - Take the watches back out of the manifest; the vivoactive 5 needs nothing undone.
+
+### Verification
+
+- 25 Dec: the unit tests pass. The first check of all 72 watches built every one; three crashed at
+  launch (left out) and about 20 had text cut off, which the new layout fixed.
+- 25 Dec: the simulator shows neither the feel of the buttons nor a round screen's true edge at the
+  glance, which it draws at the top of the list, so it clips the first row's corner on some.
