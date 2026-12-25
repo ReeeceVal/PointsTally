@@ -62,7 +62,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 - [ ] A finished workout that raises the day alerts once with "About" (unit test, on the watch).
 - [ ] Garmin's matching activity is silent when the points agree and alerts when they don't (unit test).
 - [ ] An estimate counts in the total, drawn hollow, until Garmin's row comes (unit test, simulator).
-- [ ] Only Garmin's figures reach the goal, in the alert and in green (unit test).
+- [x] Only Garmin's figures reach the goal, in the alert and in green (unit test).
 - [ ] Every alert and estimate is logged, with Garmin's answer beside it in the report (unit test, on the watch).
 - [ ] After a workout Garmin is asked at 5, 10 and 15 minutes, then every 30 again (unit test, on the watch).
 - [ ] At least 15 KB stays free in every background wake (simulator, on the watch).
@@ -130,3 +130,5 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Verification
 
 - 25 Dec: the figures above, read from the watch logs and the quality ledger on the PC.
+- 25 Dec: 86 unit tests pass in CI. A high-effort code review found six problems, five about a phone
+  that is away for long; all fixed, with tests for the estimates that stay and go.
