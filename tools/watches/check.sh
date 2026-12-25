@@ -4,11 +4,11 @@
 # The signing key is a throwaway made by the workflow; the real one never leaves the dev PC.
 set -uo pipefail
 
-# The same headless display as monkeyc.sh. check.py starts and restarts the simulator itself.
+# As monkeyc.sh's headless display, but larger: some watches' pictures don't fit that one. check.py starts and restarts the simulator itself.
 export DISPLAY=:1
 export SCREENS_FBDIR=${SCREENS_FBDIR:-/tmp/fb}
 mkdir -p "$SCREENS_FBDIR"
-Xvfb "$DISPLAY" -screen 0 1280x1024x24 -fbdir "$SCREENS_FBDIR" >/dev/null 2>&1 &
+Xvfb "$DISPLAY" -screen 0 1600x1600x24 -fbdir "$SCREENS_FBDIR" >/dev/null 2>&1 &
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 for _ in $(seq 50); do [ -e /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
 

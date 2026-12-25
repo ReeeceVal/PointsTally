@@ -86,6 +86,7 @@ jobs:
           python tools/test_store_assets.py
           python tools/test_fill_listing.py
           python tools/screens/test_catalogue.py
+          python tools/watches/test_check.py
           python tools/ci/test_ci.py
 
       - name: Python lint

@@ -124,7 +124,7 @@ class CurrentWindow:
 
 def find_face(fb):
     """The watch face's box and mask, from the calibration screen: (x, y, size, mask)."""
-    width, height = min(fb.width, 800), min(fb.height, 1000)
+    width, height = min(fb.width, 1600), min(fb.height, 1600)
     pixels = fb.read(0, 0, width, height)
     target = bytes(CALIBRATION)
     xs, ys = [], []

@@ -161,7 +161,7 @@ new area appears.
 - `<type>` is one of the commit types. `<slug>` is 2–5 lowercase words joined by hyphens, and
   the whole name is at most 60 characters.
 - One branch per PR. Branches are deleted when the PR merges.
-- Dependabot's `dependabot/...` branches and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
+- Dependabot's `dependabot/...` branches, Claude project threads' `br/project-thread-<id>` and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
   exempt.
 
 ## Versions and releases (maintainer)

@@ -56,7 +56,7 @@ SCREENS = {"app": 10, "glance": 5}
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
 EMPTY = 0.2
-#: The ring's inner edge, as a share of the screen's half width (WeekScreen, SleepScreen).
+#: The ring's inner edge, as a share of a round screen's half width (Page.mc).
 RING = 0.905
 RINGED = {"week", "last", "sleep"}
 MENUS = {"days", "nights"}
@@ -82,7 +82,7 @@ def inside(box, width, height, shape, radius_share):
     top, bottom = y + h * EMPTY, y + h * (1 - EMPTY)
     if x < 0 or x + w > width or top < 0 or bottom > height:
         return False
-    if shape == "rectangle" and radius_share == 1:
+    if shape == "rectangle":
         return True
     r = min(width, height) / 2 * radius_share
     cx, cy = width / 2, height / 2
@@ -101,7 +101,7 @@ def text_problems(screen, texts, width, height, shape):
     """What's wrong with one screen's texts, each (x, y, w, h, words)."""
     out = []
     texts = sorted(set(texts))
-    share = RING if screen in RINGED else 1
+    share = RING if screen in RINGED and shape == "round" else 1
     for text in texts:
         if not inside(text[:4], width, height, shape, share):
             out.append(f"{screen}: \"{text[4]}\" is cut off")
@@ -130,7 +130,7 @@ def build(device, kind, out):
     jungle = "apps/weekly/monkey.jungle" if kind == "release" else "tools/watches/watches.jungle"
     prg = os.path.join(out, device, kind, "Weekly.prg")
     os.makedirs(os.path.dirname(prg), exist_ok=True)
-    result = subprocess.run(["monkeyc", "-f", jungle, "-d", device, "-y", KEY, "-l", "3", "-o", prg],
+    result = subprocess.run(["monkeyc", "-f", jungle, "-d", device, "-y", KEY, "-w", "-l", "3", "-o", prg],
                             cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     return prg, result.returncode, result.stdout + result.stderr
 

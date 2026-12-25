@@ -5,9 +5,10 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 //! What the week and sleep screens share (#022): a ring, a heading, the total, the goal, seven
-//! columns and a status, sized to the watch. Everything is a share of the largest square on the
-//! screen, so a rectangular watch gets the same page in its middle. The shares are the vivoactive
-//! 5's; a watch whose fonts are larger for its screen gets a smaller total, never a cut one.
+//! columns and a status, sized to the watch. Everything is a share of the screen. The shares are
+//! the vivoactive 5's; a watch whose fonts are larger for its screen gets a smaller total, never a
+//! cut one. A rectangular watch gets a bar across the top for the ring, which would only take the
+//! corners' room from the text.
 module Page {
 
     const COLUMNS = 7;
@@ -19,14 +20,18 @@ module Page {
     //! How much of a font's height its digits and letters fill, in per cent.
     const LETTERS = 64;
 
+    function round() as Boolean {
+        return System.getDeviceSettings().screenShape != System.SCREEN_SHAPE_RECTANGLE;
+    }
+
+    //! The shorter side, which widths and sizes follow.
     function side(dc as Graphics.Dc) as Number {
         return dc.getWidth() < dc.getHeight() ? dc.getWidth() : dc.getHeight();
     }
 
-    //! `per` cent down the square.
+    //! `per` cent down the screen.
     function y(dc as Graphics.Dc, per as Number) as Number {
-        var s = side(dc);
-        return (dc.getHeight() - s) / 2 + s * per / 100;
+        return dc.getHeight() * per / 100;
     }
 
     //! A length that is `px` on the vivoactive 5's 390 pixels, at least 1.
@@ -35,8 +40,11 @@ module Page {
         return length > 0 ? length : 1;
     }
 
-    //! The width inside the ring at `per` cent down.
+    //! The width a text has at `per` cent down: inside the ring, or the screen without one.
     function room(dc as Graphics.Dc, per as Number) as Number {
+        if (!round()) {
+            return dc.getWidth() - scaled(dc, 16);
+        }
         var r = side(dc) / 2 - scaled(dc, 18);
         var off = side(dc) * (per - 50) / 100;
         return 2 * Math.sqrt(r * r - off * off).toNumber();
@@ -44,6 +52,18 @@ module Page {
 
     function ring(dc as Graphics.Dc, total as Number, goal as Number, colour as Number) as Void {
         var pen = scaled(dc, Marks.RING_PEN);
+        if (!round()) {
+            var edge = scaled(dc, 24);
+            var width = dc.getWidth() - 2 * edge;
+            var lit = goal > 0 ? width * (total < goal ? total : goal) / goal : 0;
+            dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(edge, pen / 2, width, pen / 2, pen / 4);
+            if (lit > 0) {
+                dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(edge, pen / 2, lit, pen / 2, pen / 4);
+            }
+            return;
+        }
         var r = side(dc) / 2 - pen / 2 - scaled(dc, 4);
         dc.setPenWidth(pen);
         dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
@@ -88,7 +108,7 @@ module Page {
             var height = dc.getFontHeight(font);
             lineY = numberY + height / 2 + tiny / 3;
             full = base - lineY - tiny / 2 - 4;
-            if (full >= side(dc) * LEAST / 100 && (height + tiny) * LETTERS / 200 <= numberY - y(dc, 12)) {
+            if (full >= dc.getHeight() * LEAST / 100 && (height + tiny) * LETTERS / 200 <= numberY - y(dc, 12)) {
                 break;
             }
         }
