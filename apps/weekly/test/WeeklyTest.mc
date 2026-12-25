@@ -222,7 +222,7 @@ function estimate_countsUntilGarminAnswers(logger as Logger) as Boolean {
     // One thing at a time: one long condition ran the compiler out of memory.
     var stored = row != null && twice == null;
     var counted = day[Tally.D_POINTS] == 100 && day[Tally.D_FACTS] == 0 && day[Tally.D_WHAT] == Tally.C_ESTIMATE;
-    var drawn = glance[Data.G_TOTAL] == 100 && glance[Data.G_GUESS] == 100;
+    var drawn = (glance[Data.G_TOTAL] as Number) == 100 && (glance[Data.G_GUESS] as Number) == 100;
     var told = "About +100 points\n45 min workout".equals(said) && "-100 points\nWorkout updated".equals(less);
     var answered = settled[index][Tally.D_POINTS] == 0 && left == 0 && lines == 3;
     return stored && counted && drawn && told && answered;
