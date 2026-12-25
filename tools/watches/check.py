@@ -79,7 +79,6 @@ def use_older():
     RELEASE, TOUR = "apps/weekly-widget/monkey.jungle", "tools/watches-older/watches.jungle"
     ENTRY, TYPES = "WidgetApp", OLDER_TYPES
     SCREENS["app"] += 5
-    SCREENS["glance"] -= 1  # no "asks"
     SPARE //= 4  # of 32 KB
 
 
@@ -407,7 +406,7 @@ def sheet(folder):
         with open(path, encoding="utf-8") as f:
             results += json.load(f)
     names = ["usual-front", "most-front", "problem-front", "activity-front", "nokey-front",
-             "usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
+             "usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "late-glance", "usual-week", "most-week",
              "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:

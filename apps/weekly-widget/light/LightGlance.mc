@@ -36,7 +36,9 @@ class LightGlance extends WatchUi.GlanceView {
         if (!(key instanceof String) || key.length() == 0) {
             return "No Garmin key";
         }
-        if (Application.Storage.getValue("refused") != null) {
+        // Of the key Garmin refused, not of a new one pasted since. Spaces round it only hide this.
+        var refused = Application.Storage.getValue("refused");
+        if (refused instanceof Array && refused[0] == key.hashCode()) {
             return "Key refused";
         }
         if (synced == 0) {
@@ -60,7 +62,8 @@ class LightGlance extends WatchUi.GlanceView {
         var font = h >= 80 ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
         var y = (words != null ? [13, 30, 49, 66] : [18, 38, 64, 84]) as Array<Number>;
         if (sleepGoal == 0) {
-            y = [28, 56, 0, 0] as Array<Number>;
+            // The bar goes under the dot or hours, and over any words.
+            y = [words != null ? 22 : 28, words != null ? 52 : 70, 0, 0] as Array<Number>;
         }
         var r = h * 8 / 100;
         var thick = h / 12;

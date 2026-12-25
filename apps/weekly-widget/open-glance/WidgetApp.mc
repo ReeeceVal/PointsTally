@@ -6,18 +6,26 @@ import Toybox.WatchUi;
 (:background, :glance)
 class WidgetApp extends Application.AppBase {
 
+    //! Whether the app itself is open, not just its glance, which can't load Opening.
+    private var _open as Boolean = false;
+
     public function initialize() {
         AppBase.initialize();
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function getInitialView() as [Views] or [Views, InputDelegates] {
+        _open = true;
         return Opening.first();
     }
 
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onSettingsChanged() as Void {
-        Opening.changed();
+        if (_open) {
+            Opening.changed();
+        } else {
+            WatchUi.requestUpdate();
+        }
     }
 
     (:typecheck(disableBackgroundCheck))

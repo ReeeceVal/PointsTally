@@ -25,11 +25,11 @@ module Opening {
         return [new FrontView(week), new FrontInput(week)];
     }
 
-    //! The watch starts the widget each time it's swiped to, so Garmin is asked then only every
-    //! half hour, and not without a phone or a key, which would use the half hour up.
+    //! The watch starts the widget each time it's swiped to, so Garmin is asked then only when the
+    //! figures are half an hour old, and never with a key it refused: opening the week does that.
     function ask(week as WeekScreen) as Void {
         var now = Time.now().value();
-        if (Data.key() != null && System.getDeviceSettings().phoneConnected
+        if (Data.key() != null && !Data.refused() && System.getDeviceSettings().phoneConnected
                 && Asking.due(Data.number(Asking.KEY, 0), Data.number(Data.KEY_SYNCED, 0), now)) {
             Data.put(Asking.KEY, now);
             week.sync();

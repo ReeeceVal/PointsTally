@@ -10,8 +10,8 @@
 ## Where it sits
 
 - Needs first: Weekly Points, which is merged, and the user's own Garmin key.
-- Affects: nothing in Weekly Points; the two share the same code underneath.
-- Next: the user agrees this plan, then a private beta file.
+- Affects: Weekly Points shares the code, and looks the same after this.
+- Next: a private beta file, tried on a real vivoactive 4.
 
 ## Changes
 
@@ -27,7 +27,7 @@
 1. Its own store listing? **Decided (25 Dec):** yes, separate from Weekly Points.
 2. Same design as Weekly Points? **Decided (25 Dec):** yes, as far as the watch allows.
 3. Pop-up alerts? **Decided (25 Dec):** none; these watches can't show them.
-4. Which watches first? **Default:** the 24 that work today; 15 more join as their faults are fixed.
+4. Which watches first? **Decided (25 Dec, by the project's coordinator after the user's go-ahead):** the 24 that work today; 15 more join as their faults are fixed.
 5. The old PointTally Widget for the vivoactive 4? **Default:** this one replaces it.
 6. Who tries it on a wrist? **Default:** the friend with a vivoactive 4.
 
@@ -56,13 +56,14 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Acceptance criteria
 
-- [ ] Every listed watch builds, starts and shows every screen, no text cut off or touching (`older:<ids>`, simulator).
-- [ ] The rules' tests and Weekly Points' own pass in this build on a vivoactive 4 (CI).
+- [x] Every listed watch builds, starts and shows every screen, no text cut off or touching (`older:all`, simulator).
+- [x] The rules' tests and Weekly Points' own pass in this build on a vivoactive 4 (CI).
 - [ ] A pasted key fetches steps, workouts and nights when the widget opens (on a vivoactive 4).
 - [ ] A background wake updates it with the widget closed (on a vivoactive 4).
-- [ ] Without background updates, being swiped to asks Garmin at most every 30 minutes (unit test).
-- [ ] Each watch gets its launcher icon in its own size: 35, 36 and 40 pixels are new (compiler).
-- [ ] Weekly Points is unchanged: same app ID, same screens (`weekly-watches=types`).
+- [x] Without background updates, being swiped to asks Garmin once the figures are 30 minutes old, and sooner after
+  a try that was cut short (unit test).
+- [x] Each watch gets its launcher icon in its own size: 30, 35, 36 and 40x33 are new (compiler).
+- [x] Weekly Points is unchanged: same app ID, same screens (`weekly-watches=types`).
 
 ### Approach
 
@@ -94,15 +95,9 @@ Everything below is for the agent building this; the user doesn't need to read i
 - Rejected: one listing for all watches (the user wants two, and a Connect IQ 3 widget can't ask
   for notifications); a separate copy of the code.
 
-### Still to do when agreed
+### Later, one by one
 
-- Move the front screen's and glance's shared drawing into one place.
-- Wire the app into `changes.py`, `monkeyc.sh`, `compile_check.py`, `build_api_beta.py` and COMMANDS.md.
-- A front screen on a watch without background updates asks Garmin as it's shown.
-- Find the missing symbol behind the crash on the seven watches below, and why the MARQ's glance
-  shows nothing; until then, take those watches out of the manifest, and the 19 for good.
-- Shorten the words that are cut off (below), and add the 35, 36 and 40 pixel launcher icons.
-- Rerun `weekly-watches=types`: the tour's files were split, and only the new app has used them since.
+- The 15 that fit but have faults (below): the missing symbol, and the MARQ's empty glance.
 
 ### Rollback
 
@@ -110,8 +105,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 ### Verification
 
-Simulator, made-up figures, 25 Dec 2026 (runs 51838759195 and 51839716628). 58 watches in the
-manifest, one to three run from each family. Not yet tried on a real watch: Garmin's server, a
+Simulator, made-up figures, 25 Dec 2026. All 24 pass `older:all`, and Weekly Points passes `types`
+after the changes. The table is the first try, on 58 watches (runs 51838759195 and 51839716628). Not yet tried on a real watch: Garmin's server, a
 background wake, and the background's memory, since the simulator can do none of them here.
 
 | Result | Watches |

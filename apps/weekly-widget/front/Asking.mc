@@ -6,14 +6,15 @@ module Asking {
     //! When it last did.
     const KEY = "asking";
     const EVERY_SEC = 1800;
+    //! After a try that didn't end in an update, as when the user swiped on before it was done.
+    const RETRY_SEC = 120;
 
-    //! Whether it's time again: neither asked nor updated in the last half hour. A time ahead of
-    //! `now`, from before the clock was put back, doesn't count.
     function due(asked as Number, synced as Number, now as Number) as Boolean {
-        return !recent(asked, now) && !recent(synced, now);
+        return !recent(asked, now, RETRY_SEC) && !recent(synced, now, EVERY_SEC);
     }
 
-    function recent(at as Number, now as Number) as Boolean {
-        return at <= now && now - at < EVERY_SEC;
+    //! A time ahead of `now`, from before the clock was put back, doesn't count.
+    function recent(at as Number, now as Number, seconds as Number) as Boolean {
+        return at <= now && now - at < seconds;
     }
 }

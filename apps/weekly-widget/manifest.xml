@@ -3,7 +3,7 @@
     <!-- Weekly Points for older watches (weekly-widget): Weekly Points as a widget, for watches on
          Connect IQ 3, where only a widget can be in the glance or widget list. Its own app ID,
          so its own data. No Notifications permission: an API 3 widget that asks is rejected. -->
-    <iq:application id="7e2b64c0a95d4f31b8d60c17e3fa5928" type="widget" name="@Strings.AppName" entry="WidgetApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.0.0">
+    <iq:application id="7e2b64c0a95d4f31b8d60c17e3fa5928" type="widget" name="@Strings.AppName" entry="WidgetApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
         <iq:products>
             <iq:product id="d2air"/>
             <iq:product id="descentmk2"/>

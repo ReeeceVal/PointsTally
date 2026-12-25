@@ -11,14 +11,15 @@ import Toybox.WatchUi;
 (:glance)
 class LightTourGlance extends LightGlance {
 
-    const NAMES = ["usual", "most", "problem", "activity", "nokey"] as Array<String>;
+    const NAMES = ["usual", "most", "problem", "activity", "nokey", "late"] as Array<String>;
     //! [points goal, points, today's share, sleep goal, sleep, seconds since the update].
     const FIGURES = [
         [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
         [1200, 1150, 300, 700, 656, 60],
         [1200, 1250, 100, 0, 0, 5 * 3600],
-        [800, 450, 0, 0, 0, 60]
+        [800, 450, 0, 0, 0, 60],
+        [800, 750, 100, 0, 0, 26 * 3600]
     ] as Array<Array<Number> >;
 
     private var _timer as Timer.Timer?;
