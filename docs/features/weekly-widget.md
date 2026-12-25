@@ -71,7 +71,8 @@ Everything below is for the agent building this; the user doesn't need to read i
   or widget list. Its own app ID; the store's own goes into `app_ids.json`, and the store name
   comes from outside the repo, as Weekly Points' does (D-042).
 - It compiles `apps/weekly/source` itself, file by file. Left out: the app class (it uses Connect
-  IQ 4's glance theme), `Alert.mc` and `WeeklyGlance.mc`.
+  IQ 4's glance theme), `Alert.mc`, `Estimate.mc` (weekly-alerts) and `WeeklyGlance.mc`. The watch's
+  own steps count until Garmin has them (`Live.mc`), but a workout counts only once Garmin has it.
 - Three builds, chosen per watch in `monkey.jungle`, by glance list and background memory:
 
 | Kind | Glance list | Background | Updates | Example |

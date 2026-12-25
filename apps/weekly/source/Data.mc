@@ -33,6 +33,11 @@ module Data {
     //! The last lines for the log, printed when the app opens.
     const KEY_LOG = "log";
     const LOG_LINES = 40;
+    //! The last ALERT lines, apart from the log: its half-hourly lines would push them out in a day.
+    //! tools/alert_report.py reads them.
+    const KEY_ALERT_LOG = "alertlog";
+    //! Today's step points already told: [the day, points].
+    const KEY_TOLD = "told";
 
     //! The Storage layout. Another one, from an older build, is cleared;
     //! settings, the key among them, stay.
@@ -53,7 +58,8 @@ module Data {
         G_WEEK,
         G_TOTAL,
         G_TODAY,      // today's share of the total
-        G_DAY         // the day "today" was
+        G_DAY,        // the day "today" was
+        G_GUESS       // the part of the total that rests on estimates (Estimate)
     }
 
     const DEFAULT_GOAL = 600;
@@ -197,6 +203,20 @@ module Data {
     //! so a day without the phone doesn't push the rest out.
     function log(line as String) as Void {
         put(KEY_LOG, logged(list(KEY_LOG), Time.now().value(), line) as Array<Storage.ValueType>);
+    }
+
+    //! Keeps an ALERT line: what an alert said, an estimate, or Garmin's answer to one.
+    //!
+    //!   ALERT,workout,<start>,<timer s>,<metres>,<sport>,<samples>,<their sum>,<bpm used>,<points>
+    //!   ALERT,workout,<none|known>,<start>
+    //!   ALERT,garmin,<start>,<Garmin's bpm>,<elapsed s>,<points>,<bpm estimated>,<points estimated>
+    //!   ALERT,gone,<start>
+    //!   ALERT,steps,<steps>,<tier's points>
+    //!   ALERT,<sent|off|open|fail>,<goal|steps|points|less>,<points>,<free bytes>
+    function alert(line as String) as Void {
+        var lines = list(KEY_ALERT_LOG);
+        lines.add(Time.now().value() + ",ALERT," + line);
+        put(KEY_ALERT_LOG, (lines.size() > LOG_LINES ? lines.slice(lines.size() - LOG_LINES, null) : lines) as Array<Storage.ValueType>);
     }
 
     function logged(lines as Array, now as Number, line as String) as Array {
