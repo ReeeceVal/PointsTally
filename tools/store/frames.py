@@ -23,9 +23,11 @@ def watch(device, face):
     if not os.path.isdir(folder):
         raise FileNotFoundError(f"no {device} device files in {folder}: this needs the Connect IQ SDK's "
                                 "devices on Windows (the SDK manager's Devices tab)")
-    body = Image.open(os.path.join(folder, device + ".png")).convert("RGBA")
     with open(os.path.join(folder, "simulator.json"), encoding="utf-8") as f:
-        place = json.load(f)["display"]["location"]
+        simulator = json.load(f)
+    # Newer devices' pictures aren't named after the device.
+    body = Image.open(os.path.join(folder, simulator.get("image", device + ".png"))).convert("RGBA")
+    place = simulator["display"]["location"]
     x, y, width, height = place["x"], place["y"], place["width"], place["height"]
     under = Image.new("RGBA", body.size, (0, 0, 0, 255))
     under.paste(face, (x, y))
