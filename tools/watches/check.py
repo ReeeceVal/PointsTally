@@ -20,6 +20,7 @@ Stdlib only, like the other CI scripts.
 """
 
 import argparse
+import base64
 import concurrent.futures
 import glob
 import json
@@ -39,8 +40,9 @@ import png  # noqa: E402
 import simrun  # noqa: E402
 import store_export  # noqa: E402
 
-APP = os.path.join(REPO, "apps", "weekly")
-MANIFEST = os.path.join(APP, "manifest.xml")
+MANIFEST = os.path.join(REPO, "apps", "weekly", "manifest.xml")
+RELEASE, TOUR = "apps/weekly/monkey.jungle", "tools/watches/watches.jungle"
+ENTRY = "WeeklyApp"
 KEY = os.environ.get("KEY", "/key.der")
 DEVICES = os.path.expanduser("~/.Garmin/ConnectIQ/Devices")
 PARALLEL = 4
@@ -51,6 +53,9 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
+#: The same for older watches.
+OLDER_TYPES = ["vivoactive4", "vivoactive4s", "venu", "venusq", "vivoactive3", "fenix5plus", "fenix6", "fenix6pro",
+               "fenix6xpro", "fr245", "fr945", "fr55"]
 SCREENS = {"app": 11, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
@@ -67,7 +72,22 @@ STACKED = {"words", "asks"}
 GLANCES = {"glance", "asks"}
 
 
-def listed(manifest=MANIFEST):
+def use_older():
+    """Checks Weekly Points for older watches (weekly-widget) instead: "older:<watches>"."""
+    global MANIFEST, RELEASE, TOUR, ENTRY, TYPES
+    MANIFEST = os.path.join(REPO, "apps", "weekly-widget", "manifest.xml")
+    RELEASE, TOUR = "apps/weekly-widget/monkey.jungle", "tools/watches-older/watches.jungle"
+    ENTRY, TYPES = "WidgetApp", OLDER_TYPES
+    SCREENS["app"] += 5
+
+
+def glances(device):
+    """Whether the watch has a glance list: some older ones only list full-screen widgets."""
+    return bool(device_info(device).get("glance", True))
+
+
+def listed(manifest=None):
+    manifest = manifest or MANIFEST
     return [e.get("id") for e in ET.parse(manifest).getroot().iter() if e.tag.endswith("product")]
 
 
@@ -132,10 +152,10 @@ def device_info(device):
 
 
 def build(device, kind, out):
-    jungle = "apps/weekly/monkey.jungle" if kind == "release" else "tools/watches/watches.jungle"
+    jungle = RELEASE if kind == "release" else TOUR
     prg = os.path.join(out, device, kind, "Weekly.prg")
     os.makedirs(os.path.dirname(prg), exist_ok=True)
-    result = subprocess.run(["monkeyc", "-f", jungle, "-d", device, "-y", KEY, "-w", "-l", "3", "-o", prg],
+    result = subprocess.run(["monkeyc", "-f", jungle, "-d", device, "-y", KEY, "-w", "-l", "3", "--build-stats", "0", "-o", prg],
                             cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     return prg, result.returncode, result.stdout + result.stderr
 
@@ -227,6 +247,8 @@ class Tour:
             self.watch = tuple(text.split(","))
         elif kind == "ALERTS":
             self.alerts = rest == "true"
+        elif kind in ("BACK", "NOWAKE"):
+            print(f"{kind},{self.device},{rest}", flush=True)
         elif kind == "FONTS":
             self.fonts = rest
         elif kind == "AREA":
@@ -291,12 +313,13 @@ def check(device, release, tour_prg, out):
     """Everything about one watch, as the dict its results.json holds."""
     problems, tour = [], Tour(device, os.path.join(out, "pictures", device))
     try:
-        for glance in (False, True):
+        for glance in (False, True) if glances(device) else (False,):
             problem = launch(release, device, glance)
             if problem:
                 problems.append(f"the {'glance' if glance else 'app'} {problem}")
         tour.run(tour_prg, False)
-        tour.run(tour_prg, True)
+        if glances(device):
+            tour.run(tour_prg, True)
     except (OSError, RuntimeError, ValueError) as error:
         problems.append(f"the simulator run failed: {error}")
     problems += tour.problems
@@ -319,15 +342,18 @@ def report(result):
 
 
 def write_manifest():
-    folder = os.path.join(HERE, "gen")
+    folder = os.path.join(REPO, os.path.dirname(TOUR), "gen")
     os.makedirs(folder, exist_ok=True)
     with open(MANIFEST, encoding="utf-8") as f:
         text = f.read()
     with open(os.path.join(folder, "manifest.xml"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(text.replace('entry="WeeklyApp"', 'entry="WatchTourApp"'))
+        f.write(text.replace(f'entry="{ENTRY}"', 'entry="WatchTourApp"'))
 
 
 def run(which, shard, out):
+    if which.startswith("older:"):
+        use_older()
+        which = which.removeprefix("older:")
     devices = chosen(which, shard)
     write_manifest()
     started = time.monotonic()
@@ -346,6 +372,11 @@ def run(which, shard, out):
         else:
             result = check(device, release[0], tour[0], out)
             result["problems"] += store_export.icon_warnings(release[2])
+            for line in release[2].splitlines():
+                if re.search(r"(?i)code|data size|:\s*\d+ bytes", line) and "WARNING" not in line:
+                    print(f"SIZE,{device},{line.strip()}", flush=True)
+            if ENTRY == "WidgetApp":
+                print_pictures(device, os.path.join(out, "pictures", device))
         report(result)
         results.append(result)
     with open(os.path.join(out, f"results-{shard.replace('/', '-')}.json"), "w", encoding="utf-8") as f:
@@ -355,13 +386,23 @@ def run(which, shard, out):
     return 1 if failed else 0
 
 
+def print_pictures(device, folder):
+    """The pictures in the log as base64, for a session that can read logs but not artifacts."""
+    for path in sorted(glob.glob(os.path.join(folder, "*.png"))):
+        with open(path, "rb") as f:
+            data = base64.b64encode(f.read()).decode()
+        for at in range(0, len(data), 4000):
+            print(f"PNG,{device},{os.path.basename(path)[:-4]},{data[at:at + 4000]}", flush=True)
+
+
 def sheet(folder):
     """contact.png: a row a watch, its glances then its app screens, from every shard's pictures."""
     results = []
     for path in sorted(glob.glob(os.path.join(folder, "results-*.json"))):
         with open(path, encoding="utf-8") as f:
             results += json.load(f)
-    names = ["usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
+    names = ["usual-front", "most-front", "problem-front", "activity-front", "nokey-front",
+             "usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
              "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:

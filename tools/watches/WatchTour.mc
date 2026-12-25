@@ -14,28 +14,6 @@ import Toybox.WatchUi;
 //!
 //! The first app screen is magenta (CALIBRATE), so check.py finds the watch face wherever the
 //! simulator draws it.
-(:background, :glance)
-class WatchTourApp extends WeeklyApp {
-
-    public function initialize() {
-        WeeklyApp.initialize();
-    }
-
-    //! No background registration: a wake mid-tour would rewrite the figures.
-    public function onStart(state as Dictionary?) as Void {
-    }
-
-    (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
-    public function getInitialView() as [Views] or [Views, InputDelegates] {
-        Tour.start();
-        return [new Calibration()];
-    }
-
-    (:typecheck(disableBackgroundCheck))
-    public function getGlanceView() as [WatchUi.GlanceView] or [WatchUi.GlanceView, WatchUi.GlanceViewDelegate] or Null {
-        return [new TourGlance()];
-    }
-}
 
 //! What the app's and the glance's tours share.
 (:glance)
@@ -92,6 +70,8 @@ module Tour {
         [States.USUAL, "days"], [States.USUAL, "nights"]
     ] as Array<[Number, String]>;
 
+    //! Those, and the ones only this app has (Extra), before the menus.
+    var screens as Array<[Number, String]> = [] as Array<[Number, String]>;
     var timer as Timer.Timer? = null;
     var index as Number = -1;
     var seeded as Number = -1;
@@ -99,6 +79,8 @@ module Tour {
     var phase as Number = 1;
 
     function start() as Void {
+        screens = Extra.SCREENS.slice(0, null) as Array<[Number, String]>;
+        screens.addAll(SCREENS);
         var settings = System.getDeviceSettings();
         System.println("WATCH," + settings.screenWidth + "," + settings.screenHeight + "," + settings.screenShape + ","
             + settings.isTouchScreen + "," + settings.inputButtons);
@@ -119,7 +101,7 @@ module Tour {
             if (index < 0) {
                 System.println("CALIBRATE");
             } else {
-                States.print(SCREENS[index][0], SCREENS[index][1]);
+                States.print(screens[index][0], screens[index][1]);
             }
             // The face is looked for once, so it stays a while.
             phase = index < 0 ? 8 : 2;
@@ -130,7 +112,7 @@ module Tour {
             return;
         }
         index++;
-        if (index >= SCREENS.size()) {
+        if (index >= screens.size()) {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
             if (Alert.on()) {
@@ -140,12 +122,12 @@ module Tour {
             System.println("TOUR,app,done");
             System.exit();
         }
-        if (SCREENS[index][0] != seeded) {
-            seeded = SCREENS[index][0];
+        if (screens[index][0] != seeded) {
+            seeded = screens[index][0];
             States.seed(seeded);
             seedWeeks(States.FIGURES[seeded]);
         }
-        show(SCREENS[index][1]);
+        show(screens[index][1]);
         phase = 1;
     }
 
@@ -168,6 +150,8 @@ module Tour {
         } else if (name.equals("night")) {
             var sleep = new SleepScreen(week);
             view = new NightView(Nights.on(sleep.rows, sleep.starts[0] - 1) as Array<Number>, sleep.targets[1]);
+        } else if (!name.equals("week")) {
+            view = Extra.view(name, week);
         }
         WatchUi.switchToView(view, input, WatchUi.SLIDE_IMMEDIATE);
     }
@@ -234,77 +218,5 @@ class Words extends WatchUi.View {
             dc.clear();
             Page.status(dc, all[i], true);
         }
-    }
-}
-
-//! The real glance, drawn from each state in turn.
-(:glance)
-class TourGlance extends WeeklyGlance {
-
-    private var _timer as Timer.Timer?;
-    private var _index as Number = -1;
-    //! As the app's tour. The SCREEN line waits a tick after the draw, because the simulator can
-    //! still show the frame before while onUpdate runs.
-    private var _phase as Number = 0;
-    private var _pending as Boolean = false;
-
-    public function initialize() {
-        WeeklyGlance.initialize();
-    }
-
-    public function onShow() as Void {
-        var t = new Timer.Timer();
-        t.start(method(:tick), States.TICK_MS, true);
-        _timer = t;
-    }
-
-    public function onUpdate(dc as Graphics.Dc) as Void {
-        if (_index < 0) {
-            return;
-        }
-        System.println("AREA," + dc.getWidth() + "," + dc.getHeight());
-        if (_index < States.NAMES.size()) {
-            WeeklyGlance.onUpdate(dc);
-        } else {
-            // Everything the glance can ask of the user, one over the other, as Words does.
-            var all = ["No Garmin key", "Key not accepted", "Not updated yet", "Connect your phone", "No steps received"] as Array<String>;
-            for (var i = 0; i < all.size(); i++) {
-                dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-                dc.clear();
-                say(dc, dc.getHeight() * 81 / 100, all[i]);
-            }
-        }
-        _pending = false;
-    }
-
-    function tick() as Void {
-        if (_pending) {
-            return;
-        }
-        if (_phase == 1) {
-            if (_index < States.NAMES.size()) {
-                States.print(_index, "glance");
-            } else {
-                States.print(States.NO_KEY, "asks");
-            }
-            _phase = 2;
-            return;
-        }
-        if (_phase == 2) {
-            _phase = 0;
-            return;
-        }
-        _index++;
-        if (_index > States.NAMES.size()) {
-            (_timer as Timer.Timer).stop();
-            System.println("TOUR,glance,done");
-            return;
-        }
-        if (_index < States.NAMES.size()) {
-            States.seed(_index);
-        }
-        _pending = true;
-        _phase = 1;
-        WatchUi.requestUpdate();
     }
 }
