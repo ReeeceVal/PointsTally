@@ -57,13 +57,16 @@ class DaysMenu extends WatchUi.Menu2 {
         return describe(_screen.days[i], _screen.acts);
     }
 
-    //! "Running, 45 min, 149 bpm", "7204 steps", "Added by hand" or "No data yet".
+    //! "Running, 45 min, 149 bpm", "Estimate, 45 min", "7204 steps", "Added by hand" or "No data yet".
     static function describe(day as Array<Number>, acts as Array) as String {
         var row = day[Tally.D_ROW];
         if (day[Tally.D_WHAT] == Tally.C_WORKOUT && row >= 0 && row < acts.size()) {
             var act = acts[row] as Array;
             var text = (act[Data.A_NAME] as String) + ", " + (act[Data.A_ELAPSED] as Number) / 60 + " min";
             return (act[Data.A_AVG] as Number) > 0 ? text + ", " + (act[Data.A_AVG] as Number) + " bpm" : text;
+        }
+        if (day[Tally.D_WHAT] == Tally.C_ESTIMATE && row >= 0 && row < acts.size()) {
+            return "Estimate, " + ((acts[row] as Array)[Data.A_ELAPSED] as Number) / 60 + " min";
         }
         if (day[Tally.D_WHAT] == Tally.C_MANUAL) {
             return "Added by hand";
