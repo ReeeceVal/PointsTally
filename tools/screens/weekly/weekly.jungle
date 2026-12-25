@@ -1,6 +1,6 @@
 # The store pictures' build of the simple app (apps/weekly): its sources with the clock fixed
 # (gen/source, written by build.sh), plus the tour here. Never shipped. The icon is the plain one,
-# without the beta's badge.
+# without the beta's badge. A push that changes this folder retakes the pictures.
 project.manifest = gen/manifest.xml
 
 base.sourcePath = ../../../apps/glance/gen/shared;../../../apps/glance/source/Marks.mc;../../../apps/glance/source/Palette.mc;../../../apps/glance/palette/amoled;../../../apps/weekly/screen/amoled;gen/source;Shot.mc;WeeklyTour.mc

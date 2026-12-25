@@ -65,7 +65,7 @@ class SleepScreen extends WatchUi.View {
         dc.clear();
         var total = SleepScore.total(scores[0]);
         Page.ring(dc, total < goals[0] ? total : goals[0], goals[0], Palette.MANUAL);
-        var full = Page.head(dc, "Sleep, about", total, Graphics.COLOR_WHITE, "of " + goals[0].format("%d") + " points", Palette.DIM);
+        var full = Page.head(dc, "Sleep", total, Graphics.COLOR_WHITE, "of " + goals[0].format("%d") + " points", Palette.DIM);
         columns(dc, Page.foot(dc), full);
         Page.status(dc, status(), !week.syncing() && Data.needsKeyOrPhone(asked()));
         Page.hints(dc, 2);

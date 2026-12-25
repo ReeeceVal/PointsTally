@@ -104,7 +104,7 @@ class WeekScreen extends WatchUi.View {
         var goal = Data.goal();
         var reached = total >= goal;
         Page.ring(dc, total, goal, reached ? Palette.GOAL : Palette.WEEK);
-        var full = Page.head(dc, age == 0 ? "This week" : "Last week", total, reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE,
+        var full = Page.head(dc, age == 0 ? "Exercise" : "Last week", total, reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE,
             (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", reached ? Palette.SECOND_LAP : Palette.DIM);
         columns(dc, Page.foot(dc), full);
         Page.status(dc, status(), _sync == null && Data.needsUser());
