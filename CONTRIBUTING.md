@@ -161,7 +161,7 @@ new area appears.
 - `<type>` is one of the commit types. `<slug>` is 2–5 lowercase words joined by hyphens, and
   the whole name is at most 60 characters.
 - One branch per PR. Branches are deleted when the PR merges.
-- Dependabot's `dependabot/...` branches and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
+- Dependabot's `dependabot/...` branches, Claude project threads' `br/project-thread-<id>` and `release/vX.Y.Z` (or `release/vX.Y.Z-bN`) are
   exempt.
 
 ## Versions and releases (maintainer)
@@ -194,6 +194,7 @@ new area appears.
 | **PowerShell lint** | CI, `Check-Repo.cmd` | every `.ps1` parses, and PSScriptAnalyzer finds no errors or warnings; then the kit's tests. CI runs it only when a `.ps1`, `.psm1` or `.psd1`, `tools/kit/` or the workflow changes |
 | **Build and unit tests (vivoactive5)** | CI, `Check-Repo.cmd -MonkeyC` | strict (`-l 3`) release build, test build, and every `(:test)` passing in a headless simulator, for each app the change touches. CI runs one job per app, `Build and unit tests (field)` and `(glance)`, side by side; this check passes when both did. For a release, a manual run, or a change to what packaging reads (the glance manifest, `monkey.jungle`, `icons/`, `resources/drawables/`, the per-watch `palette/` and `layout/`, or `store_export.py`), the glance job then builds the store upload file for every listed watch (`tools/ci/store_export.py`) and fails on a packaging error or a scaled launcher icon |
 | **Other watches (glance)** | CI | `tools/ci/watch_checks.py`: every watch in the glance app's manifest but the VA5 builds, launches and keeps the glance within its memory budget through the screens tour. Runs for a release (a PR that changes `shared/source/Version.mc`), or by hand with `gh workflow run ci.yml --ref <branch> -f watches=true`; otherwise it passes in seconds |
+| **Many watches (weekly)** | CI, only by hand | `tools/watches/check.py`: Weekly Points on one watch of each kind, or on all it lists. Each builds, starts, and shows every screen with no text cut off or overlapping, no scaled icon and memory to spare. Started with `gh workflow run ci.yml --ref <branch> -f weekly-watches=types` (or `all`, or watch IDs), never by a push or a PR; Many watches page then joins the pictures into one page |
 | **Screens tour (other watches)** | CI | `tools/ci/screen_sets.py`: builds and tours one watch of each other screen type on the launch list (below). Like Other watches, only for a release or on request (`py tools/ci/ci_test.py --watches`); otherwise it passes in seconds. Green when only the screens differ: Screens reports that |
 | **Screens** | CI | the glance app's screens match the approved ones on every screen set (below) and the glance fits its memory budget. Red here with a green build means "look and approve", not "broken" |
 | **CI passed** | CI | all of the above; this is the check the ruleset requires |

@@ -15,6 +15,11 @@ when the SDK or that image changes (see [Appendix B](#appendix-b-how-this-was-pr
 code. `sim`: launched headless in that image's simulator. `forum`: developer forum, not verified
 by us. `measured`: on the VA5, from earlier items.
 
+**25 Dec:** Weekly Points (`apps/weekly`) now covers the first target below: 69 of the 72 watches on
+API 5 and later. The three with 32 KB budgets (`instincte40mm`, `instincte45mm`,
+`instinct3solar45mm`) stop with a system error as it starts, so they are left out. `sim`: see
+[022-many-watches](features/022-many-watches.md).
+
 ## The short answer
 
 1. **Every watch on Connect IQ API 5.x or 6.x (72 device IDs) already compiles both apps

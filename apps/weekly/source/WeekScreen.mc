@@ -5,13 +5,12 @@ import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 //! The week: a ring towards the goal, the total, a column a day, and when it was last updated.
-//! Swipe down for last week, up for sleep once it has a goal, tap for the days.
+//! Swipe down for last week, up for sleep once it has a goal, tap for the days. This week is the
+//! app's home: Back comes here from the other pages, and closes the app from here (#022).
 class WeekScreen extends WatchUi.View {
 
     const BLOCK = 50;
     const COLUMN_BLOCKS = 6;
-    const COLUMN_W = 22;
-    const COLUMN_GAP = 12;
 
     //! 0 for this week, 1 for last week.
     var age as Number = 0;
@@ -101,64 +100,34 @@ class WeekScreen extends WatchUi.View {
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        var cx = w / 2;
-        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var tiny = Graphics.FONT_XTINY;
         var total = Tally.total(days);
         var goal = Data.goal();
         var reached = total >= goal;
-        var r = w / 2 - Marks.RING_PEN / 2 - 4;
-
-        dc.setPenWidth(Marks.RING_PEN);
-        dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, h / 2, r);
-        Marks.arc(dc, cx, h / 2, r, 0, total, goal, reached ? Palette.GOAL : Palette.WEEK);
-        dc.setPenWidth(1);
-
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 12 / 100, tiny, age == 0 ? "This week" : "Last week", center);
-        var numberY = h * 25 / 100;
-        dc.setColor(reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
-        var lineY = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(tiny) / 3;
-        dc.setColor(reached ? Palette.SECOND_LAP : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, lineY, tiny, (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", center);
-
-        var base = h * 67 / 100;
-        columns(dc, cx, base, base - lineY - dc.getFontHeight(tiny) / 2 - 4);
-
-        var warn = _sync == null && Data.needsUser();
-        dc.setColor(warn ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        // High enough for the longest status to stay inside the ring.
-        dc.drawText(cx, h * 80 / 100, tiny, status(), center);
+        Page.ring(dc, total, goal, reached ? Palette.GOAL : Palette.WEEK);
+        var full = Page.head(dc, age == 0 ? "Exercise" : "Last week", total, reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE,
+            (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", reached ? Palette.SECOND_LAP : Palette.DIM);
+        columns(dc, Page.foot(dc), full);
+        Page.status(dc, status(), _sync == null && Data.needsUser());
+        Page.hints(dc, age == 0 ? 1 : 0);
     }
 
-    private function columns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
+    private function columns(dc as Graphics.Dc, base as Number, full as Number) as Void {
         var pitch = full / COLUMN_BLOCKS;
+        var width = Page.columnWidth(dc);
         var today = Time.today().value();
-        var x = cx - (7 * COLUMN_W + 6 * COLUMN_GAP) / 2;
-        for (var i = 0; i < 7; i++) {
+        for (var i = 0; i < Page.COLUMNS; i++) {
             var day = start + i * Tally.DAY;
-            var isToday = day == today;
-            dc.setColor(isToday ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, dayName(day).substring(0, 1) as String,
-                Graphics.TEXT_JUSTIFY_CENTER);
-            if (isToday) {
-                dc.fillRectangle(x + 4, base + 2 + dc.getFontHeight(Graphics.FONT_XTINY), COLUMN_W - 8, 2);
-            }
+            var x = Page.columnX(dc, i);
+            Page.letter(dc, i, base, dayName(day), day == today);
             var blocks = (days[i][Tally.D_POINTS] + BLOCK - 1) / BLOCK;
             blocks = blocks > COLUMN_BLOCKS ? COLUMN_BLOCKS : blocks;
             if (blocks == 0 && day <= today) {
-                dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(x, base - 3, COLUMN_W, 3);
+                Page.empty(dc, i, base);
             }
             dc.setColor(colour(days[i][Tally.D_WHAT]), Graphics.COLOR_TRANSPARENT);
             for (var b = 0; b < blocks; b++) {
-                dc.fillRoundedRectangle(x, base - (b + 1) * pitch + 2, COLUMN_W, pitch - 2, 3);
+                dc.fillRoundedRectangle(x, base - (b + 1) * pitch + 2, width, pitch - 2, 3);
             }
-            x += COLUMN_W + COLUMN_GAP;
         }
     }
 
@@ -206,6 +175,11 @@ class WeekInput extends WatchUi.BehaviorDelegate {
             return true;
         }
         return show(0);
+    }
+
+    //! From last week, back to this one; from this one, out of the app.
+    public function onBack() as Boolean {
+        return _screen.age != 0 ? show(0) : false;
     }
 
     private function show(age as Number) as Boolean {

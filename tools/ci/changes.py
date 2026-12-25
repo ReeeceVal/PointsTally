@@ -33,6 +33,7 @@ app's inputs leave out, so a new source folder can't lose its tests unnoticed.
                     with the same tree; the push then runs no app and no PowerShell job
 A PR compares its base and head, a push to main its before and after commits. A manual run, or a
 push with no earlier commit to compare (a new branch, or one rewritten away), runs everything.
+A manual run with the weekly-watches input runs only the weekly app's job beside that check (#022).
 Given an app, it adds "run=true" or "run=false" for that app's simulator job.
 
 Stdlib only, like the other CI scripts.
@@ -64,7 +65,7 @@ APP_INPUTS = {
     "widget": ("apps/widget/",) + _GLANCE_SOURCE,
     "api": ("apps/api/",) + _GLANCE_SOURCE,
     # Weekly Points (weekly-app) takes the rules, two source files and the resources of the glance app.
-    "weekly": ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/amoled/",
+    "weekly": ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/",
                "apps/glance/resources/", "apps/glance/channel/beta/", "apps/glance/gen/", "shared/", "tools/gen_shared.py"),
 }
 # The simulator jobs' own machinery, which every app runs through.
@@ -281,6 +282,9 @@ def ci_outputs(event_name, event, app=None):
             tested = tested_as_pr(commits[1])
             if tested:
                 apps, powershell, store = [], False, False
+    # A run asked to check Weekly Points on many watches does only that, and its tests (#022).
+    if event_name == "workflow_dispatch" and (event.get("inputs") or {}).get("weekly-watches"):
+        apps, powershell, store = ["weekly"], False, False
     # The release sweep: a release runs every app and the store export whatever it changed, so
     # a gap in APP_INPUTS is caught before anything ships.
     if watch_checks_needed(event_name, event, paths):

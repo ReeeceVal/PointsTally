@@ -124,7 +124,7 @@ class MessageTest(unittest.TestCase):
 class BranchTest(unittest.TestCase):
     def test_valid(self):
         for name in ["main", "feat/on-watch-settings", "fix/reset-race", "refs/heads/ci/pr-checks",
-                     "dependabot/github_actions/actions/checkout-7.1.0", "release/v1.0.0",
+                     "dependabot/github_actions/actions/checkout-7.1.0", "br/project-thread-uzv8km", "release/v1.0.0",
                      "release/v1.0.0-b2"]:
             self.assertEqual(c.check_branch(name), [], name)
 
@@ -379,6 +379,10 @@ class ChangesTest(unittest.TestCase):
         lines = ch.ci_outputs("workflow_dispatch", {"inputs": {"watches": "true"}}, "field")
         self.assertIn(f"apps={every}", lines)
         self.assertEqual(lines[-1], "run=true")
+
+    def test_ci_a_many_watches_run_does_only_the_weekly_app(self):
+        lines = ch.ci_outputs("workflow_dispatch", {"inputs": {"weekly-watches": "types", "watches": "false"}}, "glance")
+        self.assertEqual(lines, ["docs-only=false", 'apps=["weekly"]', "powershell=false", "store=false", "tested=", "run=false"])
 
     def test_ci_a_workflow_change_outside_the_simulator_job_runs_no_app(self):
         out, _ = self._outputs("pull_request", [".github/workflows/ci.yml"], workflow_changed=False)
@@ -1474,6 +1478,25 @@ class CiTestRunChoiceTest(unittest.TestCase):
         run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "failure"), self.fake_run(3, sha="b" * 40)]})
         self.assertEqual(run["databaseId"], 4)
         self.assertFalse(self.started(calls))
+
+    def test_manyWatchesRunNotReused(self):
+        # It tests only Weekly Points (#022).
+        watches = {**self.fake_run(4), "displayTitle": "Many watches (types)"}
+        run, calls = self.run_choice({"workflow_dispatch": [watches]}, appear=self.fake_run(8))
+        self.assertEqual(run["databaseId"], 8)
+        self.assertTrue(self.started(calls))
+        with open(os.path.join(ch.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            self.assertIn(f"format('{ct.MANY_WATCHES}", f.read())
+
+    def test_manyWatchesRunNeverPassesForTheCommit(self):
+        # The ruleset requires "CI passed", and approve_screens.ps1 takes the newest run.
+        with open(os.path.join(ch.ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        for name in ct.ROLLUP_JOBS:
+            self.assertIn(f"|| '{name}' }}}}", workflow)
+            self.assertNotIn(f"    name: {name}\n", workflow)
+        with open(os.path.join(ch.ROOT, "tools", "approve_screens.ps1"), encoding="utf-8-sig") as f:
+            self.assertIn(f"-notlike '{ct.MANY_WATCHES}*'", f.read())
 
     def test_cancelledRunNotReused(self):
         run, calls = self.run_choice({"workflow_dispatch": [self.fake_run(4, "cancelled")]}, appear=self.fake_run(8))

@@ -57,7 +57,12 @@ module Alert {
         return null;
     }
 
+    //! Whether alerts are wanted, and the watch has them: those on Connect IQ 5.0 don't, and
+    //! calling one there would end the wake with an error nothing can catch (#022).
     function on() as Boolean {
+        if (!(Toybox has :Notifications)) {
+            return false;
+        }
         var value = Properties.getValue("stepAlerts");
         return !(value instanceof Boolean) || value;
     }

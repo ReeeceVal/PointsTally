@@ -10,8 +10,6 @@ import Toybox.WatchUi;
 //! since the scores are estimates.
 class SleepScreen extends WatchUi.View {
 
-    const COLUMN_W = 22;
-    const COLUMN_GAP = 12;
     //! The score the dashed line marks, and the grey of the line at 100.
     const PAR = 75;
     const LINE = 0x555555;
@@ -65,36 +63,12 @@ class SleepScreen extends WatchUi.View {
         }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        var cx = w / 2;
-        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var tiny = Graphics.FONT_XTINY;
         var total = SleepScore.total(scores[0]);
-        var r = w / 2 - Marks.RING_PEN / 2 - 4;
-
-        dc.setPenWidth(Marks.RING_PEN);
-        dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, h / 2, r);
-        if (goals[0] > 0) {
-            Marks.arc(dc, cx, h / 2, r, 0, total < goals[0] ? total : goals[0], goals[0], Palette.MANUAL);
-        }
-        dc.setPenWidth(1);
-
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 12 / 100, tiny, "Sleep, about", center);
-        var numberY = h * 25 / 100;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, numberY, Graphics.FONT_NUMBER_MEDIUM, total.format("%d"), center);
-        var lineY = numberY + dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM) / 2 + dc.getFontHeight(tiny) / 3;
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, lineY, tiny, "of " + goals[0].format("%d") + " points", center);
-
-        var base = h * 67 / 100;
-        columns(dc, cx, base, base - lineY - dc.getFontHeight(tiny) / 2 - 4);
-
-        dc.setColor(!week.syncing() && Data.needsKeyOrPhone(asked()) ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 80 / 100, tiny, status(), center);
+        Page.ring(dc, total < goals[0] ? total : goals[0], goals[0], Palette.MANUAL);
+        var full = Page.head(dc, "Sleep", total, Graphics.COLOR_WHITE, "of " + goals[0].format("%d") + " points", Palette.DIM);
+        columns(dc, Page.foot(dc), full);
+        Page.status(dc, status(), !week.syncing() && Data.needsKeyOrPhone(asked()));
+        Page.hints(dc, 2);
     }
 
     private function asked() as Number {
@@ -105,37 +79,30 @@ class SleepScreen extends WatchUi.View {
         return week.syncing() ? "Updating..." : Data.statusOf(asked());
     }
 
-    private function columns(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
-        var x = cx - (7 * COLUMN_W + 6 * COLUMN_GAP) / 2;
-        for (var i = 0; i < 7; i++) {
+    private function columns(dc as Graphics.Dc, base as Number, full as Number) as Void {
+        var width = Page.columnWidth(dc);
+        for (var i = 0; i < Page.COLUMNS; i++) {
             var day = starts[0] + i;
-            var isToday = day == today;
-            dc.setColor(isToday ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + COLUMN_W / 2, base + 2, Graphics.FONT_XTINY, nightName(day).substring(0, 1) as String,
-                Graphics.TEXT_JUSTIFY_CENTER);
-            if (isToday) {
-                dc.fillRectangle(x + 4, base + 2 + dc.getFontHeight(Graphics.FONT_XTINY), COLUMN_W - 8, 2);
-            }
+            Page.letter(dc, i, base, nightName(day), day == today);
             var score = scores[0][i];
             if (score > 0) {
                 dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
-                dc.fillRoundedRectangle(x, base - full * score / 100, COLUMN_W, full * score / 100, 3);
+                dc.fillRoundedRectangle(Page.columnX(dc, i), base - full * score / 100, width, full * score / 100, 3);
             } else if (day <= today) {
-                dc.setColor(Palette.TRACK, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(x, base - 3, COLUMN_W, 3);
+                Page.empty(dc, i, base);
             }
-            x += COLUMN_W + COLUMN_GAP;
         }
-        scale(dc, cx, base, full);
+        scale(dc, base, full);
     }
 
     //! A thin line at the most a night can score, and a dashed one over the bars at a good one.
-    private function scale(dc as Graphics.Dc, cx as Number, base as Number, full as Number) as Void {
-        var half = (7 * COLUMN_W + 6 * COLUMN_GAP) / 2 + 4;
+    private function scale(dc as Graphics.Dc, base as Number, full as Number) as Void {
+        var from = Page.columnX(dc, 0) - 4;
+        var to = Page.columnX(dc, Page.COLUMNS - 1) + Page.columnWidth(dc) + 4;
         dc.setColor(LINE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(cx - half, base - full, 2 * half, 1);
+        dc.fillRectangle(from, base - full, to - from, 1);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        for (var x = cx - half; x < cx + half; x += 9) {
+        for (var x = from; x < to; x += 9) {
             dc.fillRectangle(x, base - full * PAR / 100, 5, 1);
         }
     }
@@ -176,11 +143,12 @@ class SleepInput extends WatchUi.BehaviorDelegate {
     }
 }
 
-//! This week's nights, newest first, then last week's total and nights.
+//! Update now, this week's nights, newest first, then last week's total and nights.
 class NightsMenu extends WatchUi.Menu2 {
 
     public function initialize(screen as SleepScreen) {
         Menu2.initialize({:title => "Sleep"});
+        addItem(new WatchUi.MenuItem("Update now", screen.status(), :update, null));
         for (var age = 0; age < 2; age++) {
             if (age == 1) {
                 addItem(new WatchUi.MenuItem("Last week: about " + SleepScore.total(screen.scores[1]),
@@ -222,6 +190,11 @@ class NightsInput extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as WatchUi.MenuItem) as Void {
         var day = item.getId();
+        if (day == :update) {
+            _screen.week.sync();
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            return;
+        }
         var row = day instanceof Number ? Nights.on(_screen.rows, day) : null;
         if (row != null) {
             var target = _screen.targets[row[Nights.N_DAY] >= _screen.starts[0] ? 0 : 1];
@@ -255,76 +228,30 @@ class NightView extends WatchUi.View {
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+        var side = Page.side(dc);
         var middle = Graphics.TEXT_JUSTIFY_VCENTER;
         var tiny = Graphics.FONT_XTINY;
         var rated = SleepScore.ratings(_row, _target);
-        dc.drawText(w / 2, h * 15 / 100, Graphics.FONT_SMALL,
-            nightName(_row[Nights.N_DAY]) + ", about " + SleepScore.estimate(_row, _target), Graphics.TEXT_JUSTIFY_CENTER | middle);
+        var left = (dc.getWidth() - side) / 2 + side * 13 / 100;
+        var right = (dc.getWidth() + side) / 2 - side * 13 / 100;
+        Page.line(dc, 15, [Graphics.FONT_SMALL, Graphics.FONT_TINY, tiny] as Array<Graphics.FontDefinition>,
+            nightName(_row[Nights.N_DAY]) + ", about " + SleepScore.estimate(_row, _target), Graphics.COLOR_WHITE);
 
         var noRem = rated[SleepScore.R_REM] < 0;
         var figures = [NightsMenu.clock(_row[Nights.N_BED] / 60), NightsMenu.length(_row),
             noRem ? "" : "REM " + SleepScore.percent(_row, Nights.N_REM) + "%",
             noRem ? "" : "Deep " + SleepScore.percent(_row, Nights.N_DEEP) + "%"] as Array<String>;
         for (var i = 0; i < (noRem ? 2 : 4); i++) {
-            var y = h * (31 + i * 13) / 100;
+            var y = Page.y(dc, 31 + i * 13);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 13 / 100, y, tiny, figures[i], Graphics.TEXT_JUSTIFY_LEFT | middle);
+            Draw.text(dc, left, y, tiny, figures[i], Graphics.TEXT_JUSTIFY_LEFT | middle);
             dc.setColor(rated[i] == SleepScore.EXCELLENT ? Palette.GOAL_TODAY
                 : (rated[i] == SleepScore.GOOD ? Palette.TODAY : Palette.PENDING), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 87 / 100, y, tiny, word(i, rated[i]), Graphics.TEXT_JUSTIFY_RIGHT | middle);
+            Draw.text(dc, right, y, tiny, word(i, rated[i]), Graphics.TEXT_JUSTIFY_RIGHT | middle);
         }
-        dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
         if (noRem) {
-            dc.drawText(w / 2, h * 62 / 100, tiny, "No REM recorded,\nso a rougher estimate", Graphics.TEXT_JUSTIFY_CENTER | middle);
+            Page.line(dc, 62, [tiny] as Array<Graphics.FontDefinition>, "No REM recorded,\nso a rougher estimate", Palette.DIM);
         }
-        dc.drawText(w / 2, h * 84 / 100, tiny, "Bed target " + NightsMenu.clock(_target), Graphics.TEXT_JUSTIFY_CENTER | middle);
-    }
-}
-
-//! The goals SleepGoalMenu lists, and where it opens when none is set.
-module SleepGoals {
-    const FIRST = 300;
-    const LAST = 700;
-    const STEP = 10;
-    const USUAL = 450;
-
-    //! The place in the menu, after Off, of the entry nearest to `goal`.
-    function indexOf(goal as Number) as Number {
-        goal = goal == 0 ? USUAL : goal;
-        goal = goal < FIRST ? FIRST : (goal > LAST ? LAST : goal);
-        return (goal - FIRST + STEP / 2) / STEP + 1;
-    }
-}
-
-//! The weekly sleep goal, which the programme moves by tens. Off leaves sleep out of the app.
-class SleepGoalMenu extends WatchUi.Menu2 {
-
-    public function initialize() {
-        Menu2.initialize({:title => "Sleep goal"});
-        addItem(new WatchUi.MenuItem("Off", null, 0, null));
-        for (var goal = SleepGoals.FIRST; goal <= SleepGoals.LAST; goal += SleepGoals.STEP) {
-            addItem(new WatchUi.MenuItem(goal + " points", null, goal, null));
-        }
-        setFocus(SleepGoals.indexOf(Data.sleepGoal()));
-    }
-}
-
-class SleepGoalInput extends WatchUi.Menu2InputDelegate {
-
-    private var _screen as WeekScreen;
-
-    public function initialize(screen as WeekScreen) {
-        Menu2InputDelegate.initialize();
-        _screen = screen;
-    }
-
-    //! As a goal from the phone (WeeklyApp.onSettingsChanged): show it and ask Garmin.
-    public function onSelect(item as WatchUi.MenuItem) as Void {
-        Application.Properties.setValue("sleepGoal", item.getId() as Number);
-        _screen.load();
-        _screen.sync();
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        Page.line(dc, 84, [tiny] as Array<Graphics.FontDefinition>, "Bed target " + NightsMenu.clock(_target), Palette.DIM);
     }
 }

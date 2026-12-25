@@ -1,0 +1,70 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+//! The two weekly goals as lists on the watch, so neither needs the phone (#022). They write the
+//! phone settings' own properties.
+module Goals {
+
+    //! [property, title, first, last, step, where the list opens with none set, whether it can be off].
+    const POINTS = ["weeklyGoal", "Points goal", 50, 2100, 50, Data.DEFAULT_GOAL, false] as Array<String or Number or Boolean>;
+    //! The programme moves the sleep goal by tens. Off leaves sleep out of the app.
+    const SLEEP = ["sleepGoal", "Sleep goal", 300, 700, 10, 450, true] as Array<String or Number or Boolean>;
+
+    enum {
+        KEY,
+        TITLE,
+        FIRST,
+        LAST,
+        STEP,
+        USUAL,
+        CAN_BE_OFF
+    }
+
+    //! The place in the list of the entry nearest to `goal`, 0 for none set.
+    function indexOf(which as Array<String or Number or Boolean>, goal as Number) as Number {
+        var first = which[FIRST] as Number;
+        var last = which[LAST] as Number;
+        var step = which[STEP] as Number;
+        goal = goal == 0 ? which[USUAL] as Number : goal;
+        goal = goal < first ? first : (goal > last ? last : goal);
+        return (goal - first + step / 2) / step + ((which[CAN_BE_OFF] as Boolean) ? 1 : 0);
+    }
+}
+
+class GoalMenu extends WatchUi.Menu2 {
+
+    public function initialize(which as Array<String or Number or Boolean>, goal as Number) {
+        Menu2.initialize({:title => which[Goals.TITLE] as String});
+        if (which[Goals.CAN_BE_OFF] as Boolean) {
+            addItem(new WatchUi.MenuItem("Off", null, 0, null));
+        }
+        for (var at = which[Goals.FIRST] as Number; at <= (which[Goals.LAST] as Number); at += which[Goals.STEP] as Number) {
+            addItem(new WatchUi.MenuItem(at + " points", null, at, null));
+        }
+        setFocus(Goals.indexOf(which, goal));
+    }
+}
+
+class GoalInput extends WatchUi.Menu2InputDelegate {
+
+    private var _screen as WeekScreen;
+    private var _key as String;
+
+    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>) {
+        Menu2InputDelegate.initialize();
+        _screen = screen;
+        _key = which[Goals.KEY] as String;
+    }
+
+    //! As a goal from the phone (WeeklyApp.onSettingsChanged): score, show it and ask Garmin.
+    public function onSelect(item as WatchUi.MenuItem) as Void {
+        Application.Properties.setValue(_key, item.getId() as Number);
+        // A goal this reaches is known already, so no alert for it later (ManualInput).
+        var days = Tally.update();
+        Alert.check(days, days, true);
+        _screen.load();
+        _screen.sync();
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}

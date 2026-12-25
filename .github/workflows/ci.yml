@@ -6,6 +6,8 @@
 # or a packaging change. A push to main that is a PR's squash merge, with the tree CI passed on,
 # runs neither again (ci-path-filter). The repo checks always run.
 name: CI
+# A many-watches run says so, and ci_test.py never takes it for a test of the commit.
+run-name: ${{ inputs.weekly-watches && format('Many watches ({0})', inputs.weekly-watches) || '' }}
 
 on:
   pull_request:
@@ -17,6 +19,10 @@ on:
         description: Also check every listed watch and its screens, as a release does
         type: boolean
         default: false
+      weekly-watches:
+        description: Only check Weekly Points on many watches, "types" (one per kind of screen), "all" or watch IDs
+        type: string
+        default: ""
 
 # checks and pull-requests: changes.py asks whether a push to main is a PR's tested merge.
 permissions:
@@ -25,7 +31,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  # A many-watches run has a group of its own, so it and the commit's tests don't cancel each other.
+  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ inputs.weekly-watches }}
   cancel-in-progress: true
 
 env:
@@ -82,6 +89,7 @@ jobs:
           python tools/test_store_assets.py
           python tools/test_fill_listing.py
           python tools/screens/test_catalogue.py
+          python tools/watches/test_check.py
           python tools/ci/test_ci.py
 
       - name: Python lint
@@ -313,6 +321,82 @@ jobs:
           path: tools/screens/bin/result.txt
           retention-days: 14
 
+  # Weekly Points on many watches (#022): builds, launches, texts that don't fit, memory,
+  # and a page of pictures. Never on a push or a PR, only by hand:
+  #   gh workflow run ci.yml --ref <branch> -f weekly-watches=types
+  weekly-watches:
+    name: Many watches (weekly, ${{ matrix.shard }} of 6)
+    if: github.event_name == 'workflow_dispatch' && inputs.weekly-watches != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull the simulator image, and make a throwaway signing key
+        run: |
+          {
+            openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          } &
+          key=$!
+          docker pull --quiet "$TESTER_IMAGE"
+          wait $key
+      - name: Generate the annotated copies of the rules
+        run: python3 tools/gen_shared.py
+      - name: Build, launch and tour each watch
+        env:
+          WATCHES: ${{ inputs.weekly-watches }}
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -w /app
+          --entrypoint bash "$TESTER_IMAGE" tools/watches/check.sh "$WATCHES" --shard "$SHARD/6"
+      - name: Upload the pictures and results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-watches-${{ matrix.shard }}
+          path: |
+            tools/watches/bin/pictures/
+            tools/watches/bin/results-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # One page of every checked watch's screens, a row a watch, to look at.
+  weekly-watches-page:
+    name: Many watches page
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.weekly-watches != ''
+    needs: weekly-watches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Put the pictures on one page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+        run: |
+          mkdir all
+          for n in 1 2 3 4 5 6; do
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "weekly-watches-$n" -D "part$n" && cp -r "part$n"/. all/
+          done
+          python3 tools/watches/check.py --sheet all
+      - name: Upload the page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-watches-page
+          path: all/contact*.png
+          retention-days: 14
+
   # Its own check, so a screens-only red reads as "look and approve", not "broken" (ROADMAP
   # #045). "CI passed" requires it, so the gate is as strict as before. It reads both tours'
   # results: the VA5's from the glance job, the other watches' from the Screens tour job.
@@ -376,7 +460,8 @@ jobs:
   # The check name from before the split (CONTRIBUTING.md lists it): it fails if any app's
   # job failed. "CI passed" checks the app jobs itself, so it doesn't wait for this one.
   monkeyc:
-    name: Build and unit tests (vivoactive5)
+    # A many-watches run tests only Weekly Points, so neither roll-up may pass for the commit's.
+    name: ${{ inputs.weekly-watches && 'Many watches (unit tests)' || 'Build and unit tests (vivoactive5)' }}
     if: always()
     needs: simulator
     runs-on: ubuntu-latest
@@ -390,9 +475,10 @@ jobs:
           [ "$SIMULATOR" = success ]
 
   ci-passed:
-    name: CI passed
+    # The ruleset requires "CI passed", and changes.py trusts it: a many-watches run mustn't post it.
+    name: ${{ inputs.weekly-watches && 'Many watches passed' || 'CI passed' }}
     if: always()
-    needs: [changes, repo, powershell, simulator, watches, screen-sets, screens]
+    needs: [changes, repo, powershell, simulator, watches, screen-sets, screens, weekly-watches]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -409,10 +495,13 @@ jobs:
           SETS: ${{ needs.screen-sets.result }}
           SCREENS: ${{ needs.screens.result }}
           SKIPPABLE: ${{ needs.powershell.result }}
+          MANY: ${{ needs.weekly-watches.result }}
+          ASKED: ${{ inputs.weekly-watches }}
         run: |
           echo "changes=$CHANGES repo=$REPO simulator=$SIMULATOR watches=$WATCHES screen-sets=$SETS screens=$SCREENS powershell=$SKIPPABLE needed=$POWERSHELL"
           [ "$CHANGES" = success ] && [ "$REPO" = success ] && [ "$SIMULATOR" = success ] || exit 1
           [ "$WATCHES" = success ] && [ "$SETS" = success ] && [ "$SCREENS" = success ] || exit 1
+          [ -z "$ASKED" ] || [ "$MANY" = success ] || exit 1
           for result in $SKIPPABLE; do
             if [ "$result" = skipped ] && [ "$POWERSHELL" != true ]; then continue; fi
             [ "$result" = success ] || exit 1
