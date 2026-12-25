@@ -38,7 +38,7 @@ class LightGlance extends WatchUi.GlanceView {
         }
         // Of the key Garmin refused, not of a new one pasted since. Spaces round it only hide this.
         var refused = Application.Storage.getValue("refused");
-        if (refused instanceof Array && refused[0] == key.hashCode()) {
+        if (refused instanceof Array && (refused[0] as Number) == key.hashCode()) {
             return "Key refused";
         }
         if (synced == 0) {
