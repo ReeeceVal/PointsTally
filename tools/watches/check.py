@@ -60,6 +60,8 @@ EMPTY = 0.2
 RING = 0.905
 RINGED = {"week", "last", "sleep", "words"}
 MENUS = {"days", "nights"}
+#: Watches whose simulator stops at any system menu, a plain one too (25 Dec): the tour ends there.
+NO_MENUS = {"d2mach2"}
 #: Its texts are drawn one over the other on purpose (Words, WatchTour.mc).
 STACKED = {"words"}
 
@@ -265,6 +267,7 @@ class Tour:
 
     def run(self, prg, glance):
         name = "glance" if glance else "app"
+        wanted = SCREENS[name] - (len(MENUS) if self.device in NO_MENUS and not glance else 0)
         before = self.problems
         for _ in range(ATTEMPTS):
             cap.start_simulator(glance)
@@ -272,15 +275,15 @@ class Tour:
             status = simrun.run(prg, self.device, simrun.app_id(MANIFEST), timeout=TOUR_S, on_text=self.on_text,
                                 start_timeout=3)
             # A busy server can cut a tour short, with nothing wrong: that one runs again.
-            if status != simrun.NOT_STARTED and (crash_in(self.lines) or self.shown[name] == SCREENS[name]):
+            if status != simrun.NOT_STARTED and (crash_in(self.lines) or self.shown[name] == wanted):
                 break
         crash = crash_in(self.lines)
         if crash:
             self.problems.append(f"the {name} crashed: {crash}")
-        elif self.shown[name] != SCREENS[name]:
+        elif self.shown[name] != wanted:
             last = [line for line in self.lines if not line.startswith("TEXT,")][-6:]
             print(f"STOPPED,{self.device},{status} after {' | '.join(last)}", flush=True)
-            self.problems.append(f"the {name} showed {self.shown[name]} of {SCREENS[name]} screens")
+            self.problems.append(f"the {name} showed {self.shown[name]} of {wanted} screens")
 
 
 def check(device, release, tour_prg, out):
