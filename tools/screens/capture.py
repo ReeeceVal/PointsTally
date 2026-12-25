@@ -172,7 +172,7 @@ def grab(fb, face, settle_max_s=SETTLE_MAX_S):
     return bytes(out)
 
 
-def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None):
+def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None, manifest=MANIFEST):
     """One launch of the screens build. Returns the face box, found on the app run. catalogue
     is a dict of the catalogue's line lists ("summaries", "figures"), when capturing one."""
     def on_text(text):
@@ -207,7 +207,7 @@ def run_tour(prg, device, glance, fb, face, out, rows, problems, catalogue=None)
 
     for _ in range(3):
         start_simulator(glance)
-        status = simrun.run(prg, device, simrun.app_id(MANIFEST), timeout=TOUR_TIMEOUT_S if catalogue is None else CATALOGUE_TIMEOUT_S,
+        status = simrun.run(prg, device, simrun.app_id(manifest), timeout=TOUR_TIMEOUT_S if catalogue is None else CATALOGUE_TIMEOUT_S,
                             on_text=on_text,
                             start_timeout=3)
         if status != simrun.NOT_STARTED:
@@ -227,6 +227,7 @@ def main(argv):
     parser.add_argument("prg")
     parser.add_argument("--device", default="vivoactive5")
     parser.add_argument("--out", default=DEFAULT_OUT)
+    parser.add_argument("--manifest", default=MANIFEST, help="the app's manifest.xml, for its id")
     parser.add_argument("--catalogue", action="store_true", help="capture the screen catalogue")
     parser.add_argument("--rebuild", help="with --catalogue: the command that rebuilds with the summaries")
     args = parser.parse_args(argv)
@@ -241,13 +242,13 @@ def main(argv):
         fb = png.Xwd(os.path.join(os.environ.get("SCREENS_FBDIR", "/tmp/fb"), "Xvfb_screen0"))
     rows, problems = [], []
     catalogue = {"summaries": [], "figures": []} if args.catalogue else None
-    face = run_tour(args.prg, args.device, False, fb, None, args.out, rows, problems, catalogue)
+    face = run_tour(args.prg, args.device, False, fb, None, args.out, rows, problems, catalogue, args.manifest)
     if catalogue is not None:
         write_lines(os.path.join(args.out, "summaries.txt"), catalogue["summaries"])
         write_lines(os.path.join(args.out, "figures.txt"), catalogue["figures"])
         if args.rebuild and subprocess.run(args.rebuild, shell=True, check=False).returncode != 0:
             problems.append("the rebuild for the glance run failed")
-    run_tour(args.prg, args.device, True, fb, face, args.out, rows, problems, catalogue)
+    run_tour(args.prg, args.device, True, fb, face, args.out, rows, problems, catalogue, args.manifest)
     with open(os.path.join(args.out, "screens.csv"), "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([["state", "screen", "used"]] + rows)
     for problem in problems:

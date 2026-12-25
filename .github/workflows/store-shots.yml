@@ -1,0 +1,46 @@
+# Temporary, on this branch only: takes the simple app's store pictures in the simulator and
+# commits them to the branch. Removed before the change is merged.
+name: Store pictures
+
+on:
+  push:
+    branches: [chore/weekly-store-page]
+    paths: [tools/screens/weekly/**, .github/workflows/store-shots.yml]
+
+permissions:
+  contents: write
+
+env:
+  TESTER_IMAGE: ghcr.io/matco/connectiq-tester:v2.10.0@sha256:64958e8fd2925d0c4986d72a9aa9d8e2101297a881354aab0118be2f1dc22105
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Capture
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          docker pull --quiet "$TESTER_IMAGE"
+          python3 tools/gen_shared.py
+          mkdir -p shots "$RUNNER_TEMP/ciq/Garmin/ConnectIQ/Devices"
+          set +e
+          docker run --rm -v "$PWD:/app" -v "$RUNNER_TEMP/key.der:/key.der:ro" -v "$RUNNER_TEMP/ciq:/ciq" -w /app \
+            --entrypoint bash "$TESTER_IMAGE" -c '
+              bash tools/screens/weekly/build.sh shots; status=$?
+              dir=$(dirname "$(find / -path /proc -prune -o -name vivoactive5 -type d -print 2>/dev/null | grep Devices | head -1)")
+              cp -r "$dir/vivoactive5" /ciq/Garmin/ConnectIQ/Devices/ && chmod -R a+rX /ciq
+              exit $status' >shots/log.txt 2>&1
+          status=$?
+          cat shots/log.txt
+          sudo chown -R "$USER" shots
+          python3 -m pip install -q pillow numpy
+          APPDATA="$RUNNER_TEMP/ciq" python3 tools/store/weekly_watch.py shots 2>&1 | tee -a shots/log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f shots
+          git commit -qm "chore: take the simple app's store pictures [weekly-app]"
+          git push
+          exit $status
