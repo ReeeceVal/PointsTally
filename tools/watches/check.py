@@ -51,7 +51,7 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
-SCREENS = {"app": 11, "glance": 6}
+SCREENS = {"app": 12, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -362,7 +362,8 @@ def sheet(folder):
         with open(path, encoding="utf-8") as f:
             results += json.load(f)
     names = ["usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
-             "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
+             "most-last", "activity-week", "nokey-key", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights",
+             "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:
         row = []

@@ -170,9 +170,17 @@ module Page {
             dc.setColor(i == page ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(cx - r, cy + (2 * i - pages + 1) * dot * 3 / 2, i == page ? dot : dot - 1);
         }
+        startMark(dc);
+    }
+
+    //! On a watch with Up and Down buttons, a mark beside Start: it does something here.
+    function startMark(dc as Graphics.Dc) as Void {
+        if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_UP) == 0) {
+            return;
+        }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(scaled(dc, 6));
-        dc.drawArc(cx, cy, r, Graphics.ARC_COUNTER_CLOCKWISE, 22, 38);
+        dc.drawArc(dc.getWidth() / 2, dc.getHeight() / 2, side(dc) / 2 - scaled(dc, 34), Graphics.ARC_COUNTER_CLOCKWISE, 22, 38);
         dc.setPenWidth(1);
     }
 }

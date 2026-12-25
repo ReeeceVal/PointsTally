@@ -17,6 +17,7 @@
 
 - The glance shows points out of the goal, and a dot for how fresh they are.
 - It says so when there is no key, the key fails, or the phone is away.
+- Without a key, the app opens on a QR code to the key guide (#261).
 - Tapping opens this week's bar graph; swiping shows last week.
 - Tapping again lists the days, with Update now at the top.
 - A day opens manual points: 50, 100, 200 or 300.
@@ -106,6 +107,11 @@ Everything below is for the agent building this; the user doesn't need to read i
 - A day without a night waits until a later night comes or two days pass, then has "No sleep recorded".
 - The sleep graph runs to 100, marked with a thin line, with a dashed one at 75 (the user's ask).
 - The estimate never says the goal is reached, and is never added to the points.
+
+- **No key** (#261, `KeyScreen.mc`): the app opens on a code for the key guide, only with no key at all:
+  a refused one keeps its words (the user's call, 25 Dec). Back or a swipe goes to the week, and so
+  does a key arriving. Tapping, or Start, also sends the guide to the phone. The address is fixed in
+  the code, so the page must stay where it is.
 
 ### Existing paths this mirrors
 
