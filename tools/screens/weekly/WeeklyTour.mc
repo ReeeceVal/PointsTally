@@ -44,7 +44,8 @@ module ShotData {
     const TODAY = 100;
     const SLEEP_TOTAL = 471;
 
-    //! The glance's own size, which only the glance run can ask the watch for (it checks this).
+    //! The glance's own size, measured in a glance run (VA5, FR265, fenix 8 47 mm); other
+    //! watches need their own before their "middle" screen is used.
     function glanceSize() as Array<Number> {
         var width = System.getDeviceSettings().screenWidth;
         return (width == 416 ? [275, 120] : width == 454 ? [349, 130] : [260, 141]) as Array<Number>;
@@ -226,14 +227,6 @@ class ShotGlance extends WeeklyGlance {
 
     public function initialize() {
         WeeklyGlance.initialize();
-    }
-
-    public function onUpdate(dc as Graphics.Dc) as Void {
-        var size = ShotData.glanceSize();
-        if (_ticks == 0 && (dc.getWidth() != size[0] || dc.getHeight() != size[1])) {
-            System.println("MISMATCH,GLANCE " + dc.getWidth() + "x" + dc.getHeight());
-        }
-        WeeklyGlance.onUpdate(dc);
     }
 
     public function onShow() as Void {
