@@ -141,12 +141,12 @@ function alert_aWorkoutShowsWhatItsPointsRestOn(logger as Logger) as Boolean {
     var heart = "\n180 bpm (" + result.tierPct.toNumber() + "%)";
     var plain = Alert.workout(act);
     var start = act[Data.A_START] as Number;
-    Estimate.answered = [[start, worth + 100]] as Array<Array<Number> >;
+    Estimate.answered = [[start, worth + 100, start]] as Array<Array<Number> >;
     var lower = Alert.workout(act);
-    Estimate.answered = [[start, worth - 50]] as Array<Array<Number> >;
+    Estimate.answered = [[start, worth - 50, start]] as Array<Array<Number> >;
     var higher = Alert.workout(act);
     // An estimate of nothing was never told, so it isn't corrected.
-    Estimate.answered = [[start, 0]] as Array<Array<Number> >;
+    Estimate.answered = [[start, 0, start]] as Array<Array<Number> >;
     var untold = Alert.workout(act);
     Estimate.answered = [] as Array<Array<Number> >;
     var guess = Alert.workout(Estimate.rowOf(runAt(start), 45, 45 * 178));
@@ -156,6 +156,29 @@ function alert_aWorkoutShowsWhatItsPointsRestOn(logger as Logger) as Boolean {
     // Garmin's 180 bpm again: 178 and the 2 the samples read low.
     var estimated = guess.find("45 min: est. ") == 0 && guess.find(heart) != null;
     return worth > 50 && garmins && corrected && estimated;
+}
+
+(:test)
+function alert_aLossNamesTheWorkoutThatCounted(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var week = Tally.weekStart(Time.today().value(), schema);
+    var other = workoutOn(week, 60);
+    var counted = workoutOn(week + 7200, 180);
+    var acts = [other, counted] as Array;
+    var worth = Tally.points(counted, schema);
+    var before = [[worth + 100, Tally.C_ESTIMATE, -1, 1]] as Array<Array<Number> >;
+    var after = [[worth, Tally.C_WORKOUT, -1, 1]] as Array<Array<Number> >;
+    var first = [other[Data.A_START] as Number, 50, week + 40000] as Array<Number>;
+    Estimate.answered = [first, [counted[Data.A_START] as Number, worth + 100, week + 47000]] as Array<Array<Number> >;
+    var lower = Alert.lost(before, after, acts, week);
+    // Only one that settle() dropped as deleted is called removed.
+    Estimate.answered = [first, [0, worth + 100, week + 47000]] as Array<Array<Number> >;
+    var gone = Alert.lost(before, after, acts, week);
+    Estimate.answered = [] as Array<Array<Number> >;
+    var unknown = Alert.lost(before, after, acts, week);
+    logger.debug("" + lower + " / " + gone + " / " + unknown);
+    return lower != null && lower.find("Corrected lower\n45 min: " + worth + " pts\n180 bpm") == 0
+        && "Workout removed".equals(gone) && "Points corrected".equals(unknown);
 }
 
 //! Storage and settings the alert tests write, emptied before and after each.
@@ -244,7 +267,7 @@ function estimate_countsUntilGarminAnswers(logger as Logger) as Boolean {
     Data.put(Data.KEY_ACTS, [real] as Array<Application.Storage.ValueType>);
     Estimate.settle([real] as Array, true, at + 4000);
     var settled = Tally.week(start);
-    var less = Alert.lost(after, settled, Tally.activities());
+    var less = Alert.lost(after, settled, Tally.activities(), start);
     var left = Data.list(Estimate.KEY_ROWS).size();
     var lines = Data.list(Data.KEY_ALERT_LOG).size();
     var day = after[index];

@@ -30,9 +30,13 @@ module Alert {
     }
 
     //! check() just after a workout was estimated as `row`, which is told even when the day already had
-    //! as much: silence would look as if the app had missed it. One worth nothing is not.
+    //! as much: silence would look as if the app had missed it. One worth nothing is not, nor one that
+    //! ended before this week began, whose points these totals don't show.
     function finished(before as Array<Array<Number> >, after as Array<Array<Number> >, row as Array) as Void {
-        tellOne(before, after, (row[Estimate.E_POINTS] as Number) > 0 ? row : null, false);
+        var schema = Tally.schema();
+        var counts = (row[Estimate.E_POINTS] as Number) > 0
+            && Tally.countsAt(row, schema) >= Tally.weekStart(Time.today().value(), schema);
+        tellOne(before, after, counts ? row : null, false);
     }
 
     function tellOne(before as Array<Array<Number> >, after as Array<Array<Number> >, fresh as Array?, silent as Boolean) as Void {
@@ -67,7 +71,7 @@ module Alert {
                 tell("steps", points, stepped + total, Rez.Drawables.AlertSteps, silent);
                 return;
             }
-            body = lost(before, after, acts);
+            body = lost(before, after, acts, week);
             if (body != null) {
                 tell("less", points, body + total, Rez.Drawables.AlertWorkout, silent);
             }
@@ -112,19 +116,22 @@ module Alert {
     }
 
     //! The workout an estimate said too much for, once Garmin's figure is in, or null.
-    function lost(before as Array<Array<Number> >, after as Array<Array<Number> >, acts as Array) as String? {
+    function lost(before as Array<Array<Number> >, after as Array<Array<Number> >, acts as Array, week as Number) as String? {
         for (var i = after.size() - 1; i >= 0; i--) {
             if (before[i][Tally.D_POINTS] <= after[i][Tally.D_POINTS] || before[i][Tally.D_WHAT] != Tally.C_ESTIMATE) {
                 continue;
             }
+            // The estimate that made that day's points, not another that Garmin answered in this wake.
             var answered = Estimate.answered;
             for (var j = 0; j < answered.size(); j++) {
-                var at = Estimate.match(acts, answered[j][0]);
-                if (at >= 0 && Tally.points(acts[at] as Array, Tally.schema()) < answered[j][1]) {
-                    return workout(acts[at] as Array);
+                var into = answered[j][2] - (week + i * Tally.DAY);
+                if (answered[j][1] != before[i][Tally.D_POINTS] || into < 0 || into >= Tally.DAY) {
+                    continue;
                 }
+                var at = answered[j][0] > 0 ? Estimate.match(acts, answered[j][0]) : -1;
+                return at < 0 ? "Workout removed" : workout(acts[at] as Array);
             }
-            return "Workout removed";
+            return "Points corrected";
         }
         return null;
     }

@@ -40,7 +40,8 @@ module Estimate {
     //! A workout saved this much later than its timer ran was paused, or saved late.
     const PAUSED_SEC = 120;
 
-    //! [Garmin's start, the points estimated] of each workout this wake's settle() had an answer to.
+    //! [Garmin's start or 0 for one deleted, the points estimated, the moment it counted at] of each
+    //! estimate this wake's settle() dropped.
     var answered as Array<Array<Number> > = [];
 
     //! Tests only: [start, seconds, metres, sport], the workout just finished.
@@ -201,7 +202,7 @@ module Estimate {
                 var real = acts[at] as Array;
                 Data.alert("garmin," + start + "," + (real[Data.A_AVG] as Number) + "," + (real[Data.A_ELAPSED] as Number) + ","
                     + Tally.points(real, Tally.schema()) + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
-                answered.add([real[Data.A_START] as Number, row[E_POINTS] as Number] as Array<Number>);
+                answered.add([real[Data.A_START] as Number, row[E_POINTS] as Number, Tally.countsAt(row, Tally.schema())] as Array<Number>);
                 changed = true;
                 continue;
             }
@@ -209,6 +210,7 @@ module Estimate {
                 var missed = row[E_MISSED] as Number;
                 if (missed > 0 && now - missed > GONE_SEC) {
                     Data.alert("gone," + start);
+                    answered.add([0, row[E_POINTS] as Number, Tally.countsAt(row, Tally.schema())] as Array<Number>);
                     changed = true;
                     continue;
                 }
