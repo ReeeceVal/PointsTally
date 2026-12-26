@@ -1,0 +1,153 @@
+import Toybox.Communications;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+
+//! The QR code that opens the guide to getting a Garmin key (key-qr-code).
+module KeyCode {
+
+    //! Never change this without the code below, or the page's address without an app update.
+    const URL = "https://reeeceval.github.io/pointtally-privacy/weekly/key/";
+
+    //! URL as a version 3 code at the lowest error correction, a row a number, its left square the
+    //! highest of SIZE bits. The host is in capitals, which take less room, or it would need a
+    //! larger code with smaller squares. The path's case matters, so it stays as it is.
+    const SIZE = 29;
+    const ROWS = [
+        0x1FD4397F, 0x104EE741, 0x17560A5D, 0x1758405D, 0x17597E5D, 0x104A7841,
+        0x1FD5557F, 0x0008E000, 0x1E52459D, 0x13287A4A, 0x1BD0ED82, 0x06B38AFB,
+        0x09786A6C, 0x1C07B239, 0x1ACA72D3, 0x0B3AAD2F, 0x0C5D879D, 0x0E312A50,
+        0x12D5C6C3, 0x0398E07A, 0x0965E7F9, 0x001AB71D, 0x1FC8C35C, 0x10443910,
+        0x174A71F9, 0x175BF674, 0x17523119, 0x105EACD7, 0x1FD73C74
+    ] as Array<Number>;
+
+    //! The white card's share of the screen, in per cent: the most that leaves room for a line of
+    //! words above and below on a round one.
+    const CARD = 64;
+    //! The least white round the code, in squares, on the black screen. Four is the standard's.
+    const MARGIN = 2;
+
+    //! A square's side on a screen `side` wide, with at least MARGIN of white round the code.
+    function square(side as Number) as Number {
+        return side * CARD / 100 / (SIZE + 2 * MARGIN);
+    }
+
+    function dark(row as Number, column as Number) as Boolean {
+        return ((ROWS[row] >> (SIZE - 1 - column)) & 1) == 1;
+    }
+
+    //! Draws the code on its card in the middle of the screen. Returns the card's side.
+    function draw(dc as Graphics.Dc) as Number {
+        var side = Page.side(dc);
+        var px = square(side);
+        // Four squares of white all round is the standard's; more would only look large.
+        var card = side * CARD / 100;
+        card = card < px * (SIZE + 8) ? card : px * (SIZE + 8);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle((dc.getWidth() - card) / 2, (dc.getHeight() - card) / 2, card, card, Page.scaled(dc, 8));
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        var left = (dc.getWidth() - px * SIZE) / 2;
+        var top = (dc.getHeight() - px * SIZE) / 2;
+        for (var row = 0; row < SIZE; row++) {
+            // A run of dark squares at a time: far fewer calls than a square at a time.
+            var from = -1;
+            for (var column = 0; column <= SIZE; column++) {
+                var on = column < SIZE && dark(row, column);
+                if (on && from < 0) {
+                    from = column;
+                } else if (!on && from >= 0) {
+                    dc.fillRectangle(left + from * px, top + row * px, (column - from) * px, px);
+                    from = -1;
+                }
+            }
+        }
+        return card;
+    }
+}
+
+//! The code to scan. The app opens on it without a Garmin key, with the week behind it, which takes
+//! its place once there's a key. The days' list opens it at any time.
+class KeyScreen extends WatchUi.View {
+
+    //! The week to go on to, or null when the days' list opened this.
+    private var _week as WeekScreen?;
+    private var _left as Boolean = false;
+
+    public function initialize(week as WeekScreen?) {
+        View.initialize();
+        _week = week;
+    }
+
+    public function onUpdate(dc as Graphics.Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        var card = KeyCode.draw(dc);
+        // Close to the card, where a round screen is widest.
+        var off = card / 2 + Page.scaled(dc, 16) + dc.getFontHeight(Graphics.FONT_XTINY) * Page.LETTERS / 200;
+        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var none = Data.key() == null;
+        dc.setColor(none ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, none ? "No Garmin key" : "Key guide", center);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, Screen.SCANS ? (none ? "Scan to set up" : "Scan to open") : "Press Start", center);
+        // Further out than on the pages, which have a ring there: it must stay clear of the card.
+        Page.startMark(dc, 14);
+    }
+
+    //! On to the week, or back to the list, once: the settings can change after the user has left.
+    function leave() as Void {
+        if (_left) {
+            return;
+        }
+        _left = true;
+        var week = _week;
+        if (week != null) {
+            WatchUi.switchToView(week, new WeekInput(week), WatchUi.SLIDE_IMMEDIATE);
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        }
+    }
+
+    //! The guide on the phone, for who can't scan. Garmin's phone app shows it as a notification.
+    function send() as Void {
+        if (!System.getDeviceSettings().phoneConnected) {
+            WatchUi.showToast("Connect your phone", null);
+            return;
+        }
+        Communications.openWebPage(KeyCode.URL, null, null);
+        WatchUi.showToast("Check your phone", null);
+    }
+}
+
+class KeyInput extends WatchUi.BehaviorDelegate {
+
+    private var _screen as KeyScreen;
+
+    public function initialize(screen as KeyScreen) {
+        BehaviorDelegate.initialize();
+        _screen = screen;
+    }
+
+    public function onSelect() as Boolean {
+        _screen.send();
+        return true;
+    }
+
+    public function onMenu() as Boolean {
+        return onSelect();
+    }
+
+    public function onPreviousPage() as Boolean {
+        return onBack();
+    }
+
+    public function onNextPage() as Boolean {
+        return onBack();
+    }
+
+    public function onBack() as Boolean {
+        _screen.leave();
+        return true;
+    }
+}

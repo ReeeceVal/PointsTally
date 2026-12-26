@@ -576,3 +576,22 @@ function glance_rowsFitTheirHeight(logger as Logger) as Boolean {
     return GlanceRows.fits(141, 43, 11, 20) && !GlanceRows.fits(63, 30, 5, 17) && GlanceRows.fits(63, 19, 5, 17)
         && !GlanceRows.fits(50, 30, 4, 17);
 }
+
+(:test)
+function keyCode_hasItsThreeCorners(logger as Logger) as Boolean {
+    var corner = [127, 65, 93, 93, 93, 65, 127] as Array<Number>;
+    var last = KeyCode.SIZE - 7;
+    for (var i = 0; i < 7; i++) {
+        if (KeyCode.ROWS[i] >> last != corner[i] || (KeyCode.ROWS[i] & 127) != corner[i]
+                || KeyCode.ROWS[last + i] >> last != corner[i]) {
+            return false;
+        }
+    }
+    return KeyCode.ROWS.size() == KeyCode.SIZE && KeyCode.dark(0, 0) && !KeyCode.dark(1, 1);
+}
+
+(:test)
+function keyCode_squaresFillTheCard(logger as Logger) as Boolean {
+    // The vivoactive 5, the smallest round screen, and one whose squares had to shrink for the margin.
+    return KeyCode.square(390) == 7 && KeyCode.square(218) == 4 && KeyCode.square(454) == 8;
+}
