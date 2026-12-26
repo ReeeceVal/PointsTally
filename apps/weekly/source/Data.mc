@@ -38,6 +38,8 @@ module Data {
     const KEY_ALERT_LOG = "alertlog";
     //! Today's step points already told: [the day, points].
     const KEY_TOLD = "told";
+    //! The day whose night was last told (Nights.today).
+    const KEY_SLEPT = "slept";
 
     //! The Storage layout. Another one, from an older build, is cleared;
     //! settings, the key among them, stay.
@@ -212,7 +214,7 @@ module Data {
     //!   ALERT,garmin,<start>,<Garmin's bpm>,<elapsed s>,<points>,<bpm estimated>,<points estimated>
     //!   ALERT,gone,<start>
     //!   ALERT,steps,<steps>,<tier's points>
-    //!   ALERT,<sent|off|open|fail>,<goal|steps|points|less>,<points>,<free bytes>
+    //!   ALERT,<sent|off|open|fail>,<goal|steps|points|less|sleep>,<points, or the sleep goal>,<free bytes>
     function alert(line as String) as Void {
         var lines = list(KEY_ALERT_LOG);
         lines.add(Time.now().value() + ",ALERT," + line);

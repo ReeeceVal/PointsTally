@@ -7,7 +7,7 @@ import Toybox.WatchUi;
 module Goals {
 
     //! [property, title, first, last, step, where the list opens with none set, whether it can be off].
-    const POINTS = ["weeklyGoal", "Points goal", 50, 2100, 50, Data.DEFAULT_GOAL, false] as Array<String or Number or Boolean>;
+    const EXERCISE = ["weeklyGoal", "Exercise goal", 50, 2100, 50, Data.DEFAULT_GOAL, false] as Array<String or Number or Boolean>;
     //! The programme moves the sleep goal by tens. Off leaves sleep out of the app.
     const SLEEP = ["sleepGoal", "Sleep goal", 100, 700, 10, 450, true] as Array<String or Number or Boolean>;
 
@@ -50,11 +50,14 @@ class GoalInput extends WatchUi.Menu2InputDelegate {
 
     private var _screen as WeekScreen;
     private var _key as String;
+    private var _sleep as Boolean;
 
-    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>) {
+    //! `sleep` when the sleep page lies under the list.
+    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>, sleep as Boolean) {
         Menu2InputDelegate.initialize();
         _screen = screen;
         _key = which[Goals.KEY] as String;
+        _sleep = sleep;
     }
 
     //! As a goal from the phone (WeeklyApp.onSettingsChanged): score, show it and ask Garmin.
@@ -65,6 +68,12 @@ class GoalInput extends WatchUi.Menu2InputDelegate {
         Alert.check(days, days, true);
         _screen.load();
         _screen.sync();
+        if (_sleep && Data.sleepGoal() == 0) {
+            // Without a goal there's no sleep page: back past it, the nights' list and Settings.
+            for (var i = 0; i < 3; i++) {
+                WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            }
+        }
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
 }

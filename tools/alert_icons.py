@@ -1,6 +1,6 @@
 """Draw the alert icons (ROADMAP recap-wording).
 
-    py tools/alert_icons.py                 # writes apps/glance/resources/drawables/alert_*.png
+    py tools/alert_icons.py                 # writes each app's resources/drawables/alert_*.png
 
 Each icon is 56x56 with transparency, the size tested on the vivoactive 5 (7 Nov). They are drawn
 at 4x and scaled down, so the edges are smooth. Run by hand on Windows: it needs Pillow and the
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SIZE = 56
 S = 4  # supersampling
-OUT = Path(__file__).resolve().parent.parent / "apps" / "glance" / "resources" / "drawables"
+APPS = Path(__file__).resolve().parent.parent / "apps"
 
 GOLD = (255, 196, 0, 255)
 RED = (235, 64, 64, 255)
@@ -21,6 +21,7 @@ GREEN = (60, 200, 110, 255)
 AMBER = (255, 160, 30, 255)
 BLUE = (70, 150, 255, 255)
 WHITE = (255, 255, 255, 255)
+PURPLE = (168, 110, 245, 255)
 
 
 def canvas():
@@ -86,6 +87,13 @@ def calendar(ticked):
     return im
 
 
+def moon():
+    im, d = canvas()
+    d.ellipse(box(6, 6, 50, 50), fill=PURPLE)
+    d.ellipse(box(20, -2, 60, 38), fill=(0, 0, 0, 0))
+    return im
+
+
 ICONS = {
     "alert_steps": footprints,
     "alert_workout": heart,
@@ -93,7 +101,10 @@ ICONS = {
     "alert_goal": trophy,
     "alert_recap_met": lambda: calendar(True),
     "alert_recap_missed": lambda: calendar(False),
+    "alert_sleep": moon,
 }
+#: Only Weekly Points has sleep; it takes the others from the glance app.
+WEEKLY = {"alert_sleep"}
 
 
 def draw(name):
@@ -101,9 +112,10 @@ def draw(name):
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     for name in ICONS:
-        draw(name).save(OUT / f"{name}.png")
+        out = APPS / ("weekly" if name in WEEKLY else "glance") / "resources" / "drawables"
+        out.mkdir(parents=True, exist_ok=True)
+        draw(name).save(out / f"{name}.png")
 
 
 if __name__ == "__main__":

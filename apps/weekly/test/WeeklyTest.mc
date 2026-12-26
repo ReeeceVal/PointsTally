@@ -518,7 +518,7 @@ function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolea
 (:test)
 function goals_listsOpenAtTheGoal(logger as Logger) as Boolean {
     var sleep = Goals.SLEEP;
-    var points = Goals.POINTS;
+    var points = Goals.EXERCISE;
     return Goals.indexOf(sleep, 100) == 1 && Goals.indexOf(sleep, 270) == 18 && Goals.indexOf(sleep, 0) == 36
         && Goals.indexOf(sleep, 900) == 61 && Goals.indexOf(points, 50) == 0 && Goals.indexOf(points, 600) == 11
         && Goals.indexOf(points, 9000) == 41;
@@ -594,4 +594,33 @@ function keyCode_hasItsThreeCorners(logger as Logger) as Boolean {
 function keyCode_squaresFillTheCard(logger as Logger) as Boolean {
     // The vivoactive 5, the smallest round screen, and one whose squares had to shrink for the margin.
     return KeyCode.square(390) == 7 && KeyCode.square(218) == 4 && KeyCode.square(454) == 8;
+}
+
+(:test)
+function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
+    // Five weeks at 23:00, then two nights of the week that starts on day 100.
+    var rows = [] as Array;
+    for (var i = 65; i < 102; i++) {
+        var row = night(0, 450, 13, 13);
+        row[Nights.N_DAY] = i;
+        rows.add(row);
+    }
+    return "Sleep: about 75\n150 / 440 this week".equals(Alert.slept(rows, 101, 440))
+        && Alert.slept(rows, 102, 440) == null && Alert.slept([] as Array, 101, 440) == null;
+}
+
+(:test)
+function alert_shortNightWaitsForTheRest(logger as Logger) as Boolean {
+    var half = night(0, 180, 13, 13);
+    var all = night(0, 450, 13, 13);
+    return !Alert.whole(half, 9) && Alert.whole(half, 12) && !Alert.whole(all, 6) && Alert.whole(all, 7);
+}
+
+(:test)
+function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
+    Properties.setValue(Alert.SLEEP, false);
+    var off = !Alert.on(Alert.SLEEP);
+    var other = Alert.on(Alert.EXERCISE) == Alert.can();
+    Properties.setValue(Alert.SLEEP, true);
+    return off && other && Alert.on(Alert.SLEEP) == Alert.can();
 }
