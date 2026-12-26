@@ -610,6 +610,13 @@ function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
 }
 
 (:test)
+function alert_shortNightWaitsForTheRest(logger as Logger) as Boolean {
+    var half = night(0, 180, 13, 13);
+    var all = night(0, 450, 13, 13);
+    return !Alert.whole(half, 9) && Alert.whole(half, 12) && !Alert.whole(all, 6) && Alert.whole(all, 7);
+}
+
+(:test)
 function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
     Properties.setValue(Alert.SLEEP, false);
     var off = !Alert.on(Alert.SLEEP);

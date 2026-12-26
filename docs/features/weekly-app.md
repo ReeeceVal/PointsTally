@@ -117,7 +117,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   the code, so the page must stay where it is. On the Instinct Crossover AMOLED the watch's own
   hands cover the code, so it says Press Start, which sends the guide.
 
-- **Sleep alert** (`Alert.night`): once a morning, from 07:00, in the wake that finds the nights up to date:
+- **Sleep alert** (`Alert.night`): once a day, from 07:00 (noon for a night under 5 h, which may be half of one), in the wake that finds the nights up to date:
   "Sleep: about 75", with the week so far. Another alert in the same wake puts it off to the next.
 
 ### Existing paths this mirrors

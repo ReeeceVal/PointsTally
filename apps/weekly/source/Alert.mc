@@ -14,8 +14,10 @@ module Alert {
     //! The two switches, shared with the phone settings.
     const EXERCISE = "stepAlerts";
     const SLEEP = "sleepAlerts";
-    //! Last night isn't told before this hour: a sync in the small hours can bring half of it.
+    //! Last night isn't told before this hour, and a night under SLEEP_WHOLE seconds not before
+    //! Nights.REVISED_UNTIL: a sync in the small hours can bring half of it, with the user asleep again.
     const SLEEP_FROM_HOUR = 7;
+    const SLEEP_WHOLE = 5 * 3600;
 
     //! Whether this wake has shown an alert, which another would replace.
     var shown as Boolean = false;
@@ -143,7 +145,7 @@ module Alert {
     //! has shown another alert leaves it to the next one.
     function night(silent as Boolean) as Void {
         try {
-            if (Data.sleepGoal() == 0 || shown || System.getClockTime().hour < SLEEP_FROM_HOUR) {
+            if (Data.sleepGoal() == 0 || shown) {
                 return;
             }
             var today = Nights.today();
@@ -151,7 +153,9 @@ module Alert {
             if (told >= today) {
                 return;
             }
-            var body = slept(Data.list(Nights.KEY_ROWS), today, Data.sleepGoal());
+            var rows = Data.list(Nights.KEY_ROWS);
+            var row = Nights.on(rows, today);
+            var body = row != null && whole(row, System.getClockTime().hour) ? slept(rows, today, Data.sleepGoal()) : null;
             if (body == null) {
                 return;
             }
@@ -163,6 +167,11 @@ module Alert {
         } catch (e) {
             Data.log("ALERTFAIL," + e.getErrorMessage());
         }
+    }
+
+    //! Whether a night Garmin has at `hour` is likely all of it.
+    function whole(row as Array<Number>, hour as Number) as Boolean {
+        return hour >= (row[Nights.N_SLEEP] < SLEEP_WHOLE ? Nights.REVISED_UNTIL : SLEEP_FROM_HOUR);
     }
 
     //! "Sleep: about 75\n289 / 440 this week" for the night ending on `today`, or null without a score.
