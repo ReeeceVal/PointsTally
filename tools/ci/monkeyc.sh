@@ -3,7 +3,7 @@
 # ghcr.io/matco/connectiq-tester image (SDK, device files, simulator and Xvfb), once per app:
 #   docker run --rm -v "$PWD:/app" -v "$KEY:/key.der:ro" -w /app --entrypoint bash <image> tools/ci/monkeyc.sh field
 # The glance app, the widget and the API build compile generated copies of the rules: run
-# "python3 tools/gen_shared.py" first. The widget defaults to the vivoactive 4 (ROADMAP #052).
+# "python3 tools/gen_shared.py" first, and for weekly-widget tools/gen_weekly_light.py after it. The widget defaults to the vivoactive 4 (ROADMAP #052).
 # SCREENS=1 (glance only) then captures its screens and compares them with the approved ones
 # (tools/screens/, ROADMAP #041). With SCREENS_RESULT=<file> (CI), the outcome goes to that file
 # and a screens change doesn't fail the script: the Screens job reports it (ROADMAP #045).
@@ -12,7 +12,10 @@ set -uo pipefail
 
 APP=${1:-field}
 DEFAULT_DEVICE=vivoactive5
-[[ $APP == widget ]] && DEFAULT_DEVICE=vivoactive4
+[[ $APP == widget || $APP == weekly-widget ]] && DEFAULT_DEVICE=vivoactive4
+# A watch of each other kind in apps/weekly-widget/monkey.jungle, which compiles other files: built, not run.
+KINDS=
+[[ $APP == weekly-widget ]] && KINDS="fr945 fenix5plus"
 DEVICE=${DEVICE:-$DEFAULT_DEVICE}
 KEY=${KEY:-/key.der}
 # The same PRG names as Sim.cmd (AGENTS.md explains why they never change).
@@ -22,7 +25,8 @@ case $APP in
     widget) PRG=TallyWidget.prg ;;
     api) PRG=TallyApi.prg ;;
     weekly) PRG=Weekly.prg ;;
-    *) echo "::error::Unknown app '$APP' (field, glance, widget, api or weekly)"; exit 1 ;;
+    weekly-widget) PRG=WeeklyWidget.prg ;;
+    *) echo "::error::Unknown app '$APP' (field, glance, widget, api, weekly or weekly-widget)"; exit 1 ;;
 esac
 DIR=apps/$APP
 LOGS=$(mktemp -d)
@@ -67,6 +71,10 @@ for build in $builds; do
 done
 (( release_status == 0 )) || { echo "::error title=Release build failed ($APP)::see the release build log"; exit 1; }
 (( test_status == 0 )) || { echo "::error title=Test build failed ($APP)::see the test build log"; exit 1; }
+for kind in $KINDS; do
+    monkeyc -f "$DIR/monkey.jungle" -d "$kind" -y "$KEY" -l 3 -o "$DIR/bin/$kind/$PRG" \
+        || { echo "::error title=Release build failed ($APP, $kind)::see above"; exit 1; }
+done
 (( screens_status == 0 )) || { echo "::error title=Screens build failed ($APP)::see the screens build log"; exit 1; }
 
 # Wait for the simulator to listen on its port, not a fixed time (it was an 8 s sleep before

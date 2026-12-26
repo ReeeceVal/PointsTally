@@ -26,6 +26,19 @@ module FirstOpen {
         return true;
     }
 
+    //! On to whether to use the sleep score.
+    function askSleep(screen as WeekScreen) as Void {
+        var menu = new SleepMenu();
+        var input = new SleepMenuInput(screen);
+        if (System.getDeviceSettings().monkeyVersion[0] < 4) {
+            // Connect IQ 3 stops at switching to a menu (weekly-widget).
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            WatchUi.pushView(menu, input, WatchUi.SLIDE_LEFT);
+            return;
+        }
+        WatchUi.switchToView(menu, input, WatchUi.SLIDE_LEFT);
+    }
+
     //! On to the sleep goal.
     function askSleepGoal(screen as WeekScreen) as Void {
         var input = new FirstGoalInput(screen, Goals.SLEEP, Data.sleepGoal());
@@ -188,7 +201,7 @@ class FirstGoalInput extends WatchUi.BehaviorDelegate {
         } else if (Data.sleepGoal() > 0) {
             FirstOpen.askSleepGoal(_screen);
         } else {
-            WatchUi.switchToView(new SleepMenu(), new SleepMenuInput(_screen), WatchUi.SLIDE_LEFT);
+            FirstOpen.askSleep(_screen);
         }
     }
 

@@ -1,0 +1,45 @@
+project.manifest = manifest.xml
+
+# Weekly Points for older watches (weekly-widget): Weekly Points' own sources, not a copy, listed
+# one by one to leave out what Connect IQ 3 doesn't have (its app class, glance and alerts). Three
+# kinds of watch, by whether they have a glance list and whether the background has 64 KB:
+#   full           a list of full-screen widgets, updated in the background
+#   openGlance     a 32 KB glance, updated when the app opens
+#   openCarousel   full-screen widgets, updated when the app opens
+# The last two compile tools/gen_weekly_light.py's copies, which says why.
+full = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../weekly/source/Data.mc;../weekly/source/DaysMenu.mc;../weekly/source/FirstOpen.mc;../weekly/source/Goals.mc;../weekly/source/KeyScreen.mc;../weekly/source/Live.mc;../weekly/source/Nights.mc;../weekly/source/Page.mc;../weekly/source/Reply.mc;../weekly/source/SettingsMenu.mc;../weekly/source/Short.mc;../weekly/source/SleepScore.mc;../weekly/source/SleepScreen.mc;../weekly/source/Sync.mc;../weekly/source/Tally.mc;../weekly/source/WeekScreen.mc;../weekly/source/Draw.mc;source;front;full;carousel;wake;test;../weekly/test/WeeklyTest.mc;../../shared/test
+openGlance = gen;light/Opening.mc;front;../weekly/source/Draw.mc;light/LightGlance.mc;open-glance
+openCarousel = gen;light/Opening.mc;front;../weekly/source/Draw.mc;open-carousel
+amoled = ../glance/palette/amoled;../weekly/screen/amoled
+mip = ../glance/palette/mip;../weekly/screen/mip
+base.sourcePath = $(full);$(mip)
+# The launcher icon, with no BETA badge since the listing is public, in each watch's own size, or the compiler scales it; most take 40 pixels.
+# Its own phone settings, resources/settings: Weekly Points' without the alerts, which these watches can't show.
+resources = ../glance/resources/drawables;../glance/resources/strings;../glance/resources/settings/properties.xml;../weekly/resources/drawables;../weekly/resources/strings;../weekly/resources/settings/properties.xml;resources
+base.resourcePath = $(resources);../glance/icons/40
+venu.sourcePath = $(full);$(amoled)
+venud.sourcePath = $(full);$(amoled)
+d2air.sourcePath = $(full);$(amoled)
+descentmk2.sourcePath = $(openGlance)
+descentmk2s.sourcePath = $(openGlance)
+fenix6pro.sourcePath = $(openGlance)
+fenix6spro.sourcePath = $(openGlance)
+fenix6xpro.sourcePath = $(openGlance)
+fr245m.sourcePath = $(openGlance)
+fr745.sourcePath = $(openGlance)
+fr945.sourcePath = $(openGlance)
+fr945lte.sourcePath = $(openGlance)
+fenix5plus.sourcePath = $(openCarousel)
+fenix5splus.sourcePath = $(openCarousel)
+fenix5xplus.sourcePath = $(openCarousel)
+vivoactive4s.resourcePath = $(resources);icons/30
+legacyherocaptainmarvel.resourcePath = $(resources);icons/30
+legacyherofirstavenger.resourcePath = $(resources);icons/35
+vivoactive4.resourcePath = $(resources);icons/35
+legacysagadarthvader.resourcePath = $(resources);icons/35
+legacysagarey.resourcePath = $(resources);icons/30
+venusqm.resourcePath = $(resources);icons/36
+vivoactive3m.resourcePath = $(resources);icons/40x33
+venu.resourcePath = $(resources);icons/60
+venud.resourcePath = $(resources);icons/60
+d2air.resourcePath = $(resources);icons/60

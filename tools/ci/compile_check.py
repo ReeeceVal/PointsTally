@@ -30,18 +30,20 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from changes import affected_apps
+from changes import APPS, affected_apps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEVICE = "vivoactive5"
 # Each app's .prg name, and the watch its tests build for when it isn't DEVICE: the widget is
 # only for watches without glances (ROADMAP #052).
 PRG = {"field": "PointTally.prg", "glance": "Tally.prg", "widget": "TallyWidget.prg", "api": "TallyApi.prg",
-       "weekly": "Weekly.prg"}
-TEST_DEVICE = {"widget": "vivoactive4"}
+       "weekly": "Weekly.prg", "weekly-widget": "WeeklyWidget.prg"}
+TEST_DEVICE = {"widget": "vivoactive4", "weekly-widget": "vivoactive4"}
+# A watch of each other kind in apps/weekly-widget/monkey.jungle, which compiles other files.
+KINDS = {"weekly-widget": ["fr945", "fenix5plus"]}
 KEY = os.path.join(os.path.expanduser("~"), ".garmin", "developer_key.der")
 # Paths whose change can break a build. Python tools, docs and images under tools/ can't.
-BUILD_PREFIXES = ("apps/", "shared/", "tools/glance_demo/", "tools/gen_shared.py")
+BUILD_PREFIXES = ("apps/", "shared/", "tools/glance_demo/", "tools/gen_shared.py", "tools/gen_weekly_light.py")
 SCREENS_BUILD = ("tools/screens/",)
 SCREENS_SUFFIXES = (".mc", ".jungle", ".json")  # .json: the catalogue's generated tables
 # The same small JVM as Sim.cmd: monkeyc.bat's fixed 1 GB heap fails when memory is short.
@@ -105,8 +107,8 @@ def build_list(apps, out_dir):
         main_device = TEST_DEVICE.get(app, DEVICE)
         builds.append((f"{app} tests", f"apps/{app}/monkey.jungle", os.path.join(out_dir, app, prg), ["--unit-test"],
                        main_device))
-        if app in ("widget", "api"):
-            for device in products(app):
+        if app in ("widget", "api") or app in KINDS:
+            for device in KINDS.get(app) or products(app):
                 if device != main_device:
                     builds.append((f"{app} {device}", f"apps/{app}/monkey.jungle",
                                    os.path.join(out_dir, device, prg), [], device))
@@ -129,11 +131,13 @@ def build_list(apps, out_dir):
 
 
 def prepare(apps):
-    """The generated sources the glance, widget, API and weekly builds compile, as tools/ci/monkeyc.sh makes them."""
-    if not {"glance", "widget", "api", "weekly"} & set(apps):
+    """The generated sources the glance, widget, API and both weekly builds compile, as tools/ci/monkeyc.sh makes them."""
+    if not {"glance", "widget", "api", "weekly", "weekly-widget"} & set(apps):
         return
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_shared.py")], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
+    if "weekly-widget" in apps:
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_weekly_light.py")], cwd=ROOT, check=True)
     if "glance" not in apps:
         return
     with open(os.path.join(ROOT, "apps", "glance", "manifest.xml"), encoding="utf-8") as f:
@@ -197,7 +201,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     if argv[0] == "all":
-        return run(["field", "glance", "widget", "api", "weekly"])
+        return run(list(APPS))
     if argv[0] == "local":
         paths = local_paths(argv[1] if len(argv) > 1 else "origin/main")
     else:

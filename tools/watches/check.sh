@@ -13,4 +13,6 @@ Xvfb "$DISPLAY" -screen 0 1600x1600x24 -fbdir "$SCREENS_FBDIR" >/dev/null 2>&1 &
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 for _ in $(seq 50); do [ -e /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
 
+# The older watches' copies (weekly-widget).
+[[ ${1:-} == older:* ]] && python3 tools/gen_weekly_light.py
 python3 tools/watches/check.py "$@"

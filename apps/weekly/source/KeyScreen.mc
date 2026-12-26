@@ -74,6 +74,8 @@ class KeyScreen extends WatchUi.View {
     //! The week to go on to, or null when the settings opened this.
     private var _week as WeekScreen?;
     private var _left as Boolean = false;
+    //! What sending the guide came to, where the watch has no toasts.
+    private var _said as String? = null;
     //! Whether it still shows the steps, not the code.
     private var _steps as Boolean;
     //! Whether it's on top, not under the first open's questions.
@@ -96,7 +98,7 @@ class KeyScreen extends WatchUi.View {
     //! Why there's nothing yet and what to do, in lines short enough for every watch.
     private function drawSteps(dc as Graphics.Dc) as Void {
         var small = [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
-        Page.line(dc, 15, [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, "Garmin key needed", Palette.PENDING);
+        Page.line(dc, 17, [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, "Garmin key needed", Palette.PENDING);
         Page.line(dc, 30, small, Screen.SCANS ? "1. Scan the QR code" : "1. Open the key guide", Graphics.COLOR_WHITE);
         Page.line(dc, 40, small, "or see our store page", Palette.DIM);
         Page.line(dc, 52, small, "2. Create your key", Graphics.COLOR_WHITE);
@@ -142,7 +144,8 @@ class KeyScreen extends WatchUi.View {
         dc.setColor(none ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, none ? "No Garmin key" : "Key guide", center);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, Screen.SCANS ? (none ? "Scan to set up" : "Scan to open") : "Press Start", center);
+        var said = _said;
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, said != null ? said : Screen.SCANS ? (none ? "Scan to set up" : "Scan to open") : "Press Start", center);
         // Further out than on the pages, which have a ring there: it must stay clear of the card.
         Page.startMark(dc, 14);
     }
@@ -164,11 +167,21 @@ class KeyScreen extends WatchUi.View {
     //! The guide on the phone, for who can't scan. Garmin's phone app shows it as a notification.
     function send() as Void {
         if (!System.getDeviceSettings().phoneConnected) {
-            WatchUi.showToast("Connect your phone", null);
+            say("Connect your phone", "No phone");
             return;
         }
         Communications.openWebPage(KeyCode.URL, null, null);
-        WatchUi.showToast("Check your phone", null);
+        say("Check your phone", "Check your phone");
+    }
+
+    //! As a toast, or in the line under the code on a watch older than those (weekly-widget).
+    private function say(words as String, line as String) as Void {
+        if (WatchUi has :showToast) {
+            WatchUi.showToast(words, null);
+        } else {
+            _said = line;
+            WatchUi.requestUpdate();
+        }
     }
 }
 

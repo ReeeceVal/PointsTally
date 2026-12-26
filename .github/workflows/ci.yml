@@ -133,7 +133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [field, glance, widget, api, weekly]
+        app: [field, glance, widget, api, weekly, weekly-widget]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,6 +166,10 @@ jobs:
       - name: Generate the glance app's annotated copies of the rules
         if: steps.need.outputs.run == 'true' && matrix.app != 'field'
         run: python3 tools/gen_shared.py
+
+      - name: Generate the older watches' light copies of Weekly Points
+        if: steps.need.outputs.run == 'true' && matrix.app == 'weekly-widget'
+        run: python3 tools/gen_weekly_light.py
 
       # The glance job also captures the glance app's screens and compares them with
       # tools/screens/approved/ (ROADMAP #041), in the same simulator after the tests. The

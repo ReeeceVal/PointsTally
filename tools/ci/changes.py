@@ -5,7 +5,7 @@
     py tools/ci/changes.py affected <base> <head>     # prints the apps to test, as JSON
     py tools/ci/changes.py affected --paths a b       # the same, for a list of paths (a workflow
                                                       # path counts as every app: it can't look inside)
-    py tools/ci/changes.py ci [field|glance|widget|api|weekly]   # all of it, as GitHub step outputs
+    py tools/ci/changes.py ci [field|glance|widget|api|weekly|weekly-widget]   # all of it, as GitHub step outputs
     py tools/ci/changes.py release                    # whether the watch checks run, likewise
 
 "release" prints "run=true" for a PR that changes the version, which every release does, and for
@@ -15,7 +15,7 @@ A change is docs-only when every changed path is Markdown or under docs/. CI the
 simulator and PowerShell jobs; the repo checks (brand names, private files) always run.
 
 "affected" names the apps whose simulator job a change needs (ROADMAP #041, ci-path-filter):
-some of ["field", "glance", "widget", "api", "weekly"]. Each app runs only for the paths it is built or
+some of APPS, such as ["field", "glance"]. Each app runs only for the paths it is built or
 tested from (APP_INPUTS); the widget (#052) and the API build (api-watch-spike) compile the glance
 app's source, so a glance change runs them too. Any other path, a Python tool, a store image or a PowerShell script, runs no app: the
 repo checks and the PowerShell job cover those. The workflow runs every app only when the
@@ -51,7 +51,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS_DIRS = ("docs/",)
 DOCS_SUFFIXES = (".md",)
-APPS = ("field", "glance", "widget", "api", "weekly")
+APPS = ("field", "glance", "widget", "api", "weekly", "weekly-widget")
 # Release.cmd changes this in every release, whichever PR carries it.
 RELEASE_FILE = "shared/source/Version.mc"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -59,14 +59,17 @@ WORKFLOW = ".github/workflows/ci.yml"
 # app's source, generated rules and demo (ROADMAP #052), but not its screens tour; the glance job
 # also runs the screens tour and the store export.
 _GLANCE_SOURCE = ("apps/glance/", "shared/", "tools/glance_demo/", "tools/gen_shared.py")
+_WEEKLY_SOURCE = ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/",
+                  "apps/glance/resources/", "apps/glance/channel/beta/", "apps/glance/gen/", "shared/", "tools/gen_shared.py")
 APP_INPUTS = {
     "field": ("apps/field/", "shared/"),
     "glance": _GLANCE_SOURCE + ("tools/screens/", "tools/ci/store_export.py"),
     "widget": ("apps/widget/",) + _GLANCE_SOURCE,
     "api": ("apps/api/",) + _GLANCE_SOURCE,
     # Weekly Points (weekly-app) takes the rules, two source files and the resources of the glance app.
-    "weekly": ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/",
-               "apps/glance/resources/", "apps/glance/channel/beta/", "apps/glance/gen/", "shared/", "tools/gen_shared.py"),
+    "weekly": _WEEKLY_SOURCE,
+    # The same app for older watches (weekly-widget) compiles Weekly Points' own source.
+    "weekly-widget": ("apps/weekly-widget/", "apps/glance/icons/", "tools/gen_weekly_light.py") + _WEEKLY_SOURCE,
 }
 # The simulator jobs' own machinery, which every app runs through.
 EVERY_APP = ("tools/ci/monkeyc.sh", "tools/ci/simrun.py")
@@ -77,6 +80,7 @@ JUNGLES = {
     "widget": ("apps/widget/monkey.jungle",),
     "api": ("apps/api/monkey.jungle",),
     "weekly": ("apps/weekly/monkey.jungle",),
+    "weekly-widget": ("apps/weekly-widget/monkey.jungle",),
 }
 # What the store export reads beyond the shared source: a packaging error or a scaled launcher
 # icon shows up when one of these changes, so the export runs then, as well as for a release.
@@ -283,8 +287,9 @@ def ci_outputs(event_name, event, app=None):
             if tested:
                 apps, powershell, store = [], False, False
     # A run asked to check Weekly Points on many watches does only that, and its tests (#022).
-    if event_name == "workflow_dispatch" and (event.get("inputs") or {}).get("weekly-watches"):
-        apps, powershell, store = ["weekly"], False, False
+    asked = (event.get("inputs") or {}).get("weekly-watches") if event_name == "workflow_dispatch" else None
+    if asked:
+        apps, powershell, store = ["weekly-widget" if asked.startswith("older:") else "weekly"], False, False
     # The release sweep: a release runs every app and the store export whatever it changed, so
     # a gap in APP_INPUTS is caught before anything ships.
     if watch_checks_needed(event_name, event, paths):
