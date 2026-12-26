@@ -14,5 +14,6 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT
 for _ in $(seq 50); do [ -e /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
 
 # The older watches' copies (weekly-widget).
+grep -rlE "Time\.(now|today)\(\)" apps/weekly/source apps/weekly-widget tools/watches tools/watches-older --include=*.mc | grep -v front/Shot.mc | xargs sed -i -E "s/\bTime\.(now|today)\(\)/Shot.\1()/g"
 [[ ${1:-} == older:* ]] && python3 tools/gen_weekly_light.py
 python3 tools/watches/check.py "$@"
