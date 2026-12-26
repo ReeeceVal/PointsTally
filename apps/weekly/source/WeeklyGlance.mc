@@ -244,37 +244,24 @@ class WeeklyGlance extends WatchUi.GlanceView {
         return out;
     }
 
-    //! Exercise's sign, a running man, `r` half his height. Each line is a limb in per cent of `r`:
-    //! half its width, then the points it runs through. Discs round its joints and ends.
+    //! Exercise's sign, a running man, `r` half his height: his body's outline, then his head's.
     private function runner(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
-        var limbs = [
-            [17, 12, -36, -8, 14],
-            [12, 12, -38, 42, -6, 78, -20],
-            [12, 10, -40, -34, -40, -56, -4],
-            [14, -4, 14, 36, 32, 24, 86],
-            [14, -8, 14, -30, 58, -82, 60]
-        ] as Array<Array<Number>>;
-        var unit = r / 100.0;
         dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x + 36 * unit, y - 76 * unit, 23 * unit);
-        for (var i = 0; i < limbs.size(); i++) {
-            var limb = limbs[i];
-            var half = limb[0] * unit;
-            for (var j = 1; j < limb.size(); j += 2) {
-                var toX = x + limb[j] * unit;
-                var toY = y + limb[j + 1] * unit;
-                dc.fillCircle(toX, toY, half);
-                if (j > 1) {
-                    var fromX = x + limb[j - 2] * unit;
-                    var fromY = y + limb[j - 1] * unit;
-                    var angle = Math.atan2(toY - fromY, toX - fromX);
-                    var acrossX = -half * Math.sin(angle);
-                    var acrossY = half * Math.cos(angle);
-                    dc.fillPolygon([[fromX + acrossX, fromY + acrossY], [toX + acrossX, toY + acrossY],
-                        [toX - acrossX, toY - acrossY], [fromX - acrossX, fromY - acrossY]] as Array<Graphics.Point2D>);
-                }
-            }
+        outline(dc, x, y, r, [[39, 6], [82, -10], [74, -30], [45, -18], [26, -36], [26, -51], [-40, -50], [-65, -9],
+            [-47, 1], [-28, -30], [-7, -29], [-19, 10], [-37, 46], [-82, 48], [-82, 72], [-23, 70],
+            [-2, 28], [22, 39], [12, 83], [36, 89], [50, 25], [10, 7], [19, -15]] as Array<Array<Number>>);
+        outline(dc, x, y, r, [[59, -69], [50, -57], [36, -52], [22, -57], [13, -69], [13, -83], [22, -95], [36, -100],
+            [50, -95], [59, -83]] as Array<Array<Number>>);
+    }
+
+    //! Fills a shape whose corners are in per cent of `r` from its middle, each on the nearest pixel.
+    //! Not fillCircle for small round parts: some watches round its radius up, others down.
+    private function outline(dc as Graphics.Dc, x as Number, y as Number, r as Number, corners as Array<Array<Number>>) as Void {
+        var points = [] as Array<Graphics.Point2D>;
+        for (var i = 0; i < corners.size(); i++) {
+            points.add([Math.round(x + corners[i][0] * r / 100.0), Math.round(y + corners[i][1] * r / 100.0)] as Graphics.Point2D);
         }
+        dc.fillPolygon(points);
     }
 
     //! Sleep's sign, a crescent, drawn as one shape since the glance's background isn't plain: most
