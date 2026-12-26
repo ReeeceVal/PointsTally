@@ -4,15 +4,21 @@ import Toybox.Notifications;
 import Toybox.System;
 import Toybox.Time;
 
-//! One alert a wake at most (weekly-app, weekly-alerts): the goal reached, else the newest day a
+//! One alert a wake at most (weekly-app, weekly-alerts). For exercise: the goal reached, else the newest day a
 //! workout or Garmin raised, else today's steps at a new tier, else a day Garmin brought down.
 //! Nothing while the app is open, or on the first sync. Every wake that scores ends here, so each
 //! thing is told once whichever wake saw it first.
 (:background)
 module Alert {
 
-    //! The switch, shared with the phone settings.
-    const SWITCH = "stepAlerts";
+    //! The two switches, shared with the phone settings.
+    const EXERCISE = "stepAlerts";
+    const SLEEP = "sleepAlerts";
+    //! Last night isn't told before this hour: a sync in the small hours can bring half of it.
+    const SLEEP_FROM_HOUR = 7;
+
+    //! Whether this wake has shown an alert, which another would replace.
+    var shown as Boolean = false;
 
     //! `before` and `after` are this week's days round what the wake did.
     function check(before as Array<Array<Number> >, after as Array<Array<Number> >, silent as Boolean) as Void {
@@ -133,12 +139,47 @@ module Alert {
         return "";
     }
 
-    //! Shows `body` unless the app is open or alerts are off, and logs which it was.
+    //! Last night's estimate, once a morning, after the nights are up to date (Sync). A wake that
+    //! has shown another alert leaves it to the next one.
+    function night(silent as Boolean) as Void {
+        try {
+            if (Data.sleepGoal() == 0 || shown || System.getClockTime().hour < SLEEP_FROM_HOUR) {
+                return;
+            }
+            var today = Nights.today();
+            var told = Data.number(Data.KEY_SLEPT, 0);
+            if (told >= today) {
+                return;
+            }
+            var body = slept(Data.list(Nights.KEY_ROWS), today, Data.sleepGoal());
+            if (body == null) {
+                return;
+            }
+            // Marked before it's shown, as steps(). The first ever is only marked: it can be hours old.
+            Data.put(Data.KEY_SLEPT, today);
+            if (told > 0) {
+                tell("sleep", Data.sleepGoal(), body, Rez.Drawables.AlertSleep, silent);
+            }
+        } catch (e) {
+            Data.log("ALERTFAIL," + e.getErrorMessage());
+        }
+    }
+
+    //! "Sleep: about 75\n289 / 440 this week" for the night ending on `today`, or null without a score.
+    function slept(rows as Array, today as Number, goal as Number) as String? {
+        var week = Nights.week(today);
+        var scores = SleepScore.scores(rows, week, SleepScore.target(rows, week));
+        var score = scores[today - week];
+        return score < 0 ? null : "Sleep: about " + score + "\n" + SleepScore.total(scores) + " / " + goal + " this week";
+    }
+
+    //! Shows `body` unless the app is open or its kind of alert is off, and logs which it was.
     function tell(kind as String, points as Number, body as String, icon as ResourceId, silent as Boolean) as Void {
-        var outcome = silent ? "open" : (on() ? "sent" : "off");
+        var outcome = silent ? "open" : (on(kind.equals("sleep") ? SLEEP : EXERCISE) ? "sent" : "off");
         if (outcome.equals("sent")) {
             try {
                 show(body, icon);
+                shown = true;
             } catch (e) {
                 outcome = "fail";
             }
@@ -152,12 +193,12 @@ module Alert {
         return Toybox has :Notifications;
     }
 
-    //! Whether alerts are wanted, and the watch has them.
-    function on() as Boolean {
+    //! Whether the alerts of `which` switch are wanted, and the watch has them.
+    function on(which as String) as Boolean {
         if (!can()) {
             return false;
         }
-        var value = Properties.getValue(SWITCH);
+        var value = Properties.getValue(which);
         return !(value instanceof Boolean) || value;
     }
 

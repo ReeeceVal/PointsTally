@@ -12,7 +12,10 @@ class SettingsMenu extends WatchUi.Menu2 {
         addItem(new WatchUi.MenuItem("Sleep goal", sleep(), :sleep, null));
         // Not on a watch that can't show any (#022).
         if (Alert.can()) {
-            addItem(new WatchUi.ToggleMenuItem("Alerts", {:enabled => "On", :disabled => "Off"}, :alerts, Alert.on(), null));
+            addItem(new WatchUi.ToggleMenuItem("Exercise alerts", {:enabled => "On", :disabled => "Off"},
+                Alert.EXERCISE, Alert.on(Alert.EXERCISE), null));
+            addItem(new WatchUi.ToggleMenuItem("Sleep alerts", {:enabled => "On", :disabled => "Off"},
+                Alert.SLEEP, Alert.on(Alert.SLEEP), null));
         }
         addItem(new WatchUi.MenuItem("Key guide", "Show the QR code", :guide, null));
         addItem(new WatchUi.MenuItem("Version", Build.shown(), :version, null));
@@ -23,8 +26,9 @@ class SettingsMenu extends WatchUi.Menu2 {
         return new WatchUi.MenuItem("Settings", Alert.can() ? "Goals, alerts" : "Goals", :settings, null);
     }
 
-    static function open(screen as WeekScreen) as Void {
-        WatchUi.pushView(new SettingsMenu(), new SettingsInput(screen), WatchUi.SLIDE_LEFT);
+    //! `sleep` when the nights' list opens it, which goes away with the sleep goal.
+    static function open(screen as WeekScreen, sleep as Boolean) as Void {
+        WatchUi.pushView(new SettingsMenu(), new SettingsInput(screen, sleep), WatchUi.SLIDE_LEFT);
     }
 
     //! Back from a goal: the rows as they are now.
@@ -52,22 +56,24 @@ class SettingsMenu extends WatchUi.Menu2 {
 class SettingsInput extends WatchUi.Menu2InputDelegate {
 
     private var _screen as WeekScreen;
+    private var _sleep as Boolean;
 
-    public function initialize(screen as WeekScreen) {
+    public function initialize(screen as WeekScreen, sleep as Boolean) {
         Menu2InputDelegate.initialize();
         _screen = screen;
+        _sleep = sleep;
     }
 
     public function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         if (id == :sleep) {
-            WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP, _sleep), WatchUi.SLIDE_LEFT);
         } else if (id == :points) {
-            WatchUi.pushView(new GoalMenu(Goals.POINTS, Data.goal()), new GoalInput(_screen, Goals.POINTS), WatchUi.SLIDE_LEFT);
-        } else if (id == :alerts) {
-            // The phone settings' own switch. Off, each alert is still marked as told, so turning
+            WatchUi.pushView(new GoalMenu(Goals.POINTS, Data.goal()), new GoalInput(_screen, Goals.POINTS, false), WatchUi.SLIDE_LEFT);
+        } else if (item instanceof WatchUi.ToggleMenuItem) {
+            // The phone settings' own switches. Off, each alert is still marked as told, so turning
             // them on again brings no old ones (Alert.tell).
-            Application.Properties.setValue(Alert.SWITCH, (item as WatchUi.ToggleMenuItem).isEnabled());
+            Application.Properties.setValue(id as String, item.isEnabled());
         } else if (id == :guide) {
             var code = new KeyScreen(null);
             WatchUi.pushView(code, new KeyInput(code), WatchUi.SLIDE_LEFT);

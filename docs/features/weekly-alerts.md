@@ -30,7 +30,7 @@
 2. Can an estimate turn the goal green? **Default:** no, only Garmin's figures.
 3. Do today's steps count at once? **Default:** yes, whichever is higher, watch or Garmin.
 4. Too little heart rate to estimate? **Default:** stay silent; Garmin's alert follows.
-5. One switch or two? **Default:** the one Alerts switch covers both.
+5. One switch or two? **Decided (26 Dec):** one for exercise, which covers both and the goal, and one for sleep.
 
 ## Not doing
 

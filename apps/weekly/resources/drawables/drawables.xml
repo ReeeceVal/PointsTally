@@ -1,0 +1,4 @@
+<drawables>
+    <!-- Drawn by tools/alert_icons.py; the other alerts' are the glance app's. -->
+    <bitmap id="AlertSleep" filename="alert_sleep.png" scope="background" />
+</drawables>

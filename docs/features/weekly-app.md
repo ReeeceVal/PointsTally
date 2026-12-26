@@ -18,7 +18,8 @@
 - The glance shows points out of the goal, and a dot for how fresh they are.
 - It says so when there is no key, the key fails, or the phone is away.
 - Without a key, the app opens on a QR code to the key guide (#261).
-- Both lists end with Settings: the two goals, one Alerts switch, the key guide and the version.
+- With a sleep goal, a morning alert shows last night's estimate.
+- Both lists end with Settings: the two goals, the alert switches, the key guide and the version.
 - Tapping opens this week's bar graph; swiping shows last week.
 - Tapping again lists the days, with Update now at the top.
 - A day opens manual points: 50, 100, 200 or 300.
@@ -36,7 +37,7 @@
 5. How often to ask Garmin? **Default:** every 30 minutes, and on opening.
 6. Sleep in this app or its own? **Decided (24 Dec):** this one, kept apart from the points.
 7. Where is the sleep goal set? **Decided (24 Dec):** watch or phone; last week keeps its own.
-8. A morning sleep alert? **Decided (24 Dec):** no.
+8. A morning sleep alert? **Decided (26 Dec):** yes, last night's estimate, with its own switch.
 9. The dot? **Decided (24 Dec):** green under 2 hours, orange to 24, then red hours.
 
 ## Not doing
@@ -115,6 +116,9 @@ Everything below is for the agent building this; the user doesn't need to read i
   does a key arriving. Tapping, or Start, also sends the guide to the phone. The address is fixed in
   the code, so the page must stay where it is. On the Instinct Crossover AMOLED the watch's own
   hands cover the code, so it says Press Start, which sends the guide.
+
+- **Sleep alert** (`Alert.night`): once a morning, from 07:00, in the wake that finds the nights up to date:
+  "Sleep: about 75", with the week so far. Another alert in the same wake puts it off to the next.
 
 ### Existing paths this mirrors
 

@@ -138,10 +138,10 @@ module Tour {
         if (index >= SCREENS.size()) {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
-            if (Alert.on()) {
+            if (Alert.can()) {
                 Alert.show("Goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
             }
-            System.println("ALERTS," + Alert.on());
+            System.println("ALERTS," + Alert.can());
             System.println("TOUR,app,done");
             System.exit();
         }

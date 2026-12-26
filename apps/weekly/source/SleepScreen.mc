@@ -198,7 +198,7 @@ class NightsInput extends WatchUi.Menu2InputDelegate {
             return;
         }
         if (day == :settings) {
-            SettingsMenu.open(_screen.week);
+            SettingsMenu.open(_screen.week, true);
             return;
         }
         var row = day instanceof Number ? Nights.on(_screen.rows, day) : null;

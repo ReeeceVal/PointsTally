@@ -77,7 +77,7 @@ class DaysInput extends WatchUi.Menu2InputDelegate {
             _screen.sync();
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         } else if (id == :settings) {
-            SettingsMenu.open(_screen);
+            SettingsMenu.open(_screen, false);
         } else if (id instanceof Number) {
             var day = _screen.start + id * Tally.DAY;
             WatchUi.pushView(new ManualMenu(day), new ManualInput(_screen, day), WatchUi.SLIDE_LEFT);
