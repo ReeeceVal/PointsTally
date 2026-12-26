@@ -11,6 +11,9 @@ import Toybox.Time;
 (:background)
 module Alert {
 
+    //! The switch, shared with the phone settings.
+    const SWITCH = "stepAlerts";
+
     //! `before` and `after` are this week's days round what the wake did.
     function check(before as Array<Array<Number> >, after as Array<Array<Number> >, silent as Boolean) as Void {
         try {
@@ -143,13 +146,18 @@ module Alert {
         Data.alert(outcome + "," + kind + "," + points + "," + System.getSystemStats().freeMemory);
     }
 
-    //! Whether alerts are wanted, and the watch has them: those on Connect IQ 5.0 don't, and
-    //! calling one there would end the wake with an error nothing can catch (#022).
+    //! Whether the watch has alerts: those on Connect IQ 5.0 don't, and calling one there would
+    //! end the wake with an error nothing can catch (#022).
+    function can() as Boolean {
+        return Toybox has :Notifications;
+    }
+
+    //! Whether alerts are wanted, and the watch has them.
     function on() as Boolean {
-        if (!(Toybox has :Notifications)) {
+        if (!can()) {
             return false;
         }
-        var value = Properties.getValue("stepAlerts");
+        var value = Properties.getValue(SWITCH);
         return !(value instanceof Boolean) || value;
     }
 

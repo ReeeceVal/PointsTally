@@ -65,8 +65,9 @@ One column of pages, the same for buttons and touch. This week is home.
 | A list | up a row | down a row | opens the row | the page |
 | A night | - | - | - | the nights' list |
 
-- This week's list: Update now, the days (each opens its manual points), Points goal, Sleep goal,
-  Key guide (#261), Version. The nights' list: Update now, this week's nights, last week's total and nights.
+- This week's list: Update now, the days (each opens its manual points), Settings.
+  The nights' list: Update now, this week's nights, last week's total and nights, Settings.
+  Settings (the user's ask, 26 Dec): Points goal, Sleep goal, Alerts, Key guide (#261), Version.
 - So each thing is Start plus rows of one list: no hidden long press. Holding Up (the menu
   action) opens the same list as Start, since some users try that first.
 - Before this, Back closed the app from last week but not from sleep.

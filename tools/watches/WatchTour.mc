@@ -92,7 +92,7 @@ module Tour {
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "key"], [States.USUAL, "key"],
-        [States.USUAL, "days"], [States.USUAL, "nights"]
+        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;
@@ -168,6 +168,9 @@ module Tour {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
             view = new DaysMenu(week);
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("settings")) {
+            view = new SettingsMenu();
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
