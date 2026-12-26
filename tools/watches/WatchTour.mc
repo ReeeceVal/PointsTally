@@ -95,7 +95,7 @@ module Tour {
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "exercisegoal"], [States.NO_KEY, "sleepgoal"], [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
         [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
-        [States.USUAL, "alerts"]
+        [States.USUAL, "alerts"], [States.NO_KEY, "tracksleep"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;
@@ -182,6 +182,9 @@ module Tour {
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("alerts")) {
             view = new FirstAlertMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("tracksleep")) {
+            view = new SleepMenu();
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("exercisegoal")) {
             view = new GoalScreen(Goals.EXERCISE, 2100);

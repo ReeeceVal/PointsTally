@@ -21,24 +21,31 @@ module FirstOpen {
         if (Data.number(Data.KEY_PROMPTED, 0) == 1 || !Data.put(Data.KEY_PROMPTED, 1)) {
             return false;
         }
-        // Before the sync that this opening starts can answer.
-        var used = Data.number(Data.KEY_SYNCED, 0) != 0;
-        var input = new FirstGoalInput(screen, Goals.EXERCISE, Data.goal(), used);
+        var input = new FirstGoalInput(screen, Goals.EXERCISE, Data.goal());
         WatchUi.pushView(input.view(), input, WatchUi.SLIDE_LEFT);
         return true;
     }
 
-    //! The entry a goal opens on: the nearest, and with none set the usual one. An app already in use
-    //! without a sleep goal has sleep off, so it opens there.
-    function opening(which as Array<String or Number or Boolean>, goal as Number, used as Boolean) as Number {
-        return goal == 0 && used && (which[Goals.CAN_BE_OFF] as Boolean) ? 0 : Goals.nearest(which, goal);
+    //! On to the sleep goal.
+    function askSleepGoal(screen as WeekScreen) as Void {
+        var input = new FirstGoalInput(screen, Goals.SLEEP, Data.sleepGoal());
+        WatchUi.switchToView(input.view(), input, WatchUi.SLIDE_LEFT);
     }
 
-    //! Whether to save `value`, picked where `opened` was offered, over the goal as it is `now`; it was
-    //! `goal` then. Leaving it there must not round a goal typed on the phone, before or meanwhile.
+    //! On to the alerts, or out on a watch that can't show any.
+    function askAlerts() as Void {
+        if (Alert.can()) {
+            WatchUi.switchToView(new FirstAlertMenu(), new FirstAlertInput(), WatchUi.SLIDE_LEFT);
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_LEFT);
+        }
+    }
+
+    //! Whether to save `value`, picked from a screen that opened at `goal`, over the goal as it is `now`.
+    //! Leaving it there must not round a goal typed on the phone, before or meanwhile.
     //! None set is no goal to keep.
-    function changes(opened as Number, goal as Number, now as Number, value as Number) as Boolean {
-        return value != opened || (goal == 0 && now == 0);
+    function changes(which as Array<String or Number or Boolean>, goal as Number, now as Number, value as Number) as Boolean {
+        return value != Goals.nearest(which, goal) || (goal == 0 && now == 0);
     }
 }
 
@@ -50,12 +57,12 @@ class GoalScreen extends WatchUi.View {
     private var _range as NumberRange;
     private var _index as Number;
 
-    public function initialize(which as Array<String or Number or Boolean>, open as Number) {
+    //! Opens on the entry nearest to `goal`, or the usual one with none set.
+    public function initialize(which as Array<String or Number or Boolean>, goal as Number) {
         View.initialize();
         _title = which[Goals.TITLE] as String;
-        _range = new NumberRange(which[Goals.FIRST] as Number, which[Goals.LAST] as Number, which[Goals.STEP] as Number,
-            (which[Goals.CAN_BE_OFF] as Boolean) ? "Off" : null);
-        _index = _range.indexOf(open);
+        _range = new NumberRange(which[Goals.FIRST] as Number, which[Goals.LAST] as Number, which[Goals.STEP] as Number, null);
+        _index = _range.indexOf(Goals.nearest(which, goal));
     }
 
     function value() as Number {
@@ -77,9 +84,7 @@ class GoalScreen extends WatchUi.View {
         Page.line(dc, 17, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, _title, Graphics.COLOR_WHITE);
         arrow(dc, FirstOpen.UP, -1, _index < _range.size() - 1);
         arrow(dc, FirstOpen.DOWN, 1, _index > 0);
-        // No letters in the number fonts.
-        var font = value() == 0 ? Graphics.FONT_LARGE : Graphics.FONT_NUMBER_MEDIUM;
-        Page.line(dc, 50, [font] as Array<Graphics.FontDefinition>, _range.label(value()), Graphics.COLOR_WHITE);
+        Page.line(dc, 50, [Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>, _range.label(value()), Graphics.COLOR_WHITE);
         var small = [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
         if (System.getDeviceSettings().isTouchScreen) {
             var width = Page.scaled(dc, 130);
@@ -111,17 +116,15 @@ class FirstGoalInput extends WatchUi.BehaviorDelegate {
     private var _screen as WeekScreen;
     private var _which as Array<String or Number or Boolean>;
     private var _goal as Number;
-    private var _used as Boolean;
     private var _view as GoalScreen;
 
-    //! `goal` as it was when the question opened, `used` whether Garmin's figures had come before it.
-    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>, goal as Number, used as Boolean) {
+    //! `goal` as it is when the question opens.
+    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>, goal as Number) {
         BehaviorDelegate.initialize();
         _screen = screen;
         _which = which;
         _goal = goal;
-        _used = used;
-        _view = new GoalScreen(which, FirstOpen.opening(which, goal, used));
+        _view = new GoalScreen(which, goal);
     }
 
     function view() as GoalScreen {
@@ -166,22 +169,58 @@ class FirstGoalInput extends WatchUi.BehaviorDelegate {
     function accept() as Void {
         var exercise = _which[Goals.KEY].equals(Goals.EXERCISE[Goals.KEY]);
         var value = _view.value();
-        if (FirstOpen.changes(FirstOpen.opening(_which, _goal, _used), _goal, exercise ? Data.goal() : Data.sleepGoal(), value)) {
+        if (FirstOpen.changes(_which, _goal, exercise ? Data.goal() : Data.sleepGoal(), value)) {
             Goals.save(_screen, _which[Goals.KEY] as String, value);
         }
-        if (exercise) {
-            var input = new FirstGoalInput(_screen, Goals.SLEEP, Data.sleepGoal(), _used);
-            WatchUi.switchToView(input.view(), input, WatchUi.SLIDE_LEFT);
-        } else if (Alert.can()) {
-            WatchUi.switchToView(new FirstAlertMenu(), new FirstAlertInput(), WatchUi.SLIDE_LEFT);
+        if (!exercise) {
+            FirstOpen.askAlerts();
+        } else if (Data.sleepGoal() > 0) {
+            FirstOpen.askSleepGoal(_screen);
         } else {
-            WatchUi.popView(WatchUi.SLIDE_LEFT);
+            WatchUi.switchToView(new SleepMenu(), new SleepMenuInput(_screen), WatchUi.SLIDE_LEFT);
         }
     }
 
     public function onBack() as Boolean {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
+    }
+}
+
+//! Whether to use the sleep score, asked while there's no sleep goal: on the goal's own screen Off
+//! would be 36 taps below the usual goal.
+class SleepMenu extends WatchUi.Menu2 {
+
+    public function initialize() {
+        Menu2.initialize({:title => "Track sleep?"});
+        addItem(new WatchUi.MenuItem("Yes", null, :yes, null));
+        addItem(new WatchUi.MenuItem("No", null, :no, null));
+        // An app already in use has sleep off, so leaving it there changes nothing.
+        if (Data.number(Data.KEY_SYNCED, 0) != 0) {
+            setFocus(1);
+        }
+    }
+}
+
+class SleepMenuInput extends WatchUi.Menu2InputDelegate {
+
+    private var _screen as WeekScreen;
+
+    public function initialize(screen as WeekScreen) {
+        Menu2InputDelegate.initialize();
+        _screen = screen;
+    }
+
+    public function onSelect(item as WatchUi.MenuItem) as Void {
+        if (item.getId() == :yes) {
+            FirstOpen.askSleepGoal(_screen);
+            return;
+        }
+        // Unless one came from the phone meanwhile, there's none to clear.
+        if (Data.sleepGoal() > 0) {
+            Goals.save(_screen, Goals.SLEEP[Goals.KEY] as String, 0);
+        }
+        FirstOpen.askAlerts();
     }
 }
 

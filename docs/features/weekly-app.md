@@ -17,7 +17,7 @@
 
 - The glance shows points out of the goal, and a dot for how fresh they are.
 - It says so when there is no key, the key fails, or the phone is away.
-- The first open asks for the exercise goal, the sleep goal and the alerts.
+- The first open asks for the exercise goal, whether to track sleep and its goal, and the alerts.
 - Without a key, the app opens on three short steps, then a QR code to the key guide (#261).
 - No max heart rate override: it comes from the age alone.
 - With a sleep goal, a morning alert shows last night's estimate.
@@ -126,7 +126,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   key the code is what's left at the end. It keeps the user's choices for the glance app's
   (`first-open-prompt`, 9 Nov): nothing before the questions, Back keeps what was picked and ends them,
   updates are asked once too, and a goal left where it opened keeps a goal typed on the phone.
-  An app already in use without a sleep goal opens that one on Off. The goals
+  Without a sleep goal it asks "Track sleep?" first, on No if the app was already in use. The goals
   have a screen each with the goal's name above, not the settings' lists, which open in the middle with
   their title scrolled away, nor the watches' own pickers, unreadable on some (the user wanted no name
   under each number, 26 Dec). Unlike
