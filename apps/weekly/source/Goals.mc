@@ -49,13 +49,14 @@ module Goals {
 
 class GoalMenu extends WatchUi.Menu2 {
 
-    public function initialize(which as Array<String or Number or Boolean>, goal as Number) {
+    //! `label` goes under every entry: opened in the middle, the list has its title scrolled away.
+    public function initialize(which as Array<String or Number or Boolean>, goal as Number, label as String?) {
         Menu2.initialize({:title => which[Goals.TITLE] as String});
         if (which[Goals.CAN_BE_OFF] as Boolean) {
             addItem(new WatchUi.MenuItem("Off", "No sleep score", 0, null));
         }
         for (var at = which[Goals.FIRST] as Number; at <= (which[Goals.LAST] as Number); at += which[Goals.STEP] as Number) {
-            addItem(new WatchUi.MenuItem(at + " points", null, at, null));
+            addItem(new WatchUi.MenuItem(at + " points", label, at, null));
         }
         setFocus(Goals.indexOf(which, goal));
     }

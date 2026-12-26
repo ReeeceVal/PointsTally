@@ -15,7 +15,7 @@ module FirstOpen {
         }
         // Before the sync that this opening starts can answer.
         var used = Data.number(Data.KEY_SYNCED, 0) != 0;
-        WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new FirstGoalInput(screen, Goals.EXERCISE, Data.goal(), used), WatchUi.SLIDE_LEFT);
+        WatchUi.pushView(exercise(Data.goal()), new FirstGoalInput(screen, Goals.EXERCISE, Data.goal(), used), WatchUi.SLIDE_LEFT);
         return true;
     }
 
@@ -26,9 +26,14 @@ module FirstOpen {
         return value != Goals.nearest(which, goal) || (goal == 0 && now == 0);
     }
 
+    //! The exercise list. Nothing before it says what the points are for, so each row does.
+    function exercise(goal as Number) as GoalMenu {
+        return new GoalMenu(Goals.EXERCISE, goal, "Weekly exercise goal");
+    }
+
     //! The sleep list. An app already in use without a sleep goal has sleep off, so it opens there.
     function sleep(goal as Number, used as Boolean) as GoalMenu {
-        var menu = new GoalMenu(Goals.SLEEP, goal);
+        var menu = new GoalMenu(Goals.SLEEP, goal, "Weekly sleep goal");
         if (goal == 0 && used) {
             menu.setFocus(0);
         }

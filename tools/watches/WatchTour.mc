@@ -180,10 +180,10 @@ module Tour {
             view = new FirstAlertMenu();
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("points")) {
-            view = new GoalMenu(Goals.EXERCISE, Data.DEFAULT_GOAL);
+            view = FirstOpen.exercise(Data.DEFAULT_GOAL);
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("sleepgoal")) {
-            view = new GoalMenu(Goals.SLEEP, 0);
+            view = FirstOpen.sleep(0, false);
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
