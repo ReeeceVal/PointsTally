@@ -142,8 +142,9 @@ class WeeklyService extends System.ServiceDelegate {
                 // First, so an estimate that fails still gets Garmin's figure soon.
                 Wakes.soon();
                 var before = Tally.week(Tally.weekStart(Time.today().value(), Tally.schema()));
-                if (Estimate.add(Time.now().value()) != null) {
-                    Alert.check(before, Tally.update(), false);
+                var row = Estimate.add(Time.now().value());
+                if (row != null) {
+                    Alert.finished(before, Tally.update(), row);
                 }
             }
         } catch (e) {

@@ -18,10 +18,14 @@ module Alert {
         return false;
     }
 
+    function spaced(news as String, total as String) as String {
+        return news;
+    }
+
     function on(which as String) as Boolean {
         return false;
     }
 
-    function show(body as String, icon as ResourceId) as Void {
+    function show(heading as ResourceId, body as String, icon as ResourceId) as Void {
     }
 }
