@@ -9,7 +9,7 @@ module Goals {
     //! [property, title, first, last, step, where the list opens with none set, whether it can be off].
     const POINTS = ["weeklyGoal", "Points goal", 50, 2100, 50, Data.DEFAULT_GOAL, false] as Array<String or Number or Boolean>;
     //! The programme moves the sleep goal by tens. Off leaves sleep out of the app.
-    const SLEEP = ["sleepGoal", "Sleep goal", 300, 700, 10, 450, true] as Array<String or Number or Boolean>;
+    const SLEEP = ["sleepGoal", "Sleep goal", 100, 700, 10, 450, true] as Array<String or Number or Boolean>;
 
     enum {
         KEY,
