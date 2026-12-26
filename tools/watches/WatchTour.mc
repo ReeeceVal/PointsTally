@@ -72,7 +72,6 @@ module Tour {
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "exercisegoal"], [States.NO_KEY, "sleepgoal"], [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
-        [States.NO_KEY, "flow1"], [States.NO_KEY, "flow2"], [States.NO_KEY, "flow3"], [States.NO_KEY, "flow4"],
         [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
         [States.USUAL, "alerts"], [States.NO_KEY, "tracksleep"]
     ] as Array<[Number, String]>;
@@ -142,21 +141,6 @@ module Tour {
 
     function show(name as String) as Void {
         var week = new WeekScreen();
-        if (name.equals("flow1")) {
-            Data.put(Data.KEY_PROMPTED, 0);
-            var steps = new KeyScreen(week);
-            WatchUi.switchToView(steps, new KeyInput(steps), WatchUi.SLIDE_IMMEDIATE);
-            return;
-        } else if (name.equals("flow2")) {
-            new FirstGoalInput(week, Goals.EXERCISE, 700).accept();
-            return;
-        } else if (name.equals("flow3")) {
-            new SleepMenuInput(week).onSelect(new WatchUi.MenuItem("Yes", null, :yes, null));
-            return;
-        } else if (name.equals("flow4")) {
-            new FirstGoalInput(week, Goals.SLEEP, 440).accept();
-            return;
-        }
         var view = week as WatchUi.Views;
         var input = null as WatchUi.InputDelegates?;
         if (name.equals("last")) {
