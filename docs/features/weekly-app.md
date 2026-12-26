@@ -101,7 +101,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   54 with 6 to 9 h of sleep. The programme's published examples are a floor.
 - The glance's dot sits right, half way down: the furthest spot the round screen shows wherever the
   glance is in the list. The bars run past it, and the round screen may cut their ends. Each row's sign
-  comes before its numbers (the user's call). Past 24 h it's the hours (`26h`), past 99 h the days. What the user must fix
+  comes before its numbers: a running man for exercise, not a lightning bolt, and a moon for sleep (the user's calls). Past 24 h it's the hours (`26h`), past 99 h the days. What the user must fix
   stays in words. No sleep score says "about" anywhere (the user's call, 26 Dec). This week's page is titled "Exercise" (the user's call, 25 Dec).
 - The glance draws a stored total (`Data.KEY_SLEEP`), which the background brings up to date after
   each wake, so the glance loads no sleep rules.
