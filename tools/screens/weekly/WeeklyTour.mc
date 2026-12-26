@@ -55,10 +55,14 @@ module ShotData {
         Properties.setValue("weeklyGoal", GOAL);
         Properties.setValue("sleepGoal", SLEEP_GOAL);
         Properties.setValue("apiKey", "made-up");
-        Properties.setValue("maxHrOverrideOn", true);
-        Properties.setValue("maxHrOverrideBpm", 185);
+        // A max heart rate of 185.
+        Properties.setValue("birthYearFromProfile", false);
+        Properties.setValue("birthYearValue", 1991);
+        Properties.setValue("birthMonth", 1);
+        Properties.setValue("birthDay", 1);
         Storage.clearValues();
         Data.put(Data.KEY_LAYOUT, Data.LAYOUT);
+        Data.put(Data.KEY_PROMPTED, 1);
         Data.put(Data.KEY_SYNCED, Shot.now().value() - 4 * 60);
     }
 }
@@ -74,6 +78,7 @@ module ShotTour {
 
     function start() as Void {
         ShotData.common();
+        Live.stepsForTest = [7204] as Array<Number>;
         seed();
         var t = new Timer.Timer();
         t.start(new Lang.Method(ShotTour, :tick), ShotData.TICK_MS, true);
