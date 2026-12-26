@@ -932,6 +932,7 @@ class BuildStoreTest(unittest.TestCase):
         # The listing's ID, like the two above: never update this literal.
         self.assertEqual(api_beta.read_api_id(), "ef678461841f4a568d21c01dc2108280")
         self.assertEqual(api_beta.read_api_id(form=api_beta.WIDGET), "761ad970ac10467c9a8119927550fcb9")
+        self.assertEqual(api_beta.read_api_id(form=api_beta.PUBLIC), "075ce598d1d34a158e2a90a00641626c")
         with open(bs.IDS_FILE, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["api"], "4f34177c935b4828a81b7cf7b37b4489")
         ids = {"release": self.RELEASE, "beta": self.BETA}
@@ -962,6 +963,27 @@ class BuildStoreTest(unittest.TestCase):
         times = [start + 6000, start + 6010, start + 6020, start + 6700, start + 12000]
         self.assertEqual([api_beta.beta_version(*times[:n]) for n in range(1, 6)],
                          ["0.3.10", "0.3.11", "0.3.12", "0.3.13", "0.3.20"])
+
+    def test_a_public_version_is_never_the_betas(self):
+        for bad in ("0.3.3644", "1.0.0", "2.0", "2.0.0-b1", "v2.0.0", "02.0.0"):
+            with self.assertRaises(bs.StoreError, msg=bad):
+                api_beta.check_public(bad)
+
+    def test_the_public_build_has_no_badged_icon(self):
+        icons = api_beta.launcher_icon
+        badged = {**icons.BETA_ICONS, **{f"weekly {size}": path for size, path in icons.WEEKLY_ICONS.items()}}
+        with open(os.path.join(bs.REPO, "apps", "weekly", "monkey.jungle"), encoding="utf-8") as f:
+            sizes = set(re.findall(r"(?:channel/beta|;icons)/(\d+)", f.read()))
+        self.assertEqual(sizes, {str(size) for size in [*icons.BETA_ICONS, *icons.WEEKLY_ICONS]})
+        with tempfile.TemporaryDirectory() as folder:
+            copies = [os.path.join(folder, os.path.relpath(path, icons.REPO)) for path in badged.values()]
+            for path in copies:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+            api_beta.plain_icons(folder)
+            for path, original in zip(copies, badged.values()):
+                size, height, drawn = api_beta.png.read_png(path, alpha=True)
+                self.assertEqual((size, height, drawn), icons.draw(size))
+                self.assertNotEqual(drawn, api_beta.png.read_png(original, alpha=True)[2])
 
     def test_the_tool_never_makes_an_id(self):
         with open(bs.__file__, encoding="utf-8") as f:
