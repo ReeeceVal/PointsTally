@@ -2,6 +2,7 @@
 
     Build-Api-Beta.cmd            # dist\\store\\weekly\\WeeklyPoints.iq, from the commit checked out here
     Build-Api-Beta.cmd --widget   # dist\\store\\weekly-widget\\WeeklyWidget.iq, the same for older watches
+    Build-Api-Beta.cmd --public 1.0.0   # dist\\store\\weekly-public\\WeeklyPoints.iq, for everyone (weekly-store)
 
 The app has to be tried from the store, since only a store install gets phone settings, and so a
 box to paste the Personal API key into. It isn't merged while it's on trial, and build_store.py
@@ -16,8 +17,12 @@ widget) when that file exists, since the owner's own name for it may be one the 
 The rest is build_store.py's: the ID swap, the export and the read-back of the ID from the
 finished file. The version to type is 0.3.<when the commit was made> (beta_version),
 and the watch shows the same number under Settings, Version.
-Upload Weekly Points with 'Beta App' ticked, so only the owner's account sees it. The widget's
-listing is public: leave it unticked.
+
+The store can't turn a beta listing into a public one, so --public builds Weekly Points for a second
+listing with an ID of its own ("weekly-public"): the same app and name, the plain icon, and the
+version given, from 1.0.0 up. It builds only what's merged into origin/main.
+Upload the private Weekly Points with 'Beta App' ticked, so only the owner's account sees it. The widget's
+listing and the --public one are for everyone: leave it unticked.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -25,6 +30,7 @@ Stdlib only, like the other tools. Exit code 0 means the file was built and chec
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,13 +40,18 @@ from xml.sax.saxutils import escape
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_store as bs  # noqa: E402
+import launcher_icon  # noqa: E402
+import png  # noqa: E402  (tools/screens, on the path through launcher_icon)
 
 # The build's channel (tools/gen_shared.py), and its listing in app_ids.json.
 CHANNEL = "api"
 FORM = "weekly"
 WIDGET = "weekly-widget"
-# Each listing's upload file and the file with the owner's name for it. Its app is in apps/<form>.
-FILES = {FORM: ("WeeklyPoints.iq", "weekly_app_name.txt"), WIDGET: ("WeeklyWidget.iq", "weekly_widget_name.txt")}
+PUBLIC = "weekly-public"
+# Each listing's upload file and the file with the owner's name for it. Its app is in apps/<form>,
+# but the public listing's, which is Weekly Points again.
+FILES = {FORM: ("WeeklyPoints.iq", "weekly_app_name.txt"), WIDGET: ("WeeklyWidget.iq", "weekly_widget_name.txt"),
+         PUBLIC: ("WeeklyPoints.iq", "weekly_app_name.txt")}
 # Both apps take their name from Weekly Points' strings.
 STRINGS = os.path.join("apps", "weekly", "resources", "strings", "strings.xml")
 REPO_NAME = ">Weekly Points</string>"
@@ -86,6 +97,24 @@ def beta_version(*committed):
     return f"0.3.{number}"
 
 
+def check_public(version):
+    """Refuses a public build whose version isn't x.y.z from 1.0.0 up (0.x is the private beta's), or
+    whose commit isn't merged."""
+    if not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", version):
+        raise bs.StoreError(f"a public version is x.y.z from 1.0.0 up, not {version}.")
+    if bs.run_git("fetch", "--quiet", "origin", "main")[0]:
+        raise bs.StoreError("couldn't fetch origin/main, so the commit can't be checked against it.")
+    if bs.run_git("merge-base", "--is-ancestor", "HEAD", "origin/main")[0]:
+        raise bs.StoreError("this commit isn't merged into origin/main, and a public build is.")
+
+
+def plain_icons(source):
+    """Draws the plain icon over every BETA-badged one in the copy at `source`, so the jungle's paths stay."""
+    for size, path in [*launcher_icon.BETA_ICONS.items(), *launcher_icon.WEEKLY_ICONS.items()]:
+        png.write_png(os.path.join(source, os.path.relpath(path, launcher_icon.REPO)), *launcher_icon.draw(size),
+                      alpha=True)
+
+
 def edit(path, change):
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
@@ -93,11 +122,12 @@ def edit(path, change):
         f.write(change(text))
 
 
-def build(form=FORM, key=bs.KEY):
-    """Builds the file and returns its path. Raises bs.StoreError on any refusal or failure."""
+def build(form=FORM, key=bs.KEY, version=None):
+    """Builds the file and returns its path. Only the public listing takes a `version`; the others'
+    comes from the commit. Raises bs.StoreError on any refusal or failure."""
     file, name_file = FILES[form]
     out = os.path.join(bs.OUT_DIR, form, file)
-    app = os.path.join("apps", form)
+    app = os.path.join("apps", FORM if form == PUBLIC else form)
     name = own_name(os.path.join(NAME_DIR, name_file))
     if os.path.exists(out):
         os.remove(out)
@@ -107,8 +137,11 @@ def build(form=FORM, key=bs.KEY):
         raise bs.StoreError(f"the developer key isn't at {key}.")
     app_id = read_api_id(form=form)
     commit = bs.git("rev-parse", "HEAD").strip()
-    version = beta_version(*map(int, bs.git("log", "--first-parent", "--reverse", "--since=2026-12-01T00:00:00Z",
-                                            "--format=%ct", commit).split()))
+    if form == PUBLIC:
+        check_public(version)
+    else:
+        version = beta_version(*map(int, bs.git("log", "--first-parent", "--reverse", "--since=2026-12-01T00:00:00Z",
+                                                "--format=%ct", commit).split()))
     temp = tempfile.mkdtemp(prefix="pointtally_api_")
     source = os.path.join(temp, "src")
     checked = False
@@ -122,6 +155,8 @@ def build(form=FORM, key=bs.KEY):
         if form == WIDGET and subprocess.run([sys.executable, os.path.join(source, "tools", "gen_weekly_light.py")],
                                              cwd=source, check=False).returncode != 0:
             raise bs.StoreError("tools/gen_weekly_light.py failed (see above).")
+        if form == PUBLIC:
+            plain_icons(source)
         edit(os.path.join(source, app, "manifest.xml"), lambda text: bs.swap_id(text, app_id))
         jungle = os.path.join(source, app, "monkey.jungle")
         edit(os.path.join(source, STRINGS), lambda text: named(text, name))
@@ -147,7 +182,7 @@ def build(form=FORM, key=bs.KEY):
     print(f"  Version to type into the upload form: {version}")
     if name is None:
         print(f"  It keeps the repo's name: there's none in {os.path.join(NAME_DIR, name_file)}.")
-    if form == WIDGET:
+    if form in (WIDGET, PUBLIC):
         print("  Its own listing, which is public: leave 'Beta App' unticked.")
     else:
         print("  Its own listing, never the daily beta's. Tick 'Beta App' when uploading it.")
@@ -157,9 +192,12 @@ def build(form=FORM, key=bs.KEY):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--widget", action="store_true", help="the build for older watches (weekly-widget)")
+    parser.add_argument("--public", metavar="VERSION", help="the build for the public listing, like 1.0.0 (weekly-store)")
     args = parser.parse_args(argv)
+    if args.widget and args.public:
+        parser.error("--widget and --public are two listings: build one at a time")
     try:
-        build(WIDGET if args.widget else FORM)
+        build(WIDGET if args.widget else PUBLIC if args.public else FORM, version=args.public)
     except bs.StoreError as error:
         print(f"Build-Api-Beta: {error}", file=sys.stderr)
         return 1
