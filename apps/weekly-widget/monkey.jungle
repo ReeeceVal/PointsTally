@@ -14,7 +14,7 @@ amoled = ../glance/palette/amoled;../weekly/screen/amoled
 mip = ../glance/palette/mip;../weekly/screen/mip
 base.sourcePath = $(full);$(mip)
 # The launcher icon, with no BETA badge since the listing is public, in each watch's own size, or the compiler scales it; most take 40 pixels.
-resources = ../glance/resources;../weekly/resources
+resources = ../glance/resources;../weekly/resources;resources
 base.resourcePath = $(resources);../glance/icons/40
 venu.sourcePath = $(full);$(amoled)
 venud.sourcePath = $(full);$(amoled)
