@@ -40,8 +40,8 @@ from xml.sax.saxutils import escape
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_store as bs  # noqa: E402
-import launcher_icon  # noqa: E402
-import png  # noqa: E402  (tools/screens, on the path through launcher_icon)
+import rings_icon  # noqa: E402
+import png  # noqa: E402  (tools/screens, on the path through rings_icon)
 
 # The build's channel (tools/gen_shared.py), and its listing in app_ids.json.
 CHANNEL = "api"
@@ -118,9 +118,8 @@ def check_public(version):
 
 def plain_icons(source):
     """Draws the plain icon over every BETA-badged one in the copy at `source`, so the jungle's paths stay."""
-    for size, path in [*launcher_icon.BETA_ICONS.items(), *launcher_icon.WEEKLY_ICONS.items()]:
-        png.write_png(os.path.join(source, os.path.relpath(path, launcher_icon.REPO)), *launcher_icon.draw(size),
-                      alpha=True)
+    for size, path in rings_icon.WEEKLY_ICONS.items():
+        png.write_png(os.path.join(source, os.path.relpath(path, rings_icon.REPO)), *rings_icon.draw(size), alpha=True)
 
 
 def edit(path, change):

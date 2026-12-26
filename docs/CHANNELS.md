@@ -52,6 +52,8 @@ private Weekly Points on a public listing, since the store can't turn a beta pub
 `Build-Api-Beta.cmd --public 2.0.0` builds `dist\store\weekly-public\WeeklyPoints.iq` from a commit
 on main, with the plain icon. Its versions start at 2.0.0 (the owner's choice), typed in by hand: the last number for fixes, the
 middle one for features. The private listing stays on 0.3.x, so a log's version says which it is.
+These three have an icon of their own, two rings for sleep and exercise (`tools/store/rings_icon.py`).
+The store's is `tools/store/assets/weekly-icon.png`, and the private listing's `weekly-icon-beta.png`.
 
 ## Rules for agents
 

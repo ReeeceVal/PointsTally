@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(HERE, "store"))
 sys.path.insert(0, os.path.join(HERE, "screens"))
 import assets  # noqa: E402
 import launcher_icon  # noqa: E402
+import rings_icon  # noqa: E402
 import png  # noqa: E402
 
 KB = 1024
@@ -122,8 +123,7 @@ class Drawing(unittest.TestCase):
     def test_badged_icons_match_the_committed_ones(self):
         # dev-channel and beta-badge: the dev build's and the store beta's icons.
         for icons, drawing, flag in ((launcher_icon.DEV_ICONS, launcher_icon.draw_dev, "--dev"),
-                                     (launcher_icon.BETA_ICONS, launcher_icon.draw_beta, "--beta"),
-                                     (launcher_icon.WEEKLY_ICONS, launcher_icon.draw_beta, "--beta")):
+                                     (launcher_icon.BETA_ICONS, launcher_icon.draw_beta, "--beta")):
             for size, file in icons.items():
                 self.assertEqual(png.read_png(file, alpha=True), drawing(size),
                                  f"run py tools/store/launcher_icon.py {flag} to rewrite {file}")
@@ -133,10 +133,28 @@ class Drawing(unittest.TestCase):
         self.assertTrue(all(c % 85 == 0 for c in launcher_icon.BETA_BADGE), "outside the 64-colour palette")
         r, g, b = launcher_icon.BETA_BADGE
         self.assertGreater(g, max(r, b))
-        for size in (*launcher_icon.BETA_ICONS, *launcher_icon.WEEKLY_ICONS):
+        for size in (*launcher_icon.BETA_ICONS, *rings_icon.WEEKLY_ICONS):
             pixels = launcher_icon.badge_pixels(size, "beta")
             self.assertTrue(all(0 <= x < size and 0 <= y < size for x, y in pixels), size)
             self.assertIn(launcher_icon.BADGE_INK, pixels.values())
+
+    def test_the_rings_match_the_committed_icons(self):
+        # new-logo: Weekly Points' and its widget's icons, on the watch and in the store.
+        for file, drawing, alpha in rings_icon.icon_files():
+            self.assertEqual(png.read_png(file, alpha=alpha), drawing(),
+                             f"run py tools/store/rings_icon.py --write to rewrite {file}")
+
+    def test_the_sleep_ring_ends_further_round_than_the_exercise_ring(self):
+        self.assertGreater(rings_icon.SLEEP[0], rings_icon.EXERCISE[0])
+        self.assertGreater(rings_icon.SLEEP[1], rings_icon.EXERCISE[1])
+
+    def test_only_the_store_icon_has_the_running_man_and_the_moon(self):
+        size, _, watch = rings_icon.draw(60)
+        self.assertEqual(watch[(30 * size + 30) * 4 + 3], 0, "the middle is empty on the watch")
+        size, _, store = rings_icon.draw(100, rings_icon.BACKGROUND, detail=True)
+        for x, y, colour in ((42, 44, rings_icon.RUNNER_COLOUR), (55, 60, rings_icon.MOON_COLOUR)):
+            i = (y * size + x) * 3
+            self.assertEqual(store[i:i + 3], bytes(colour))
 
     def test_watch_icon_matches_the_committed_one_and_draws_the_ring(self):
         icon = assets.watch_icon()

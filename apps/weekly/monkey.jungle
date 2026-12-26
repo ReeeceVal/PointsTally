@@ -2,7 +2,7 @@ project.manifest = manifest.xml
 
 # Weekly Points (weekly-app) shares the rules (gen/shared, tools/gen_shared.py's annotated
 # copies) and the glance app's colours and marks, and nothing else of the glance app's code: no
-# rebuild, no heart-rate questions, no journal. Its icons and most of its words are the glance
+# rebuild, no heart-rate questions, no journal. Most of its words are the glance
 # app's, with its own on top (the later resource path wins), and so are its properties, which the
 # shared rules read. Its phone settings are its own: it has no max heart rate override.
 sources = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;source;test;../../shared/test
@@ -15,24 +15,24 @@ round-280x280.sourcePath = $(sources);../glance/palette/mip;screen/mip
 # Its real hands lie over the screen (#261).
 instinctcrossoveramoled.sourcePath = $(sources);../glance/palette/amoled;screen/hands
 # The launcher icon in each watch's own size, or the compiler scales it (tools/watches/check.py
-# fails on that): the glance app's badged ones, and the sizes only this app needs from icons/.
+# fails on that): its own two rings with the BETA badge, drawn by tools/store/rings_icon.py.
 resources = ../glance/resources/drawables;../glance/resources/strings;../glance/resources/settings/properties.xml;resources
-base.resourcePath = $(resources);../glance/channel/beta/56
-round-218x218.resourcePath = $(resources);../glance/channel/beta/40
-round-240x240.resourcePath = $(resources);../glance/channel/beta/40
-round-260x260.resourcePath = $(resources);../glance/channel/beta/40
-round-280x280.resourcePath = $(resources);../glance/channel/beta/40
+base.resourcePath = $(resources);icons/56
+round-218x218.resourcePath = $(resources);icons/40
+round-240x240.resourcePath = $(resources);icons/40
+round-260x260.resourcePath = $(resources);icons/40
+round-280x280.resourcePath = $(resources);icons/40
 instinctcrossoveramoled.resourcePath = $(resources);icons/38
-venusq2.resourcePath = $(resources);../glance/channel/beta/40
-venusq2m.resourcePath = $(resources);../glance/channel/beta/40
-fr165.resourcePath = $(resources);../glance/channel/beta/54
-fr165m.resourcePath = $(resources);../glance/channel/beta/54
-fr170.resourcePath = $(resources);../glance/channel/beta/54
-fr170m.resourcePath = $(resources);../glance/channel/beta/54
-fr57042mm.resourcePath = $(resources);../glance/channel/beta/54
-fr70.resourcePath = $(resources);../glance/channel/beta/54
-venu441mm.resourcePath = $(resources);../glance/channel/beta/54
-vivoactive6.resourcePath = $(resources);../glance/channel/beta/54
+venusq2.resourcePath = $(resources);icons/40
+venusq2m.resourcePath = $(resources);icons/40
+fr165.resourcePath = $(resources);icons/54
+fr165m.resourcePath = $(resources);icons/54
+fr170.resourcePath = $(resources);icons/54
+fr170m.resourcePath = $(resources);icons/54
+fr57042mm.resourcePath = $(resources);icons/54
+fr70.resourcePath = $(resources);icons/54
+venu441mm.resourcePath = $(resources);icons/54
+vivoactive6.resourcePath = $(resources);icons/54
 approachs7042mm.resourcePath = $(resources);icons/60
 d2mach1.resourcePath = $(resources);icons/60
 descentg2.resourcePath = $(resources);icons/60

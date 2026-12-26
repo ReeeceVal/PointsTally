@@ -3,7 +3,7 @@
     py tools/store/launcher_icon.py            # says whether the launcher icons match this drawing
     py tools/store/launcher_icon.py --write    # rewrites the launcher icons in apps/glance
     py tools/store/launcher_icon.py --dev      # rewrites only the dev build's badged copies
-    py tools/store/launcher_icon.py --beta     # rewrites only the store beta's badged copies, Weekly Points' too
+    py tools/store/launcher_icon.py --beta     # rewrites only the store beta's badged copies
 
 The icon is a ring that fills from the top (pink, then purple, then blue) with an arrowhead at
 its end, and four tally bars struck through by a diagonal. The shapes below are measured from
@@ -42,14 +42,6 @@ LAUNCHER_ICONS = {
 DEV_ICONS = {size: os.path.join(GLANCE, "channel", "dev", str(size), "launcher_icon.png") for size in LAUNCHER_ICONS}
 # The store beta's badged copies (beta-badge).
 BETA_ICONS = {size: os.path.join(GLANCE, "channel", "beta", str(size), "launcher_icon.png") for size in LAUNCHER_ICONS}
-# Weekly Points' badged copies in the sizes only it needs (#022); it takes the rest from BETA_ICONS.
-WEEKLY_ICONS = {size: os.path.join(REPO, "apps", "weekly", "icons", str(size), "launcher_icon.png")
-                for size in (38, 60, 61, 65, 70)}
-# The sizes only the older watches need (weekly-widget), plain: that listing is public.
-WIDGET_ICONS = {size: os.path.join(REPO, "apps", "weekly-widget", "icons", str(size), "launcher_icon.png")
-                for size in (30, 35, 36, 60)}
-# The vivoactive 3's icon isn't square: the 33 pixel one with empty sides.
-WIDE_ICON = os.path.join(REPO, "apps", "weekly-widget", "icons", "40x33", "launcher_icon.png")
 
 DESIGN = 56.0
 CENTRE = 28.0
@@ -276,10 +268,9 @@ def draw_beta(size):
 
 
 def draw_badged(size, channel):
-    """A channel's icon: the watch's launcher icon of that size, as it is on disk (or drawn, in a
-    size only Weekly Points has), with the channel's badge over its bottom-right corner (RGBA)."""
-    file = LAUNCHER_ICONS.get(size)
-    width, height, data = png.read_png(file, alpha=True) if file else draw(size)
+    """A channel's icon: the watch's launcher icon of that size, as it is on disk, with
+    the channel's badge over its bottom-right corner (RGBA)."""
+    width, height, data = png.read_png(LAUNCHER_ICONS[size], alpha=True)
     if (width, height) != (size, size):
         # The badge is placed for this size: on another, it would land in the wrong pixels.
         raise ValueError(f"{os.path.relpath(LAUNCHER_ICONS[size], REPO)} is {width} x {height} px, "
@@ -291,25 +282,16 @@ def draw_badged(size, channel):
     return width, height, bytes(out)
 
 
-def draw_wide(_size=None):
-    """The vivoactive 3's 40 x 33 icon: the 33 pixel one, with empty sides."""
-    side, height, data = draw(33)
-    left, right = bytes(3 * 4), bytes(4 * 4)
-    return 40, height, b"".join(left + data[y * side * 4:(y + 1) * side * 4] + right for y in range(height))
-
-
 def icon_files():
     """(path, the drawing it should hold) for every launcher icon, the dev build's and the beta's too."""
     return ([(path, lambda size=size: draw(size)) for size, path in LAUNCHER_ICONS.items()] +
             [(path, lambda size=size: draw_dev(size)) for size, path in DEV_ICONS.items()] +
-            [(path, lambda size=size: draw_beta(size)) for size, path in {**BETA_ICONS, **WEEKLY_ICONS}.items()] +
-            [(path, lambda size=size: draw(size)) for size, path in WIDGET_ICONS.items()] +
-            [(WIDE_ICON, draw_wide)])
+            [(path, lambda size=size: draw_beta(size)) for size, path in BETA_ICONS.items()])
 
 
 def main(argv):
     badged = [(icons, drawing) for flag, icons, drawing in
-              (("--dev", DEV_ICONS, draw_dev), ("--beta", {**BETA_ICONS, **WEEKLY_ICONS}, draw_beta))
+              (("--dev", DEV_ICONS, draw_dev), ("--beta", BETA_ICONS, draw_beta))
               if flag in argv]
     for icons, drawing in badged:
         for size, path in icons.items():
