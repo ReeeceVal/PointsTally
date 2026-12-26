@@ -282,20 +282,21 @@ class WeeklyGlance extends WatchUi.GlanceView {
     private function moon(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
         var points = [] as Array<Graphics.Point2D>;
         for (var i = 0; i <= 10; i++) {
-            arcPoint(points, x, y, r, 15 + i * 24);
+            arcPoint(points, x, y, r, 20 + i * 23);
         }
-        // The tips are 120 degrees apart, so the same radius from this centre passes through both.
-        var off = r * 0.707;
-        for (var i = 0; i <= 6; i++) {
-            arcPoint(points, x + off, y - off, r, 195 - i * 20);
+        // The tips are 130 degrees apart, so the same radius from this centre passes through both.
+        var off = r * 0.6;
+        for (var i = 0; i <= 5; i++) {
+            arcPoint(points, x + off, y - off, r, 200 - i * 26);
         }
         dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon(points);
     }
 
-    //! Adds the point `degrees` clockwise from the right on a circle.
+    //! Adds the point `degrees` clockwise from the right on a circle, on the nearest pixel: fillPolygon
+    //! drops the fractions, which flattened the crescent's lower right on small glances.
     private function arcPoint(points as Array<Graphics.Point2D>, x as Numeric, y as Numeric, r as Number, degrees as Number) as Void {
         var a = Math.toRadians(degrees);
-        points.add([x + r * Math.cos(a), y + r * Math.sin(a)] as Graphics.Point2D);
+        points.add([Math.round(x + r * Math.cos(a)), Math.round(y + r * Math.sin(a))] as Graphics.Point2D);
     }
 }
