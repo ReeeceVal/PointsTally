@@ -117,28 +117,36 @@ def commit(root=REPO_ROOT):
     return sha + ("-dirty" if dirty else "") if sha else "unknown"
 
 
-def build_text(channel, sha):
+def build_text(channel, sha, number=None):
     """Build.mc for one channel: dev logs "+dev.<sha>" and shows " dev <sha>"; beta and release
     log "+beta" / "+release" and show the version plain. The API beta (build_api_beta.py) comes
     from a commit, not a tag, so it names it as dev does. On the watch a dirty build's "-dirty" is
-    a "*", so the Version row stays as long as the one checked on the VA5 (1.0.1 dev bdc4775)."""
+    a "*", so the Version row stays as long as the one checked on the VA5 (1.0.1 dev bdc4775).
+    `number` is the store's version of an API beta (build_api_beta.py). The Version row then shows
+    just that, so it matches the store page, and the log keeps the commit beside it."""
     if channel not in CHANNELS:
         raise ValueError(f"channel must be one of {', '.join(CHANNELS)}, not {channel!r}")
     from_commit = channel in ("dev", "api")
     logged = f"+{channel}.{sha}" if from_commit else f"+{channel}"
     shown = f" {channel} {sha.replace('-dirty', '*')}" if from_commit else ""
+    if number:
+        if channel != "api" or not re.fullmatch(r"\d+\.\d+\.\d+", number):
+            raise ValueError(f"only an API beta takes a store version, like 0.3.3577, not {channel} {number!r}")
+        return BUILD_TEMPLATE.replace("Version.VERSION", '"{number}"').format(
+            channel=channel, commit=sha, name=NAMES[channel], logged=logged, shown="",
+            version_example=number + logged, number=number)
     return BUILD_TEMPLATE.format(channel=channel, commit=sha, name=NAMES[channel], logged=logged,
                                  shown=shown, version_example="1.0.1" + logged)
 
 
-def write(check=False, channel="dev"):
+def write(check=False, channel="dev", number=None):
     """Writes (or checks) every generated copy, and (unless checking) Build.mc for `channel`.
     Returns the list of stale or written files."""
     if not check:
         os.makedirs(GEN_DIR, exist_ok=True)
     changed = []
     if not check:
-        want = build_text(channel, commit())
+        want = build_text(channel, commit(), number)
         path = os.path.join(GEN_DIR, BUILD_FILE)
         have = None
         if os.path.exists(path):
@@ -176,8 +184,10 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true", help="only report whether the copies are stale")
     ap.add_argument("--channel", choices=CHANNELS, default="dev",
                     help="which build Build.mc says this is (default dev; Build-Store.cmd passes beta or release)")
+    ap.add_argument("--number",
+                    help="the store's version of an API beta, for its Version row (build_api_beta.py passes it)")
     args = ap.parse_args(argv)
-    changed = write(check=args.check, channel=args.channel)
+    changed = write(check=args.check, channel=args.channel, number=args.number)
     where = os.path.relpath(GEN_DIR, REPO_ROOT)
     if args.check:
         if changed:

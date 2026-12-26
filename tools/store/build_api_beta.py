@@ -14,7 +14,8 @@ widget) when that file exists, since the owner's own name for it may be one the 
 (D-042); else it's the repo's.
 
 The rest is build_store.py's: the ID swap, the export and the read-back of the ID from the
-finished file. The version to type is 0.3.<when the commit was made> (beta_version).
+finished file. The version to type is 0.3.<when the commit was made> (beta_version),
+and the watch shows the same number under Settings, Version.
 Upload Weekly Points with 'Beta App' ticked, so only the owner's account sees it. The widget's
 listing is public: leave it unticked.
 
@@ -75,10 +76,14 @@ def named(text, name):
     return text.replace(REPO_NAME, f">{escape(name)}</string>") if name else text
 
 
-def beta_version(committed):
-    """0.3.<ten-minute steps from 1 December 2026 to the commit>. Counting commits would go back
-    down when a branch is squash-merged."""
-    return f"0.3.{(committed - 1796083200) // 600}"
+def beta_version(*committed):
+    """0.3.<ten-minute steps from 1 December 2026 to the commit>, from the commit times, oldest
+    first. Counting commits would go back down when a branch is squash-merged. A commit in the same
+    step as the one before it takes the next number, since the number is all the watch shows."""
+    number = -1
+    for time in committed:
+        number = max((time - 1796083200) // 600, number + 1)
+    return f"0.3.{number}"
 
 
 def edit(path, change):
@@ -102,7 +107,8 @@ def build(form=FORM, key=bs.KEY):
         raise bs.StoreError(f"the developer key isn't at {key}.")
     app_id = read_api_id(form=form)
     commit = bs.git("rev-parse", "HEAD").strip()
-    version = beta_version(int(bs.git("show", "-s", "--format=%ct", commit)))
+    version = beta_version(*map(int, bs.git("log", "--first-parent", "--reverse", "--since=2026-12-01T00:00:00Z",
+                                            "--format=%ct", commit).split()))
     temp = tempfile.mkdtemp(prefix="pointtally_api_")
     source = os.path.join(temp, "src")
     checked = False
@@ -110,7 +116,7 @@ def build(form=FORM, key=bs.KEY):
         bs.git("worktree", "add", "--detach", "--quiet", source, commit)
         gen_shared = os.path.join(source, "tools", "gen_shared.py")
         # Before the edits below, so Build.mc's commit isn't marked dirty.
-        if subprocess.run([sys.executable, gen_shared, "--channel", CHANNEL], cwd=source,
+        if subprocess.run([sys.executable, gen_shared, "--channel", CHANNEL, "--number", version], cwd=source,
                           stdout=subprocess.DEVNULL, check=False).returncode != 0:
             raise bs.StoreError("tools/gen_shared.py failed (see above).")
         if form == WIDGET and subprocess.run([sys.executable, os.path.join(source, "tools", "gen_weekly_light.py")],

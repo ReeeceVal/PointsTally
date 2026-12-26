@@ -953,6 +953,12 @@ class BuildStoreTest(unittest.TestCase):
     def test_the_api_betas_version_rises_with_time(self):
         self.assertEqual(api_beta.beta_version(1796083200 + 6000), "0.3.10")
 
+    def test_two_api_betas_never_share_a_version(self):
+        start = 1796083200
+        times = [start + 6000, start + 6010, start + 6020, start + 6700, start + 12000]
+        self.assertEqual([api_beta.beta_version(*times[:n]) for n in range(1, 6)],
+                         ["0.3.10", "0.3.11", "0.3.12", "0.3.13", "0.3.20"])
+
     def test_the_tool_never_makes_an_id(self):
         with open(bs.__file__, encoding="utf-8") as f:
             source = f.read()
