@@ -1,13 +1,15 @@
 BUILD SUCCESSFUL
-capture: 9 screens in 13.5 s
+simrun: the app hadn't started after 3 s
+capture: 9 screens in 16.9 s
 BUILD SUCCESSFUL
-capture: 9 screens in 13.5 s
+capture: 9 screens in 13.8 s
 BUILD SUCCESSFUL
-capture: 9 screens in 13.6 s
+capture: 9 screens in 13.8 s
 BUILD SUCCESSFUL
-capture: 9 screens in 13.5 s
+simrun: the app hadn't started after 3 s
+capture: 9 screens in 16.9 s
 BUILD SUCCESSFUL
-capture: 9 screens in 13.6 s
+capture: 9 screens in 13.8 s
 watch-add.png: (588, 897), screen centre (293.0, 433.0)
 watch-days.png: (588, 897), screen centre (293.0, 433.0)
 watch-glance.png: (588, 897), screen centre (293.0, 433.0)
