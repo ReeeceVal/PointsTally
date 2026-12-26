@@ -15,13 +15,17 @@
 
 ## Changes
 
-- Reaching 5,000 or 10,000 steps alerts within moments, with the points gained.
-- Finishing a workout alerts within moments: "About +100 points", with its length.
+- Reaching 5,000 or 10,000 steps alerts within moments: "Steps: 50 points".
+- Finishing a workout alerts within moments: "45 min: est. 200 pts", then "142 bpm (75%)".
+- Every alert ends with the week's new total out of the goal: "Week: 300 / 700",
+  after an empty line unless the news takes three lines. An app can't pin text to the bottom.
 - The estimate counts in your total at once, drawn as hollow blocks.
 - The app asks Garmin 5, 10 and 15 minutes later, instead of up to 30.
 - Garmin's figure always replaces the estimate.
-- You hear again only if Garmin's points differ, or reach your goal.
-- No questions, ever, and no alert for a workout that adds nothing.
+- You hear again only if Garmin changes your total ("Corrected higher" or "Corrected lower", with its
+  own minutes and heart rate), or you reach your goal.
+- No questions, ever. A workout worth points that adds none to its day says "Still 300 / 700".
+- Steps that pass a tier as a workout ends, and beat it, are told first, then the workout.
 - The watch logs every alert and estimate; a report compares them with Garmin.
 
 ## Your call
@@ -30,7 +34,10 @@
 2. Can an estimate turn the goal green? **Default:** no, only Garmin's figures.
 3. Do today's steps count at once? **Default:** yes, whichever is higher, watch or Garmin.
 4. Too little heart rate to estimate? **Default:** stay silent; Garmin's alert follows.
-5. One switch or two? **Default:** the one Alerts switch covers both.
+5. One switch or two? **Decided (26 Dec):** one for exercise, which covers both and the goal, and one for sleep.
+6. What does an alert say? **Decided (26 Dec):** the week's new total and goal, never "+150", which was
+   unclear when a workout replaced that day's steps. Its heading is "Exercise Goal" or "Sleep Goal"
+   after the first word of the app's own name, not the app's name.
 
 ## Not doing
 
@@ -59,7 +66,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 
 - [ ] A step tier that raises the day alerts once, at the tier (unit test, on the watch).
 - [ ] A sync that later brings those same steps doesn't alert again (unit test).
-- [ ] A finished workout that raises the day alerts once with "About" (unit test, on the watch).
+- [ ] A finished workout worth points alerts once with "est." (unit test, on the watch).
 - [ ] Garmin's matching activity is silent when the points agree and alerts when they don't (unit test).
 - [ ] An estimate counts in the total, drawn hollow, until Garmin's row comes (unit test, simulator).
 - [x] Only Garmin's figures reach the goal, in the alert and in green (unit test).
@@ -118,7 +125,7 @@ Everything below is for the agent building this; the user doesn't need to read i
 ### Existing paths this mirrors
 
 - The glance app's `StepAlert` (told once a tier, silent when it adds nothing or the app is open,
-  marked while alerts are off) and `Alerts.workouts` (the gain over the rest of the day).
+  marked while alerts are off) and `Alerts.workouts`, but with the week's total, not the gain.
 - `Rebuild.readHistory` walks oldest first, at most 400. Without its jobs, journal or bands.
 - A manual entry's and a goal's silent `Alert.check`, which also marks today's step tier.
 

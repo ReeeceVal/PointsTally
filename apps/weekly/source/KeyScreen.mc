@@ -66,24 +66,76 @@ module KeyCode {
     }
 }
 
-//! The code to scan. The app opens on it without a Garmin key, with the week behind it, which takes
-//! its place once there's a key. The days' list opens it at any time.
+//! What to do about a missing Garmin key, then the code to scan. The app opens on the steps without a
+//! key, with the week behind them, which takes their place once there's a key. The settings open the
+//! code at any time.
 class KeyScreen extends WatchUi.View {
 
-    //! The week to go on to, or null when the days' list opened this.
+    //! The week to go on to, or null when the settings opened this.
     private var _week as WeekScreen?;
     private var _left as Boolean = false;
     //! What sending the guide came to, where the watch has no toasts.
     private var _said as String? = null;
+    //! Whether it still shows the steps, not the code.
+    private var _steps as Boolean;
+    //! Whether it's on top, not under the first open's questions.
+    private var _shown as Boolean = false;
 
     public function initialize(week as WeekScreen?) {
         View.initialize();
         _week = week;
+        _steps = week != null;
+    }
+
+    //! From the steps on to the code. Returns whether they were on show.
+    function next() as Boolean {
+        var steps = _steps;
+        _steps = false;
+        WatchUi.requestUpdate();
+        return steps;
+    }
+
+    //! Why there's nothing yet and what to do, in lines short enough for every watch.
+    private function drawSteps(dc as Graphics.Dc) as Void {
+        var small = [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
+        Page.line(dc, 17, [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, "Garmin key needed", Palette.PENDING);
+        Page.line(dc, 30, small, Screen.SCANS ? "1. Scan the QR code" : "1. Open the key guide", Graphics.COLOR_WHITE);
+        Page.line(dc, 40, small, "or see our store page", Palette.DIM);
+        Page.line(dc, 52, small, "2. Create your key", Graphics.COLOR_WHITE);
+        Page.line(dc, 64, small, "3. Paste it in this app's", Graphics.COLOR_WHITE);
+        Page.line(dc, 74, small, "phone settings", Graphics.COLOR_WHITE);
+        var touch = System.getDeviceSettings().isTouchScreen;
+        Page.line(dc, 88, small, touch ? "Tap to go on" : "Press Start", Palette.DIM);
+        Page.startMark(dc, 14);
+    }
+
+    //! The first open's questions come before the code. A key can arrive while they're asked.
+    public function onShow() as Void {
+        _shown = true;
+        var week = _week;
+        if (week != null && !FirstOpen.start(week)) {
+            keyed();
+        }
+    }
+
+    public function onHide() as Void {
+        _shown = false;
+    }
+
+    //! On to the week if there's a key by now, unless something lies over this: then onShow does it.
+    function keyed() as Void {
+        if (_shown && _week != null && Data.key() != null) {
+            leave();
+        }
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        if (_steps) {
+            drawSteps(dc);
+            return;
+        }
         var card = KeyCode.draw(dc);
         // Close to the card, where a round screen is widest.
         var off = card / 2 + Page.scaled(dc, 16) + dc.getFontHeight(Graphics.FONT_XTINY) * Page.LETTERS / 200;
@@ -98,7 +150,7 @@ class KeyScreen extends WatchUi.View {
         Page.startMark(dc, 14);
     }
 
-    //! On to the week, or back to the list, once: the settings can change after the user has left.
+    //! On to the week, or back to the settings, once: the settings can change after the user has left.
     function leave() as Void {
         if (_left) {
             return;
@@ -143,7 +195,9 @@ class KeyInput extends WatchUi.BehaviorDelegate {
     }
 
     public function onSelect() as Boolean {
-        _screen.send();
+        if (!_screen.next()) {
+            _screen.send();
+        }
         return true;
     }
 
@@ -156,7 +210,7 @@ class KeyInput extends WatchUi.BehaviorDelegate {
     }
 
     public function onNextPage() as Boolean {
-        return onBack();
+        return _screen.next() || onBack();
     }
 
     public function onBack() as Boolean {

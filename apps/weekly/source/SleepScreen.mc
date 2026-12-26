@@ -143,7 +143,8 @@ class SleepInput extends WatchUi.BehaviorDelegate {
     }
 }
 
-//! Update now, this week's nights, newest first, then last week's total and nights.
+//! Update now, this week's nights, newest first, then last week's total and nights, then the
+//! settings.
 class NightsMenu extends WatchUi.Menu2 {
 
     public function initialize(screen as SleepScreen) {
@@ -151,7 +152,7 @@ class NightsMenu extends WatchUi.Menu2 {
         addItem(new WatchUi.MenuItem("Update now", screen.status(), :update, null));
         for (var age = 0; age < 2; age++) {
             if (age == 1) {
-                addItem(new WatchUi.MenuItem("Last week: about " + SleepScore.total(screen.scores[1]),
+                addItem(new WatchUi.MenuItem("Last week: " + SleepScore.total(screen.scores[1]),
                     "of " + screen.goals[1] + " points", :week, null));
             }
             for (var i = 6; i >= 0; i--) {
@@ -161,11 +162,12 @@ class NightsMenu extends WatchUi.Menu2 {
                 }
                 var score = screen.scores[age][i];
                 var row = Nights.on(screen.rows, day);
-                addItem(new WatchUi.MenuItem(nightName(day) + (score >= 0 ? ": about " + score : ": no score"),
+                addItem(new WatchUi.MenuItem(nightName(day) + (score >= 0 ? ": " + score : ": no score"),
                     row != null && score >= 0 ? clock(row[Nights.N_BED] / 60) + ", " + length(row) : screen.gap(day),
                     row != null && score >= 0 ? day : :gap, null));
             }
         }
+        addItem(SettingsMenu.row());
     }
 
     //! Minutes as N_BED counts them, as "23:15".
@@ -193,6 +195,10 @@ class NightsInput extends WatchUi.Menu2InputDelegate {
         if (day == :update) {
             _screen.week.sync();
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            return;
+        }
+        if (day == :settings) {
+            SettingsMenu.open(_screen.week, true);
             return;
         }
         var row = day instanceof Number ? Nights.on(_screen.rows, day) : null;
@@ -235,7 +241,7 @@ class NightView extends WatchUi.View {
         var left = (dc.getWidth() - side) / 2 + side * 13 / 100;
         var right = (dc.getWidth() + side) / 2 - side * 13 / 100;
         Page.line(dc, 15, [Graphics.FONT_SMALL, Graphics.FONT_TINY, tiny] as Array<Graphics.FontDefinition>,
-            nightName(_row[Nights.N_DAY]) + ", about " + SleepScore.estimate(_row, _target), Graphics.COLOR_WHITE);
+            nightName(_row[Nights.N_DAY]) + ": " + SleepScore.estimate(_row, _target), Graphics.COLOR_WHITE);
 
         var noRem = rated[SleepScore.R_REM] < 0;
         var figures = [NightsMenu.clock(_row[Nights.N_BED] / 60), NightsMenu.length(_row),

@@ -1,4 +1,0 @@
-<strings>
-    <!-- The phone settings are Weekly Points', whose alerts these watches can't show. -->
-    <string id="AlertsTitle">Alerts (not available on this watch)</string>
-</strings>

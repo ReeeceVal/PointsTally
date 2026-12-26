@@ -67,7 +67,7 @@ class FrontView extends WatchUi.View {
         }
         var x = (dc.getWidth() - width) / 2;
         if (points) {
-            Signs.bolt(dc, x + r, y, r);
+            Signs.runner(dc, x + r, y, r);
         } else {
             Signs.moon(dc, x + r, y, r);
         }

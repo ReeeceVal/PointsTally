@@ -309,6 +309,7 @@ class Sync {
             if (Data.list(Nights.KEY_COVER).size() == 2) {
                 Data.put(Nights.KEY_ASKED, Time.now().value());
             }
+            Alert.night(_done != null);
             finish("ok", 200);
             return;
         }

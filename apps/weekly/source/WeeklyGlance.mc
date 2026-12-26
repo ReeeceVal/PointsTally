@@ -133,7 +133,7 @@ class WeeklyGlance extends WatchUi.GlanceView {
         if (most < from) {
             from = 0;
         } else {
-            bolt(dc, r, h * y[0] / 100, r);
+            runner(dc, r, h * y[0] / 100, r);
             moon(dc, r, h * y[2] / 100, r);
         }
         figure(dc, from, h * y[0] / 100, font, now[0], goal, "", colour);
@@ -244,11 +244,37 @@ class WeeklyGlance extends WatchUi.GlanceView {
         return out;
     }
 
-    //! Activity's sign, `r` its half height.
-    private function bolt(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
+    //! Exercise's sign, a running man, `r` half his height. Each line is a limb in per cent of `r`:
+    //! half its width, then the points it runs through. Discs round its joints and ends.
+    private function runner(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
+        var limbs = [
+            [17, 12, -36, -8, 14],
+            [12, 12, -38, 42, -6, 78, -20],
+            [12, 10, -40, -34, -40, -56, -4],
+            [14, -4, 14, 36, 32, 24, 86],
+            [14, -8, 14, -30, 58, -82, 60]
+        ] as Array<Array<Number>>;
+        var unit = r / 100.0;
         dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([[x + r / 3, y - r], [x - r * 2 / 3, y + r / 5], [x - r / 10, y + r / 5],
-            [x - r / 3, y + r], [x + r * 2 / 3, y - r / 5], [x + r / 10, y - r / 5]] as Array<Graphics.Point2D>);
+        dc.fillCircle(x + 36 * unit, y - 76 * unit, 23 * unit);
+        for (var i = 0; i < limbs.size(); i++) {
+            var limb = limbs[i];
+            var half = limb[0] * unit;
+            for (var j = 1; j < limb.size(); j += 2) {
+                var toX = x + limb[j] * unit;
+                var toY = y + limb[j + 1] * unit;
+                dc.fillCircle(toX, toY, half);
+                if (j > 1) {
+                    var fromX = x + limb[j - 2] * unit;
+                    var fromY = y + limb[j - 1] * unit;
+                    var angle = Math.atan2(toY - fromY, toX - fromX);
+                    var acrossX = -half * Math.sin(angle);
+                    var acrossY = half * Math.cos(angle);
+                    dc.fillPolygon([[fromX + acrossX, fromY + acrossY], [toX + acrossX, toY + acrossY],
+                        [toX - acrossX, toY - acrossY], [fromX - acrossX, fromY - acrossY]] as Array<Graphics.Point2D>);
+                }
+            }
+        }
     }
 
     //! Sleep's sign, a crescent, drawn as one shape since the glance's background isn't plain: most
@@ -256,20 +282,21 @@ class WeeklyGlance extends WatchUi.GlanceView {
     private function moon(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
         var points = [] as Array<Graphics.Point2D>;
         for (var i = 0; i <= 10; i++) {
-            arcPoint(points, x, y, r, 15 + i * 24);
+            arcPoint(points, x, y, r, 20 + i * 23);
         }
-        // The tips are 120 degrees apart, so the same radius from this centre passes through both.
-        var off = r * 0.707;
-        for (var i = 0; i <= 6; i++) {
-            arcPoint(points, x + off, y - off, r, 195 - i * 20);
+        // The tips are 130 degrees apart, so the same radius from this centre passes through both.
+        var off = r * 0.6;
+        for (var i = 0; i <= 5; i++) {
+            arcPoint(points, x + off, y - off, r, 200 - i * 26);
         }
         dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon(points);
     }
 
-    //! Adds the point `degrees` clockwise from the right on a circle.
+    //! Adds the point `degrees` clockwise from the right on a circle, on the nearest pixel: fillPolygon
+    //! drops the fractions, which flattened the crescent's lower right on small glances.
     private function arcPoint(points as Array<Graphics.Point2D>, x as Numeric, y as Numeric, r as Number, degrees as Number) as Void {
         var a = Math.toRadians(degrees);
-        points.add([x + r * Math.cos(a), y + r * Math.sin(a)] as Graphics.Point2D);
+        points.add([Math.round(x + r * Math.cos(a)), Math.round(y + r * Math.sin(a))] as Graphics.Point2D);
     }
 }

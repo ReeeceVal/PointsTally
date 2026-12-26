@@ -94,6 +94,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - A widget closes itself after a minute or two without input; everything is saved as it arrives.
 - Without a key, opening it shows Weekly Points' QR code (`KeyScreen.mc`), from the front screen as
   from a glance (`FirstPage.mc`). Watches without toasts say what a tap did in the line under the code.
+- Its phone settings are its own file: Weekly Points' without the alerts or the max heart rate override
+  (the user, 26 Dec). A setting added there must be added here. The watch's Settings menu is shared.
 - Weekly Points' menus work unchanged; Connect IQ 3 draws them white, which an app can't change.
 - Rejected: one listing for all watches (the user wants two, and a Connect IQ 3 widget can't ask
   for notifications); a separate copy of the code.

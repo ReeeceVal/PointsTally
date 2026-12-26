@@ -1,6 +1,6 @@
 """Draw the alert icons (ROADMAP recap-wording).
 
-    py tools/alert_icons.py                 # writes apps/glance/resources/drawables/alert_*.png
+    py tools/alert_icons.py                 # writes each app's resources/drawables/alert_*.png
 
 Each icon is 56x56 with transparency, the size tested on the vivoactive 5 (7 Nov). They are drawn
 at 4x and scaled down, so the edges are smooth. Run by hand on Windows: it needs Pillow and the
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SIZE = 56
 S = 4  # supersampling
-OUT = Path(__file__).resolve().parent.parent / "apps" / "glance" / "resources" / "drawables"
+APPS = Path(__file__).resolve().parent.parent / "apps"
 
 GOLD = (255, 196, 0, 255)
 RED = (235, 64, 64, 255)
@@ -21,6 +21,8 @@ GREEN = (60, 200, 110, 255)
 AMBER = (255, 160, 30, 255)
 BLUE = (70, 150, 255, 255)
 WHITE = (255, 255, 255, 255)
+PURPLE = (168, 110, 245, 255)
+TODAY = (85, 187, 255, 255)  # Palette.TODAY
 
 
 def canvas():
@@ -86,6 +88,25 @@ def calendar(ticked):
     return im
 
 
+def moon():
+    im, d = canvas()
+    d.ellipse(box(6, 6, 50, 50), fill=PURPLE)
+    d.ellipse(box(20, -2, 60, 38), fill=(0, 0, 0, 0))
+    return im
+
+
+def runner():
+    """The glance's running man (WeeklyGlance.mc), his body's outline and then his head's."""
+    im, d = canvas()
+    for outline in ([(39, 6), (82, -10), (74, -30), (45, -18), (26, -36), (26, -51), (-40, -50), (-65, -9), (-47, 1),
+                     (-28, -30), (-7, -29), (-19, 10), (-37, 46), (-82, 48), (-82, 72), (-23, 70), (-2, 28), (22, 39),
+                     (12, 83), (36, 89), (50, 25), (10, 7), (19, -15)],
+                    [(59, -69), (50, -57), (36, -52), (22, -57), (13, -69), (13, -83), (22, -95), (36, -100), (50, -95),
+                     (59, -83)]):
+        d.polygon([((28 + x * 0.26) * S, (29.5 + y * 0.26) * S) for x, y in outline], fill=TODAY)
+    return im
+
+
 ICONS = {
     "alert_steps": footprints,
     "alert_workout": heart,
@@ -93,7 +114,12 @@ ICONS = {
     "alert_goal": trophy,
     "alert_recap_met": lambda: calendar(True),
     "alert_recap_missed": lambda: calendar(False),
+    "alert_sleep": moon,
+    "alert_run": runner,
 }
+#: Only Weekly Points has sleep and the running man, its AlertWorkout; it takes the others from the
+#: glance app.
+WEEKLY = {"alert_sleep", "alert_run"}
 
 
 def draw(name):
@@ -101,9 +127,10 @@ def draw(name):
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     for name in ICONS:
-        draw(name).save(OUT / f"{name}.png")
+        out = APPS / ("weekly" if name in WEEKLY else "glance") / "resources" / "drawables"
+        out.mkdir(parents=True, exist_ok=True)
+        draw(name).save(out / f"{name}.png")
 
 
 if __name__ == "__main__":

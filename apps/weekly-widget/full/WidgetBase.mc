@@ -54,7 +54,7 @@ class WidgetBase extends Application.AppBase {
         return [new WidgetService()];
     }
 
-    //! A pasted key or a new goal, birth date or max heart rate: score again, and ask Garmin.
+    //! A pasted key or a new goal or birth date: score again, and ask Garmin.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onSettingsChanged() as Void {
         var screen = _screen;

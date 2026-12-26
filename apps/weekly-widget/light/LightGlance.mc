@@ -67,10 +67,10 @@ class LightGlance extends WatchUi.GlanceView {
             // The bar goes under the dot or hours, and over any words.
             y = [words != null ? 22 : 28, words != null ? 52 : 70, 0, 0] as Array<Number>;
         }
-        var r = h * 8 / 100;
+        var r = h / 10;
         var thick = h / 12;
         var by = h * y[0] / 100;
-        Signs.bolt(dc, r, by, r);
+        Signs.runner(dc, r, by, r);
         figure(dc, r * 2 + 4, by, font, total, goalPoints, reached ? 0x55FFAA : Graphics.COLOR_WHITE);
         var count = (goalPoints + 49) / 50;
         for (var i = 0; i < count; i++) {
