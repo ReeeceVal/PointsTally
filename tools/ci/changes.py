@@ -60,7 +60,7 @@ WORKFLOW = ".github/workflows/ci.yml"
 # also runs the screens tour and the store export.
 _GLANCE_SOURCE = ("apps/glance/", "shared/", "tools/glance_demo/", "tools/gen_shared.py")
 _WEEKLY_SOURCE = ("apps/weekly/", "apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/",
-                  "apps/glance/resources/", "apps/glance/channel/beta/", "apps/glance/gen/", "shared/", "tools/gen_shared.py")
+                  "apps/glance/resources/", "apps/glance/gen/", "shared/", "tools/gen_shared.py")
 APP_INPUTS = {
     "field": ("apps/field/", "shared/"),
     "glance": _GLANCE_SOURCE + ("tools/screens/", "tools/ci/store_export.py"),
@@ -69,7 +69,7 @@ APP_INPUTS = {
     # Weekly Points (weekly-app) takes the rules, two source files and the resources of the glance app.
     "weekly": _WEEKLY_SOURCE,
     # The same app for older watches (weekly-widget) compiles Weekly Points' own source.
-    "weekly-widget": ("apps/weekly-widget/", "apps/glance/icons/", "tools/gen_weekly_light.py") + _WEEKLY_SOURCE,
+    "weekly-widget": ("apps/weekly-widget/", "tools/gen_weekly_light.py") + _WEEKLY_SOURCE,
 }
 # The simulator jobs' own machinery, which every app runs through.
 EVERY_APP = ("tools/ci/monkeyc.sh", "tools/ci/simrun.py")

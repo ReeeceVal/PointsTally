@@ -16,7 +16,7 @@ base.sourcePath = $(full);$(mip)
 # The launcher icon, with no BETA badge since the listing is public, in each watch's own size, or the compiler scales it; most take 40 pixels.
 # Its own phone settings, resources/settings: Weekly Points' without the alerts, which these watches can't show.
 resources = ../glance/resources/drawables;../glance/resources/strings;../glance/resources/settings/properties.xml;../weekly/resources/drawables;../weekly/resources/strings;../weekly/resources/settings/properties.xml;resources
-base.resourcePath = $(resources);../glance/icons/40
+base.resourcePath = $(resources);icons/40
 venu.sourcePath = $(full);$(amoled)
 venud.sourcePath = $(full);$(amoled)
 d2air.sourcePath = $(full);$(amoled)

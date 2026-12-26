@@ -970,11 +970,11 @@ class BuildStoreTest(unittest.TestCase):
                 api_beta.check_public(bad)
 
     def test_the_public_build_has_no_badged_icon(self):
-        icons = api_beta.launcher_icon
-        badged = {**icons.BETA_ICONS, **{f"weekly {size}": path for size, path in icons.WEEKLY_ICONS.items()}}
+        icons = api_beta.rings_icon
+        badged = icons.WEEKLY_ICONS
         with open(os.path.join(bs.REPO, "apps", "weekly", "monkey.jungle"), encoding="utf-8") as f:
-            sizes = set(re.findall(r"(?:channel/beta|;icons)/(\d+)", f.read()))
-        self.assertEqual(sizes, {str(size) for size in [*icons.BETA_ICONS, *icons.WEEKLY_ICONS]})
+            sizes = set(re.findall(r";(\S*icons|\S*channel/\w+)/(\d+)", f.read()))
+        self.assertEqual(sizes, {("icons", str(size)) for size in badged})
         with tempfile.TemporaryDirectory() as folder:
             copies = [os.path.join(folder, os.path.relpath(path, icons.REPO)) for path in badged.values()]
             for path in copies:
