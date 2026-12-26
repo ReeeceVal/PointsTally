@@ -3,13 +3,13 @@
 # apps/weekly-widget/monkey.jungle, which says why.
 project.manifest = gen/manifest.xml
 
-full = ../../apps/glance/gen/shared;../../apps/glance/source/Marks.mc;../../apps/glance/source/Palette.mc;../../apps/weekly/source/Data.mc;../../apps/weekly/source/DaysMenu.mc;../../apps/weekly/source/Goals.mc;../../apps/weekly/source/KeyScreen.mc;../../apps/weekly/source/Live.mc;../../apps/weekly/source/Nights.mc;../../apps/weekly/source/Page.mc;../../apps/weekly/source/Reply.mc;../../apps/weekly/source/SettingsMenu.mc;../../apps/weekly/source/Short.mc;../../apps/weekly/source/SleepScore.mc;../../apps/weekly/source/SleepScreen.mc;../../apps/weekly/source/Sync.mc;../../apps/weekly/source/Tally.mc;../../apps/weekly/source/WeekScreen.mc;../watches/Draw.mc;../../apps/weekly-widget/source;../../apps/weekly-widget/front;../../apps/weekly-widget/full;../../apps/weekly-widget/carousel;../../apps/weekly-widget/wake;../watches/WatchTour.mc;app;tour-full
+full = ../../apps/glance/gen/shared;../../apps/glance/source/Marks.mc;../../apps/glance/source/Palette.mc;../../apps/weekly/source/Data.mc;../../apps/weekly/source/DaysMenu.mc;../../apps/weekly/source/FirstOpen.mc;../../apps/weekly/source/Goals.mc;../../apps/weekly/source/KeyScreen.mc;../../apps/weekly/source/Live.mc;../../apps/weekly/source/Nights.mc;../../apps/weekly/source/Page.mc;../../apps/weekly/source/Reply.mc;../../apps/weekly/source/SettingsMenu.mc;../../apps/weekly/source/Short.mc;../../apps/weekly/source/SleepScore.mc;../../apps/weekly/source/SleepScreen.mc;../../apps/weekly/source/Sync.mc;../../apps/weekly/source/Tally.mc;../../apps/weekly/source/WeekScreen.mc;../watches/Draw.mc;../../apps/weekly-widget/source;../../apps/weekly-widget/front;../../apps/weekly-widget/full;../../apps/weekly-widget/carousel;../../apps/weekly-widget/wake;../watches/WatchTour.mc;app;tour-full
 openGlance = ../../apps/weekly-widget/gen;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/light/LightGlance.mc;../../apps/weekly-widget/open-glance;gen/tour;app;glance;tour-open-glance
 openCarousel = ../../apps/weekly-widget/gen;../../apps/weekly-widget/light/Opening.mc;../../apps/weekly-widget/front;../watches/Draw.mc;../../apps/weekly-widget/open-carousel;gen/tour;app;tour-open-carousel
 amoled = ../../apps/glance/palette/amoled;../../apps/weekly/screen/amoled
 mip = ../../apps/glance/palette/mip;../../apps/weekly/screen/mip
 base.sourcePath = $(full);$(mip)
-base.resourcePath = ../../apps/glance/resources;../../apps/weekly/resources
+base.resourcePath = ../../apps/glance/resources/drawables;../../apps/glance/resources/strings;../../apps/glance/resources/settings/properties.xml;../../apps/weekly/resources
 base.excludeAnnotations = plainText
 venu.sourcePath = $(full);$(amoled)
 venud.sourcePath = $(full);$(amoled)

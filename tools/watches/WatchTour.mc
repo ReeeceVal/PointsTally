@@ -45,6 +45,8 @@ module States {
         var f = FIGURES[state];
         Storage.clearValues();
         Data.prepare();
+        // The first open's questions would lie over every screen.
+        Data.put(Data.KEY_PROMPTED, 1);
         Properties.setValue("weeklyGoal", f[0]);
         Properties.setValue("sleepGoal", f[3]);
         Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
@@ -69,8 +71,9 @@ module Tour {
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
-        [States.NO_KEY, "key"], [States.USUAL, "key"],
-        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"]
+        [States.NO_KEY, "exercisegoal"], [States.NO_KEY, "sleepgoal"], [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
+        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
+        [States.USUAL, "alerts"], [States.NO_KEY, "tracksleep"]
     ] as Array<[Number, String]>;
 
     //! Those, and the ones only this app has (Extra), before the menus.
@@ -145,6 +148,11 @@ module Tour {
         } else if (name.equals("words")) {
             view = new Words();
         } else if (name.equals("key")) {
+            // With a key only the settings open it: over a week it goes on to that.
+            var code = new KeyScreen(Data.key() == null ? week : null);
+            code.next();
+            view = code;
+        } else if (name.equals("steps")) {
             view = new KeyScreen(week);
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
@@ -154,6 +162,16 @@ module Tour {
         } else if (name.equals("settings")) {
             view = new SettingsMenu();
             input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("alerts")) {
+            view = new FirstAlertMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("tracksleep")) {
+            view = new SleepMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("exercisegoal")) {
+            view = new GoalScreen(Goals.EXERCISE, 2100);
+        } else if (name.equals("sleepgoal")) {
+            view = new GoalScreen(Goals.SLEEP, 450);
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
             input = new WatchUi.Menu2InputDelegate();

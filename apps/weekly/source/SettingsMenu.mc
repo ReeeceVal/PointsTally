@@ -12,13 +12,23 @@ class SettingsMenu extends WatchUi.Menu2 {
         addItem(new WatchUi.MenuItem("Sleep goal", sleep(), :sleep, null));
         // Not on a watch that can't show any (#022).
         if (Alert.can()) {
-            addItem(new WatchUi.ToggleMenuItem("Exercise alerts", {:enabled => "On", :disabled => "Off"},
-                Alert.EXERCISE, Alert.on(Alert.EXERCISE), null));
-            addItem(new WatchUi.ToggleMenuItem("Sleep alerts", {:enabled => "On", :disabled => "Off"},
-                Alert.SLEEP, Alert.on(Alert.SLEEP), null));
+            addItem(alertRow(Alert.EXERCISE));
+            addItem(alertRow(Alert.SLEEP));
         }
         addItem(new WatchUi.MenuItem("Key guide", "Show the QR code", :guide, null));
         addItem(new WatchUi.MenuItem("Version", Build.shown(), :version, null));
+    }
+
+    //! The switch of `which` alerts, the phone settings' own (flip()).
+    static function alertRow(which as String) as WatchUi.ToggleMenuItem {
+        return new WatchUi.ToggleMenuItem(which.equals(Alert.SLEEP) ? "Sleep alerts" : "Exercise alerts",
+            {:enabled => "On", :disabled => "Off"}, which, Alert.on(which), null);
+    }
+
+    //! Saves a switch the user has just turned. Off, each alert is still marked as told, so turning
+    //! them on again brings no old ones (Alert.tell).
+    static function flip(item as WatchUi.ToggleMenuItem) as Void {
+        Application.Properties.setValue(item.getId() as String, item.isEnabled());
     }
 
     //! The row that opens it.
@@ -71,9 +81,7 @@ class SettingsInput extends WatchUi.Menu2InputDelegate {
         } else if (id == :points) {
             WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new GoalInput(_screen, Goals.EXERCISE, false), WatchUi.SLIDE_LEFT);
         } else if (item instanceof WatchUi.ToggleMenuItem) {
-            // The phone settings' own switches. Off, each alert is still marked as told, so turning
-            // them on again brings no old ones (Alert.tell).
-            Application.Properties.setValue(id as String, item.isEnabled());
+            SettingsMenu.flip(item);
         } else if (id == :guide) {
             var code = new KeyScreen(null);
             WatchUi.pushView(code, new KeyInput(code), WatchUi.SLIDE_LEFT);

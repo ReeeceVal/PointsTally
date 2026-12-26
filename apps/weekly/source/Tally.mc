@@ -58,10 +58,12 @@ module Tally {
         return Classifier.classify(session, maxHr(countsAt(row, schema), schema), schema).points;
     }
 
-    //! The max heart rate on the day of the workout, or 0 when it isn't known.
+    //! The max heart rate on the day of the workout, from the age alone as the programme does it, or
+    //! 0 when it isn't known. An override set before 26 Dec 2026, when the app still had one, counts
+    //! no more.
     function maxHr(at as Number, schema as Schema) as Number {
         try {
-            return MaxHr.on(schema, new Time.Moment(at));
+            return MaxHr.byAge(schema, new Time.Moment(at));
         } catch (e) {
             return 0;
         }

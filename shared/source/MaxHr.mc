@@ -16,6 +16,11 @@ module MaxHr {
     function on(schema as Schema, when as Time.Moment) as Number {
         // Each a switch plus a box (ROADMAP settings-switches); Switches says which applies.
         var overrideBpm = Switches.overrideBpm();
+        return overrideBpm > 0 ? overrideBpm : byAge(schema, when);
+    }
+
+    //! on() without the override, which Weekly Points doesn't have.
+    function byAge(schema as Schema, when as Time.Moment) as Number {
         var birthYear = Switches.birthYear();
         var birthMonth = Properties.getValue("birthMonth") as Number;
         var birthDay = Properties.getValue("birthDay") as Number;
@@ -30,7 +35,7 @@ module MaxHr {
         }
         var today = Gregorian.info(when, Time.FORMAT_SHORT);
         var age = ageOn(birthYear, birthMonth, birthDay, today.year as Number, today.month as Number, today.day);
-        return resolve(overrideBpm, age, schema.maxHrFormula);
+        return resolve(0, age, schema.maxHrFormula);
     }
 
     //! Returns 0 when there isn't enough information to calculate a max HR.

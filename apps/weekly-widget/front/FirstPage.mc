@@ -1,8 +1,8 @@
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-//! What the widget opens on: the week, or without a Garmin key the key guide's code with the week
-//! behind it, as Weekly Points does (key-qr-code).
+//! What the widget opens on: the week, or without a Garmin key the steps to one and its guide's code,
+//! with the week behind them, as Weekly Points does (key-qr-code). Either asks the first open's questions first (FirstOpen).
 module FirstPage {
 
     //! The code, when it was opened for want of a key.
@@ -20,8 +20,8 @@ module FirstPage {
     //! The settings changed: once there's a key, the week takes the code's place.
     function changed() as Void {
         var screen = code;
-        if (screen != null && Data.key() != null) {
-            screen.leave();
+        if (screen != null) {
+            screen.keyed();
         }
     }
 }

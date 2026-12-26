@@ -365,3 +365,51 @@ function keyCode_squaresFillTheCard(logger as Logger) as Boolean {
     // The vivoactive 5, the smallest round screen, and one whose squares had to shrink for the margin.
     return KeyCode.square(390) == 7 && KeyCode.square(218) == 4 && KeyCode.square(454) == 8;
 }
+
+(:test)
+function firstOpen_leavingAGoalWhereItOpensKeepsTheOneFromThePhone(logger as Logger) as Boolean {
+    var exercise = Goals.EXERCISE;
+    var sleep = Goals.SLEEP;
+    var kept = !FirstOpen.changes(exercise, 625, 625, 625) && !FirstOpen.changes(sleep, 440, 440, 440);
+    var typedMeanwhile = !FirstOpen.changes(exercise, 600, 800, 600) && !FirstOpen.changes(sleep, 0, 440, 450);
+    return kept && typedMeanwhile && FirstOpen.changes(exercise, 625, 625, 650) && FirstOpen.changes(sleep, 0, 0, 450)
+        && FirstOpen.opened(sleep, 0) == 450 && FirstOpen.opened(exercise, 625) == 625;
+}
+
+(:test)
+function firstOpen_aGoalBetweenTheStepsMovesToTheNextOne(logger as Logger) as Boolean {
+    var exercise = Goals.EXERCISE;
+    var sleep = Goals.SLEEP;
+    return FirstOpen.next(exercise, 625, 1) == 650 && FirstOpen.next(exercise, 625, -1) == 600
+        && FirstOpen.next(exercise, 650, 1) == 700 && FirstOpen.next(exercise, 650, -1) == 600
+        && FirstOpen.next(exercise, 2100, 1) == 2100 && FirstOpen.next(exercise, 2099, 1) == 2100
+        && FirstOpen.next(exercise, 50, -1) == 50 && FirstOpen.next(sleep, 60, 1) == 100 && FirstOpen.next(sleep, 60, -1) == 60;
+}
+
+(:test)
+function maxHr_anOldOverrideCountsNoMore(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var now = Time.now().value();
+    Properties.setValue("birthYearFromProfile", false);
+    Properties.setValue("birthYearValue", 1990);
+    var byAge = Tally.maxHr(now, schema);
+    Properties.setValue("maxHrOverrideOn", true);
+    Properties.setValue("maxHrOverrideBpm", 150);
+    var ok = byAge > 150 && Tally.maxHr(now, schema) == byAge && MaxHr.on(schema, new Time.Moment(now)) == 150;
+    Properties.setValue("maxHrOverrideOn", false);
+    Properties.setValue("birthYearFromProfile", true);
+    return ok;
+}
+
+(:test)
+function firstOpen_tapsMoveTheGoalWithinItsRange(logger as Logger) as Boolean {
+    var input = new FirstGoalInput(new WeekScreen(), Goals.SLEEP, 110);
+    input.tapped(FirstOpen.UP);
+    var raised = input.view().value() == 120;
+    for (var i = 0; i < 5; i++) {
+        input.tapped(FirstOpen.DOWN);
+    }
+    var least = input.view().value() == 100;
+    input.onPreviousPage();
+    return raised && least && input.view().value() == 110;
+}

@@ -7,7 +7,7 @@ project.manifest = manifest.xml
 #   openGlance     a 32 KB glance, updated when the app opens
 #   openCarousel   full-screen widgets, updated when the app opens
 # The last two compile tools/gen_weekly_light.py's copies, which says why.
-full = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../weekly/source/Data.mc;../weekly/source/DaysMenu.mc;../weekly/source/Goals.mc;../weekly/source/KeyScreen.mc;../weekly/source/Live.mc;../weekly/source/Nights.mc;../weekly/source/Page.mc;../weekly/source/Reply.mc;../weekly/source/SettingsMenu.mc;../weekly/source/Short.mc;../weekly/source/SleepScore.mc;../weekly/source/SleepScreen.mc;../weekly/source/Sync.mc;../weekly/source/Tally.mc;../weekly/source/WeekScreen.mc;../weekly/source/Draw.mc;source;front;full;carousel;wake;test;../weekly/test/WeeklyTest.mc;../../shared/test
+full = ../glance/gen/shared;../glance/source/Marks.mc;../glance/source/Palette.mc;../weekly/source/Data.mc;../weekly/source/DaysMenu.mc;../weekly/source/FirstOpen.mc;../weekly/source/Goals.mc;../weekly/source/KeyScreen.mc;../weekly/source/Live.mc;../weekly/source/Nights.mc;../weekly/source/Page.mc;../weekly/source/Reply.mc;../weekly/source/SettingsMenu.mc;../weekly/source/Short.mc;../weekly/source/SleepScore.mc;../weekly/source/SleepScreen.mc;../weekly/source/Sync.mc;../weekly/source/Tally.mc;../weekly/source/WeekScreen.mc;../weekly/source/Draw.mc;source;front;full;carousel;wake;test;../weekly/test/WeeklyTest.mc;../../shared/test
 openGlance = gen;light/Opening.mc;front;../weekly/source/Draw.mc;light/LightGlance.mc;open-glance
 openCarousel = gen;light/Opening.mc;front;../weekly/source/Draw.mc;open-carousel
 amoled = ../glance/palette/amoled;../weekly/screen/amoled
