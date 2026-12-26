@@ -48,8 +48,8 @@ and so with the plain icon: `Build-Api-Beta.cmd --widget` builds
 `dist\store\weekly-widget\WeeklyWidget.iq`, named by `~/.garmin/weekly_widget_name.txt`.
 *Weekly Points for everyone* (`weekly-store`, #260), ID in `app_ids.json` as `weekly-public`, is the
 private Weekly Points on a public listing, since the store can't turn a beta public:
-`Build-Api-Beta.cmd --public 1.0.0` builds `dist\store\weekly-public\WeeklyPoints.iq` from a commit
-on main, with the plain icon. Its versions are 1.x, typed in by hand: the last number for fixes, the
+`Build-Api-Beta.cmd --public 2.0.0` builds `dist\store\weekly-public\WeeklyPoints.iq` from a commit
+on main, with the plain icon. Its versions start at 2.0.0 (the owner's choice), typed in by hand: the last number for fixes, the
 middle one for features. The private listing stays on 0.3.x, so a log's version says which it is.
 
 ## Rules for agents

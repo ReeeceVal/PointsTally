@@ -961,7 +961,7 @@ class BuildStoreTest(unittest.TestCase):
                          ["0.3.10", "0.3.11", "0.3.12", "0.3.13", "0.3.20"])
 
     def test_a_public_version_is_never_the_betas(self):
-        for bad in ("0.3.3644", "1.0", "1.0.0-b1", "v1.0.0", "01.0.0"):
+        for bad in ("0.3.3644", "1.0.0", "2.0", "2.0.0-b1", "v2.0.0", "02.0.0"):
             with self.assertRaises(bs.StoreError, msg=bad):
                 api_beta.check_public(bad)
 

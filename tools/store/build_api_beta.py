@@ -2,7 +2,7 @@
 
     Build-Api-Beta.cmd            # dist\\store\\weekly\\WeeklyPoints.iq, from the commit checked out here
     Build-Api-Beta.cmd --widget   # dist\\store\\weekly-widget\\WeeklyWidget.iq, the same for older watches
-    Build-Api-Beta.cmd --public 1.0.0   # dist\\store\\weekly-public\\WeeklyPoints.iq, for everyone (weekly-store)
+    Build-Api-Beta.cmd --public 2.0.0   # dist\\store\\weekly-public\\WeeklyPoints.iq, for everyone (weekly-store)
 
 The app has to be tried from the store, since only a store install gets phone settings, and so a
 box to paste the Personal API key into. It isn't merged while it's on trial, and build_store.py
@@ -20,7 +20,7 @@ and the watch shows the same number under Settings, Version.
 
 The store can't turn a beta listing into a public one, so --public builds Weekly Points for a second
 listing with an ID of its own ("weekly-public"): the same app and name, the plain icon, and the
-version given, from 1.0.0 up. It builds only what's merged into origin/main.
+version given, from 2.0.0 up. It builds only what's merged into origin/main.
 Upload the private Weekly Points with 'Beta App' ticked, so only the owner's account sees it. The widget's
 listing and the --public one are for everyone: leave it unticked.
 
@@ -98,10 +98,10 @@ def beta_version(*committed):
 
 
 def check_public(version):
-    """Refuses a public build whose version isn't x.y.z from 1.0.0 up (0.x is the private beta's), or
+    """Refuses a public build whose version isn't x.y.z from 2.0.0 up (0.x is the private beta's), or
     whose commit isn't merged."""
-    if not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", version):
-        raise bs.StoreError(f"a public version is x.y.z from 1.0.0 up, not {version}.")
+    if not re.fullmatch(r"([2-9]|[1-9]\d+)\.\d+\.\d+", version):
+        raise bs.StoreError(f"a public version is x.y.z from 2.0.0 up, not {version}.")
     if bs.run_git("fetch", "--quiet", "origin", "main")[0]:
         raise bs.StoreError("couldn't fetch origin/main, so the commit can't be checked against it.")
     if bs.run_git("merge-base", "--is-ancestor", "HEAD", "origin/main")[0]:
@@ -192,7 +192,7 @@ def build(form=FORM, key=bs.KEY, version=None):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--widget", action="store_true", help="the build for older watches (weekly-widget)")
-    parser.add_argument("--public", metavar="VERSION", help="the build for the public listing, like 1.0.0 (weekly-store)")
+    parser.add_argument("--public", metavar="VERSION", help="the build for the public listing, like 2.0.0 (weekly-store)")
     args = parser.parse_args(argv)
     if args.widget and args.public:
         parser.error("--widget and --public are two listings: build one at a time")
