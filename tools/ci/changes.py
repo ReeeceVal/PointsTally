@@ -69,7 +69,7 @@ APP_INPUTS = {
     # Weekly Points (weekly-app) takes the rules, two source files and the resources of the glance app.
     "weekly": _WEEKLY_SOURCE,
     # The same app for older watches (weekly-widget) compiles Weekly Points' own source.
-    "weekly-widget": ("apps/weekly-widget/", "tools/gen_weekly_light.py") + _WEEKLY_SOURCE,
+    "weekly-widget": ("apps/weekly-widget/", "apps/glance/icons/", "tools/gen_weekly_light.py") + _WEEKLY_SOURCE,
 }
 # The simulator jobs' own machinery, which every app runs through.
 EVERY_APP = ("tools/ci/monkeyc.sh", "tools/ci/simrun.py")

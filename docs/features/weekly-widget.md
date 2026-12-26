@@ -11,7 +11,7 @@
 
 - Needs first: Weekly Points, which is merged, and the user's own Garmin key.
 - Affects: Weekly Points shares the code, and looks the same after this.
-- Next: a private beta file, tried on a real vivoactive 4.
+- Next: its public store listing (decided 25 Dec), since a private one can't be shared with a tester.
 
 ## Changes
 

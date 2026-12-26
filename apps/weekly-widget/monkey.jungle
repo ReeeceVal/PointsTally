@@ -13,9 +13,9 @@ openCarousel = gen;light/Opening.mc;front;../weekly/source/Draw.mc;open-carousel
 amoled = ../glance/palette/amoled;../weekly/screen/amoled
 mip = ../glance/palette/mip;../weekly/screen/mip
 base.sourcePath = $(full);$(mip)
-# The launcher icon in each watch's own size, or the compiler scales it; most take 40 pixels.
+# The launcher icon, with no BETA badge since the listing is public, in each watch's own size, or the compiler scales it; most take 40 pixels.
 resources = ../glance/resources;../weekly/resources
-base.resourcePath = $(resources);../glance/channel/beta/40
+base.resourcePath = $(resources);../glance/icons/40
 venu.sourcePath = $(full);$(amoled)
 venud.sourcePath = $(full);$(amoled)
 d2air.sourcePath = $(full);$(amoled)
@@ -39,6 +39,6 @@ legacysagadarthvader.resourcePath = $(resources);icons/35
 legacysagarey.resourcePath = $(resources);icons/30
 venusqm.resourcePath = $(resources);icons/36
 vivoactive3m.resourcePath = $(resources);icons/40x33
-venu.resourcePath = $(resources);../weekly/icons/60
-venud.resourcePath = $(resources);../weekly/icons/60
-d2air.resourcePath = $(resources);../weekly/icons/60
+venu.resourcePath = $(resources);icons/60
+venud.resourcePath = $(resources);icons/60
+d2air.resourcePath = $(resources);icons/60

@@ -1,4 +1,4 @@
-"""Build the private API beta: Weekly Points (apps/weekly), in a store listing of its own (weekly-app).
+"""Build the API apps for the store: Weekly Points (apps/weekly), in a store listing of its own (weekly-app).
 
     Build-Api-Beta.cmd            # dist\\store\\weekly\\WeeklyPoints.iq, from the commit checked out here
     Build-Api-Beta.cmd --widget   # dist\\store\\weekly-widget\\WeeklyWidget.iq, the same for older watches
@@ -15,7 +15,8 @@ widget) when that file exists, since the owner's own name for it may be one the 
 
 The rest is build_store.py's: the ID swap, the export and the read-back of the ID from the
 finished file. The version to type is 0.3.<when the commit was made> (beta_version).
-Upload it with 'Beta App' ticked, so only the owner's account sees it.
+Upload Weekly Points with 'Beta App' ticked, so only the owner's account sees it. The widget's
+listing is public: leave it unticked.
 
 Stdlib only, like the other tools. Exit code 0 means the file was built and checked.
 """
@@ -140,7 +141,10 @@ def build(form=FORM, key=bs.KEY):
     print(f"  Version to type into the upload form: {version}")
     if name is None:
         print(f"  It keeps the repo's name: there's none in {os.path.join(NAME_DIR, name_file)}.")
-    print("  Its own listing, never the daily beta's. Tick 'Beta App' when uploading it.")
+    if form == WIDGET:
+        print("  Its own listing, which is public: leave 'Beta App' unticked.")
+    else:
+        print("  Its own listing, never the daily beta's. Tick 'Beta App' when uploading it.")
     return out
 
 
