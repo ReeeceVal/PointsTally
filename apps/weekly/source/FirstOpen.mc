@@ -189,16 +189,13 @@ class FirstGoalInput extends WatchUi.BehaviorDelegate {
 
 //! Whether to use the sleep score, asked while there's no sleep goal: on the goal's own screen Off
 //! would be 36 taps below the usual goal.
+//! It opens at the top: a list opened on its second row scrolls the question away.
 class SleepMenu extends WatchUi.Menu2 {
 
     public function initialize() {
         Menu2.initialize({:title => "Track sleep?"});
         addItem(new WatchUi.MenuItem("Yes", null, :yes, null));
         addItem(new WatchUi.MenuItem("No", null, :no, null));
-        // An app already in use has sleep off, so leaving it there changes nothing.
-        if (Data.number(Data.KEY_SYNCED, 0) != 0) {
-            setFocus(1);
-        }
     }
 }
 

@@ -126,7 +126,7 @@ Everything below is for the agent building this; the user doesn't need to read i
   key the code is what's left at the end. It keeps the user's choices for the glance app's
   (`first-open-prompt`, 9 Nov): nothing before the questions, Back keeps what was picked and ends them,
   updates are asked once too, and a goal left where it opened keeps a goal typed on the phone.
-  Without a sleep goal it asks "Track sleep?" first, on No if the app was already in use. The goals
+  Without a sleep goal it asks "Track sleep?" first. The goals
   have a screen each with the goal's name above, not the settings' lists, which open in the middle with
   their title scrolled away, nor the watches' own pickers, unreadable on some (the user wanted no name
   under each number, 26 Dec). Unlike
