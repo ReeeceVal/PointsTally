@@ -659,7 +659,7 @@ function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
         row[Nights.N_DAY] = i;
         rows.add(row);
     }
-    return "Sleep score: 75\nWeek: 150 / 440".equals(Alert.slept(rows, 101, 440))
+    return "Sleep score: 75\n\nWeek: 150 / 440".equals(Alert.slept(rows, 101, 440))
         && Alert.slept(rows, 102, 440) == null && Alert.slept([] as Array, 101, 440) == null;
 }
 
@@ -725,4 +725,11 @@ function firstOpen_tapsMoveTheGoalWithinItsRange(logger as Logger) as Boolean {
     var least = input.view().value() == 100;
     input.onPreviousPage();
     return raised && least && input.view().value() == 110;
+}
+
+(:test)
+function alert_theWeekStandsApartUnlessTheNewsIsLong(logger as Logger) as Boolean {
+    return "Steps: 50 points\n\nWeek: 150 / 700".equals(Alert.spaced("Steps: 50 points", "Week: 150 / 700"))
+        && "45 min: est. 200 pts\n142 bpm (75%)\n\nWeek: 300 / 700".equals(Alert.spaced("45 min: est. 200 pts\n142 bpm (75%)", "Week: 300 / 700"))
+        && "Corrected lower\n45 min: 100 pts\n130 bpm (69%)\nWeek: 200 / 700".equals(Alert.spaced("Corrected lower\n45 min: 100 pts\n130 bpm (69%)", "Week: 200 / 700"));
 }

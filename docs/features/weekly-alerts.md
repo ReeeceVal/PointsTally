@@ -17,7 +17,8 @@
 
 - Reaching 5,000 or 10,000 steps alerts within moments: "Steps: 50 points".
 - Finishing a workout alerts within moments: "45 min: est. 200 pts", then "142 bpm (75%)".
-- Every alert ends with the week's new total out of the goal: "Week: 300 / 700".
+- Every alert ends with the week's new total out of the goal: "Week: 300 / 700",
+  after an empty line unless the news takes three lines. An app can't pin text to the bottom.
 - The estimate counts in your total at once, drawn as hollow blocks.
 - The app asks Garmin 5, 10 and 15 minutes later, instead of up to 30.
 - Garmin's figure always replaces the estimate.

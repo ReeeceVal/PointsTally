@@ -56,24 +56,24 @@ module Alert {
             var today = (Time.today().value() - week + Tally.DAY / 2) / Tally.DAY;
             var stepped = today >= 0 && today < after.size() ? steps(week + today * Tally.DAY, after[today][Tally.D_STEPS]) : null;
             var points = Tally.total(after);
-            var total = "\n" + (fresh != null && points == Tally.total(before) ? "Still " : "Week: ") + points + " / " + goal;
+            var total = (fresh != null && points == Tally.total(before) ? "Still " : "Week: ") + points + " / " + goal;
             if (reached) {
-                tell("goal", points, "Exercise goal met!" + total, Rez.Drawables.AlertGoal, silent);
+                tell("goal", points, spaced("Exercise goal met!", total), Rez.Drawables.AlertGoal, silent);
                 return;
             }
             var acts = Tally.activities();
             var body = fresh != null ? workout(fresh) : earned(before, after, acts, today, week);
             if (body != null) {
-                tell("points", points, body + total, body.find("steps") != null ? Rez.Drawables.AlertSteps : Rez.Drawables.AlertWorkout, silent);
+                tell("points", points, spaced(body, total), body.find("steps") != null ? Rez.Drawables.AlertSteps : Rez.Drawables.AlertWorkout, silent);
                 return;
             }
             if (stepped != null) {
-                tell("steps", points, stepped + total, Rez.Drawables.AlertSteps, silent);
+                tell("steps", points, spaced(stepped, total), Rez.Drawables.AlertSteps, silent);
                 return;
             }
             body = lost(before, after, acts, week);
             if (body != null) {
-                tell("less", points, body + total, Rez.Drawables.AlertWorkout, silent);
+                tell("less", points, spaced(body, total), Rez.Drawables.AlertWorkout, silent);
             }
         } catch (e) {
             Data.log("ALERTFAIL," + e.getErrorMessage());
@@ -209,12 +209,20 @@ module Alert {
         return hour >= (row[Nights.N_SLEEP] < SLEEP_WHOLE ? Nights.REVISED_UNTIL : SLEEP_FROM_HOUR);
     }
 
-    //! "Sleep score: 75\nWeek: 289 / 440" for the night ending on `today`, or null without a score.
+    //! The news, then the week's total set apart by an empty line. Three lines of news get none: a
+    //! fifth line could push the total off the screen, and the watch lays the text out, not the app.
+    function spaced(news as String, total as String) as String {
+        var cut = news.find("\n");
+        var full = cut != null && (news.substring(cut + 1, news.length()) as String).find("\n") != null;
+        return news + (full ? "\n" : "\n\n") + total;
+    }
+
+    //! "Sleep score: 75\n\nWeek: 289 / 440" for the night ending on `today`, or null without a score.
     function slept(rows as Array, today as Number, goal as Number) as String? {
         var week = Nights.week(today);
         var scores = SleepScore.scores(rows, week, SleepScore.target(rows, week));
         var score = scores[today - week];
-        return score < 0 ? null : "Sleep score: " + score + "\nWeek: " + SleepScore.total(scores) + " / " + goal;
+        return score < 0 ? null : spaced("Sleep score: " + score, "Week: " + SleepScore.total(scores) + " / " + goal);
     }
 
     //! Shows `body` unless the app is open or its kind of alert is off, and logs which it was.

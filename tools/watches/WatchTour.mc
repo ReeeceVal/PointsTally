@@ -142,7 +142,7 @@ module Tour {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
             if (Alert.can()) {
-                Alert.show(Rez.Strings.ExerciseHeading, "Exercise goal met!\nWeek: 850 / 800", Rez.Drawables.AlertGoal);
+                Alert.show(Rez.Strings.ExerciseHeading, Alert.spaced("Exercise goal met!", "Week: 850 / 800"), Rez.Drawables.AlertGoal);
             }
             System.println("ALERTS," + Alert.can());
             System.println("TOUR,app,done");
