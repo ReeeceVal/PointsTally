@@ -13,5 +13,5 @@ round-260x260.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/w
 round-280x280.sourcePath = $(sources);../../apps/glance/palette/mip;../../apps/weekly/screen/mip
 # Its real hands lie over the screen (#261).
 instinctcrossoveramoled.sourcePath = $(sources);../../apps/glance/palette/amoled;../../apps/weekly/screen/hands
-base.resourcePath = ../../apps/glance/resources;../../apps/weekly/resources
+base.resourcePath = ../../apps/glance/resources/drawables;../../apps/glance/resources/strings;../../apps/glance/resources/settings/properties.xml;../../apps/weekly/resources
 base.excludeAnnotations = plainText

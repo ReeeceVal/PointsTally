@@ -31,6 +31,7 @@ class WeekScreen extends WatchUi.View {
 
     public function onShow() as Void {
         load();
+        FirstOpen.start(self);
     }
 
     function load() as Void {

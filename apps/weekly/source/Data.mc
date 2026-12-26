@@ -40,6 +40,8 @@ module Data {
     const KEY_TOLD = "told";
     //! The day whose night was last told (Nights.today).
     const KEY_SLEPT = "slept";
+    //! 1 once the first open has asked its questions (FirstOpen).
+    const KEY_PROMPTED = "prompted";
 
     //! The Storage layout. Another one, from an older build, is cleared;
     //! settings, the key among them, stay.
