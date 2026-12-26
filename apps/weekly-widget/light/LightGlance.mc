@@ -70,7 +70,7 @@ class LightGlance extends WatchUi.GlanceView {
         var r = h * 8 / 100;
         var thick = h / 12;
         var by = h * y[0] / 100;
-        Signs.bolt(dc, r, by, r);
+        Signs.runner(dc, r, by, r);
         figure(dc, r * 2 + 4, by, font, total, goalPoints, reached ? 0x55FFAA : Graphics.COLOR_WHITE);
         var count = (goalPoints + 49) / 50;
         for (var i = 0; i < count; i++) {
