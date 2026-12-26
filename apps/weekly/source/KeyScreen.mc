@@ -98,7 +98,7 @@ class KeyScreen extends WatchUi.View {
     //! Why there's nothing yet and what to do, in lines short enough for every watch.
     private function drawSteps(dc as Graphics.Dc) as Void {
         var small = [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
-        Page.line(dc, 15, [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, "Garmin key needed", Palette.PENDING);
+        Page.line(dc, 17, [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, "Garmin key needed", Palette.PENDING);
         Page.line(dc, 30, small, Screen.SCANS ? "1. Scan the QR code" : "1. Open the key guide", Graphics.COLOR_WHITE);
         Page.line(dc, 40, small, "or see our store page", Palette.DIM);
         Page.line(dc, 52, small, "2. Create your key", Graphics.COLOR_WHITE);
