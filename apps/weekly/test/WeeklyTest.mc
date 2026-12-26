@@ -624,3 +624,27 @@ function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
     Properties.setValue(Alert.SLEEP, true);
     return off && other && Alert.on(Alert.SLEEP) == Alert.can();
 }
+
+(:test)
+function firstOpen_leavingAListWhereItOpensKeepsAGoalFromThePhone(logger as Logger) as Boolean {
+    var exercise = Goals.EXERCISE;
+    var sleep = Goals.SLEEP;
+    return !FirstOpen.changes(exercise, 625, Goals.nearest(exercise, 625)) && FirstOpen.changes(exercise, 625, 700)
+        && !FirstOpen.changes(sleep, 440, 440) && FirstOpen.changes(sleep, 440, 0) && FirstOpen.changes(sleep, 0, 450)
+        && Goals.nearest(sleep, 0) == 450 && Goals.nearest(sleep, 444) == 440;
+}
+
+(:test)
+function maxHr_anOldOverrideCountsNoMore(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var now = Time.now().value();
+    Properties.setValue("birthYearFromProfile", false);
+    Properties.setValue("birthYearValue", 1990);
+    var byAge = Tally.maxHr(now, schema);
+    Properties.setValue("maxHrOverrideOn", true);
+    Properties.setValue("maxHrOverrideBpm", 150);
+    var ok = byAge > 150 && Tally.maxHr(now, schema) == byAge && MaxHr.on(schema, new Time.Moment(now)) == 150;
+    Properties.setValue("maxHrOverrideOn", false);
+    Properties.setValue("birthYearFromProfile", true);
+    return ok;
+}

@@ -8,7 +8,7 @@ import Toybox.WatchUi;
 
 //! Weekly Points (weekly-app): the week's points from Garmin's Personal API, and when it last
 //! gave them. The watch's own steps and a workout's estimate fill in until it does (weekly-alerts).
-//! It asks the user nothing.
+//! It asks the user nothing but what the first open does (FirstOpen).
 (:background, :glance)
 class WeeklyApp extends Application.AppBase {
 
@@ -69,7 +69,7 @@ class WeeklyApp extends Application.AppBase {
         return [new WeeklyService()];
     }
 
-    //! A pasted key or a new goal, birth date or max heart rate: score again, and ask Garmin.
+    //! A pasted key or a new goal or birth date: score again, and ask Garmin.
     (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
     public function onSettingsChanged() as Void {
         var screen = _screen;
@@ -78,8 +78,8 @@ class WeeklyApp extends Application.AppBase {
             screen.load();
             screen.sync();
             var code = _code;
-            if (code != null && code instanceof KeyScreen && Data.key() != null) {
-                code.leave();
+            if (code != null && code instanceof KeyScreen) {
+                code.keyed();
             }
         }
         WatchUi.requestUpdate();

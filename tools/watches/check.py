@@ -51,7 +51,7 @@ CRASH_RE = re.compile(r"Out Of Memory|Unhandled Exception|Failed (?:invoking|loa
 #: One watch per kind of screen: its shape, size, colours, buttons and glance area.
 TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr265s", "venusq2", "venu2",
          "epix2pro51mm", "fenix847mm", "instinct3amoled45mm", "venux1"]
-SCREENS = {"app": 14, "glance": 6}
+SCREENS = {"app": 17, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -59,7 +59,7 @@ EMPTY = 0.2
 #: The ring's inner edge, as a share of a round screen's half width (Page.mc).
 RING = 0.905
 RINGED = {"week", "last", "sleep", "words"}
-MENUS = {"days", "nights", "settings"}
+MENUS = {"days", "nights", "settings", "alerts", "points", "sleepgoal"}
 #: Watches whose simulator stops at any system menu, a plain one too (25 Dec): the tour ends there.
 NO_MENUS = {"d2mach2"}
 #: Their texts are drawn one over the other on purpose (Words and TourGlance, WatchTour.mc).
@@ -363,6 +363,7 @@ def sheet(folder):
             results += json.load(f)
     names = ["usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "usual-week", "most-week",
              "most-last", "activity-week", "nokey-key", "usual-key", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "usual-settings",
+             "nokey-points", "nokey-sleepgoal", "usual-alerts",
              "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:

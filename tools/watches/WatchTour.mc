@@ -67,6 +67,8 @@ module States {
         var f = FIGURES[state];
         Storage.clearValues();
         Data.prepare();
+        // The first open's questions would lie over every screen.
+        Data.put(Data.KEY_PROMPTED, 1);
         Properties.setValue("weeklyGoal", f[0]);
         Properties.setValue("sleepGoal", f[3]);
         Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
@@ -92,7 +94,8 @@ module Tour {
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "key"], [States.USUAL, "key"],
-        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"]
+        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
+        [States.USUAL, "alerts"], [States.NO_KEY, "points"], [States.NO_KEY, "sleepgoal"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;
@@ -171,6 +174,15 @@ module Tour {
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("settings")) {
             view = new SettingsMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("alerts")) {
+            view = new FirstAlertMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("points")) {
+            view = new GoalMenu(Goals.EXERCISE, Data.DEFAULT_GOAL);
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("sleepgoal")) {
+            view = new GoalMenu(Goals.SLEEP, 0);
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));

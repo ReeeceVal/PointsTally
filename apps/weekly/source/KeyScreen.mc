@@ -73,10 +73,32 @@ class KeyScreen extends WatchUi.View {
     //! The week to go on to, or null when the settings opened this.
     private var _week as WeekScreen?;
     private var _left as Boolean = false;
+    //! Whether it's on top, not under the first open's questions.
+    private var _shown as Boolean = false;
 
     public function initialize(week as WeekScreen?) {
         View.initialize();
         _week = week;
+    }
+
+    //! The first open's questions come before the code. A key can arrive while they're asked.
+    public function onShow() as Void {
+        _shown = true;
+        var week = _week;
+        if (week != null && !FirstOpen.start(week)) {
+            keyed();
+        }
+    }
+
+    public function onHide() as Void {
+        _shown = false;
+    }
+
+    //! On to the week if there's a key by now, unless something lies over this: then onShow does it.
+    function keyed() as Void {
+        if (_shown && _week != null && Data.key() != null) {
+            leave();
+        }
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {

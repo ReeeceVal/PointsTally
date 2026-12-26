@@ -17,7 +17,9 @@
 
 - The glance shows points out of the goal, and a dot for how fresh they are.
 - It says so when there is no key, the key fails, or the phone is away.
+- The first open asks for the exercise goal, the sleep goal and the alerts.
 - Without a key, the app opens on a QR code to the key guide (#261).
+- No max heart rate override: it comes from the age alone.
 - With a sleep goal, a morning alert shows last night's estimate.
 - Both lists end with Settings: the two goals, the alert switches, the key guide and the version.
 - Tapping opens this week's bar graph; swiping shows last week.
@@ -39,6 +41,9 @@
 7. Where is the sleep goal set? **Decided (24 Dec):** watch or phone; last week keeps its own.
 8. A morning sleep alert? **Decided (26 Dec):** yes, last night's estimate, with its own switch.
 9. The dot? **Decided (24 Dec):** green under 2 hours, orange to 24, then red hours.
+10. What does the first open ask? **Default:** both goals, then alerts; the key code comes last.
+11. A max heart rate override? **Decided (26 Dec):** no, removed.
+12. Ask the birth date too? **Default:** no, Garmin's birth year; the phone settings have the rest.
 
 ## Not doing
 
@@ -116,13 +121,24 @@ Everything below is for the agent building this; the user doesn't need to read i
   the code, so the page must stay where it is. On the Instinct Crossover AMOLED the watch's own
   hands cover the code, so it says Press Start, which sends the guide.
 
+- **First open** (`FirstOpen.mc`): asked once, over whichever screen the app opens on, so that without a
+  key the code is what's left at the end. It keeps the user's choices for the glance app's
+  (`first-open-prompt`, 9 Nov): nothing before the questions, Back keeps what was picked and ends them,
+  updates are asked once too, and a list left where it opened keeps a goal typed on the phone. Unlike
+  it: no birth date and no "You're all set", as the code or the week follows. A key that arrives
+  meanwhile skips the code. The alerts' step is left out on a watch that can't show any.
+- **Max heart rate**: `MaxHr.byAge`, so an override stored by an older build counts no more. The phone
+  settings are this app's own file, since a list of resources can add to the glance app's but not take
+  from it. The unused properties stay, as the shared rules' tests write them.
+
 - **Sleep alert** (`Alert.night`): once a day, from 07:00 (noon for a night under 5 h, which may be half of one), in the wake that finds the nights up to date:
   "Sleep: 75", with the week so far. Another alert in the same wake puts it off to the next.
 
 ### Existing paths this mirrors
 
 - Alerts: the glance app's `Notify` (body holds the headline, since the VA5 hides the subtitle).
-- Best of the day and ties: `Week.mc` (D-027, D-034). Phone settings: the same file.
+- Best of the day and ties: `Week.mc` (D-027, D-034). Goals, switches and
+  the first open: the settings' own code (`Goals.save`, `SettingsMenu.flip`).
 
 ### Rollback
 
