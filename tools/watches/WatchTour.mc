@@ -34,7 +34,7 @@ module States {
 
     //! [exercise goal, points, today's share, sleep goal, sleep, seconds since the update].
     const FIGURES = [
-        [900, 700, 100, 520, 471, 240],
+        [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
         [1200, 1150, 300, 700, 656, 60],
         [1200, 1250, 100, 0, 0, 5 * 3600],
@@ -52,7 +52,7 @@ module States {
         Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
         var today = Time.today().value();
         // One state has points that rest on an estimate, drawn hollow (weekly-alerts).
-        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today, 0] as Array<Storage.ValueType>);
+        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today, state == USUAL ? 100 : 0] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SLEEP, [today, f[4]] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SYNCED, Time.now().value() - f[5]);
         Data.put(Data.KEY_NO_STEPS, state == PROBLEM ? 1 : 0);
@@ -69,7 +69,7 @@ module Tour {
     //! [state, screen] in the order they're shown, the menus last (check.py, NO_MENUS).
     const SCREENS = [
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
-        [States.MOST, "week"], [States.USUAL, "last"], [States.MOST, "sleep"],
+        [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "exercisegoal"], [States.NO_KEY, "sleepgoal"], [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
         [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
@@ -177,7 +177,7 @@ module Tour {
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("night")) {
             var sleep = new SleepScreen(week);
-            view = new NightView(sleep.rows[sleep.rows.size() - 1] as Array<Number>, sleep.targets[0]);
+            view = new NightView(Nights.on(sleep.rows, sleep.starts[0] - 1) as Array<Number>, sleep.targets[1]);
         } else if (!name.equals("week")) {
             view = Extra.view(name, week);
         }
@@ -188,60 +188,9 @@ module Tour {
         WatchUi.switchToView(view, input, WatchUi.SLIDE_IMMEDIATE);
     }
 
-    function workout(day as Number, hour as Number, minutes as Number, bpm as Number, name as String) as Array {
-        return [day + hour * 3600, minutes * 60, minutes * 60, 0, -1, bpm, name] as Array;
-    }
-
-    //! One made-up night: bedtime in minutes from midnight before, minutes asleep, REM and deep in per cent.
-    function night(day as Number, bed as Number, slept as Number, rem as Number, deep as Number) as Array<Number> {
-        return [day, bed * 60, slept * 60, slept * 60 * rem / 100, slept * 60 * deep / 100] as Array<Number>;
-    }
-
-    function seedStore() as Void {
-        var start = Tally.weekStart(Shot.today().value(), Tally.schema());
-        var last = start - 7 * Tally.DAY;
-        var d = Tally.DAY;
-        Data.put(Data.KEY_ACTS, [
-            workout(last, 7, 64, 141, "Running"),
-            workout(last + 2 * d, 17, 45, 134, "Cycling"),
-            workout(last + 4 * d, 17, 48, 139, "Running"),
-            workout(last + 6 * d, 6, 62, 116, "Pool Swim"),
-            workout(start, 7, 62, 142, "Running"),
-            workout(start + 2 * d, 17, 45, 118, "Strength"),
-            workout(start + 5 * d, 17, 40, 115, "Cycling")
-        ] as Array<Storage.ValueType>);
-        Data.put(Data.KEY_STEPS, [last, 9120, 6240, 7310, 10480, 8200, 5870, 7640,
-            9850, 6420, 7130, 5610, 4380, 7204, -1, -1] as Array<Storage.ValueType>);
-        Data.put(Data.KEY_MANUAL, [[start + 4 * d, 100]] as Array<Storage.ValueType>);
-
-        var week = Nights.week(Nights.today());
-        var rows = [] as Array<Array<Number> >;
-        for (var i = 42; i > 0; i--) {
-            rows.add(night(week - i, 1380 + (i * 7) % 25 - 12, 435 + (i * 11) % 40, 16 + i % 5, 14 + i % 4));
-        }
-        rows.add(night(week, 1392, 452, 19, 16));
-        rows.add(night(week + 1, 1418, 418, 17, 14));
-        rows.add(night(week + 2, 1377, 446, 21, 17));
-        rows.add(night(week + 3, 1431, 392, 16, 13));
-        rows.add(night(week + 4, 1383, 455, 22, 18));
-        rows.add(night(week + 5, 1371, 443, 20, 16));
-        Data.put(Nights.KEY_ROWS, rows as Array<Storage.ValueType>);
-        Data.put(Nights.KEY_COVER, [week - 42, week + 5] as Array<Storage.ValueType>);
-        Data.put(Nights.KEY_ASKED, Shot.now().value() - 4 * 60);
-        Data.put(Nights.KEY_GOALS, [week, 520, 520] as Array<Storage.ValueType>);
-        var days = Tally.update();
-        SleepScore.update();
-    }
-
     //! Two weeks of days that add up to the state's points, all seven filled whatever today is,
     //! and seven weeks of nights.
     function seedWeeks(f as Array<Number>) as Void {
-        if (seeded == States.USUAL) {
-            Properties.setValue("maxHrOverrideOn", true);
-            Properties.setValue("maxHrOverrideBpm", 185);
-            seedStore();
-            return;
-        }
         var start = Tally.weekStart(Time.today().value(), Tally.schema());
         var manual = [] as Array<Array<Number> >;
         for (var week = 0; week < 2; week++) {
