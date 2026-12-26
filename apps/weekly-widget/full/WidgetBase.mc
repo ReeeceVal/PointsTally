@@ -44,7 +44,7 @@ class WidgetBase extends Application.AppBase {
         var settings = System.getDeviceSettings();
         if (settings has :isGlanceModeEnabled && settings.isGlanceModeEnabled) {
             screen.sync();
-            return [screen, new WeekInput(screen)];
+            return FirstPage.open(screen);
         }
         return [new FrontView(screen), new FrontInput(screen)];
     }
@@ -62,6 +62,7 @@ class WidgetBase extends Application.AppBase {
             Tally.update();
             screen.load();
             screen.sync();
+            FirstPage.changed();
         }
         WatchUi.requestUpdate();
     }

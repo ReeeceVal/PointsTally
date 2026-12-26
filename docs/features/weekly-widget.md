@@ -92,6 +92,8 @@ Everything below is for the agent building this; the user doesn't need to read i
   first view gets no swipes, Up or Down, which move through the list, so a tap or Start pushes the
   week and the pages take over from there. Where the user has glances on, the week opens at once.
 - A widget closes itself after a minute or two without input; everything is saved as it arrives.
+- Without a key, opening it shows Weekly Points' QR code (`KeyScreen.mc`), from the front screen as
+  from a glance (`FirstPage.mc`). Watches without toasts say what a tap did in the line under the code.
 - Weekly Points' menus work unchanged; Connect IQ 3 draws them white, which an app can't change.
 - Rejected: one listing for all watches (the user wants two, and a Connect IQ 3 widget can't ask
   for notifications); a separate copy of the code.

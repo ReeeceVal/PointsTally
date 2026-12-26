@@ -56,7 +56,7 @@ TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr2
 #: The same for older watches.
 OLDER_TYPES = ["vivoactive4", "vivoactive4s", "venu", "venusqm", "vivoactive3m", "fenix5plus", "fenix6spro", "fenix6pro",
                "fenix6xpro", "fr945"]
-SCREENS = {"app": 11, "glance": 6}
+SCREENS = {"app": 13, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -407,7 +407,8 @@ def sheet(folder):
             results += json.load(f)
     names = ["usual-front", "most-front", "problem-front", "activity-front", "nokey-front",
              "usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "late-glance", "usual-week", "most-week",
-             "most-last", "activity-week", "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
+             "most-last", "activity-week", "nokey-key", "usual-key",
+             "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:
         row = []

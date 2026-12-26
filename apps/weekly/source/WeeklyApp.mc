@@ -14,6 +14,8 @@ class WeeklyApp extends Application.AppBase {
 
     //! Set only in the app's own process, not the glance's or the background's.
     private var _screen as Object? = null;
+    //! The key guide's code, when the app opened without a key.
+    private var _code as Object? = null;
 
     public function initialize() {
         AppBase.initialize();
@@ -44,6 +46,11 @@ class WeeklyApp extends Application.AppBase {
         var screen = new WeekScreen();
         _screen = screen;
         screen.sync();
+        if (Data.key() == null) {
+            var code = new KeyScreen(screen);
+            _code = code;
+            return [code, new KeyInput(code)];
+        }
         return [screen, new WeekInput(screen)];
     }
 
@@ -70,6 +77,10 @@ class WeeklyApp extends Application.AppBase {
             Tally.update();
             screen.load();
             screen.sync();
+            var code = _code;
+            if (code != null && code instanceof KeyScreen && Data.key() != null) {
+                code.leave();
+            }
         }
         WatchUi.requestUpdate();
     }

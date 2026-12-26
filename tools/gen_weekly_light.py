@@ -15,7 +15,8 @@ import re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(REPO, "apps", "weekly-widget")
-WEEKLY = ["Data", "DaysMenu", "Goals", "Live", "Nights", "Page", "Reply", "Short", "SleepScore", "SleepScreen", "Sync", "Tally", "WeekScreen"]
+WEEKLY = ["Data", "DaysMenu", "Goals", "KeyScreen", "Live", "Nights", "Page", "Reply", "Short", "SleepScore", "SleepScreen", "Sync", "Tally",
+          "WeekScreen"]
 SOURCES = ([f"apps/weekly/source/{name}.mc" for name in WEEKLY]
            + ["apps/glance/source/Marks.mc", "apps/glance/source/Palette.mc", "apps/glance/palette/mip/ScreenColours.mc",
               "apps/weekly/screen/mip/Screen.mc", "apps/weekly-widget/source/Alert.mc", "apps/weekly-widget/source/Estimate.mc"])

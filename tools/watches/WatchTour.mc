@@ -69,6 +69,7 @@ module Tour {
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
+        [States.NO_KEY, "key"], [States.USUAL, "key"],
         [States.USUAL, "days"], [States.USUAL, "nights"]
     ] as Array<[Number, String]>;
 
@@ -143,6 +144,8 @@ module Tour {
             week.age = 1;
         } else if (name.equals("words")) {
             view = new Words();
+        } else if (name.equals("key")) {
+            view = new KeyScreen(week);
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {

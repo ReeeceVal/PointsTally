@@ -129,7 +129,8 @@ class FrontInput extends WatchUi.BehaviorDelegate {
 
     public function onSelect() as Boolean {
         _screen.sync();
-        WatchUi.pushView(_screen, new WeekInput(_screen), WatchUi.SLIDE_LEFT);
+        var first = FirstPage.open(_screen);
+        WatchUi.pushView(first[0], first[1], WatchUi.SLIDE_LEFT);
         return true;
     }
 }

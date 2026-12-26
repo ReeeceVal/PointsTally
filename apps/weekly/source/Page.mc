@@ -186,10 +186,21 @@ module Page {
                 dc.drawCircle(x, cy + off, dot - 1 - pen / 2);
             }
         }
-        if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_UP) != 0) {
-            dc.setPenWidth(scaled(dc, 6));
-            dc.drawArc(cx, cy, r, Graphics.ARC_COUNTER_CLOCKWISE, 22, 38);
+        dc.setPenWidth(1);
+        dc.setAntiAlias(false);
+        startMark(dc, 34);
+    }
+
+    //! On a watch with Up and Down buttons, a mark beside Start: it does something here.
+    //! `inset` is its distance from the screen's edge, on the vivoactive 5's 390 pixels.
+    function startMark(dc as Graphics.Dc, inset as Number) as Void {
+        if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_UP) == 0) {
+            return;
         }
+        dc.setAntiAlias(true);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(scaled(dc, 6));
+        dc.drawArc(dc.getWidth() / 2, dc.getHeight() / 2, side(dc) / 2 - scaled(dc, inset), Graphics.ARC_COUNTER_CLOCKWISE, 22, 38);
         dc.setPenWidth(1);
         dc.setAntiAlias(false);
     }

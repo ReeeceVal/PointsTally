@@ -19,7 +19,7 @@ module Opening {
         var settings = System.getDeviceSettings();
         if (settings has :isGlanceModeEnabled && settings.isGlanceModeEnabled) {
             week.sync();
-            return [week, new WeekInput(week)];
+            return FirstPage.open(week);
         }
         ask(week);
         return [new FrontView(week), new FrontInput(week)];
@@ -42,6 +42,7 @@ module Opening {
             Tally.update();
             week.load();
             week.sync();
+            FirstPage.changed();
         }
         WatchUi.requestUpdate();
     }
