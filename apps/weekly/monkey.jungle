@@ -11,6 +11,8 @@ round-218x218.sourcePath = $(sources);../glance/palette/mip;screen/mip
 round-240x240.sourcePath = $(sources);../glance/palette/mip;screen/mip
 round-260x260.sourcePath = $(sources);../glance/palette/mip;screen/mip
 round-280x280.sourcePath = $(sources);../glance/palette/mip;screen/mip
+# Its real hands lie over the screen (#261).
+instinctcrossoveramoled.sourcePath = $(sources);../glance/palette/amoled;screen/hands
 # The launcher icon in each watch's own size, or the compiler scales it (tools/watches/check.py
 # fails on that): the glance app's badged ones, and the sizes only this app needs from icons/.
 resources = ../glance/resources;resources

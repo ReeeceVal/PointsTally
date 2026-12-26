@@ -154,22 +154,30 @@ module Page {
         line(dc, STATUS, [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, words, warn ? Palette.PENDING : Palette.DIM);
     }
 
-    //! On a watch with Up and Down buttons, where in the column of pages this one is, and that
-    //! Start opens something. A touch watch without them shows neither, as Garmin's apps do.
+    //! Where in the column of pages this one is: a dot a page down the left edge, as Garmin's own
+    //! apps draw them, filled for this page and hollow for the rest. A watch with Up and Down
+    //! buttons also gets a mark that Start opens something.
     function hints(dc as Graphics.Dc, page as Number) as Void {
-        if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_UP) == 0) {
-            return;
-        }
-        var s = side(dc);
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var r = s / 2 - scaled(dc, 34);
+        var r = side(dc) / 2 - scaled(dc, 34);
         var pages = Data.sleepGoal() > 0 ? 3 : 2;
-        var dot = scaled(dc, 5) < 3 ? 3 : scaled(dc, 5);
+        var dot = scaled(dc, 6) < 4 ? 4 : scaled(dc, 6);
+        var pen = scaled(dc, 2);
+        dc.setAntiAlias(true);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(pen);
         for (var i = 0; i < pages; i++) {
-            dc.setColor(i == page ? Graphics.COLOR_WHITE : Palette.DIM, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(cx - r, cy + (2 * i - pages + 1) * dot * 3 / 2, i == page ? dot : dot - 1);
+            var off = (2 * i - pages + 1) * (dot + 1);
+            var x = cx - (round() ? Math.sqrt(r * r - off * off).toNumber() : r);
+            if (i == page) {
+                dc.fillCircle(x, cy + off, dot);
+            } else {
+                dc.drawCircle(x, cy + off, dot - 1 - pen / 2);
+            }
         }
+        dc.setPenWidth(1);
+        dc.setAntiAlias(false);
         startMark(dc, 34);
     }
 
@@ -179,9 +187,11 @@ module Page {
         if ((System.getDeviceSettings().inputButtons & System.BUTTON_INPUT_UP) == 0) {
             return;
         }
+        dc.setAntiAlias(true);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(scaled(dc, 6));
         dc.drawArc(dc.getWidth() / 2, dc.getHeight() / 2, side(dc) / 2 - scaled(dc, inset), Graphics.ARC_COUNTER_CLOCKWISE, 22, 38);
         dc.setPenWidth(1);
+        dc.setAntiAlias(false);
     }
 }

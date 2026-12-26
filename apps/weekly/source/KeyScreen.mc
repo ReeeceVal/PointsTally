@@ -90,7 +90,7 @@ class KeyScreen extends WatchUi.View {
         dc.setColor(none ? Palette.PENDING : Palette.DIM, Graphics.COLOR_TRANSPARENT);
         Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 - off, Graphics.FONT_XTINY, none ? "No Garmin key" : "Key guide", center);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, none ? "Scan to set up" : "Scan to open", center);
+        Draw.text(dc, dc.getWidth() / 2, dc.getHeight() / 2 + off, Graphics.FONT_XTINY, Screen.SCANS ? (none ? "Scan to set up" : "Scan to open") : "Press Start", center);
         // Further out than on the pages, which have a ring there: it must stay clear of the card.
         Page.startMark(dc, 14);
     }
