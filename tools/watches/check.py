@@ -56,7 +56,7 @@ TYPES = ["vivoactive5", "fr255s", "fr255", "fenix7s", "fenix7x", "enduro3", "fr2
 #: The same for older watches.
 OLDER_TYPES = ["vivoactive4", "vivoactive4s", "venu", "venusqm", "vivoactive3m", "fenix5plus", "fenix6spro", "fenix6pro",
                "fenix6xpro", "fr945"]
-SCREENS = {"app": 13, "glance": 6}
+SCREENS = {"app": 14, "glance": 6}
 #: What the glance must keep free, for a system that uses a little more than the simulator's.
 SPARE = 12 * 1024
 #: A font's box is taller than its letters: this much of it, top and bottom, is empty.
@@ -64,7 +64,7 @@ EMPTY = 0.2
 #: The ring's inner edge, as a share of a round screen's half width (Page.mc).
 RING = 0.905
 RINGED = {"week", "last", "sleep", "words"}
-MENUS = {"days", "nights"}
+MENUS = {"days", "nights", "settings"}
 #: Watches whose simulator stops at any system menu, a plain one too (25 Dec): the tour ends there.
 NO_MENUS = {"d2mach2"}
 #: Their texts are drawn one over the other on purpose (Words and TourGlance, WatchTour.mc).
@@ -408,7 +408,7 @@ def sheet(folder):
     names = ["usual-front", "most-front", "problem-front", "activity-front", "nokey-front",
              "usual-glance", "most-glance", "problem-glance", "activity-glance", "nokey-glance", "late-glance", "usual-week", "most-week",
              "most-last", "activity-week", "nokey-key", "usual-key",
-             "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "no-face"]
+             "usual-sleep", "most-sleep", "usual-night", "usual-days", "usual-nights", "usual-settings", "no-face"]
     gap, rows, width = 8, [], 0
     for result in results:
         row = []

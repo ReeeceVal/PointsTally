@@ -236,3 +236,32 @@ function glance_rowsFitTheirHeight(logger as Logger) as Boolean {
     return GlanceRows.fits(141, 43, 11, 20) && !GlanceRows.fits(63, 30, 5, 17) && GlanceRows.fits(63, 19, 5, 17)
         && !GlanceRows.fits(50, 30, 4, 17);
 }
+
+(:test)
+function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
+    // Five weeks at 23:00, then two nights of the week that starts on day 100.
+    var rows = [] as Array;
+    for (var i = 65; i < 102; i++) {
+        var row = night(0, 450, 13, 13);
+        row[Nights.N_DAY] = i;
+        rows.add(row);
+    }
+    return "Sleep: about 75\n150 / 440 this week".equals(Alert.slept(rows, 101, 440))
+        && Alert.slept(rows, 102, 440) == null && Alert.slept([] as Array, 101, 440) == null;
+}
+
+(:test)
+function alert_shortNightWaitsForTheRest(logger as Logger) as Boolean {
+    var half = night(0, 180, 13, 13);
+    var all = night(0, 450, 13, 13);
+    return !Alert.whole(half, 9) && Alert.whole(half, 12) && !Alert.whole(all, 6) && Alert.whole(all, 7);
+}
+
+(:test)
+function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
+    Properties.setValue(Alert.SLEEP, false);
+    var off = !Alert.on(Alert.SLEEP);
+    var other = Alert.on(Alert.EXERCISE) == Alert.can();
+    Properties.setValue(Alert.SLEEP, true);
+    return off && other && Alert.on(Alert.SLEEP) == Alert.can();
+}

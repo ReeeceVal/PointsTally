@@ -1,0 +1,28 @@
+<!-- Weekly Points' phone settings without the alerts, which these watches can't show, or the max
+     heart rate override (the user, 26 Dec). -->
+<settings>
+    <!-- A password box: the phone masks it and can't show it back. -->
+    <setting propertyKey="@Properties.apiKey" title="@Strings.ApiKeyTitle">
+        <settingConfig type="password" maxLength="200"/>
+    </setting>
+    <setting propertyKey="@Properties.weeklyGoal" title="@Strings.WeeklyGoalTitle">
+        <settingConfig type="numeric" min="50" max="2100" />
+    </setting>
+    <setting propertyKey="@Properties.sleepGoal" title="@Strings.SleepGoalTitle">
+        <settingConfig type="numeric" min="0" max="700" />
+    </setting>
+    <group id="birthDate" title="@Strings.BirthDateGroupTitle" description="@Strings.BirthDateGroupDescription">
+        <setting propertyKey="@Properties.birthYearFromProfile" title="@Strings.BirthYearFromProfileTitle">
+            <settingConfig type="boolean" />
+        </setting>
+        <setting propertyKey="@Properties.birthYearValue" title="@Strings.BirthYearTitle">
+            <settingConfig type="numeric" min="1920" max="2030" errorMessage="@Strings.BirthYearError" />
+        </setting>
+        <setting propertyKey="@Properties.birthMonth" title="@Strings.BirthMonthTitle">
+            <settingConfig type="numeric" min="0" max="12" />
+        </setting>
+        <setting propertyKey="@Properties.birthDay" title="@Strings.BirthDayTitle">
+            <settingConfig type="numeric" min="0" max="31" />
+        </setting>
+    </group>
+</settings>

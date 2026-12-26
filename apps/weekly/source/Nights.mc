@@ -163,11 +163,12 @@ module Nights {
     }
 
     //! [this week, its goal, last week's goal], kept as the goal is now. Every wake does this, so
-    //! a goal changed on a Saturday still leaves the week before its own.
+    //! a goal changed on a Saturday still leaves the week before its own. Without a goal
+    //! nothing is kept, or the 0 would be last week's goal once there's one again.
     function keepGoals(today as Number) as Array<Number> {
         var stored = Data.list(KEY_GOALS);
         var now = goals(stored, week(today), Data.sleepGoal());
-        if (stored.size() != 3 || stored[0] != now[0] || stored[1] != now[1]) {
+        if (Data.sleepGoal() > 0 && (stored.size() != 3 || stored[0] != now[0] || stored[1] != now[1])) {
             Data.put(KEY_GOALS, now as Array<Application.Storage.ValueType>);
         }
         return now;

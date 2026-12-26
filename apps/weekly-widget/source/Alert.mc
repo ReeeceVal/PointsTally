@@ -4,10 +4,21 @@ import Toybox.Lang;
 (:background)
 module Alert {
 
+    const EXERCISE = "stepAlerts";
+    const SLEEP = "sleepAlerts";
+
     function check(before as Array<Array<Number> >, after as Array<Array<Number> >, silent as Boolean) as Void {
     }
 
-    function on() as Boolean {
+    function night(silent as Boolean) as Void {
+    }
+
+    //! No switches on the watch either (SettingsMenu).
+    function can() as Boolean {
+        return false;
+    }
+
+    function on(which as String) as Boolean {
         return false;
     }
 

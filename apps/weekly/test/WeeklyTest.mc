@@ -317,7 +317,7 @@ function sleep_aMissingNightWaitsUntilALaterOneComes(logger as Logger) as Boolea
 (:test)
 function goals_listsOpenAtTheGoal(logger as Logger) as Boolean {
     var sleep = Goals.SLEEP;
-    var points = Goals.POINTS;
+    var points = Goals.EXERCISE;
     return Goals.indexOf(sleep, 100) == 1 && Goals.indexOf(sleep, 270) == 18 && Goals.indexOf(sleep, 0) == 36
         && Goals.indexOf(sleep, 900) == 61 && Goals.indexOf(points, 50) == 0 && Goals.indexOf(points, 600) == 11
         && Goals.indexOf(points, 9000) == 41;

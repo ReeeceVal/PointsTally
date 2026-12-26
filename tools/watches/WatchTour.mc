@@ -26,13 +26,13 @@ module States {
         USUAL,
         MOST,       // the widest figures, a day old
         PROBLEM,    // words on the glance, with sleep on
-        ACTIVITY,   // no sleep goal, the points goal reached
+        ACTIVITY,   // no sleep goal, the exercise goal reached
         NO_KEY
     }
 
     const NAMES = ["usual", "most", "problem", "activity", "nokey"] as Array<String>;
 
-    //! [points goal, points, today's share, sleep goal, sleep, seconds since the update].
+    //! [exercise goal, points, today's share, sleep goal, sleep, seconds since the update].
     const FIGURES = [
         [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
@@ -70,7 +70,7 @@ module Tour {
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
         [States.NO_KEY, "key"], [States.USUAL, "key"],
-        [States.USUAL, "days"], [States.USUAL, "nights"]
+        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"]
     ] as Array<[Number, String]>;
 
     //! Those, and the ones only this app has (Extra), before the menus.
@@ -120,10 +120,10 @@ module Tour {
         if (index >= screens.size()) {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
-            if (Alert.on()) {
-                Alert.show("Goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
+            if (Alert.can()) {
+                Alert.show("Exercise goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
             }
-            System.println("ALERTS," + Alert.on());
+            System.println("ALERTS," + Alert.can());
             System.println("TOUR,app,done");
             System.exit();
         }
@@ -150,6 +150,9 @@ module Tour {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
             view = new DaysMenu(week);
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("settings")) {
+            view = new SettingsMenu();
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));

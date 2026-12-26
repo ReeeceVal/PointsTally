@@ -143,7 +143,8 @@ class SleepInput extends WatchUi.BehaviorDelegate {
     }
 }
 
-//! Update now, this week's nights, newest first, then last week's total and nights.
+//! Update now, this week's nights, newest first, then last week's total and nights, then the
+//! settings.
 class NightsMenu extends WatchUi.Menu2 {
 
     public function initialize(screen as SleepScreen) {
@@ -166,6 +167,7 @@ class NightsMenu extends WatchUi.Menu2 {
                     row != null && score >= 0 ? day : :gap, null));
             }
         }
+        addItem(SettingsMenu.row());
     }
 
     //! Minutes as N_BED counts them, as "23:15".
@@ -193,6 +195,10 @@ class NightsInput extends WatchUi.Menu2InputDelegate {
         if (day == :update) {
             _screen.week.sync();
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            return;
+        }
+        if (day == :settings) {
+            SettingsMenu.open(_screen.week, true);
             return;
         }
         var row = day instanceof Number ? Nights.on(_screen.rows, day) : null;

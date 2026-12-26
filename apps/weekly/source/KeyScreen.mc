@@ -67,10 +67,10 @@ module KeyCode {
 }
 
 //! The code to scan. The app opens on it without a Garmin key, with the week behind it, which takes
-//! its place once there's a key. The days' list opens it at any time.
+//! its place once there's a key. The settings open it at any time.
 class KeyScreen extends WatchUi.View {
 
-    //! The week to go on to, or null when the days' list opened this.
+    //! The week to go on to, or null when the settings opened this.
     private var _week as WeekScreen?;
     private var _left as Boolean = false;
     //! What sending the guide came to, where the watch has no toasts.
@@ -98,7 +98,7 @@ class KeyScreen extends WatchUi.View {
         Page.startMark(dc, 14);
     }
 
-    //! On to the week, or back to the list, once: the settings can change after the user has left.
+    //! On to the week, or back to the settings, once: the settings can change after the user has left.
     function leave() as Void {
         if (_left) {
             return;
