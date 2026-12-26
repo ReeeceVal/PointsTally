@@ -1,8 +1,13 @@
-ERROR: vivoactive5: /app/apps/weekly/resources/settings/settings.xml:20,4: Invalid 'id' value. Each settings group must have a unique id.
-ERROR: fr265: /app/apps/weekly/resources/settings/settings.xml:20,4: Invalid 'id' value. Each settings group must have a unique id.
-ERROR: fenix847mm: /app/apps/weekly/resources/settings/settings.xml:20,4: Invalid 'id' value. Each settings group must have a unique id.
-ERROR: venu445mm: /app/apps/weekly/resources/settings/settings.xml:20,4: Invalid 'id' value. Each settings group must have a unique id.
-ERROR: instinct3amoled50mm: /app/apps/weekly/resources/settings/settings.xml:20,4: Invalid 'id' value. Each settings group must have a unique id.
+BUILD SUCCESSFUL
+capture: 9 screens in 13.5 s
+BUILD SUCCESSFUL
+capture: 9 screens in 13.5 s
+BUILD SUCCESSFUL
+capture: 9 screens in 13.6 s
+BUILD SUCCESSFUL
+capture: 9 screens in 13.5 s
+BUILD SUCCESSFUL
+capture: 9 screens in 13.6 s
 watch-add.png: (588, 897), screen centre (293.0, 433.0)
 watch-days.png: (588, 897), screen centre (293.0, 433.0)
 watch-glance.png: (588, 897), screen centre (293.0, 433.0)
