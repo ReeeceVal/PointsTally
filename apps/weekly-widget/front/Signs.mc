@@ -21,10 +21,11 @@ module Signs {
             [28, -8, 14, -30, 58, -82, 60]
         ] as Array<Array<Number>>;
         dc.setColor(EXERCISE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x + part(36, r), y - part(76, r), part(23, r));
+        dc.fillCircle(x + part(36, r), y - part(76, r), 23 * r / 100);
         for (var i = 0; i < limbs.size(); i++) {
             var limb = limbs[i];
-            var pen = part(limb[0], r);
+            // Rounded down: a pixel more closes the gaps between his limbs.
+            var pen = limb[0] * r / 100;
             pen = pen < 1 ? 1 : pen;
             dc.setPenWidth(pen);
             for (var j = 1; j < limb.size(); j += 2) {
