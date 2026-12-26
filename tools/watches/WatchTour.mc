@@ -93,7 +93,7 @@ module Tour {
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
-        [States.NO_KEY, "key"], [States.USUAL, "key"],
+        [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
         [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
         [States.USUAL, "alerts"], [States.NO_KEY, "points"], [States.NO_KEY, "sleepgoal"]
     ] as Array<[Number, String]>;
@@ -167,7 +167,11 @@ module Tour {
             view = new Words();
         } else if (name.equals("key")) {
             // With a key only the settings open it: over a week it goes on to that.
-            view = new KeyScreen(Data.key() == null ? week : null);
+            var code = new KeyScreen(Data.key() == null ? week : null);
+            code.next();
+            view = code;
+        } else if (name.equals("steps")) {
+            view = new KeyScreen(week);
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
@@ -180,11 +184,11 @@ module Tour {
             view = new FirstAlertMenu();
             input = new WatchUi.Menu2InputDelegate();
         } else if (name.equals("points")) {
-            view = FirstOpen.exercise(Data.DEFAULT_GOAL);
-            input = new WatchUi.Menu2InputDelegate();
+            view = FirstOpen.picker(Goals.EXERCISE, Data.DEFAULT_GOAL);
+            input = new WatchUi.PickerDelegate();
         } else if (name.equals("sleepgoal")) {
-            view = FirstOpen.sleep(0, false);
-            input = new WatchUi.Menu2InputDelegate();
+            view = FirstOpen.picker(Goals.SLEEP, 450);
+            input = new WatchUi.PickerDelegate();
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
             input = new WatchUi.Menu2InputDelegate();

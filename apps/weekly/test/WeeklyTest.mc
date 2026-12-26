@@ -629,10 +629,12 @@ function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
 function firstOpen_leavingAListWhereItOpensKeepsAGoalFromThePhone(logger as Logger) as Boolean {
     var exercise = Goals.EXERCISE;
     var sleep = Goals.SLEEP;
-    var kept = !FirstOpen.changes(exercise, 625, 625, Goals.nearest(exercise, 625)) && !FirstOpen.changes(sleep, 440, 440, 440);
-    var typedMeanwhile = !FirstOpen.changes(exercise, 600, 800, 600) && !FirstOpen.changes(sleep, 0, 440, 450);
-    return kept && typedMeanwhile && FirstOpen.changes(exercise, 625, 625, 700)
-        && FirstOpen.changes(sleep, 440, 440, 0) && FirstOpen.changes(sleep, 0, 0, 450)
+    var at = FirstOpen.opening(exercise, 625, true);
+    var kept = at == 650 && !FirstOpen.changes(at, 625, 625, 650) && !FirstOpen.changes(440, 440, 440, 440);
+    var typedMeanwhile = !FirstOpen.changes(600, 600, 800, 600) && !FirstOpen.changes(450, 0, 440, 450);
+    var opensOff = FirstOpen.opening(sleep, 0, true) == 0 && FirstOpen.opening(sleep, 0, false) == 450;
+    return kept && typedMeanwhile && opensOff && FirstOpen.changes(at, 625, 625, 700)
+        && FirstOpen.changes(440, 440, 440, 0) && FirstOpen.changes(450, 0, 0, 450)
         && Goals.nearest(sleep, 0) == 450 && Goals.nearest(sleep, 444) == 440;
 }
 

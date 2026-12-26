@@ -77,9 +77,9 @@ class SettingsInput extends WatchUi.Menu2InputDelegate {
     public function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         if (id == :sleep) {
-            WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal(), null), new GoalInput(_screen, Goals.SLEEP, _sleep), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP, _sleep), WatchUi.SLIDE_LEFT);
         } else if (id == :points) {
-            WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal(), null), new GoalInput(_screen, Goals.EXERCISE, false), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new GoalInput(_screen, Goals.EXERCISE, false), WatchUi.SLIDE_LEFT);
         } else if (item instanceof WatchUi.ToggleMenuItem) {
             SettingsMenu.flip(item);
         } else if (id == :guide) {
