@@ -118,14 +118,67 @@ function sync_wholeListDropsDeletedWorkouts(logger as Logger) as Boolean {
 
 (:test)
 function alert_namesWhatEarnedThePoints(logger as Logger) as Boolean {
+    var week = Tally.weekStart(Time.today().value(), Tally.schema());
     var before = [[0, 0, -1, -1], [50, Tally.C_STEPS, 5100, -1]] as Array<Array<Number> >;
     var workout = [[0, 0, -1, -1], [200, Tally.C_WORKOUT, 5100, 0]] as Array<Array<Number> >;
     var steps = [[0, 0, -1, -1], [100, Tally.C_STEPS, 10020, -1]] as Array<Array<Number> >;
     var acts = [workoutOn(0, 150)] as Array;
-    return "+150 points\nStrength training, 45 min".equals(Alert.earned(before, workout, acts, 0))
-        && "+50 points\n10020 steps".equals(Alert.earned(before, steps, acts, 0))
-        && Alert.earned(before, before, acts, 0) == null
-        && Alert.earned(before, steps, acts, 1) == null;  // today's steps are steps()'s
+    // The week starts on a Saturday, so the second day is a Sunday.
+    var sunday = Alert.earned(before, steps, acts, 0, week);
+    logger.debug("" + sunday);
+    return Alert.workout(acts[0] as Array).equals(Alert.earned(before, workout, acts, 0, week))
+        && "Sun: 10,020 steps\n100 points".equals(sunday)
+        && Alert.earned(before, before, acts, 0, week) == null
+        && Alert.earned(before, steps, acts, 1, week) == null;  // today's steps are steps()'s
+}
+
+(:test)
+function alert_aWorkoutShowsWhatItsPointsRestOn(logger as Logger) as Boolean {
+    Estimate.answered = [] as Array<Array<Number> >;
+    var act = workoutOn(Time.today().value(), 180);
+    var result = Tally.result(act, Tally.schema());
+    var worth = result.points;
+    var heart = "\n180 bpm (" + result.tierPct.toNumber() + "%)";
+    var plain = Alert.workout(act);
+    var start = act[Data.A_START] as Number;
+    Estimate.answered = [[start, worth + 100, start]] as Array<Array<Number> >;
+    var lower = Alert.workout(act);
+    Estimate.answered = [[start, worth - 50, start]] as Array<Array<Number> >;
+    var higher = Alert.workout(act);
+    // An estimate of nothing was never told, so it isn't corrected.
+    Estimate.answered = [[start, 0, start]] as Array<Array<Number> >;
+    var untold = Alert.workout(act);
+    Estimate.answered = [] as Array<Array<Number> >;
+    var guess = Alert.workout(Estimate.rowOf(runAt(start), 45, 45 * 178));
+    logger.debug(plain + " / " + lower + " / " + guess);
+    var garmins = ("45 min: " + worth + " pts" + heart).equals(plain) && plain.equals(untold);
+    var corrected = ("Corrected lower\n" + plain).equals(lower) && ("Corrected higher\n" + plain).equals(higher);
+    // Garmin's 180 bpm again: 178 and the 2 the samples read low.
+    var estimated = guess.find("45 min: est. ") == 0 && guess.find(heart) != null;
+    return worth > 50 && garmins && corrected && estimated;
+}
+
+(:test)
+function alert_aLossNamesTheWorkoutThatCounted(logger as Logger) as Boolean {
+    var schema = Tally.schema();
+    var week = Tally.weekStart(Time.today().value(), schema);
+    var other = workoutOn(week, 60);
+    var counted = workoutOn(week + 7200, 180);
+    var acts = [other, counted] as Array;
+    var worth = Tally.points(counted, schema);
+    var before = [[worth + 100, Tally.C_ESTIMATE, -1, 1]] as Array<Array<Number> >;
+    var after = [[worth, Tally.C_WORKOUT, -1, 1]] as Array<Array<Number> >;
+    var first = [other[Data.A_START] as Number, 50, week + 40000] as Array<Number>;
+    Estimate.answered = [first, [counted[Data.A_START] as Number, worth + 100, week + 47000]] as Array<Array<Number> >;
+    var lower = Alert.lost(before, after, acts, week);
+    // Only one that settle() dropped as deleted is called removed.
+    Estimate.answered = [first, [0, worth + 100, week + 47000]] as Array<Array<Number> >;
+    var gone = Alert.lost(before, after, acts, week);
+    Estimate.answered = [] as Array<Array<Number> >;
+    var unknown = Alert.lost(before, after, acts, week);
+    logger.debug("" + lower + " / " + gone + " / " + unknown);
+    return lower != null && lower.find("Corrected lower\n45 min: " + worth + " pts\n180 bpm") == 0
+        && "Workout removed".equals(gone) && "Points corrected".equals(unknown);
 }
 
 //! Storage and settings the alert tests write, emptied before and after each.
@@ -138,6 +191,7 @@ function clearAlerts() as Void {
     }
     Live.stepsForTest = null;
     Estimate.entryForTest = null;
+    Estimate.answered = [] as Array<Array<Number> >;
 }
 
 //! 45 minutes' running at 6 km/h from `start`: 100 points without a heart rate.
@@ -158,8 +212,8 @@ function alert_aStepTierIsToldOnce(logger as Logger) as Boolean {
     var ten = Alert.steps(today, 10007);
     clearAlerts();
     logger.debug("" + five + " / " + ten);
-    return first == null && early == null && !again && "+50 points\n5,000 steps today".equals(five)
-        && "+50 points\n10,000 steps today".equals(ten);
+    return first == null && early == null && !again && "Steps: 50 points".equals(five)
+        && "Steps: 100 points".equals(ten);
 }
 
 (:test)
@@ -206,14 +260,14 @@ function estimate_countsUntilGarminAnswers(logger as Logger) as Boolean {
     var row = Estimate.add(at + 2710);
     var twice = Estimate.add(at + 2720);
     var after = Tally.update();
-    var said = Alert.earned(before, after, Tally.activities(), index);
+    var said = Alert.earned(before, after, Tally.activities(), index, start);
     var glance = Data.list(Data.KEY_GLANCE);
     // Garmin's own row for the same run, 20 seconds apart, too short to score.
     var real = [at + 20, 1200, 1200, 2000, Activity.SPORT_RUNNING, -1, "Running"] as Array;
     Data.put(Data.KEY_ACTS, [real] as Array<Application.Storage.ValueType>);
     Estimate.settle([real] as Array, true, at + 4000);
     var settled = Tally.week(start);
-    var less = Alert.lost(after, settled);
+    var less = Alert.lost(after, settled, Tally.activities(), start);
     var left = Data.list(Estimate.KEY_ROWS).size();
     var lines = Data.list(Data.KEY_ALERT_LOG).size();
     var day = after[index];
@@ -223,7 +277,7 @@ function estimate_countsUntilGarminAnswers(logger as Logger) as Boolean {
     var stored = row != null && twice == null;
     var counted = day[Tally.D_POINTS] == 100 && day[Tally.D_FACTS] == 0 && day[Tally.D_WHAT] == Tally.C_ESTIMATE;
     var drawn = (glance[Data.G_TOTAL] as Number) == 100 && (glance[Data.G_GUESS] as Number) == 100;
-    var told = "About +100 points\n45 min workout".equals(said) && "-100 points\nWorkout updated".equals(less);
+    var told = "45 min: est. 100 pts".equals(said) && "Corrected lower\n20 min: 0 pts".equals(less);
     var answered = settled[index][Tally.D_POINTS] == 0 && left == 0 && lines == 3;
     return stored && counted && drawn && told && answered;
 }
@@ -605,7 +659,7 @@ function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
         row[Nights.N_DAY] = i;
         rows.add(row);
     }
-    return "Sleep: 75\n150 / 440 this week".equals(Alert.slept(rows, 101, 440))
+    return "Sleep score: 75\n\nWeek: 150 / 440".equals(Alert.slept(rows, 101, 440))
         && Alert.slept(rows, 102, 440) == null && Alert.slept([] as Array, 101, 440) == null;
 }
 
@@ -671,4 +725,17 @@ function firstOpen_tapsMoveTheGoalWithinItsRange(logger as Logger) as Boolean {
     var least = input.view().value() == 100;
     input.onPreviousPage();
     return raised && least && input.view().value() == 110;
+}
+
+(:test)
+function alert_theWeekStandsApartUnlessTheNewsIsLong(logger as Logger) as Boolean {
+    return "Steps: 50 points\n\nWeek: 150 / 700".equals(Alert.spaced("Steps: 50 points", "Week: 150 / 700"))
+        && "45 min: est. 200 pts\n142 bpm (75%)\n\nWeek: 300 / 700".equals(Alert.spaced("45 min: est. 200 pts\n142 bpm (75%)", "Week: 300 / 700"))
+        && "Corrected lower\n45 min: 100 pts\n130 bpm (69%)\nWeek: 200 / 700".equals(Alert.spaced("Corrected lower\n45 min: 100 pts\n130 bpm (69%)", "Week: 200 / 700"));
+}
+
+(:test)
+function alert_stepsThatBeatAWorkoutAreToldWithIt(logger as Logger) as Boolean {
+    return "Steps: 100 points\n45 min: est. 50 pts".equals(Alert.both("Steps: 100 points", "45 min: est. 50 pts\n120 bpm (64%)"))
+        && "Steps: 100 points\n45 min: est. 50 pts".equals(Alert.both("Steps: 100 points", "45 min: est. 50 pts"));
 }

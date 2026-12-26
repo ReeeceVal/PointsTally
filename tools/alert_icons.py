@@ -22,6 +22,7 @@ AMBER = (255, 160, 30, 255)
 BLUE = (70, 150, 255, 255)
 WHITE = (255, 255, 255, 255)
 PURPLE = (168, 110, 245, 255)
+TODAY = (85, 187, 255, 255)  # Palette.TODAY
 
 
 def canvas():
@@ -94,6 +95,18 @@ def moon():
     return im
 
 
+def runner():
+    """The glance's running man (WeeklyGlance.mc), his body's outline and then his head's."""
+    im, d = canvas()
+    for outline in ([(39, 6), (82, -10), (74, -30), (45, -18), (26, -36), (26, -51), (-40, -50), (-65, -9), (-47, 1),
+                     (-28, -30), (-7, -29), (-19, 10), (-37, 46), (-82, 48), (-82, 72), (-23, 70), (-2, 28), (22, 39),
+                     (12, 83), (36, 89), (50, 25), (10, 7), (19, -15)],
+                    [(59, -69), (50, -57), (36, -52), (22, -57), (13, -69), (13, -83), (22, -95), (36, -100), (50, -95),
+                     (59, -83)]):
+        d.polygon([((28 + x * 0.26) * S, (29.5 + y * 0.26) * S) for x, y in outline], fill=TODAY)
+    return im
+
+
 ICONS = {
     "alert_steps": footprints,
     "alert_workout": heart,
@@ -102,9 +115,11 @@ ICONS = {
     "alert_recap_met": lambda: calendar(True),
     "alert_recap_missed": lambda: calendar(False),
     "alert_sleep": moon,
+    "alert_run": runner,
 }
-#: Only Weekly Points has sleep; it takes the others from the glance app.
-WEEKLY = {"alert_sleep"}
+#: Only Weekly Points has sleep and the running man, its AlertWorkout; it takes the others from the
+#: glance app.
+WEEKLY = {"alert_sleep", "alert_run"}
 
 
 def draw(name):

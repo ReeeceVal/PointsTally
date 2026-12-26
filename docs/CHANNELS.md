@@ -38,7 +38,8 @@ that are gone (an older beta): never read those as the current build's.
 `+api.<commit>`. *Weekly Points* (`weekly-app`, #256, `apps/weekly`), ID `ef678461…` (`weekly`), is a
 separate app fed by the Personal API alone. `Build-Api-Beta.cmd` builds it from the commit checked
 out, merged or not, into `dist\store\weekly\WeeklyPoints.iq`, under the name in
-`~/.garmin/weekly_app_name.txt` if there is one. Its versions are 0.3.x (0.2.x before it had a
+`~/.garmin/weekly_app_name.txt` if there is one, whose first word also goes before
+the alerts' headings. Its versions are 0.3.x (0.2.x before it had a
 branch of its own), and its Version row shows the number typed into the store form, so the watch and
 the store page can be compared; builds up to 0.3.3577 showed `1.0.3 api <commit>` instead. Its log
 starts `OPEN,` and names both (`0.3.3577+api.3f2a9c1`); the quality report never picks it.

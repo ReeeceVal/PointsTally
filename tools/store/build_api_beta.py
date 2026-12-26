@@ -38,6 +38,8 @@ OUT = os.path.join(bs.OUT_DIR, FORM, "WeeklyPoints.iq")
 APP = os.path.join("apps", "weekly")
 STRINGS = os.path.join(APP, "resources", "strings", "strings.xml")
 REPO_NAME = ">Weekly Points</string>"
+# The alerts' headings, which get the first word of the owner's name, as in "Acme Sleep Goal".
+HEADINGS = (">Exercise Goal</string>", ">Sleep Goal</string>")
 NAME_FILE = os.path.join(os.path.expanduser("~"), ".garmin", "weekly_app_name.txt")
 
 
@@ -64,10 +66,16 @@ def own_name(path=NAME_FILE):
 
 
 def named(text, name):
-    """The strings file's text with the app's name replaced, if there is one to use."""
-    if text.count(REPO_NAME) != 1:
-        raise bs.StoreError(f"{STRINGS} should name the app once ({REPO_NAME}).")
-    return text.replace(REPO_NAME, f">{escape(name)}</string>") if name else text
+    """The strings file's text with the app's name replaced, and its first word put before the
+    alerts' headings, if there is one to use."""
+    for words in (REPO_NAME, *HEADINGS):
+        if text.count(words) != 1:
+            raise bs.StoreError(f"{STRINGS} should hold {words} once.")
+    if not name:
+        return text
+    for heading in HEADINGS:
+        text = text.replace(heading, f">{escape(name.split()[0])} {heading[1:]}")
+    return text.replace(REPO_NAME, f">{escape(name)}</string>")
 
 
 def beta_version(*committed):

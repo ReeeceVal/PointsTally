@@ -3,8 +3,10 @@ import Toybox.Lang;
 import Toybox.Notifications;
 import Toybox.System;
 import Toybox.Time;
+import Toybox.Time.Gregorian;
 
-//! One alert a wake at most (weekly-app, weekly-alerts). For exercise: the goal reached, else the newest day a
+//! One alert a wake at most (weekly-app, weekly-alerts): what happened, then the week's new total out
+//! of the goal. For exercise: the goal reached, else the newest day a
 //! workout or Garmin raised, else today's steps at a new tier, else a day Garmin brought down.
 //! Nothing while the app is open, or on the first sync. Every wake that scores ends here, so each
 //! thing is told once whichever wake saw it first.
@@ -24,73 +26,116 @@ module Alert {
 
     //! `before` and `after` are this week's days round what the wake did.
     function check(before as Array<Array<Number> >, after as Array<Array<Number> >, silent as Boolean) as Void {
+        tellOne(before, after, null, silent);
+    }
+
+    //! check() just after a workout was estimated as `row`, which is told even when the day already had
+    //! as much: silence would look as if the app had missed it. One worth nothing is not, nor one that
+    //! ended before this week began, whose points these totals don't show.
+    function finished(before as Array<Array<Number> >, after as Array<Array<Number> >, row as Array) as Void {
+        var schema = Tally.schema();
+        var counts = (row[Estimate.E_POINTS] as Number) > 0
+            && Tally.countsAt(row, schema) >= Tally.weekStart(Time.today().value(), schema);
+        tellOne(before, after, counts ? row : null, false);
+    }
+
+    function tellOne(before as Array<Array<Number> >, after as Array<Array<Number> >, fresh as Array?, silent as Boolean) as Void {
         try {
             var goal = Data.goal();
             // Estimates don't reach the goal: Garmin could take them back.
-            var total = Tally.facts(after);
+            var facts = Tally.facts(after);
             var week = (Data.list(Data.KEY_GLANCE)[Data.G_WEEK]) as Number;
             var told = Tally.sameDay(Data.number(Data.KEY_GOAL_WEEK, 0), week);
-            var reached = total >= goal && !told;
+            var reached = facts >= goal && !told;
             if (reached) {
                 Data.put(Data.KEY_GOAL_WEEK, week);
-            } else if (told && total < goal) {
+            } else if (told && facts < goal) {
                 // An entry taken back or a higher goal: reaching it later is news again.
                 Data.put(Data.KEY_GOAL_WEEK, 0);
             }
             var today = (Time.today().value() - week + Tally.DAY / 2) / Tally.DAY;
             var stepped = today >= 0 && today < after.size() ? steps(week + today * Tally.DAY, after[today][Tally.D_STEPS]) : null;
+            var points = Tally.total(after);
+            var total = (fresh != null && stepped == null && points == Tally.total(before) ? "Still " : "Week: ") + points + " / " + goal;
             if (reached) {
-                tell("goal", total, "Exercise goal reached!\n" + total + " / " + goal + " points", Rez.Drawables.AlertGoal, silent);
+                tell("goal", points, spaced("Exercise goal met!", total), Rez.Drawables.AlertGoal, silent);
+                return;
+            }
+            if (fresh != null && stepped != null) {
+                tell("steps", points, spaced(both(stepped, workout(fresh)), total), Rez.Drawables.AlertSteps, silent);
                 return;
             }
             var acts = Tally.activities();
-            var points = Tally.total(after);
-            var body = earned(before, after, acts, today);
+            var body = fresh != null ? workout(fresh) : earned(before, after, acts, today, week);
             if (body != null) {
-                tell("points", points, body, body.find("steps") != null ? Rez.Drawables.AlertSteps : Rez.Drawables.AlertWorkout, silent);
+                tell("points", points, spaced(body, total), body.find("steps") != null ? Rez.Drawables.AlertSteps : Rez.Drawables.AlertWorkout, silent);
                 return;
             }
             if (stepped != null) {
-                tell("steps", points, stepped, Rez.Drawables.AlertSteps, silent);
+                tell("steps", points, spaced(stepped, total), Rez.Drawables.AlertSteps, silent);
                 return;
             }
-            body = lost(before, after);
+            body = lost(before, after, acts, week);
             if (body != null) {
-                tell("less", points, body, Rez.Drawables.AlertWorkout, silent);
+                tell("less", points, spaced(body, total), Rez.Drawables.AlertWorkout, silent);
             }
         } catch (e) {
             Data.log("ALERTFAIL," + e.getErrorMessage());
         }
     }
 
-    //! "+100 points\nRunning, 45 min" for the newest day that went up, or null. An estimate says
-    //! "About". Today's steps are left to steps(), which knows what was told.
-    function earned(before as Array<Array<Number> >, after as Array<Array<Number> >, acts as Array, today as Number) as String? {
+    //! What raised the newest day that went up: its workout(), or "Thu: 6,200 steps\n50 points" for an
+    //! earlier day's steps. Null when none did. Today's steps are left to steps(), which knows what was told.
+    function earned(before as Array<Array<Number> >, after as Array<Array<Number> >, acts as Array, today as Number, week as Number) as String? {
         for (var i = after.size() - 1; i >= 0; i--) {
-            var gain = after[i][Tally.D_POINTS] - before[i][Tally.D_POINTS];
             var row = after[i][Tally.D_ROW];
-            if (gain <= 0 || (i == today && row < 0)) {
+            if (after[i][Tally.D_POINTS] <= before[i][Tally.D_POINTS] || (i == today && row < 0)) {
                 continue;
             }
-            var text = "+" + gain + " points\n";
             if (row >= 0) {
-                var act = acts[row] as Array;
-                var minutes = (act[Data.A_ELAPSED] as Number) / 60;
-                return after[i][Tally.D_WHAT] == Tally.C_ESTIMATE ? "About " + text + minutes + " min workout"
-                    : text + (act[Data.A_NAME] as String) + ", " + minutes + " min";
+                return workout(acts[row] as Array);
             }
-            return text + after[i][Tally.D_STEPS] + " steps";
+            var day = Gregorian.info(new Time.Moment(week + i * Tally.DAY + Tally.DAY / 2), Time.FORMAT_MEDIUM).day_of_week as String;
+            return day + ": " + thousands(after[i][Tally.D_STEPS]) + " steps\n" + after[i][Tally.D_POINTS] + " points";
         }
         return null;
     }
 
-    //! What an estimate said too much, once Garmin's figure is in, or null.
-    function lost(before as Array<Array<Number> >, after as Array<Array<Number> >) as String? {
+    //! "45 min: est. 200 pts\n142 bpm (75%)": the workout's own points, which can be more than it adds
+    //! to its day. Garmin's figure has no "est.", and says "Corrected higher" or "Corrected lower"
+    //! first where an estimate said otherwise. Without a heart rate there is no second line.
+    function workout(row as Array) as String {
+        var result = Tally.result(row, Tally.schema());
+        var guess = Tally.isEstimate(row);
+        var was = guess ? 0 : Estimate.wasWorth(row[Data.A_START] as Number);
+        var text = was <= 0 || was == result.points ? "" : (result.points > was ? "Corrected higher\n" : "Corrected lower\n");
+        text += (row[Data.A_ELAPSED] as Number) / 60 + " min: " + (guess ? "est. " : "") + result.points + " pts";
+        var bpm = row[Data.A_AVG] as Number;
+        if (bpm > 0) {
+            // The percentage the points went by, or none while the age isn't known.
+            var percent = result.tierPct.toNumber();
+            text += "\n" + bpm + " bpm" + (percent > 0 ? " (" + percent + "%)" : "");
+        }
+        return text;
+    }
+
+    //! The workout an estimate said too much for, once Garmin's figure is in, or null.
+    function lost(before as Array<Array<Number> >, after as Array<Array<Number> >, acts as Array, week as Number) as String? {
         for (var i = after.size() - 1; i >= 0; i--) {
-            var loss = before[i][Tally.D_POINTS] - after[i][Tally.D_POINTS];
-            if (loss > 0 && before[i][Tally.D_WHAT] == Tally.C_ESTIMATE) {
-                return "-" + loss + " points\nWorkout updated";
+            if (before[i][Tally.D_POINTS] <= after[i][Tally.D_POINTS] || before[i][Tally.D_WHAT] != Tally.C_ESTIMATE) {
+                continue;
             }
+            // The estimate that made that day's points, not another that Garmin answered in this wake.
+            var answered = Estimate.answered;
+            for (var j = 0; j < answered.size(); j++) {
+                var into = answered[j][2] - (week + i * Tally.DAY);
+                if (answered[j][1] != before[i][Tally.D_POINTS] || into < 0 || into >= Tally.DAY) {
+                    continue;
+                }
+                var at = answered[j][0] > 0 ? Estimate.match(acts, answered[j][0]) : -1;
+                return at < 0 ? "Workout removed" : workout(acts[at] as Array);
+            }
+            return "Points corrected";
         }
         return null;
     }
@@ -110,7 +155,7 @@ module Alert {
         return Classifier.stepPoints(count, Tally.schema()) > told(Time.today().value());
     }
 
-    //! "+50 points\n5,000 steps today" when `count` steps pass a tier not yet told and it adds to
+    //! "Steps: 50 points" when `count` steps pass a tier not yet told and it adds to
     //! what the day's workouts and entries earn, else null. Marks the tier either way.
     function steps(today as Number, count as Number) as String? {
         var schema = Tally.schema();
@@ -127,18 +172,19 @@ module Alert {
         Data.alert("steps," + count + "," + tier);
         var others = Tally.scored(today, Tally.activities(), 0, Data.list(Data.KEY_MANUAL), schema)[Tally.D_POINTS];
         var gain = tier - (others > was ? others : was);
-        return was < 0 || gain <= 0 ? null : "+" + gain + " points\n" + stepsFor(tier, schema) + " steps today";
+        return was < 0 || gain <= 0 ? null : "Steps: " + tier + " points";
     }
 
-    //! "5,000", the steps of the tier worth `points`.
-    function stepsFor(points as Number, schema as Schema) as String {
-        for (var i = 0; i < schema.stepTiers.size(); i++) {
-            if (schema.stepTiers[i].points == points) {
-                var n = schema.stepTiers[i].minSteps;
-                return n < 1000 ? n.format("%d") : n / 1000 + "," + (n % 1000).format("%03d");
-            }
-        }
-        return "";
+    //! "Steps: 100 points\n45 min: est. 50 pts": the steps that make the day, then the workout that
+    //! ended as they passed the tier, without its heart rate.
+    function both(stepped as String, done as String) as String {
+        var cut = done.find("\n");
+        return stepped + "\n" + (cut == null ? done : done.substring(0, cut));
+    }
+
+    //! "6,200".
+    function thousands(n as Number) as String {
+        return n < 1000 ? n.format("%d") : n / 1000 + "," + (n % 1000).format("%03d");
     }
 
     //! Last night's estimate, once a morning, after the nights are up to date (Sync). A wake that
@@ -174,20 +220,29 @@ module Alert {
         return hour >= (row[Nights.N_SLEEP] < SLEEP_WHOLE ? Nights.REVISED_UNTIL : SLEEP_FROM_HOUR);
     }
 
-    //! "Sleep: 75\n289 / 440 this week" for the night ending on `today`, or null without a score.
+    //! The news, then the week's total set apart by an empty line. Three lines of news get none: a
+    //! fifth line could push the total off the screen, and the watch lays the text out, not the app.
+    function spaced(news as String, total as String) as String {
+        var cut = news.find("\n");
+        var full = cut != null && (news.substring(cut + 1, news.length()) as String).find("\n") != null;
+        return news + (full ? "\n" : "\n\n") + total;
+    }
+
+    //! "Sleep score: 75\n\nWeek: 289 / 440" for the night ending on `today`, or null without a score.
     function slept(rows as Array, today as Number, goal as Number) as String? {
         var week = Nights.week(today);
         var scores = SleepScore.scores(rows, week, SleepScore.target(rows, week));
         var score = scores[today - week];
-        return score < 0 ? null : "Sleep: " + score + "\n" + SleepScore.total(scores) + " / " + goal + " this week";
+        return score < 0 ? null : spaced("Sleep score: " + score, "Week: " + SleepScore.total(scores) + " / " + goal);
     }
 
     //! Shows `body` unless the app is open or its kind of alert is off, and logs which it was.
     function tell(kind as String, points as Number, body as String, icon as ResourceId, silent as Boolean) as Void {
-        var outcome = silent ? "open" : (on(kind.equals("sleep") ? SLEEP : EXERCISE) ? "sent" : "off");
+        var sleep = kind.equals("sleep");
+        var outcome = silent ? "open" : (on(sleep ? SLEEP : EXERCISE) ? "sent" : "off");
         if (outcome.equals("sent")) {
             try {
-                show(body, icon);
+                show(sleep ? Rez.Strings.SleepHeading : Rez.Strings.ExerciseHeading, body, icon);
                 shown = true;
             } catch (e) {
                 outcome = "fail";
@@ -211,10 +266,11 @@ module Alert {
         return !(value instanceof Boolean) || value;
     }
 
-    function show(body as String, icon as ResourceId) as Void {
+    //! Under a heading that says which goal it is about, in place of the app's name.
+    function show(heading as ResourceId, body as String, icon as ResourceId) as Void {
         // The vivoactive 5 shows the body and never the subtitle, which carries the headline for
         // a watch that does (the glance app's Notify).
-        Notifications.showNotification(Application.loadResource(Rez.Strings.AppName) as String,
+        Notifications.showNotification(Application.loadResource(heading) as String,
             body.substring(0, body.find("\n")) as String,
             {:body => body, :icon => icon, :dismissPrevious => true});
     }
