@@ -40,7 +40,7 @@ module Alert {
             var today = (Time.today().value() - week + Tally.DAY / 2) / Tally.DAY;
             var stepped = today >= 0 && today < after.size() ? steps(week + today * Tally.DAY, after[today][Tally.D_STEPS]) : null;
             if (reached) {
-                tell("goal", total, "Goal reached!\n" + total + " / " + goal + " points", Rez.Drawables.AlertGoal, silent);
+                tell("goal", total, "Exercise goal reached!\n" + total + " / " + goal + " points", Rez.Drawables.AlertGoal, silent);
                 return;
             }
             var acts = Tally.activities();

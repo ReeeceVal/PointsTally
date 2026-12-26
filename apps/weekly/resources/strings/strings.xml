@@ -5,5 +5,7 @@
     <string id="AlertsTitle">Exercise alerts (points earned, goal reached)</string>
     <string id="SleepAlertsTitle">Sleep alerts (last night's score)</string>
     <string id="ApiKeyTitle">Garmin Personal API key</string>
+    <!-- "Exercise goal" and "Sleep goal" everywhere, never just "goal" or "points goal" (the user, 26 Dec). -->
+    <string id="WeeklyGoalTitle">Weekly exercise goal (points)</string>
     <string id="SleepGoalTitle">Weekly sleep goal (0 = no sleep screen)</string>
 </strings>

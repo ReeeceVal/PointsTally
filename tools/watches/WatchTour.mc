@@ -48,13 +48,13 @@ module States {
         USUAL,
         MOST,       // the widest figures, a day old
         PROBLEM,    // words on the glance, with sleep on
-        ACTIVITY,   // no sleep goal, the points goal reached
+        ACTIVITY,   // no sleep goal, the exercise goal reached
         NO_KEY
     }
 
     const NAMES = ["usual", "most", "problem", "activity", "nokey"] as Array<String>;
 
-    //! [points goal, points, today's share, sleep goal, sleep, seconds since the update].
+    //! [exercise goal, points, today's share, sleep goal, sleep, seconds since the update].
     const FIGURES = [
         [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
@@ -139,7 +139,7 @@ module Tour {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
             if (Alert.can()) {
-                Alert.show("Goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
+                Alert.show("Exercise goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
             }
             System.println("ALERTS," + Alert.can());
             System.println("TOUR,app,done");

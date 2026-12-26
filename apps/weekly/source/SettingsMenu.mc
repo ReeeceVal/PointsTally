@@ -8,7 +8,7 @@ class SettingsMenu extends WatchUi.Menu2 {
 
     public function initialize() {
         Menu2.initialize({:title => "Settings"});
-        addItem(new WatchUi.MenuItem("Points goal", points(), :points, null));
+        addItem(new WatchUi.MenuItem("Exercise goal", points(), :points, null));
         addItem(new WatchUi.MenuItem("Sleep goal", sleep(), :sleep, null));
         // Not on a watch that can't show any (#022).
         if (Alert.can()) {
@@ -69,7 +69,7 @@ class SettingsInput extends WatchUi.Menu2InputDelegate {
         if (id == :sleep) {
             WatchUi.pushView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new GoalInput(_screen, Goals.SLEEP, _sleep), WatchUi.SLIDE_LEFT);
         } else if (id == :points) {
-            WatchUi.pushView(new GoalMenu(Goals.POINTS, Data.goal()), new GoalInput(_screen, Goals.POINTS, false), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new GoalInput(_screen, Goals.EXERCISE, false), WatchUi.SLIDE_LEFT);
         } else if (item instanceof WatchUi.ToggleMenuItem) {
             // The phone settings' own switches. Off, each alert is still marked as told, so turning
             // them on again brings no old ones (Alert.tell).
