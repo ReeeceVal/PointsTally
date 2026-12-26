@@ -56,9 +56,13 @@ module Alert {
             var today = (Time.today().value() - week + Tally.DAY / 2) / Tally.DAY;
             var stepped = today >= 0 && today < after.size() ? steps(week + today * Tally.DAY, after[today][Tally.D_STEPS]) : null;
             var points = Tally.total(after);
-            var total = (fresh != null && points == Tally.total(before) ? "Still " : "Week: ") + points + " / " + goal;
+            var total = (fresh != null && stepped == null && points == Tally.total(before) ? "Still " : "Week: ") + points + " / " + goal;
             if (reached) {
                 tell("goal", points, spaced("Exercise goal met!", total), Rez.Drawables.AlertGoal, silent);
+                return;
+            }
+            if (fresh != null && stepped != null) {
+                tell("steps", points, spaced(both(stepped, workout(fresh)), total), Rez.Drawables.AlertSteps, silent);
                 return;
             }
             var acts = Tally.activities();
@@ -169,6 +173,13 @@ module Alert {
         var others = Tally.scored(today, Tally.activities(), 0, Data.list(Data.KEY_MANUAL), schema)[Tally.D_POINTS];
         var gain = tier - (others > was ? others : was);
         return was < 0 || gain <= 0 ? null : "Steps: " + tier + " points";
+    }
+
+    //! "Steps: 100 points\n45 min: est. 50 pts": the steps that make the day, then the workout that
+    //! ended as they passed the tier, without its heart rate.
+    function both(stepped as String, done as String) as String {
+        var cut = done.find("\n");
+        return stepped + "\n" + (cut == null ? done : done.substring(0, cut));
     }
 
     //! "6,200".

@@ -25,6 +25,7 @@
 - You hear again only if Garmin changes your total ("Corrected higher" or "Corrected lower", with its
   own minutes and heart rate), or you reach your goal.
 - No questions, ever. A workout worth points that adds none to its day says "Still 300 / 700".
+- Steps that pass a tier as a workout ends, and beat it, are told first, then the workout.
 - The watch logs every alert and estimate; a report compares them with Garmin.
 
 ## Your call

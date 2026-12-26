@@ -733,3 +733,9 @@ function alert_theWeekStandsApartUnlessTheNewsIsLong(logger as Logger) as Boolea
         && "45 min: est. 200 pts\n142 bpm (75%)\n\nWeek: 300 / 700".equals(Alert.spaced("45 min: est. 200 pts\n142 bpm (75%)", "Week: 300 / 700"))
         && "Corrected lower\n45 min: 100 pts\n130 bpm (69%)\nWeek: 200 / 700".equals(Alert.spaced("Corrected lower\n45 min: 100 pts\n130 bpm (69%)", "Week: 200 / 700"));
 }
+
+(:test)
+function alert_stepsThatBeatAWorkoutAreToldWithIt(logger as Logger) as Boolean {
+    return "Steps: 100 points\n45 min: est. 50 pts".equals(Alert.both("Steps: 100 points", "45 min: est. 50 pts\n120 bpm (64%)"))
+        && "Steps: 100 points\n45 min: est. 50 pts".equals(Alert.both("Steps: 100 points", "45 min: est. 50 pts"));
+}
