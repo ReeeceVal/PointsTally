@@ -50,12 +50,16 @@ module Tally {
     }
 
     function points(row as Array, schema as Schema) as Number {
+        return result(row, schema).points;
+    }
+
+    function result(row as Array, schema as Schema) as ClassifyResult {
         var avg = row[Data.A_AVG] as Number;
         var sport = row[Data.A_SPORT] as Number;
         var session = new SessionSummary(row[Data.A_START] as Number, row[Data.A_TIMER] as Number,
             row[Data.A_ELAPSED] as Number, avg > 0 ? avg : null, (row[Data.A_DISTANCE] as Number).toFloat(),
             sport >= 0 ? sport : null);
-        return Classifier.classify(session, maxHr(countsAt(row, schema), schema), schema).points;
+        return Classifier.classify(session, maxHr(countsAt(row, schema), schema), schema);
     }
 
     //! The max heart rate on the day of the workout, from the age alone as the programme does it, or

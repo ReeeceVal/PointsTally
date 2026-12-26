@@ -40,6 +40,9 @@ module Estimate {
     //! A workout saved this much later than its timer ran was paused, or saved late.
     const PAUSED_SEC = 120;
 
+    //! [Garmin's start, the points estimated] of each workout this wake's settle() had an answer to.
+    var answered as Array<Array<Number> > = [];
+
     //! Tests only: [start, seconds, metres, sport], the workout just finished.
     var entryForTest as Array<Number>? = null;
 
@@ -63,6 +66,16 @@ module Estimate {
             }
         }
         return -1;
+    }
+
+    //! The points this wake's answer replaced for the workout that started at `start`, or 0.
+    function wasWorth(start as Number) as Number {
+        for (var i = 0; i < answered.size(); i++) {
+            if (answered[i][0] == start) {
+                return answered[i][1];
+            }
+        }
+        return 0;
     }
 
     //! Estimates the workout just finished and stores it. Returns its row, or null when there is
@@ -173,6 +186,7 @@ module Estimate {
     //! those of workouts that were deleted. `complete`: Garmin's list was read from its top to its
     //! end, or to an activity the app had.
     function settle(acts as Array, complete as Boolean, now as Number) as Void {
+        answered = [] as Array<Array<Number> >;
         var rows = Data.list(KEY_ROWS);
         if (rows.size() == 0) {
             return;
@@ -187,6 +201,7 @@ module Estimate {
                 var real = acts[at] as Array;
                 Data.alert("garmin," + start + "," + (real[Data.A_AVG] as Number) + "," + (real[Data.A_ELAPSED] as Number) + ","
                     + Tally.points(real, Tally.schema()) + "," + (row[Data.A_AVG] as Number) + "," + (row[E_POINTS] as Number));
+                answered.add([real[Data.A_START] as Number, row[E_POINTS] as Number] as Array<Number>);
                 changed = true;
                 continue;
             }
