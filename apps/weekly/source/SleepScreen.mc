@@ -152,7 +152,7 @@ class NightsMenu extends WatchUi.Menu2 {
         addItem(new WatchUi.MenuItem("Update now", screen.status(), :update, null));
         for (var age = 0; age < 2; age++) {
             if (age == 1) {
-                addItem(new WatchUi.MenuItem("Last week: about " + SleepScore.total(screen.scores[1]),
+                addItem(new WatchUi.MenuItem("Last week: " + SleepScore.total(screen.scores[1]),
                     "of " + screen.goals[1] + " points", :week, null));
             }
             for (var i = 6; i >= 0; i--) {
@@ -162,7 +162,7 @@ class NightsMenu extends WatchUi.Menu2 {
                 }
                 var score = screen.scores[age][i];
                 var row = Nights.on(screen.rows, day);
-                addItem(new WatchUi.MenuItem(nightName(day) + (score >= 0 ? ": about " + score : ": no score"),
+                addItem(new WatchUi.MenuItem(nightName(day) + (score >= 0 ? ": " + score : ": no score"),
                     row != null && score >= 0 ? clock(row[Nights.N_BED] / 60) + ", " + length(row) : screen.gap(day),
                     row != null && score >= 0 ? day : :gap, null));
             }
@@ -241,7 +241,7 @@ class NightView extends WatchUi.View {
         var left = (dc.getWidth() - side) / 2 + side * 13 / 100;
         var right = (dc.getWidth() + side) / 2 - side * 13 / 100;
         Page.line(dc, 15, [Graphics.FONT_SMALL, Graphics.FONT_TINY, tiny] as Array<Graphics.FontDefinition>,
-            nightName(_row[Nights.N_DAY]) + ", about " + SleepScore.estimate(_row, _target), Graphics.COLOR_WHITE);
+            nightName(_row[Nights.N_DAY]) + ": " + SleepScore.estimate(_row, _target), Graphics.COLOR_WHITE);
 
         var noRem = rated[SleepScore.R_REM] < 0;
         var figures = [NightsMenu.clock(_row[Nights.N_BED] / 60), NightsMenu.length(_row),

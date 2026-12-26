@@ -174,12 +174,12 @@ module Alert {
         return hour >= (row[Nights.N_SLEEP] < SLEEP_WHOLE ? Nights.REVISED_UNTIL : SLEEP_FROM_HOUR);
     }
 
-    //! "Sleep: about 75\n289 / 440 this week" for the night ending on `today`, or null without a score.
+    //! "Sleep: 75\n289 / 440 this week" for the night ending on `today`, or null without a score.
     function slept(rows as Array, today as Number, goal as Number) as String? {
         var week = Nights.week(today);
         var scores = SleepScore.scores(rows, week, SleepScore.target(rows, week));
         var score = scores[today - week];
-        return score < 0 ? null : "Sleep: about " + score + "\n" + SleepScore.total(scores) + " / " + goal + " this week";
+        return score < 0 ? null : "Sleep: " + score + "\n" + SleepScore.total(scores) + " / " + goal + " this week";
     }
 
     //! Shows `body` unless the app is open or its kind of alert is off, and logs which it was.
