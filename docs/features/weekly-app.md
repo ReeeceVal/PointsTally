@@ -127,8 +127,9 @@ Everything below is for the agent building this; the user doesn't need to read i
   (`first-open-prompt`, 9 Nov): nothing before the questions, Back keeps what was picked and ends them,
   updates are asked once too, and a goal left where it opened keeps a goal typed on the phone.
   An app already in use without a sleep goal opens that one on Off. The goals
-  are pickers with the goal's name always above, not the settings' lists, which open in the middle with
-  their title scrolled away (the user wanted no name under each number, 26 Dec). Unlike
+  have a screen each with the goal's name above, not the settings' lists, which open in the middle with
+  their title scrolled away, nor the watches' own pickers, unreadable on some (the user wanted no name
+  under each number, 26 Dec). Unlike
   it: no birth date and no "You're all set", as the code or the week follows. A key that arrives
   meanwhile skips the code. The alerts' step is left out on a watch that can't show any.
 - **Max heart rate**: `MaxHr.byAge`, so an override stored by an older build counts no more. The phone
