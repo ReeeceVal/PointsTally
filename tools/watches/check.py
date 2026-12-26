@@ -26,6 +26,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -392,6 +393,10 @@ def run(which, shard, out):
 
 def print_pictures(device, folder):
     """The pictures in the log as base64, for a session that can read logs but not artifacts."""
+    with open(os.path.join(DEVICES, device, "simulator.json"), encoding="utf-8") as f:
+        simulator = json.load(f)
+    print("PLACE," + json.dumps({"device": device, "image": simulator.get("image"), "location": simulator["display"]["location"]}), flush=True)
+    shutil.copy(os.path.join(DEVICES, device, simulator.get("image", device + ".png")), os.path.join(folder, "body.png"))
     for path in sorted(glob.glob(os.path.join(folder, "*.png"))):
         with open(path, "rb") as f:
             data = base64.b64encode(f.read()).decode()
