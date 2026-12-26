@@ -775,6 +775,17 @@ class SharedTest(unittest.TestCase):
             self.assertIn('const NAME = "PointTally";', text)
             self.assertNotIn("Dev", text.split("module Build", 1)[1])
 
+    def test_an_api_beta_shows_the_stores_version_and_logs_the_commit_too(self):
+        text = ss.build_text("api", "3f2a9c1", "0.3.3577")
+        self.assertIn('return "0.3.3577" + "";', text)
+        self.assertIn('return "0.3.3577" + "+api.3f2a9c1";', text)
+        self.assertNotIn("Version.VERSION", text)
+
+    def test_only_an_api_beta_takes_a_store_version(self):
+        for channel, number in (("dev", "0.3.1"), ("release", "0.3.1"), ("api", "3577"), ("api", '0.3.1"')):
+            with self.assertRaises(ValueError):
+                ss.build_text(channel, "3f2a9c1", number)
+
     def test_unknown_channel_is_refused(self):
         with self.assertRaises(ValueError):
             ss.build_text("store", "3f2a9c1")
