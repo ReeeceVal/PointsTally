@@ -219,10 +219,11 @@ module Alert {
 
     //! Shows `body` unless the app is open or its kind of alert is off, and logs which it was.
     function tell(kind as String, points as Number, body as String, icon as ResourceId, silent as Boolean) as Void {
-        var outcome = silent ? "open" : (on(kind.equals("sleep") ? SLEEP : EXERCISE) ? "sent" : "off");
+        var sleep = kind.equals("sleep");
+        var outcome = silent ? "open" : (on(sleep ? SLEEP : EXERCISE) ? "sent" : "off");
         if (outcome.equals("sent")) {
             try {
-                show(body, icon);
+                show(sleep ? Rez.Strings.SleepHeading : Rez.Strings.ExerciseHeading, body, icon);
                 shown = true;
             } catch (e) {
                 outcome = "fail";
@@ -246,10 +247,11 @@ module Alert {
         return !(value instanceof Boolean) || value;
     }
 
-    function show(body as String, icon as ResourceId) as Void {
+    //! Under a heading that says which goal it is about, in place of the app's name.
+    function show(heading as ResourceId, body as String, icon as ResourceId) as Void {
         // The vivoactive 5 shows the body and never the subtitle, which carries the headline for
         // a watch that does (the glance app's Notify).
-        Notifications.showNotification(Application.loadResource(Rez.Strings.AppName) as String,
+        Notifications.showNotification(Application.loadResource(heading) as String,
             body.substring(0, body.find("\n")) as String,
             {:body => body, :icon => icon, :dismissPrevious => true});
     }

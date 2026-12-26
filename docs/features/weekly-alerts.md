@@ -34,7 +34,8 @@
 4. Too little heart rate to estimate? **Default:** stay silent; Garmin's alert follows.
 5. One switch or two? **Decided (26 Dec):** one for exercise, which covers both and the goal, and one for sleep.
 6. What does an alert say? **Decided (26 Dec):** the week's new total and goal, never "+150", which was
-   unclear when a workout replaced that day's steps.
+   unclear when a workout replaced that day's steps. Its heading is "Exercise Goal" or "Sleep Goal"
+   after the first word of the app's own name, not the app's name.
 
 ## Not doing
 

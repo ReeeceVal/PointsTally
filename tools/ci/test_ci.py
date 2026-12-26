@@ -936,6 +936,10 @@ class BuildStoreTest(unittest.TestCase):
         with open(os.path.join(bs.REPO, api_beta.STRINGS), encoding="utf-8") as f:
             text = f.read()
         self.assertIn('<string id="AppName" scope="background">A &amp; B</string>', api_beta.named(text, "A & B"))
+        named = api_beta.named(text, "Acme Pts Glance")
+        self.assertIn('scope="background">Acme Exercise Goal</string>', named)
+        self.assertIn('scope="background">Acme Sleep Goal</string>', named)
+        self.assertIn(">Weekly exercise goal (points)</string>", named)
         self.assertEqual(api_beta.named(text, None), text)
         self.assertIsNone(api_beta.own_name(os.path.join(bs.REPO, "no-such-file")))
         with self.assertRaises(bs.StoreError):
