@@ -124,7 +124,8 @@ Everything below is for the agent building this; the user doesn't need to read i
 - **First open** (`FirstOpen.mc`): asked once, over whichever screen the app opens on, so that without a
   key the code is what's left at the end. It keeps the user's choices for the glance app's
   (`first-open-prompt`, 9 Nov): nothing before the questions, Back keeps what was picked and ends them,
-  updates are asked once too, and a list left where it opened keeps a goal typed on the phone. Unlike
+  updates are asked once too, and a list left where it opened keeps a goal typed on the phone.
+  An app already in use without a sleep goal opens that list on Off. Unlike
   it: no birth date and no "You're all set", as the code or the week follows. A key that arrives
   meanwhile skips the code. The alerts' step is left out on a watch that can't show any.
 - **Max heart rate**: `MaxHr.byAge`, so an override stored by an older build counts no more. The phone

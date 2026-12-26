@@ -166,7 +166,8 @@ module Tour {
         } else if (name.equals("words")) {
             view = new Words();
         } else if (name.equals("key")) {
-            view = new KeyScreen(week);
+            // With a key only the settings open it: over a week it goes on to that.
+            view = new KeyScreen(Data.key() == null ? week : null);
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {

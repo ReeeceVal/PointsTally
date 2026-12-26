@@ -13,14 +13,26 @@ module FirstOpen {
         if (Data.number(Data.KEY_PROMPTED, 0) == 1 || !Data.put(Data.KEY_PROMPTED, 1)) {
             return false;
         }
-        WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new FirstGoalInput(screen, Goals.EXERCISE), WatchUi.SLIDE_LEFT);
+        // Before the sync that this opening starts can answer.
+        var used = Data.number(Data.KEY_SYNCED, 0) != 0;
+        WatchUi.pushView(new GoalMenu(Goals.EXERCISE, Data.goal()), new FirstGoalInput(screen, Goals.EXERCISE, Data.goal(), used), WatchUi.SLIDE_LEFT);
         return true;
     }
 
-    //! Whether picking `value` changes `goal`. The list opens on the entry nearest to a goal typed on
-    //! the phone, and leaving it there must not round that goal. None set is no goal to keep.
-    function changes(which as Array<String or Number or Boolean>, goal as Number, value as Number) as Boolean {
-        return goal == 0 || value != Goals.nearest(which, goal);
+    //! Whether to save `value`, picked from a list that opened at `goal`, over the goal as it is `now`.
+    //! Leaving the list where it opened must not round a goal typed on the phone, before or meanwhile.
+    //! None set is no goal to keep.
+    function changes(which as Array<String or Number or Boolean>, goal as Number, now as Number, value as Number) as Boolean {
+        return value != Goals.nearest(which, goal) || (goal == 0 && now == 0);
+    }
+
+    //! The sleep list. An app already in use without a sleep goal has sleep off, so it opens there.
+    function sleep(goal as Number, used as Boolean) as GoalMenu {
+        var menu = new GoalMenu(Goals.SLEEP, goal);
+        if (goal == 0 && used) {
+            menu.setFocus(0);
+        }
+        return menu;
     }
 }
 
@@ -28,21 +40,27 @@ class FirstGoalInput extends WatchUi.Menu2InputDelegate {
 
     private var _screen as WeekScreen;
     private var _which as Array<String or Number or Boolean>;
+    private var _goal as Number;
+    private var _used as Boolean;
 
-    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>) {
+    //! `goal` is where the list opened, `used` whether Garmin's figures had come before the questions.
+    public function initialize(screen as WeekScreen, which as Array<String or Number or Boolean>, goal as Number, used as Boolean) {
         Menu2InputDelegate.initialize();
         _screen = screen;
         _which = which;
+        _goal = goal;
+        _used = used;
     }
 
     public function onSelect(item as WatchUi.MenuItem) as Void {
         var points = _which[Goals.KEY].equals(Goals.EXERCISE[Goals.KEY]);
         var value = item.getId() as Number;
-        if (FirstOpen.changes(_which, points ? Data.goal() : Data.sleepGoal(), value)) {
+        if (FirstOpen.changes(_which, _goal, points ? Data.goal() : Data.sleepGoal(), value)) {
             Goals.save(_screen, _which[Goals.KEY] as String, value);
         }
         if (points) {
-            WatchUi.switchToView(new GoalMenu(Goals.SLEEP, Data.sleepGoal()), new FirstGoalInput(_screen, Goals.SLEEP), WatchUi.SLIDE_LEFT);
+            var goal = Data.sleepGoal();
+            WatchUi.switchToView(FirstOpen.sleep(goal, _used), new FirstGoalInput(_screen, Goals.SLEEP, goal, _used), WatchUi.SLIDE_LEFT);
         } else if (Alert.can()) {
             WatchUi.switchToView(new FirstAlertMenu(), new FirstAlertInput(), WatchUi.SLIDE_LEFT);
         } else {
