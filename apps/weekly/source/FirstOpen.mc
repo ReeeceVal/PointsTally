@@ -41,11 +41,28 @@ module FirstOpen {
         }
     }
 
+    //! What the screen opens on: the goal, also one between the steps (the phone takes any number), or
+    //! the usual one with none set.
+    function opened(which as Array<String or Number or Boolean>, goal as Number) as Number {
+        return goal == 0 ? which[Goals.USUAL] as Number : goal;
+    }
+
+    //! The next step above (1) or below (-1) `value`, itself at the end.
+    function next(which as Array<String or Number or Boolean>, value as Number, by as Number) as Number {
+        var first = which[Goals.FIRST] as Number;
+        var last = which[Goals.LAST] as Number;
+        var step = which[Goals.STEP] as Number;
+        if (by > 0) {
+            return value < first ? first : (value >= last ? value : first + ((value - first) / step + 1) * step);
+        }
+        return value > last ? last : (value <= first ? value : first + (value - first - 1) / step * step);
+    }
+
     //! Whether to save `value`, picked from a screen that opened at `goal`, over the goal as it is `now`.
-    //! Leaving it there must not round a goal typed on the phone, before or meanwhile.
+    //! Leaving it there must not undo a goal typed on the phone meanwhile.
     //! None set is no goal to keep.
     function changes(which as Array<String or Number or Boolean>, goal as Number, now as Number, value as Number) as Boolean {
-        return value != Goals.nearest(which, goal) || (goal == 0 && now == 0);
+        return value != opened(which, goal) || (goal == 0 && now == 0);
     }
 }
 
@@ -53,38 +70,32 @@ module FirstOpen {
 //! picker is white on white on MIP screens and cuts the number off on the Venu Sq 2 (26 Dec).
 class GoalScreen extends WatchUi.View {
 
-    private var _title as String;
-    private var _range as NumberRange;
-    private var _index as Number;
+    private var _which as Array<String or Number or Boolean>;
+    private var _value as Number;
 
-    //! Opens on the entry nearest to `goal`, or the usual one with none set.
     public function initialize(which as Array<String or Number or Boolean>, goal as Number) {
         View.initialize();
-        _title = which[Goals.TITLE] as String;
-        _range = new NumberRange(which[Goals.FIRST] as Number, which[Goals.LAST] as Number, which[Goals.STEP] as Number, null);
-        _index = _range.indexOf(Goals.nearest(which, goal));
+        _which = which;
+        _value = FirstOpen.opened(which, goal);
     }
 
     function value() as Number {
-        return _range.valueAt(_index);
+        return _value;
     }
 
-    //! One entry up or down, if there is one.
+    //! One step up (1) or down (-1), if there is one.
     function move(by as Number) as Void {
-        var index = _index + by;
-        if (index >= 0 && index < _range.size()) {
-            _index = index;
-            WatchUi.requestUpdate();
-        }
+        _value = FirstOpen.next(_which, _value, by);
+        WatchUi.requestUpdate();
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        Page.line(dc, 17, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, _title, Graphics.COLOR_WHITE);
-        arrow(dc, FirstOpen.UP, -1, _index < _range.size() - 1);
-        arrow(dc, FirstOpen.DOWN, 1, _index > 0);
-        Page.line(dc, 50, [Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>, _range.label(value()), Graphics.COLOR_WHITE);
+        Page.line(dc, 17, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>, _which[Goals.TITLE] as String, Graphics.COLOR_WHITE);
+        arrow(dc, FirstOpen.UP, -1, FirstOpen.next(_which, _value, 1) != _value);
+        arrow(dc, FirstOpen.DOWN, 1, FirstOpen.next(_which, _value, -1) != _value);
+        Page.line(dc, 50, [Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>, _value.toString(), Graphics.COLOR_WHITE);
         var small = [Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
         if (System.getDeviceSettings().isTouchScreen) {
             var width = Page.scaled(dc, 130);

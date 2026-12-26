@@ -629,10 +629,20 @@ function alert_eachKindHasItsSwitch(logger as Logger) as Boolean {
 function firstOpen_leavingAGoalWhereItOpensKeepsTheOneFromThePhone(logger as Logger) as Boolean {
     var exercise = Goals.EXERCISE;
     var sleep = Goals.SLEEP;
-    var kept = !FirstOpen.changes(exercise, 625, 625, Goals.nearest(exercise, 625)) && !FirstOpen.changes(sleep, 440, 440, 440);
+    var kept = !FirstOpen.changes(exercise, 625, 625, 625) && !FirstOpen.changes(sleep, 440, 440, 440);
     var typedMeanwhile = !FirstOpen.changes(exercise, 600, 800, 600) && !FirstOpen.changes(sleep, 0, 440, 450);
-    return kept && typedMeanwhile && FirstOpen.changes(exercise, 625, 625, 700) && FirstOpen.changes(sleep, 0, 0, 450)
-        && Goals.nearest(sleep, 0) == 450 && Goals.nearest(sleep, 444) == 440;
+    return kept && typedMeanwhile && FirstOpen.changes(exercise, 625, 625, 650) && FirstOpen.changes(sleep, 0, 0, 450)
+        && FirstOpen.opened(sleep, 0) == 450 && FirstOpen.opened(exercise, 625) == 625;
+}
+
+(:test)
+function firstOpen_aGoalBetweenTheStepsMovesToTheNextOne(logger as Logger) as Boolean {
+    var exercise = Goals.EXERCISE;
+    var sleep = Goals.SLEEP;
+    return FirstOpen.next(exercise, 625, 1) == 650 && FirstOpen.next(exercise, 625, -1) == 600
+        && FirstOpen.next(exercise, 650, 1) == 700 && FirstOpen.next(exercise, 650, -1) == 600
+        && FirstOpen.next(exercise, 2100, 1) == 2100 && FirstOpen.next(exercise, 2099, 1) == 2100
+        && FirstOpen.next(exercise, 50, -1) == 50 && FirstOpen.next(sleep, 60, 1) == 100 && FirstOpen.next(sleep, 60, -1) == 60;
 }
 
 (:test)
