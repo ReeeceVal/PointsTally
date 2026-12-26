@@ -42,13 +42,16 @@ class WeeklyGlance extends WatchUi.GlanceView {
         GlanceView.initialize();
     }
 
-    //! [total, today's share], 0 once a new week has begun since the last update.
+    //! [total, today's share, the part that rests on estimates], 0 once a new week has begun since
+    //! the last update.
     static function figures(stored as Array, today as Number) as Array<Number> {
         if (stored.size() < 4 || today - (stored[Data.G_WEEK] as Number) >= 7 * 86400 - 3600) {
-            return [0, 0] as Array<Number>;
+            return [0, 0, 0] as Array<Number>;
         }
         var share = stored[Data.G_DAY] == today ? stored[Data.G_TODAY] as Number : 0;
-        return [stored[Data.G_TOTAL] as Number, share] as Array<Number>;
+        // An update of the app draws what the build before it stored, which had no estimates.
+        var guess = stored.size() > Data.G_GUESS ? stored[Data.G_GUESS] as Number : 0;
+        return [stored[Data.G_TOTAL] as Number, share, guess] as Array<Number>;
     }
 
     //! The week's estimated sleep total, 0 once a new week has begun since the last update.
@@ -73,7 +76,8 @@ class WeeklyGlance extends WatchUi.GlanceView {
     public function onUpdate(dc as Graphics.Dc) as Void {
         var now = figures(Data.list(Data.KEY_GLANCE), Time.today().value());
         var goal = Data.goal();
-        var reached = now[0] >= goal;
+        // Estimates count in the total, but only Garmin's figures reach the goal.
+        var reached = now[0] - now[2] >= goal;
         var colour = reached ? Palette.GOAL_TODAY : Graphics.COLOR_WHITE;
         var h = dc.getHeight();
         dc.setAntiAlias(true);
@@ -90,7 +94,7 @@ class WeeklyGlance extends WatchUi.GlanceView {
         } else {
             var unit = width(dc, Graphics.FONT_SMALL, now[0], goal) + dc.getTextWidthInPixels(" pts", Graphics.FONT_XTINY) <= free ? " pts" : "";
             figure(dc, 0, h * (problem == null ? 32 : 22) / 100, Graphics.FONT_SMALL, now[0], goal, unit, colour);
-            tiles(dc, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now[0], now[1], goal,
+            tiles(dc, to, h * (problem == null ? 66 : 52) / 100, h * 14 / 100, now, goal,
                 reached ? Palette.GOAL_MET : Palette.WEEK, reached ? Palette.GOAL_MET : Palette.TODAY);
         }
         if (problem != null) {
@@ -129,14 +133,14 @@ class WeeklyGlance extends WatchUi.GlanceView {
         if (most < from) {
             from = 0;
         } else {
-            bolt(dc, r, h * y[0] / 100, r);
+            runner(dc, r, h * y[0] / 100, r);
             moon(dc, r, h * y[2] / 100, r);
         }
         figure(dc, from, h * y[0] / 100, font, now[0], goal, "", colour);
         figure(dc, from, h * y[2] / 100, font, slept, sleepGoal, "", Graphics.COLOR_WHITE);
         if (bars) {
-            var reached = now[0] >= goal;
-            tiles(dc, to, h * y[1] / 100, thick, now[0], now[1], goal,
+            var reached = now[0] - now[2] >= goal;
+            tiles(dc, to, h * y[1] / 100, thick, now, goal,
                 reached ? Palette.GOAL_TODAY : Palette.WEEK, reached ? Palette.GOAL_TODAY : Palette.TODAY);
             smooth(dc, to, h * y[3] / 100, thick, slept, sleepGoal);
         }
@@ -183,9 +187,10 @@ class WeeklyGlance extends WatchUi.GlanceView {
     }
 
     //! A tile for each BLOCK of the goal, the last one lit as far as the total goes, those of
-    //! the newest `share` in their own colour.
+    //! today's share in their own colour, and those that rest on an estimate hollow.
     private function tiles(dc as Graphics.Dc, w as Number, middle as Number, thick as Number,
-            total as Number, share as Number, goal as Number, colour as Number, newest as Number) as Void {
+            now as Array<Number>, goal as Number, colour as Number, newest as Number) as Void {
+        var total = now[0];
         var count = (goal + BLOCK - 1) / BLOCK;
         var track = space(dc.getHeight(), 4);
         for (var i = 0; i < count; i++) {
@@ -198,8 +203,13 @@ class WeeklyGlance extends WatchUi.GlanceView {
                 dc.fillRectangle(x, middle - track / 2, width, track);
             }
             if (lit > 0) {
-                dc.setColor(lit > share ? colour : newest, Graphics.COLOR_TRANSPARENT);
-                dc.fillRoundedRectangle(x, middle - thick / 2, lit < BLOCK ? width * lit / BLOCK + 1 : width, thick, 3);
+                dc.setColor(lit > now[1] ? colour : newest, Graphics.COLOR_TRANSPARENT);
+                var long = lit < BLOCK ? width * lit / BLOCK + 1 : width;
+                if (lit <= now[2]) {
+                    dc.drawRoundedRectangle(x, middle - thick / 2, long, thick, 3);
+                } else {
+                    dc.fillRoundedRectangle(x, middle - thick / 2, long, thick, 3);
+                }
             }
         }
     }
@@ -234,11 +244,37 @@ class WeeklyGlance extends WatchUi.GlanceView {
         return out;
     }
 
-    //! Activity's sign, `r` its half height.
-    private function bolt(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
+    //! Exercise's sign, a running man, `r` half his height. Each line is a limb in per cent of `r`:
+    //! half its width, then the points it runs through. Discs round its joints and ends.
+    private function runner(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
+        var limbs = [
+            [17, 12, -36, -8, 14],
+            [12, 12, -38, 42, -6, 78, -20],
+            [12, 10, -40, -34, -40, -56, -4],
+            [14, -4, 14, 36, 32, 24, 86],
+            [14, -8, 14, -30, 58, -82, 60]
+        ] as Array<Array<Number>>;
+        var unit = r / 100.0;
         dc.setColor(Palette.TODAY, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([[x + r / 3, y - r], [x - r * 2 / 3, y + r / 5], [x - r / 10, y + r / 5],
-            [x - r / 3, y + r], [x + r * 2 / 3, y - r / 5], [x + r / 10, y - r / 5]] as Array<Graphics.Point2D>);
+        dc.fillCircle(x + 36 * unit, y - 76 * unit, 23 * unit);
+        for (var i = 0; i < limbs.size(); i++) {
+            var limb = limbs[i];
+            var half = limb[0] * unit;
+            for (var j = 1; j < limb.size(); j += 2) {
+                var toX = x + limb[j] * unit;
+                var toY = y + limb[j + 1] * unit;
+                dc.fillCircle(toX, toY, half);
+                if (j > 1) {
+                    var fromX = x + limb[j - 2] * unit;
+                    var fromY = y + limb[j - 1] * unit;
+                    var angle = Math.atan2(toY - fromY, toX - fromX);
+                    var acrossX = -half * Math.sin(angle);
+                    var acrossY = half * Math.cos(angle);
+                    dc.fillPolygon([[fromX + acrossX, fromY + acrossY], [toX + acrossX, toY + acrossY],
+                        [toX - acrossX, toY - acrossY], [fromX - acrossX, fromY - acrossY]] as Array<Graphics.Point2D>);
+                }
+            }
+        }
     }
 
     //! Sleep's sign, a crescent, drawn as one shape since the glance's background isn't plain: most
@@ -246,20 +282,21 @@ class WeeklyGlance extends WatchUi.GlanceView {
     private function moon(dc as Graphics.Dc, x as Number, y as Number, r as Number) as Void {
         var points = [] as Array<Graphics.Point2D>;
         for (var i = 0; i <= 10; i++) {
-            arcPoint(points, x, y, r, 15 + i * 24);
+            arcPoint(points, x, y, r, 20 + i * 23);
         }
-        // The tips are 120 degrees apart, so the same radius from this centre passes through both.
-        var off = r * 0.707;
-        for (var i = 0; i <= 6; i++) {
-            arcPoint(points, x + off, y - off, r, 195 - i * 20);
+        // The tips are 130 degrees apart, so the same radius from this centre passes through both.
+        var off = r * 0.6;
+        for (var i = 0; i <= 5; i++) {
+            arcPoint(points, x + off, y - off, r, 200 - i * 26);
         }
         dc.setColor(Palette.MANUAL, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon(points);
     }
 
-    //! Adds the point `degrees` clockwise from the right on a circle.
+    //! Adds the point `degrees` clockwise from the right on a circle, on the nearest pixel: fillPolygon
+    //! drops the fractions, which flattened the crescent's lower right on small glances.
     private function arcPoint(points as Array<Graphics.Point2D>, x as Numeric, y as Numeric, r as Number, degrees as Number) as Void {
         var a = Math.toRadians(degrees);
-        points.add([x + r * Math.cos(a), y + r * Math.sin(a)] as Graphics.Point2D);
+        points.add([Math.round(x + r * Math.cos(a)), Math.round(y + r * Math.sin(a))] as Graphics.Point2D);
     }
 }

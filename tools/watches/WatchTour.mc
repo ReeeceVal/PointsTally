@@ -1,3 +1,4 @@
+import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -47,13 +48,13 @@ module States {
         USUAL,
         MOST,       // the widest figures, a day old
         PROBLEM,    // words on the glance, with sleep on
-        ACTIVITY,   // no sleep goal, the points goal reached
+        ACTIVITY,   // no sleep goal, the exercise goal reached
         NO_KEY
     }
 
     const NAMES = ["usual", "most", "problem", "activity", "nokey"] as Array<String>;
 
-    //! [points goal, points, today's share, sleep goal, sleep, seconds since the update].
+    //! [exercise goal, points, today's share, sleep goal, sleep, seconds since the update].
     const FIGURES = [
         [800, 450, 100, 440, 289, 3540],
         [1200, 1150, 300, 700, 656, 26 * 3600],
@@ -66,11 +67,14 @@ module States {
         var f = FIGURES[state];
         Storage.clearValues();
         Data.prepare();
+        // The first open's questions would lie over every screen.
+        Data.put(Data.KEY_PROMPTED, 1);
         Properties.setValue("weeklyGoal", f[0]);
         Properties.setValue("sleepGoal", f[3]);
         Properties.setValue("apiKey", state == NO_KEY ? "" : "demo");
         var today = Time.today().value();
-        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today] as Array<Storage.ValueType>);
+        // One state has points that rest on an estimate, drawn hollow (weekly-alerts).
+        Data.put(Data.KEY_GLANCE, [today, f[1], f[2], today, state == USUAL ? 100 : 0] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SLEEP, [today, f[4]] as Array<Storage.ValueType>);
         Data.put(Data.KEY_SYNCED, Time.now().value() - f[5]);
         Data.put(Data.KEY_NO_STEPS, state == PROBLEM ? 1 : 0);
@@ -89,7 +93,9 @@ module Tour {
         [States.USUAL, "week"], [States.USUAL, "sleep"], [States.USUAL, "night"],
         [States.MOST, "week"], [States.MOST, "last"], [States.MOST, "sleep"],
         [States.PROBLEM, "week"], [States.ACTIVITY, "week"], [States.ACTIVITY, "words"],
-        [States.USUAL, "days"], [States.USUAL, "nights"]
+        [States.NO_KEY, "exercisegoal"], [States.NO_KEY, "sleepgoal"], [States.NO_KEY, "steps"], [States.NO_KEY, "key"], [States.USUAL, "key"],
+        [States.USUAL, "days"], [States.USUAL, "nights"], [States.USUAL, "settings"],
+        [States.USUAL, "alerts"], [States.NO_KEY, "tracksleep"]
     ] as Array<[Number, String]>;
 
     var timer as Timer.Timer? = null;
@@ -99,6 +105,8 @@ module Tour {
     var phase as Number = 1;
 
     function start() as Void {
+        // Not the simulator's own steps, which would change the made-up days.
+        Live.stepsForTest = [-1, -1] as Array<Number>;
         var settings = System.getDeviceSettings();
         System.println("WATCH," + settings.screenWidth + "," + settings.screenHeight + "," + settings.screenShape + ","
             + settings.isTouchScreen + "," + settings.inputButtons);
@@ -133,10 +141,10 @@ module Tour {
         if (index >= SCREENS.size()) {
             (timer as Timer.Timer).stop();
             // A watch without notifications must get past this too.
-            if (Alert.on()) {
-                Alert.show("Goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
+            if (Alert.can()) {
+                Alert.show("Exercise goal reached!\n850 / 800 points", Rez.Drawables.AlertGoal);
             }
-            System.println("ALERTS," + Alert.on());
+            System.println("ALERTS," + Alert.can());
             System.println("TOUR,app,done");
             System.exit();
         }
@@ -157,11 +165,31 @@ module Tour {
             week.age = 1;
         } else if (name.equals("words")) {
             view = new Words();
+        } else if (name.equals("key")) {
+            // With a key only the settings open it: over a week it goes on to that.
+            var code = new KeyScreen(Data.key() == null ? week : null);
+            code.next();
+            view = code;
+        } else if (name.equals("steps")) {
+            view = new KeyScreen(week);
         } else if (name.equals("sleep")) {
             view = new SleepScreen(week);
         } else if (name.equals("days")) {
             view = new DaysMenu(week);
             input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("settings")) {
+            view = new SettingsMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("alerts")) {
+            view = new FirstAlertMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("tracksleep")) {
+            view = new SleepMenu();
+            input = new WatchUi.Menu2InputDelegate();
+        } else if (name.equals("exercisegoal")) {
+            view = new GoalScreen(Goals.EXERCISE, 2100);
+        } else if (name.equals("sleepgoal")) {
+            view = new GoalScreen(Goals.SLEEP, 450);
         } else if (name.equals("nights")) {
             view = new NightsMenu(new SleepScreen(week));
             input = new WatchUi.Menu2InputDelegate();
@@ -183,7 +211,11 @@ module Tour {
                 var most = [100, 300, 50, 200, 300, 100, 300] as Array<Number>;
                 var points = left < most[i] ? left : most[i];
                 left -= points;
-                if (points > 0) {
+                if (points == 100 && i == 0 && week == 0 && seeded == States.USUAL) {
+                    // 45 minutes' running at 6 km/h, which scores without a heart rate.
+                    var run = [start + 36000, 2700, 2700, 4500, Activity.SPORT_RUNNING, -1, "Workout", 100, 0] as Array;
+                    Data.put(Estimate.KEY_ROWS, [run] as Array<Storage.ValueType>);
+                } else if (points > 0) {
                     manual.add([start + (i - 7 * week) * Tally.DAY, points] as Array<Number>);
                 }
             }

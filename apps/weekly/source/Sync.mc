@@ -309,6 +309,7 @@ class Sync {
             if (Data.list(Nights.KEY_COVER).size() == 2) {
                 Data.put(Nights.KEY_ASKED, Time.now().value());
             }
+            Alert.night(_done != null);
             finish("ok", 200);
             return;
         }
@@ -398,6 +399,8 @@ class Sync {
             var rows = merged(Data.list(Data.KEY_ACTS), _rows, _from - Tally.DAY, whole);
             Data.put(Data.KEY_ACTS, rows as Array<Storage.ValueType>);
         }
+        // Only a list read from its top with nothing stepped over shows that a workout is gone.
+        Estimate.settle(Data.list(Data.KEY_ACTS), complete && _skipped == 0 && !_resumed, Time.now().value());
         if (complete) {
             Data.put(Data.KEY_NEXT, 0);
         } else if (_done == null && _rows.size() > 0) {

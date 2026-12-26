@@ -3,4 +3,6 @@
     <property id="apiKey" type="string"></property>
     <!-- The sleep programme's weekly goal; 0 leaves sleep out of the app (weekly-app). -->
     <property id="sleepGoal" type="number">0</property>
+    <!-- The morning alert with last night's estimate. The exercise alerts' switch is stepAlerts. -->
+    <property id="sleepAlerts" type="boolean">true</property>
 </properties>

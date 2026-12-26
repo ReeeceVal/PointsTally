@@ -31,11 +31,12 @@ class WeekScreen extends WatchUi.View {
 
     public function onShow() as Void {
         load();
+        FirstOpen.start(self);
     }
 
     function load() as Void {
         start = Tally.weekStart(Time.today().value(), Tally.schema()) - age * 7 * Tally.DAY;
-        acts = Data.list(Data.KEY_ACTS);
+        acts = Tally.activities();
         days = Tally.week(start);
         SleepScore.update();
         loads++;
@@ -102,7 +103,8 @@ class WeekScreen extends WatchUi.View {
         dc.clear();
         var total = Tally.total(days);
         var goal = Data.goal();
-        var reached = total >= goal;
+        // Estimates count in the total, but only Garmin's figures reach the goal.
+        var reached = Tally.facts(days) >= goal;
         Page.ring(dc, total, goal, reached ? Palette.GOAL : Palette.WEEK);
         var full = Page.head(dc, age == 0 ? "Exercise" : "Last week", total, reached ? Palette.SECOND_LAP : Graphics.COLOR_WHITE,
             (reached ? "goal reached, " : "of ") + goal.format("%d") + " points", reached ? Palette.SECOND_LAP : Palette.DIM);
@@ -125,14 +127,22 @@ class WeekScreen extends WatchUi.View {
                 Page.empty(dc, i, base);
             }
             dc.setColor(colour(days[i][Tally.D_WHAT]), Graphics.COLOR_TRANSPARENT);
+            // Hollow where the points rest on an estimate.
+            var solid = days[i][Tally.D_FACTS] / BLOCK;
             for (var b = 0; b < blocks; b++) {
-                dc.fillRoundedRectangle(x, base - (b + 1) * pitch + 2, width, pitch - 2, 3);
+                if (b < solid || days[i][Tally.D_WHAT] != Tally.C_ESTIMATE) {
+                    dc.fillRoundedRectangle(x, base - (b + 1) * pitch + 2, width, pitch - 2, 3);
+                } else {
+                    dc.setPenWidth(2);
+                    dc.drawRoundedRectangle(x + 1, base - (b + 1) * pitch + 3, width - 2, pitch - 4, 3);
+                    dc.setPenWidth(1);
+                }
             }
         }
     }
 
     static function colour(what as Number) as Number {
-        if (what == Tally.C_WORKOUT) {
+        if (what == Tally.C_WORKOUT || what == Tally.C_ESTIMATE) {
             return Palette.SESSION;
         }
         return what == Tally.C_MANUAL ? Palette.MANUAL : Palette.STEPS;

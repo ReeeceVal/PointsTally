@@ -4,7 +4,8 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 
 //! The points: each day the best of its steps, its workouts and its manual entry (D-027, D-034),
-//! this week and last. Everything is exact, so there are no ranges and nothing to confirm.
+//! this week and last. Garmin's figures are exact, so there are no ranges and nothing to confirm; a
+//! workout it hasn't sent yet counts as estimated until then (Estimate).
 (:background)
 module Tally {
 
@@ -14,7 +15,8 @@ module Tally {
         C_NONE,
         C_STEPS,
         C_WORKOUT,
-        C_MANUAL
+        C_MANUAL,
+        C_ESTIMATE  // a workout Garmin hasn't confirmed (Estimate)
     }
 
     //! A day, from day().
@@ -22,7 +24,8 @@ module Tally {
         D_POINTS,
         D_WHAT,     // C_*
         D_STEPS,    // -1 when Garmin gave none
-        D_ROW       // the index in the activities of the workout that counted, or -1
+        D_ROW,      // the index in activities() of the workout that counted, or -1
+        D_FACTS     // the points without estimates
     }
 
     function schema() as Schema {
@@ -55,10 +58,12 @@ module Tally {
         return Classifier.classify(session, maxHr(countsAt(row, schema), schema), schema).points;
     }
 
-    //! The max heart rate on the day of the workout, or 0 when it isn't known.
+    //! The max heart rate on the day of the workout, from the age alone as the programme does it, or
+    //! 0 when it isn't known. An override set before 26 Dec 2026, when the app still had one, counts
+    //! no more.
     function maxHr(at as Number, schema as Schema) as Number {
         try {
-            return MaxHr.on(schema, new Time.Moment(at));
+            return MaxHr.byAge(schema, new Time.Moment(at));
         } catch (e) {
             return 0;
         }
@@ -88,9 +93,26 @@ module Tally {
         return 0;
     }
 
-    //! The day in D_*. On a tie the workout is named first, then the manual entry.
+    //! Garmin's activities, then the estimates it hasn't answered.
+    function activities() as Array {
+        var acts = Data.list(Data.KEY_ACTS);
+        acts.addAll(Estimate.pending(acts) as Array<Object?>);
+        return acts;
+    }
+
+    function isEstimate(row as Array) as Boolean {
+        return row.size() > Estimate.E_POINTS;
+    }
+
+    //! scored() with Garmin's steps alone.
     function day(start as Number, acts as Array, steps as Array, manual as Array, schema as Schema) as Array<Number> {
-        var count = stepsOn(steps, start);
+        return scored(start, acts, stepsOn(steps, start), manual, schema);
+    }
+
+    //! The day in D_*, with `count` steps. On a tie the workout is named first, then the manual
+    //! entry, and an estimate last, since the points don't rest on it then. Estimates come after
+    //! Garmin's activities in `acts`.
+    function scored(start as Number, acts as Array, count as Number, manual as Array, schema as Schema) as Array<Number> {
         var best = Classifier.stepPoints(count, schema);
         var what = best > 0 ? C_STEPS : C_NONE;
         var byHand = manualOn(manual, start);
@@ -99,30 +121,40 @@ module Tally {
             what = C_MANUAL;
         }
         var row = -1;
+        var facts = -1;
         for (var i = 0; i < acts.size(); i++) {
             var at = countsAt(acts[i] as Array, schema);
             if (at < start || at >= start + DAY) {
                 continue;
             }
+            var guess = isEstimate(acts[i] as Array);
+            if (guess && facts < 0) {
+                facts = best;
+            }
             var earned = points(acts[i] as Array, schema);
-            if (earned > best || (earned > 0 && earned == best && what != C_WORKOUT)) {
+            if (earned > best || (!guess && earned > 0 && earned == best && what != C_WORKOUT)) {
                 best = earned;
-                what = C_WORKOUT;
+                what = guess ? C_ESTIMATE : C_WORKOUT;
                 row = i;
             }
         }
-        return [best, what, count, row] as Array<Number>;
+        return [best, what, count, row, facts < 0 ? best : facts] as Array<Number>;
     }
 
-    //! The seven days from `start`, from what's stored.
+    //! The seven days from `start`, from what's stored. A day's steps are the higher of Garmin's and
+    //! the watch's, since Garmin's lag until the phone syncs.
     function week(start as Number) as Array<Array<Number> > {
         var rules = schema();
-        var acts = Data.list(Data.KEY_ACTS);
+        var acts = activities();
+        var watch = Live.days(Time.today().value());
         var steps = Data.list(Data.KEY_STEPS);
         var manual = Data.list(Data.KEY_MANUAL);
         var days = [] as Array<Array<Number> >;
         for (var i = 0; i < 7; i++) {
-            days.add(day(start + i * DAY, acts, steps, manual, rules));
+            var at = start + i * DAY;
+            var count = stepsOn(steps, at);
+            var live = Live.on(watch, at);
+            days.add(scored(at, acts, live > count ? live : count, manual, rules));
         }
         return days;
     }
@@ -135,13 +167,22 @@ module Tally {
         return sum;
     }
 
+    //! The total Garmin's figures give, without estimates.
+    function facts(days as Array<Array<Number> >) as Number {
+        var sum = 0;
+        for (var i = 0; i < days.size(); i++) {
+            sum += days[i][D_FACTS];
+        }
+        return sum;
+    }
+
     //! Brings the glance's figures up to date. Returns this week's days.
     function update() as Array<Array<Number> > {
         var today = Time.today().value();
         var start = weekStart(today, schema());
         var days = week(start);
         var index = (today - start + DAY / 2) / DAY;
-        Data.put(Data.KEY_GLANCE, [start, total(days), days[index][D_POINTS], today] as Array<Application.Storage.ValueType>);
+        Data.put(Data.KEY_GLANCE, [start, total(days), days[index][D_POINTS], today, total(days) - facts(days)] as Array<Application.Storage.ValueType>);
         return days;
     }
 }

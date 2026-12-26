@@ -23,7 +23,7 @@
 - Start opens the page's list, with Update now at the top.
 - Back returns to this week, then closes the app.
 - Both weekly goals can be set on the watch.
-- Watches with Up and Down buttons show page dots and a mark by Start.
+- Every watch shows page dots on the left; ones with Up and Down also get a mark by Start.
 
 ## Your call
 
@@ -65,13 +65,16 @@ One column of pages, the same for buttons and touch. This week is home.
 | A list | up a row | down a row | opens the row | the page |
 | A night | - | - | - | the nights' list |
 
-- This week's list: Update now, the days (each opens its manual points), Points goal, Sleep goal,
-  Version. The nights' list: Update now, this week's nights, last week's total and nights.
+- This week's list: Update now, the days (each opens its manual points), Settings.
+  The nights' list: Update now, this week's nights, last week's total and nights, Settings.
+  Settings (the user's ask, 26 Dec): Exercise goal, Sleep goal, Exercise alerts, Sleep alerts, Key guide (#261), Version.
 - So each thing is Start plus rows of one list: no hidden long press. Holding Up (the menu
   action) opens the same list as Start, since some users try that first.
 - Before this, Back closed the app from last week but not from sleep.
-- Page dots and the Start mark show only on watches with an Up button (`BUTTON_INPUT_UP`), as
-  Garmin's own apps do there. Many of those also have touch, so touch isn't the test.
+- Page dots show on every watch, as in Garmin's own Sleep Score (the user's ask, 25 Dec): down the
+  left edge, filled for this page and hollow for the rest, two without a sleep goal and three with.
+- The Start mark shows only on watches with an Up button (`BUTTON_INPUT_UP`), as Garmin's own
+  apps do there. Many of those also have touch, so touch isn't the test.
 
 ### Approach
 
@@ -103,8 +106,8 @@ One column of pages, the same for buttons and touch. This week is home.
 
 ### Existing paths this mirrors
 
-- The points goal on the watch does what the sleep goal's row did: saves the setting, updates the
-  glance's stored figures and redraws (`Goals.mc`). As a manual entry does, a points goal marks a
+- The exercise goal on the watch does what the sleep goal's row did: saves the setting, updates the
+  glance's stored figures and redraws (`Goals.mc`). As a manual entry does, an exercise goal marks a
   week it already reaches as told, so no alert follows it.
 
 ### Rollback
