@@ -652,3 +652,16 @@ function maxHr_anOldOverrideCountsNoMore(logger as Logger) as Boolean {
     Properties.setValue("birthYearFromProfile", true);
     return ok;
 }
+
+(:test)
+function firstOpen_tapsMoveTheGoalWithinItsRange(logger as Logger) as Boolean {
+    var input = new FirstGoalInput(new WeekScreen(), Goals.SLEEP, 110, true);
+    input.tapped(FirstOpen.UP);
+    var raised = input.view().value() == 120;
+    for (var i = 0; i < 5; i++) {
+        input.tapped(FirstOpen.DOWN);
+    }
+    var off = input.view().value() == 0;
+    input.onPreviousPage();
+    return raised && off && input.view().value() == 100;
+}

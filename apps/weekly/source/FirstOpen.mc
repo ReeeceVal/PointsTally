@@ -86,7 +86,7 @@ class GoalScreen extends WatchUi.View {
             var height = dc.getFontHeight(Graphics.FONT_XTINY) + Page.scaled(dc, 12);
             dc.setColor(Palette.WEEK, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle((dc.getWidth() - width) / 2, Page.y(dc, FirstOpen.NEXT) - height / 2, width, height, height / 2);
-            Page.line(dc, FirstOpen.NEXT, small, "Next", Graphics.COLOR_BLACK);
+            Page.line(dc, FirstOpen.NEXT, small, "Next", Graphics.COLOR_WHITE);
         } else {
             Page.line(dc, FirstOpen.NEXT, small, "Press Start", Palette.DIM);
         }
@@ -148,15 +148,19 @@ class FirstGoalInput extends WatchUi.BehaviorDelegate {
     }
 
     public function onTap(event as WatchUi.ClickEvent) as Boolean {
-        var y = event.getCoordinates()[1] * 100 / System.getDeviceSettings().screenHeight;
-        if (y >= (FirstOpen.DOWN + FirstOpen.NEXT) / 2) {
+        tapped(event.getCoordinates()[1] * 100 / System.getDeviceSettings().screenHeight);
+        return true;
+    }
+
+    //! A tap `per` cent down the screen.
+    function tapped(per as Number) as Void {
+        if (per >= (FirstOpen.DOWN + FirstOpen.NEXT) / 2) {
             accept();
-        } else if (y >= 50) {
+        } else if (per >= 50) {
             _view.move(-1);
         } else {
             _view.move(1);
         }
-        return true;
     }
 
     function accept() as Void {
