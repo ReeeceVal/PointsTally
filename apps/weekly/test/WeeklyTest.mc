@@ -605,7 +605,7 @@ function alert_lastNightWithTheWeek(logger as Logger) as Boolean {
         row[Nights.N_DAY] = i;
         rows.add(row);
     }
-    return "Sleep: about 75\n150 / 440 this week".equals(Alert.slept(rows, 101, 440))
+    return "Sleep: 75\n150 / 440 this week".equals(Alert.slept(rows, 101, 440))
         && Alert.slept(rows, 102, 440) == null && Alert.slept([] as Array, 101, 440) == null;
 }
 
