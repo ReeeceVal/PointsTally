@@ -87,7 +87,12 @@ PointTally is in the Connect IQ store: install it from the Connect IQ app on you
 open [its store page](https://apps.garmin.com/en-US/apps/3e48675e-6b61-4ae2-a8ff-506b27229895)
 there.
 
-It can also be copied onto the watch from a PC (sideloading). If you were sent a Tally kit (a
+Weekly Points is a separate app that gets the week from Garmin with your own Garmin key. Its
+widget, for watches such as the vívoactive 4 and fēnix 6 Pro, has
+[a store page too](https://apps.garmin.com/en-US/apps/1b3e016b-7b5e-4483-9bd0-7e1d87db5a96).
+The store shows it under another name. It is new, and so far tested only in Garmin's simulator.
+
+PointTally can also be copied onto the watch from a PC (sideloading). If you were sent a Tally kit (a
 zip), unzip it and follow *How to install* inside: on Windows an installer does the copying,
 with no developer tools. A school or work laptop may block the installer; the how-to also shows
 how to copy the app by hand. Otherwise it needs the developer tools below.
@@ -211,7 +216,7 @@ it unless you have a reason not to.
 | `apps/widget/` | PointTally Widget for watches without glances; it compiles `apps/glance/`'s code and adds its own front screen |
 | `apps/api/` | PointTally API, a test build that asks Garmin's Personal API for each workout's exact heart rate; it compiles `apps/glance/`'s code (`-Project api`; `tools/api_key.py` puts your key in its settings file) |
 | `apps/weekly/` | Weekly Points, a separate, simple app on private trial for every recent Garmin watch, fed only by Garmin's Personal API (`Build-Api-Beta.cmd` builds its store file, `--public 2.0.0` the public one) |
-| `apps/weekly-widget/` | Weekly Points for older watches such as the vívoactive 4, as a widget; it compiles `apps/weekly/`'s code (`Build-Api-Beta.cmd --widget`) |
+| `apps/weekly-widget/` | Weekly Points for older watches such as the vívoactive 4, as a widget; it compiles `apps/weekly/`'s code (`Build-Api-Beta.cmd --widget`). In the store since 28 December 2026 |
 | `apps/field/` | The data field for the workout in progress |
 | `shared/` | The rule code both apps compile; every rule value is in `shared/source/PointsConfig.mc` |
 | `reference/` | The programme's official points tables, as CSV |
