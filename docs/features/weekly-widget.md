@@ -11,7 +11,8 @@
 
 - Needs first: Weekly Points, which is merged, and the user's own Garmin key.
 - Affects: Weekly Points shares the code, and looks the same after this.
-- Next: its public store listing (decided 25 Dec), since a private one can't be shared with a tester.
+- Live: [its store page](https://apps.garmin.com/en-US/apps/1b3e016b-7b5e-4483-9bd0-7e1d87db5a96), first version 0.3.3658, released 28 Dec 2026.
+- Next: the first try on a real watch, a vivoactive 4.
 
 ## Changes
 

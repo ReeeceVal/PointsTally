@@ -44,8 +44,9 @@ branch of its own), and its Version row shows the number typed into the store fo
 the store page can be compared; builds up to 0.3.3577 showed `1.0.3 api <commit>` instead. Its log
 starts `OPEN,` and names both (`0.3.3577+api.3f2a9c1`); the quality report never picks it.
 *Weekly Points for older watches* (`weekly-widget`, #258, `apps/weekly-widget`), ID
-`761ad970…` (`weekly-widget`), is the same app as a widget, on a public listing
-and so with the plain icon: `Build-Api-Beta.cmd --widget` builds
+`761ad970…` (`weekly-widget`), is the same app as a widget, on
+[a public listing](https://apps.garmin.com/en-US/apps/1b3e016b-7b5e-4483-9bd0-7e1d87db5a96)
+(live since 28 Dec 2026, first version 0.3.3658) and so with the plain icon: `Build-Api-Beta.cmd --widget` builds
 `dist\store\weekly-widget\WeeklyWidget.iq`, named by `~/.garmin/weekly_widget_name.txt`.
 *Weekly Points for everyone* (`weekly-store`, #260), ID in `app_ids.json` as `weekly-public`, is the
 private Weekly Points on a public listing, since the store can't turn a beta public:
